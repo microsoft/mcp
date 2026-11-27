@@ -350,7 +350,7 @@ public class MonitorHealthModelService(IAzureService azureService, ILogger<Monit
     }
 
     /// <summary>The items of every page of a list, each as the API returns it, up to <see cref="MaxListed"/>.</summary>
-    private static async Task<(List<JsonElement> Items, bool Truncated)> ListAsync<T>(AsyncPageable<T> pageable, CancellationToken cancellationToken)
+    internal static async Task<(List<JsonElement> Items, bool Truncated)> ListAsync<T>(AsyncPageable<T> pageable, CancellationToken cancellationToken)
         where T : notnull
     {
         var items = new List<JsonElement>();

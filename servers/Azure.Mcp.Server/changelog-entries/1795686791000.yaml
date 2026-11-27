@@ -1,0 +1,3 @@
+changes:
+  - section: "Features Added"
+    description: "Added `azmcp monitor healthmodels build`, which builds an Azure Monitor Health Model from CloudHealth API objects. It creates a whole model from one manifest, changes any property of existing objects, edits many named objects in one request, and deletes objects. It previews the change set by default and returns a plan ID, applies a reviewed plan only while the health model still matches it, writes in dependency order, lays out entities that have no canvas position, and is limited by the server's `AZURE_MCP_HEALTHMODELS_BUILD_ALLOW` environment variable."

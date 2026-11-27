@@ -4175,6 +4175,27 @@ azmcp monitor healthmodels inspect --subscription <subscription> \
                                    [--timestamp <timestamp>] \
                                    [--top <top>] \
                                    [--cursor <cursor>]
+
+# Build the objects of a health model from CloudHealth API objects: create a whole model, change any property of existing
+# objects, edit many named objects at once, or delete objects. --manifest is one JSON object with the sections healthModel
+# ({location, tags, identity}), authenticationSettings, signalDefinitions, entities, relationships and discoveryRules
+# (arrays of {name, properties}), patches (array of {kind, names, set, remove} with JSON Pointers) and delete
+# ({<section>: [names]} or {healthModel: true}). Objects merge into live ones (null removes a property; arrays of named
+# objects such as signals merge by name). Entities without properties.canvasPosition are laid out by depth. A field the API
+# cannot store is refused by name. The default --mode Preview returns the change set and a planId and writes nothing; Apply
+# writes creates and updates, then deletes, in dependency order and skips only what depends on a failure. An apply that
+# deletes anything but a relationship, or takes a signal off an entity, needs --expected-plan and writes nothing when the
+# plan changed. The server's owner limits which
+# operation a build may make on which section with the environment variable AZURE_MCP_HEALTHMODELS_BUILD_ALLOW
+# (default: everything; for example Create,Update,Delete:relationships).
+# ✅ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp monitor healthmodels build --subscription <subscription> \
+                                 --resource-group <resource-group> \
+                                 --health-model <health-model-name> \
+                                 --manifest <manifest-json> \
+                                 [--mode <Preview|Apply>] \
+                                 [--expected-plan <plan-id>] \
+                                 [--output <Compact|ErrorsOnly|Summary|Full>]
 ```
 
 #### Metrics

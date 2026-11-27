@@ -22,6 +22,7 @@ words:
   - boto
   - botocore
   - configurator
+  - discoveryrules
   - ecommerce
   - enduser
   - entityframework
@@ -63,6 +64,7 @@ words:
   - pyproject
   - rediss
   - remoulade
+  - reparented
   - rollup
   - runserver
   - setdefault
@@ -74,6 +76,7 @@ words:
   - telemetryclient
   - tortoiseorm
   - unconfigured
+  - unreviewed
   - uvicorn
   - versionsuffix
   - vertexai
