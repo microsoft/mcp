@@ -169,19 +169,22 @@ public sealed class SupportService(IAzureService azureService) : BaseAzureServic
 
     private async Task<TenantResource> ResolveTenantResourceAsync(string? tenant, CancellationToken cancellationToken)
     {
-        var tenants = await AzureService.GetTenants(cancellationToken);
-        if (tenants.Count == 0)
-        {
-            throw new InvalidOperationException("No accessible Azure tenants were found for the current credential.");
-        }
-
         if (!string.IsNullOrWhiteSpace(tenant))
         {
             var resolvedTenantId = await AzureService.ResolveTenantIdAsync(tenant, cancellationToken)
                 ?? throw new InvalidOperationException($"Could not resolve tenant '{tenant}'.");
             var tenantId = Guid.Parse(resolvedTenantId);
-            return tenants.FirstOrDefault(candidate => candidate.Data.TenantId == tenantId)
+
+            // Authenticate against the selected tenant instead of filtering resources from the default credential.
+            var client = await CreateArmClientAsync(resolvedTenantId, cancellationToken: cancellationToken);
+            return await client.GetTenants().FirstOrDefaultAsync(candidate => candidate.Data.TenantId == tenantId, cancellationToken)
                 ?? throw new InvalidOperationException($"No accessible tenant found for tenant '{tenant}'.");
+        }
+
+        var tenants = await AzureService.GetTenants(cancellationToken);
+        if (tenants.Count == 0)
+        {
+            throw new InvalidOperationException("No accessible Azure tenants were found for the current credential.");
         }
 
         // The Azure support service catalog is global, so any accessible tenant can be used to read it.

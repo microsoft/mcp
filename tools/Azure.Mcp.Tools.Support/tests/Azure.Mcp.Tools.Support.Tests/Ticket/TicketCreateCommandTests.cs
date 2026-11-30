@@ -34,6 +34,7 @@ public class TicketCreateCommandTests : SubscriptionCommandUnitTestsBase<TicketC
     [Fact]
     public void Metadata_IsDestructiveAndNotReadOnly()
     {
+        // Destructive triggers the server's consent prompt before a ticket opens a case with Microsoft support.
         Assert.True(Command.Metadata.Destructive);
         Assert.False(Command.Metadata.ReadOnly);
         Assert.False(Command.Metadata.Idempotent);
@@ -71,20 +72,28 @@ public class TicketCreateCommandTests : SubscriptionCommandUnitTestsBase<TicketC
     }
 
     [Theory]
-    [InlineData("", HttpStatusCode.OK)]
-    [InlineData(" --severity urgent", HttpStatusCode.BadRequest)]
-    [InlineData(" --contact-method fax", HttpStatusCode.BadRequest)]
-    [InlineData(" --contact-method phone", HttpStatusCode.BadRequest)]
-    [InlineData(" --contact-method phone --phone-number 5550100", HttpStatusCode.OK)]
-    [InlineData(" --email not-an-email", HttpStatusCode.BadRequest)]
-    [InlineData(" --problem-classification /subscriptions/sub123", HttpStatusCode.BadRequest)]
-    public async Task ExecuteAsync_ValidatesInput(string extraArgs, HttpStatusCode expectedStatus)
+    [InlineData("", "", HttpStatusCode.OK)]
+    [InlineData("", " --contact-method fax", HttpStatusCode.BadRequest)]
+    [InlineData("", " --contact-method phone", HttpStatusCode.BadRequest)]
+    [InlineData("", " --contact-method phone --phone-number 5550100", HttpStatusCode.OK)]
+    [InlineData("", " --contact-method PHONE --phone-number 5550100", HttpStatusCode.OK)]
+    [InlineData("--severity moderate", "--severity urgent", HttpStatusCode.BadRequest)]
+    [InlineData("--severity moderate", "--severity critical", HttpStatusCode.BadRequest)]
+    [InlineData("--severity moderate", "--severity highestcriticalimpact", HttpStatusCode.BadRequest)]
+    [InlineData("--severity moderate", "--severity critical --phone-number 5550100", HttpStatusCode.OK)]
+    [InlineData("--severity moderate", "--severity HighestCriticalImpact --phone-number 5550100", HttpStatusCode.OK)]
+    [InlineData("--email ada@contoso.com", "--email not-an-email", HttpStatusCode.BadRequest)]
+    [InlineData("--problem-classification " + ProblemClassificationId, "--problem-classification /subscriptions/sub123", HttpStatusCode.BadRequest)]
+    public async Task ExecuteAsync_ValidatesInput(string replace, string replacement, HttpStatusCode expectedStatus)
     {
         Service.CreateTicketAsync(Arg.Any<string>(), Arg.Any<SupportTicketCreateRequest>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(new SupportTicket("ticket1", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 
-        // Later occurrences of an option override earlier ones, so extraArgs replaces the valid defaults.
-        var response = await ExecuteCommandAsync(RequiredArgs + extraArgs);
+        // A repeated option is a parse error, so replace the default value instead of appending a second one.
+        var args = replace.Length == 0 ? RequiredArgs + replacement : RequiredArgs.Replace(replace, replacement);
+        Assert.True(replace.Length == 0 || args != RequiredArgs, $"'{replace}' not found in the default arguments.");
+
+        var response = await ExecuteCommandAsync(args);
 
         Assert.Equal(expectedStatus, response.Status);
     }

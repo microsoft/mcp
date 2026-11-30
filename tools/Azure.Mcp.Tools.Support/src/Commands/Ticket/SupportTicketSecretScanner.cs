@@ -20,7 +20,7 @@ internal static partial class SupportTicketSecretScanner
 
     public static IReadOnlyList<string> Scan(params string?[] values)
     {
-        var categories = new List<string>();
+        var categories = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var value in values ?? [])
         {
             if (string.IsNullOrEmpty(value))
@@ -30,54 +30,45 @@ internal static partial class SupportTicketSecretScanner
 
             if (ConnectionStringCredentialRegex().IsMatch(value))
             {
-                Add(categories, ConnectionStringCredential);
+                categories.Add(ConnectionStringCredential);
             }
 
-            if (SasSignatureRegex().IsMatch(value) && SasExpiryRegex().IsMatch(value))
+            // The signature is the secret part of a SAS token; stored-access-policy tokens have no inline expiry.
+            if (SasSignatureRegex().IsMatch(value))
             {
-                Add(categories, SasToken);
+                categories.Add(SasToken);
             }
 
             if (JwtRegex().IsMatch(value) || BearerRegex().IsMatch(value))
             {
-                Add(categories, BearerToken);
+                categories.Add(BearerToken);
             }
 
             if (PrivateKeyRegex().IsMatch(value))
             {
-                Add(categories, PrivateKey);
+                categories.Add(PrivateKey);
             }
 
             if (StorageAccountKeyRegex().IsMatch(value))
             {
-                Add(categories, StorageAccountKey);
+                categories.Add(StorageAccountKey);
             }
 
             if (KnownTokenPrefixRegex().IsMatch(value))
             {
-                Add(categories, AccessToken);
+                categories.Add(AccessToken);
             }
         }
 
-        return categories;
+        return [.. categories];
     }
 
-    private static void Add(List<string> categories, string category)
-    {
-        if (!categories.Contains(category))
-        {
-            categories.Add(category);
-        }
-    }
-
-    [GeneratedRegex(@"\b(?:AccountKey|SharedAccessKey|Password|Pwd)\s*=\s*[^;\s""']{4,}", RegexOptions.IgnoreCase)]
+    // Values may be quoted; quoted values can contain ';' and doubled (escaped) quotes.
+    [GeneratedRegex(@"\b(?:AccountKey|SharedAccessKey|Password|Pwd)\s*=\s*(?:""(?:[^""]|""""){4,}""|'(?:[^']|''){4,}'|[""']?[^;\s""']{4,})", RegexOptions.IgnoreCase)]
     private static partial Regex ConnectionStringCredentialRegex();
 
     [GeneratedRegex(@"(?:^|[?&\s])sig=[A-Za-z0-9%+/=]{16,}", RegexOptions.IgnoreCase)]
     private static partial Regex SasSignatureRegex();
-
-    [GeneratedRegex(@"(?:^|[?&\s])se=\d{4}-\d{2}-\d{2}", RegexOptions.IgnoreCase)]
-    private static partial Regex SasExpiryRegex();
 
     [GeneratedRegex(@"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")]
     private static partial Regex JwtRegex();

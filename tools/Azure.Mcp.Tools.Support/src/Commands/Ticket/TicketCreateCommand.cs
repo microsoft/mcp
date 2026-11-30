@@ -41,9 +41,6 @@ namespace Azure.Mcp.Tools.Support.Commands.Ticket;
 public sealed partial class TicketCreateCommand(ILogger<TicketCreateCommand> logger, ISupportService supportService, ISubscriptionResolver subscriptionResolver)
     : SubscriptionCommand<TicketCreateOptions, TicketCreateCommand.TicketCreateCommandResult>(subscriptionResolver)
 {
-    private static readonly string[] s_severities = ["minimal", "moderate", "critical", "highestcriticalimpact"];
-    private static readonly string[] s_contactMethods = ["email", "phone"];
-
     private readonly ILogger<TicketCreateCommand> _logger = logger;
     private readonly ISupportService _supportService = supportService;
 
@@ -53,25 +50,20 @@ public sealed partial class TicketCreateCommand(ILogger<TicketCreateCommand> log
     {
         base.ValidateOptions(options, validationResult);
 
-        if (!string.IsNullOrWhiteSpace(options.Severity) && !s_severities.Contains(options.Severity, StringComparer.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(options.PhoneNumber))
         {
-            validationResult.AddError(
-                $"Invalid --severity '{options.Severity}'. Allowed values: {string.Join(", ", s_severities)}.",
-                "Invalid severity.");
-        }
-
-        var contactMethod = options.ContactMethod ?? "email";
-        if (!s_contactMethods.Contains(contactMethod, StringComparer.OrdinalIgnoreCase))
-        {
-            validationResult.AddError(
-                $"Invalid --contact-method '{options.ContactMethod}'. Allowed values: {string.Join(", ", s_contactMethods)}.",
-                "Invalid contact method.");
-        }
-        else if (contactMethod.Equals("phone", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(options.PhoneNumber))
-        {
-            validationResult.AddError(
-                "--phone-number is required when --contact-method is 'phone'.",
-                "Missing phone number for phone contact method.");
+            if (options.ContactMethod == SupportContactMethod.Phone)
+            {
+                validationResult.AddError(
+                    "--phone-number is required when --contact-method is 'phone'.",
+                    "Missing phone number for phone contact method.");
+            }
+            else if (options.Severity is SupportTicketSeverity.Critical or SupportTicketSeverity.HighestCriticalImpact)
+            {
+                validationResult.AddError(
+                    "--phone-number is required for 'critical' and 'highestcriticalimpact' severity.",
+                    "Missing phone number for high severity.");
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(options.Email) && !MailAddress.TryCreate(options.Email, out _))
@@ -103,11 +95,11 @@ public sealed partial class TicketCreateCommand(ILogger<TicketCreateCommand> log
                 options.Title,
                 options.Description,
                 options.ProblemClassification,
-                options.Severity,
+                options.Severity.ToString().ToLowerInvariant(),
                 options.FirstName,
                 options.LastName,
                 options.Email,
-                options.ContactMethod ?? "email",
+                (options.ContactMethod ?? SupportContactMethod.Email).ToString().ToLowerInvariant(),
                 options.PhoneNumber,
                 options.Timezone,
                 options.Country,

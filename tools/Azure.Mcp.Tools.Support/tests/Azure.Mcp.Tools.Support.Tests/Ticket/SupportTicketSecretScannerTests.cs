@@ -18,7 +18,11 @@ public class SupportTicketSecretScannerTests
         { "Endpoint=sb://ns.servicebus.windows.net/;SharedAccessKeyName=root;SharedAccessKey=abcd1234efgh", SupportTicketSecretScanner.ConnectionStringCredential },
         { "Server=tcp:db;Database=app;User ID=admin;Password=Placeholder9!;", SupportTicketSecretScanner.ConnectionStringCredential },
         { "Server=db;Uid=admin;Pwd=hunter22;", SupportTicketSecretScanner.ConnectionStringCredential },
+        { "Server=db;User ID=admin;Password=\"Placeholder9!;extra\";", SupportTicketSecretScanner.ConnectionStringCredential },
+        { "Server=db;User ID=admin;Password=\"a;b\"\"cdef\";", SupportTicketSecretScanner.ConnectionStringCredential },
+        { "Server=db;Uid=admin;Pwd='p a;ss word';", SupportTicketSecretScanner.ConnectionStringCredential },
         { "URL https://acct.blob.core.windows.net/c/b?sv=2022-11-02&se=2030-01-01T00%3A00%3A00Z&sr=b&sp=r&sig=" + new string('x', 30) + "%3D", SupportTicketSecretScanner.SasToken },
+        { "URL https://acct.blob.core.windows.net/c/b?sv=2022-11-02&sr=b&si=read-policy&sig=" + new string('x', 30) + "%3D", SupportTicketSecretScanner.SasToken },
         { "Token: " + s_jwt, SupportTicketSecretScanner.BearerToken },
         { "Header Authorization: Bearer " + new string('z', 40), SupportTicketSecretScanner.BearerToken },
         { "-----BEGIN " + "RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----", SupportTicketSecretScanner.PrivateKey },
@@ -62,8 +66,8 @@ public class SupportTicketSecretScannerTests
             "Pwd=hunter22",
             "AccountKey=abcd1234efgh and Password=another1 and " + s_jwt);
 
-        Assert.Equal(2, categories.Count);
-        Assert.Contains(SupportTicketSecretScanner.ConnectionStringCredential, categories);
-        Assert.Contains(SupportTicketSecretScanner.BearerToken, categories);
+        Assert.Equal(
+            new[] { SupportTicketSecretScanner.BearerToken, SupportTicketSecretScanner.ConnectionStringCredential },
+            categories);
     }
 }

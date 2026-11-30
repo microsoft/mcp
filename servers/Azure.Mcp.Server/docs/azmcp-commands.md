@@ -6344,6 +6344,7 @@ azmcp support service list [--tenant <tenant>]
 # Text containing secrets (keys, passwords, tokens, connection strings) is rejected before any API call.
 # Advanced diagnostic consent is not set by this tool; Microsoft support requests it through its own flow.
 # Severity: minimal, moderate, critical, highestcriticalimpact. Contact method: email (default) or phone.
+# A phone number is required for phone contact and for critical or highestcriticalimpact severity.
 # ✅ Destructive | ❌ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp support ticket create --subscription <subscription> \
                             --title <title> \

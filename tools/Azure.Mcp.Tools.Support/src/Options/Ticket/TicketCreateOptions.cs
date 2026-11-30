@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using Azure.Mcp.Core.Options;
+using Azure.Mcp.Tools.Support.Models;
 using Microsoft.Mcp.Core.Options;
 
 namespace Azure.Mcp.Tools.Support.Options.Ticket;
@@ -18,7 +19,7 @@ public class TicketCreateOptions : ISubscriptionOption
     public required string ProblemClassification { get; set; }
 
     [Option(Description = SupportOptionDescriptions.Severity)]
-    public required string Severity { get; set; }
+    public required SupportTicketSeverity Severity { get; set; }
 
     [Option(Description = SupportOptionDescriptions.FirstName)]
     public required string FirstName { get; set; }
@@ -39,7 +40,7 @@ public class TicketCreateOptions : ISubscriptionOption
     public required string Language { get; set; }
 
     [Option(Description = SupportOptionDescriptions.ContactMethod)]
-    public string? ContactMethod { get; set; }
+    public SupportContactMethod? ContactMethod { get; set; }
 
     [Option(Description = SupportOptionDescriptions.PhoneNumber)]
     public string? PhoneNumber { get; set; }
