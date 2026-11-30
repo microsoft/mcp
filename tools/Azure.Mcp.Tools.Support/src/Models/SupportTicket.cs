@@ -19,5 +19,4 @@ public sealed record SupportTicket(
     string? SupportPlanType,
     string? SupportEngineerEmailAddress,
     DateTimeOffset? CreatedOn,
-    DateTimeOffset? ModifiedOn,
-    List<SupportTicketCommunication>? Communications = null);
+    DateTimeOffset? ModifiedOn);

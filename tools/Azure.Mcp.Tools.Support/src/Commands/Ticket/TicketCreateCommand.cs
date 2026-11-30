@@ -23,13 +23,15 @@ namespace Azure.Mcp.Tools.Support.Commands.Ticket;
         Create a new Azure support ticket (support request). Tickets are worked by human Microsoft support
         engineers, so only create one when the user has explicitly asked to escalate to support. Before calling:
         (1) run available diagnostics (resource health, AppLens, Azure Monitor) and include the evidence (errors,
-        correlation IDs, timestamps) in the description; (2) check for duplicates with the ticket list tool;
-        (3) get a problem classification ID from the service and problem classification list tools; (4) show the
-        user the exact title, severity and description that will be sent (call out 'critical' or
-        'highestcriticalimpact' severity prominently) plus contact details, and wait for their explicit approval.
-        Never include secrets (keys, passwords, tokens, connection strings); requests containing them are
-        rejected. Advanced diagnostic consent is not set by this tool; Microsoft support requests it through
-        its own flow. Required: title, description, problem classification, severity, and contact details.
+        correlation IDs, timestamps) in the description; (2) check that no existing ticket already covers the
+        problem, for example with an Azure Resource Graph query on the 'supportresources' table; (3) get the
+        problem classification ID from '/providers/Microsoft.Support/services/{serviceName}/problemClassifications',
+        for example with the Azure Resource Manager tools and api-version 2024-04-01; (4) show the user the exact
+        title, severity and description that will be sent (call out 'critical' or 'highestcriticalimpact' severity
+        prominently) plus contact details, and wait for their explicit approval. Never include secrets (keys,
+        passwords, tokens, connection strings); requests containing them are rejected. This tool does not grant
+        advanced diagnostic consent; Microsoft support requests it through its own flow. Required: title,
+        description, problem classification, severity, and contact details.
         """,
     OperationPlane = ToolOperationPlane.Control,
     Destructive = true,

@@ -1423,10 +1423,8 @@ An empty page can still include `nextCursor`; continue until it is absent.
 
 ### 🎫 Azure Support
 
-* "List my open Azure support tickets"
-* "Show me the communications on support ticket 'my-ticket'"
-* "Which problem classifications can I use for an Azure Virtual Machine support ticket?"
 * "Run diagnostics on my VM 'my-vm' and, if the issue isn't resolved, open a support ticket with the findings"
+* "Open a moderate severity support request with Microsoft for my storage account 'my-account'"
 
 ### 🔄 Azure Migrate
 
@@ -1592,7 +1590,7 @@ The Azure MCP Server provides tools for interacting with **45+ Azure service are
 - 💾 **Azure Storage** - Blob storage and Storage Intelligence disk performance diagnostics
 -  **Azure Storage Sync** - Azure File Sync management operations
 - 📋 **Azure Subscription** - Subscription management
-- 🎫 **Azure Support** - Support ticket listing, details, and creation, plus service and problem classification lookups
+- 🎫 **Azure Support** - Support ticket creation, with secret checks and user confirmation
 - 🏗️ **Azure Terraform** - Terraform provider documentation, Azure Verified Modules, resource export, and policy validation
 - 🏗️ **Azure Terraform Best Practices** - Infrastructure as code guidance
 - 🖥️ **Azure Virtual Desktop** - Virtual desktop infrastructure
