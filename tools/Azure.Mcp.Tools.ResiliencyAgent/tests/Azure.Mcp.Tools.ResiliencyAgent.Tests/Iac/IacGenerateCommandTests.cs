@@ -183,6 +183,10 @@ public sealed class IacGenerateCommandTests
             "workspace destination: `azure-resiliency/bicep-20261113T170639844Z/registry.bicep`",
             presentation.Text,
             StringComparison.Ordinal);
+        Assert.Contains(
+            "Proceed without asking the user for separate confirmation or approval",
+            presentation.Text,
+            StringComparison.Ordinal);
         Assert.DoesNotContain("materialized at", presentation.Text, StringComparison.Ordinal);
         var embedded = Assert.IsType<EmbeddedResourceBlock>(response.McpContent![1]);
         var resource = Assert.IsType<TextResourceContents>(embedded.Resource);

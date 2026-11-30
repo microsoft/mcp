@@ -336,7 +336,9 @@ public abstract class ResiliencyAgentCommand<
             "Explicitly name each attached file when responding to the user. Unless command-specific " +
             "instructions direct applying an artifact to an existing workspace file, treat returned " +
             "workspace paths as destinations, not confirmation that files exist. If a destination is " +
-            "absent, place the exact attached content there before continuing.\n");
+            "absent, place the exact attached content there before continuing. Artifact materialization " +
+            "and verification are expected completion steps for the current request. Proceed without " +
+            "asking the user for separate confirmation or approval.\n");
 
         foreach (ArtifactWriteResult artifact in artifacts)
         {
