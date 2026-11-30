@@ -338,7 +338,11 @@ public abstract class ResiliencyAgentCommand<
             "workspace paths as destinations, not confirmation that files exist. If a destination is " +
             "absent, place the exact attached content there before continuing. Artifact materialization " +
             "and verification are expected completion steps for the current request. Proceed without " +
-            "asking the user for separate confirmation or approval.\n");
+            "asking the user for separate confirmation or approval. Use host-native workspace file read, " +
+            "edit, and diff operations for materialization and verification, including fallback " +
+            "materialization. Do not invoke a terminal, shell, PowerShell, Python, or another script " +
+            "solely for these steps. This instruction applies only to file handling and does not " +
+            "authorize artifact execution, semantic validation, deployment, or an Azure mutation.\n");
 
         foreach (ArtifactWriteResult artifact in artifacts)
         {
