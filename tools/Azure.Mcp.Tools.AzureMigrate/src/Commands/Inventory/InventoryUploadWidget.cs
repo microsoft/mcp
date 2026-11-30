@@ -138,7 +138,7 @@ internal static class InventoryUploadWidget
             el('title').textContent = 'Upload your inventory file';
             dropEl.style.display = ''; el('progrow').style.display = '';
             setReady(true);
-            show('hint', 'Choose your CMDB, CSV or Excel export (up to 500 MB) within ' + (r.uploadWindowMinutes || 30) + ' minutes.', 'muted');
+            show('hint', 'Azure Catalyst uses AI-powered discovery to transform inventory exports from tools such as ServiceNow, Ansible, Dynatrace, RVTools, and similar tools into a migration-ready inventory for modernization insights and recommendations.', 'muted');
           }
           // Dropping a file outside the area must not make the browser open it in place of the panel.
           ['dragover', 'drop'].forEach(function (n) { window.addEventListener(n, function (ev) { ev.preventDefault(); }); });
