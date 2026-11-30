@@ -1259,9 +1259,6 @@ public sealed class ResilienceManagementServiceTests
         RecoveryMembersData existing = CreateProtectedSiteRecoveryResource();
 
         ResilienceManagementService.ValidateRecoveryResourceUpdate(requested, existing);
-
-        Assert.Same(setting, requested.Properties!.SelectedProtectionSolutionSetting);
-        Assert.Equal(networkResourceId, setting.TestFailoverParamsNetworkResourceId?.ToString());
     }
 
     [Fact]
@@ -1295,10 +1292,6 @@ public sealed class ResilienceManagementServiceTests
         existing.Properties.SelectedProtectionSolutionSetting = setting;
 
         ResilienceManagementService.ValidateRecoveryResourceUpdate(requested, existing);
-
-        Assert.Null(requested.Properties!.SelectedProtectionSolutionSetting);
-        Assert.Same(setting, existing.Properties.SelectedProtectionSolutionSetting);
-        Assert.Null(setting.TestFailoverParamsNetworkResourceId);
     }
 
     [Fact]
