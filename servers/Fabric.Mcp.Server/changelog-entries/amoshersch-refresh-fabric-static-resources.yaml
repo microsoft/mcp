@@ -1,0 +1,3 @@
+changes:
+  - section: "Other Changes"
+    description: "Updated bundled Fabric REST API specifications and examples, including new Custom Stream Connector, Playbook, PostgreSQL database, Share, and Share Subscription specifications. Added PostgreSQL database item-definition documentation and updated the Map item definition."
