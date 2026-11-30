@@ -211,7 +211,6 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         Assert.Equal("storage-transactions", Names(await BuildAsync(Delete), "Unchanged"));
     }
 
-    // What the API cannot store is refused by name, and a model that is not there is told by name, before anything is written.
     [Theory]
     [InlineData("""{"entities":[{"name":"checkout","properties":{"purpose":"Take payment"}}]}""", "has no properties.purpose")]
     [InlineData("""{"healthModel":{"description":"Shop availability"}}""", "has no description")]
@@ -337,6 +336,7 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         var arguments = new Dictionary<string, object?>
         {
             { "subscription", Settings.SubscriptionId },
+            { "tenant", Settings.TenantId },
             { "resource-group", Settings.ResourceGroupName },
             { "health-model", model },
             { "manifest", manifest },

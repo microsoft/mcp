@@ -40,6 +40,14 @@ internal static class HealthModelBuildExecutor
                             ? client.DeleteAsync(entry.Step.Kind, entry.Step.Name, token)
                             : client.PutAsync(entry.Step.Kind, entry.Step.Name, entry.Step.Body!, token));
                     }
+                    catch (RequestFailedException ex) when (ex.Status is 401 or 403)
+                    {
+                        throw;
+                    }
+                    catch (Azure.Identity.AuthenticationFailedException)
+                    {
+                        throw;
+                    }
                     catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                     {
                         // Whatever went wrong with this resource, the ones before it were written, and the result must say so.

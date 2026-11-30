@@ -61,7 +61,6 @@ public class HealthModelBuildExecutorTests
         Assert.DoesNotContain(client.Made("put"), call => call.StartsWith("relationships/", StringComparison.Ordinal));
     }
 
-    // Moving an entity to another parent: the new relationship is written first. When it fails, the old one is not deleted.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -130,18 +129,14 @@ public class HealthModelBuildExecutorTests
         Assert.Equal("HTTP 400 InvalidPayload: Payload validation error: 'Unit' is required.", error.Message);
     }
 
-    // A resource whose write throws anything has failed, and the result still lists what was written: a timeout inside the SDK
-    // is a cancellation the caller did not ask for.
     [Theory]
     [InlineData("timeout")]
     [InlineData("unexpected")]
-    [InlineData("credential")]
-    public async Task RunAsync_ReportsAWriteThatThrowsAnything_AsAnError(string failure)
+    public async Task RunAsync_ReportsANonAuthorizationWriteFailure_AsAnError(string failure)
     {
         Exception thrown = failure switch
         {
             "timeout" => new TaskCanceledException("The request timed out."),
-            "credential" => new Azure.Identity.AuthenticationFailedException("The token expired."),
             _ => new NotSupportedException("Not expected."),
         };
         var client = new FakeHealthModelBuildClient { OnPut = (kind, _, _) => kind == HealthModelKind.Entities ? throw thrown : Task.CompletedTask };
@@ -151,6 +146,26 @@ public class HealthModelBuildExecutorTests
         Assert.Equal(1 + 1, result.Succeeded.Count);
         Assert.Equal(27 + 26, result.Errors.Count);
         Assert.Equal(thrown.Message, result.Errors.First(error => error.Kind == "entities").Message);
+    }
+
+    [Theory]
+    [InlineData("unauthorized")]
+    [InlineData("forbidden")]
+    [InlineData("credential")]
+    public async Task RunAsync_PreservesAuthorizationFailures(string failure)
+    {
+        Exception thrown = failure switch
+        {
+            "unauthorized" => new RequestFailedException(401, "Unauthorized\nStatus: 401", "Unauthorized", null),
+            "forbidden" => new RequestFailedException(403, "Forbidden\nStatus: 403", "AuthorizationFailed", null),
+            _ => new Azure.Identity.AuthenticationFailedException("The token expired."),
+        };
+        var client = new FakeHealthModelBuildClient { OnPut = (kind, _, _) => kind == HealthModelKind.Entities ? throw thrown : Task.CompletedTask };
+
+        var error = await Assert.ThrowsAnyAsync<Exception>(
+            () => Run(Plan(Manifest().ToJsonString()), client, cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Same(thrown, error);
     }
 
     [Fact]

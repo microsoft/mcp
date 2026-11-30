@@ -9,8 +9,6 @@ namespace Azure.Mcp.Tools.Monitor.Tests.HealthModels;
 
 public class HealthModelJsonTests
 {
-    // Objects merge by property, null removes one, every array is replaced as a whole (a signal is removed by sending the
-    // signals without it), and a property named by a resource ID is the live one however Azure cased the ID.
     [Theory]
     [InlineData("""{"a":1,"b":{"c":2,"d":3}}""", """{"b":{"c":9,"d":null},"e":4}""", """{"a":1,"b":{"c":9},"e":4}""")]
     [InlineData("""{"signals":[{"name":"cpu","t":1,"u":"x"},{"name":"mem"}]}""", """{"signals":[{"name":"cpu","t":9},{"name":"disk"}]}""", """{"signals":[{"name":"cpu","t":9},{"name":"disk"}]}""")]
@@ -27,7 +25,6 @@ public class HealthModelJsonTests
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), merged), merged.ToJsonString());
     }
 
-    // The paths of the values in a resource, with array elements left out, so what an element holds counts once. Nulls and empty containers are no values.
     [Theory]
     [InlineData("""{"a":1,"b":{"c":"x","d":null,"e":{}},"f":[]}""", "a,b.c")]
     [InlineData("""{"signals":[{"name":"a","t":1},{"name":"b","u":[{"v":true}]}]}""", "signals.name,signals.t,signals.u.v")]

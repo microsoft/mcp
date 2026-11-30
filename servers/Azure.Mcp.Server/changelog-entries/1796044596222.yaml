@@ -1,0 +1,3 @@
+changes:
+  - section: "Features Added"
+    description: "Added , which builds an Azure Monitor Health Model from CloudHealth API resources and can also update, rename and delete every part of a Azure Monitor health model"

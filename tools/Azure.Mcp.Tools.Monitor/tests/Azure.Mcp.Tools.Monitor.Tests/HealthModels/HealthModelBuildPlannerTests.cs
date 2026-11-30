@@ -40,7 +40,6 @@ public class HealthModelBuildPlannerTests
         Assert.All(plan.Where(step => step.Kind == HealthModelKind.Entities), step => Assert.Null(step.Body!["properties"]!["canvasPosition"]));
     }
 
-    // Asking for what is already live changes nothing, though the live resources carry fields the manifest never mentions.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -52,7 +51,6 @@ public class HealthModelBuildPlannerTests
         Assert.All(plan, step => Assert.Equal(HealthModelBuildAction.Unchanged, step.Action));
     }
 
-    // A partial resource merges into the live one: objects by property, null removes a property, and an array is replaced as a whole.
     [Theory]
     [InlineData("""{"healthModel":{"tags":{"env":"test","owner":null}}}""", Model, "tags", """{"env":"test"}""")]
     [InlineData("""{"entities":[{"name":"hm-test-resource-1","properties":{"displayName":"Angular UI"}}]}""", "hm-test-resource-1", "properties.displayName", "\"Angular UI\"")]
@@ -69,7 +67,6 @@ public class HealthModelBuildPlannerTests
         Assert.Equal((name, HealthModelBuildAction.Updated, expected), (step.Name, step.Action, At(step.Body, path)));
     }
 
-    // What cannot be sent is refused with the name of the resource and of the field, so one retry can fix it.
     [Theory]
     [InlineData("""{"entities":[{"name":"hm-test-flow-1","properties":{"purpose":"Entry point"}}]}""", "entities/hm-test-flow-1: CloudHealth API 2026-11-01 has no properties.purpose.")]
     [InlineData("""{"healthModel":{"description":"Travel","displayName":"Travel"}}""", "healthModel/hm-test: CloudHealth API 2026-11-01 has no description, displayName.")]
@@ -83,7 +80,6 @@ public class HealthModelBuildPlannerTests
         Assert.Contains(expected, failure.Message, StringComparison.Ordinal);
     }
 
-    // Every mistake of the manifest is named in one error, up to eight.
     [Theory]
     [InlineData(2, "entities/a: CloudHealth API 2026-11-01 has no properties.x. Remove or correct it. entities/b: CloudHealth API 2026-11-01 has no properties.x.")]
     [InlineData(10, "(2 more)")]
@@ -96,8 +92,6 @@ public class HealthModelBuildPlannerTests
         Assert.Contains(expected, failure.Message, StringComparison.Ordinal);
     }
 
-    // A named resource of a model that is not there is an error, whatever is asked of it: a mistyped model must not look like
-    // a build that finished. The manifest may create the model itself.
     [Theory]
     [InlineData("""{"entities":[{"name":"api","properties":{"displayName":"API"}}]}""")]
     [InlineData("""{"delete":{"entities":["checkout"]}}""")]
@@ -117,7 +111,6 @@ public class HealthModelBuildPlannerTests
         Assert.Equal(steps, Plan(manifest).Count);
     }
 
-    // The identities a model runs as are a set of resource IDs, each with an empty value: one that is added, removed or swapped is a change.
     [Theory]
     [InlineData("""{"healthModel":{"identity":{"userAssignedIdentities":{"U1":null,"U2":{}}}}}""")]
     [InlineData("""{"healthModel":{"identity":{"userAssignedIdentities":{"U2":{}}}}}""")]
@@ -144,9 +137,6 @@ public class HealthModelBuildPlannerTests
         Assert.Equal(HealthModelBuildAction.Unchanged, Assert.Single(plan).Action);
     }
 
-    // What the API accepts in a resource is the API's to decide, and to refuse with its own error: a name it would not take, a
-    // relationship to an entity that is not there, a model without a location, a setting that something still uses. None of
-    // these stops a plan.
     [Theory]
     [InlineData("""{"entities":[{"name":"c1","properties":{"displayName":"Short name"}}]}""", "Created:entities/c1")]
     [InlineData("""{"relationships":[{"name":"new-link","properties":{"parentEntityName":"hm-test-flow-1","childEntityName":"ghost"}}]}""", "Created:relationships/new-link")]
@@ -186,7 +176,6 @@ public class HealthModelBuildPlannerTests
         Assert.Equal(HealthModelBuildAction.Unchanged, Assert.Single(plan).Action);
     }
 
-    // Deletes are named, any kind but the model. One of something that is already gone changes nothing, so a manifest can be applied twice.
     [Theory]
     [InlineData("""{"delete":{"relationships":["link-hm-test-resource-1","never-there"]}}""", "relationships/link-hm-test-resource-1", "relationships/never-there")]
     [InlineData("""{"delete":{"entities":["hm-test-resource-1"]}}""", "entities/hm-test-resource-1", "")]

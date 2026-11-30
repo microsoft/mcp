@@ -1296,6 +1296,7 @@ with the same subscription, tenant, and listing options. Stop when `nextCursor` 
 * "List my Azure Monitor Health Models"
 * "Get details for my Azure Monitor Health Model 'my-health-model'"
 * "Why is my Azure Monitor Health Model 'my-health-model' degraded? Trace it to the signals that drive it"
+* "Build or update Azure Monitor Health Model 'my-health-model' in resource group 'my-rg' from this CloudHealth manifest"
 * "List the distributed trace accounts in my subscription"
 * "Show me the trace and span schema fields for Azure Monitor Workspace 'my-trace-workspace' in resource group 'my-rg'"
 * "Query the last 30 minutes of distributed traces in 'my-trace-workspace' in resource group 'my-rg' where duration exceeds 100ms"

@@ -27,7 +27,6 @@ public class HealthModelBuildManifestTests
         Assert.Equal([(HealthModelKind.Relationships, "old")], manifest.Deletes);
     }
 
-    // Every mistake is named, so one retry can fix them all.
     [Theory]
     [InlineData("{", "is not JSON")]
     [InlineData("[]", "must be a JSON object")]
@@ -57,7 +56,6 @@ public class HealthModelBuildManifestTests
         Assert.Contains(expected, failure.Message, StringComparison.Ordinal);
     }
 
-    // Which names the API accepts is for the API to say: the manifest takes any name that is there.
     [Theory]
     [InlineData("c1")]
     [InlineData("my_api")]
@@ -82,7 +80,6 @@ public class HealthModelBuildManifestTests
         Assert.Contains("the limit is 1000000", Assert.Throws<ArgumentException>(() => HealthModelBuildManifest.Parse(tooLong, "shop")).Message, StringComparison.Ordinal);
     }
 
-    // The limit counts every named resource, written or deleted; the model itself is not one.
     [Theory]
     [InlineData(1_000, 0, false)]
     [InlineData(1_001, 0, true)]
