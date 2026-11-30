@@ -5,15 +5,15 @@ All notable changes to the Microsoft Fabric MCP Server will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 1.9.0 (Unreleased)
-
-### Features Added
-
-### Breaking Changes
+## 1.9.0 (2026-11-30)
 
 ### Bugs Fixed
 
+- In remote HTTP mode with on-behalf-of (OBO) authentication, requests authenticated with application-only tokens now fail fast with an authorization error instead of attempting a token exchange that Microsoft Entra ID rejects. [[#4179](https://github.com/microsoft/mcp/pull/4179)]
+
 ### Other Changes
+
+- Updated bundled Fabric REST API specifications and examples, including new Custom Stream Connector, Playbook, PostgreSQL database, Share, and Share Subscription specifications. Added PostgreSQL database item-definition documentation and updated the Map item definition. [[#4251](https://github.com/microsoft/mcp/pull/4251)]
 
 ## 1.8.0 (2026-11-11)
 
