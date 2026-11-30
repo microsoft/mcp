@@ -64,7 +64,6 @@ words:
   - pyproject
   - rediss
   - remoulade
-  - reparented
   - rollup
   - runserver
   - setdefault
@@ -76,7 +75,6 @@ words:
   - telemetryclient
   - tortoiseorm
   - unconfigured
-  - unreviewed
   - uvicorn
   - versionsuffix
   - vertexai

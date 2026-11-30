@@ -59,7 +59,7 @@ public sealed class HealthModelGetCommand(IMonitorHealthModelService healthModel
         RequestFailedException { Status: 404 } =>
             "Health model not found. Verify the health model name, resource group and that you have access",
         RequestFailedException { Status: 403 } reqEx =>
-            $"Authorization failed reading the health model. Details: {reqEx.Message.Split('\n')[0].Trim()}",
+            HealthModelAuthorization.Message("reading the health model", reqEx),
         _ => base.GetErrorMessage(ex)
     };
 

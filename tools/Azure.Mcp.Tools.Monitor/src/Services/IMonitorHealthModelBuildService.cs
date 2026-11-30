@@ -8,21 +8,20 @@ namespace Azure.Mcp.Tools.Monitor.Services;
 public interface IMonitorHealthModelBuildService
 {
     /// <summary>
-    /// Plans what a manifest of CloudHealth API objects does to one health model, and with <see cref="HealthModelBuildMode.Apply"/> does it.
-    /// Calls only the CloudHealth SDK. Nothing is written in a preview, nor when the server's policy blocks any of the changes.
+    /// Creates, updates and deletes the resources a manifest of CloudHealth API objects names in one health model. Calls only the CloudHealth SDK.
     /// </summary>
     /// <param name="subscription">Subscription ID or name.</param>
     /// <param name="resourceGroup">The resource group containing the health model.</param>
     /// <param name="healthModel">The health model name.</param>
-    /// <param name="request">The manifest, whether to apply it, and what to return.</param>
+    /// <param name="manifest">The manifest, as JSON text.</param>
     /// <param name="tenant">Optional tenant ID.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
-    /// <returns>The counts and items of the build.</returns>
+    /// <returns>The resources the build is done with, and those it is not.</returns>
     Task<HealthModelBuildResult> BuildHealthModel(
         string subscription,
         string resourceGroup,
         string healthModel,
-        HealthModelBuildRequest request,
+        string manifest,
         string? tenant = null,
         CancellationToken cancellationToken = default);
 }

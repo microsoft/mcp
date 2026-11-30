@@ -3,12 +3,12 @@
 
 using System.Diagnostics;
 using System.Net;
-using System.Text.Json.Nodes;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.Monitor.Commands;
 using Azure.Mcp.Tools.Monitor.Commands.HealthModels;
 using Azure.Mcp.Tools.Monitor.Models.HealthModels;
 using Azure.Mcp.Tools.Monitor.Services;
+using Microsoft.Mcp.Core.Models.Command;
 using NSubstitute;
 using Xunit;
 
@@ -21,101 +21,84 @@ public class HealthModelBuildCommandTests : SubscriptionCommandUnitTestsBase<Hea
     private const string TestHealthModel = "shop";
     private const string TestManifest = """{"entities":[{"name":"api","properties":{"displayName":"API"}}]}""";
 
-    private static HealthModelBuildResult Result(HealthModelBuildMode mode, HealthModelBuildOutcome outcome) =>
-        new("/subscriptions/sub123/resourceGroups/rg1/providers/Microsoft.CloudHealth/healthmodels/shop", mode, outcome, "0123456789abcdef", new() { ["Update"] = new() { ["entities"] = 1 } },
-            [new("entities", HealthModelBuildAction.Update, ["api"], [new("properties.displayName", null, null)], HealthModelBuildRisk.High)]);
+    private static readonly HealthModelBuildSuccess s_created = new("entities", "api", HealthModelBuildAction.Created);
+    private static readonly HealthModelBuildSuccess s_unchanged = new("entities", "web", HealthModelBuildAction.Unchanged);
+    private static readonly HealthModelBuildError s_refused = new("relationships", "shop-api", "Skipped: it waits for the write of entities, which failed.");
+
+    private Task<CommandResponse> BuildAsync(string manifest = TestManifest) =>
+        ExecuteCommandAsync("--subscription", TestSubscription, "--resource-group", TestResourceGroup, "--health-model", TestHealthModel, "--manifest", manifest);
+
+    private void Returns(HealthModelBuildResult result) =>
+        Service.BuildHealthModel(TestSubscription, TestResourceGroup, TestHealthModel, Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(result);
 
     [Fact]
-    public async Task ExecuteAsync_PreviewsByDefault_AndPassesTheRequest()
+    public async Task ExecuteAsync_PassesTheManifestOn_AndReturnsWhatWasDone()
     {
-        HealthModelBuildRequest? request = null;
-        Service.BuildHealthModel(TestSubscription, TestResourceGroup, TestHealthModel, Arg.Do<HealthModelBuildRequest>(value => request = value), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Result(HealthModelBuildMode.Preview, HealthModelBuildOutcome.Previewed));
+        Returns(new([s_created, s_unchanged], []));
 
-        var response = await ExecuteCommandAsync("--subscription", TestSubscription, "--resource-group", TestResourceGroup, "--health-model", TestHealthModel, "--manifest", TestManifest);
-
-        var result = ValidateAndDeserializeResponse(response, MonitorJsonContext.Default.HealthModelBuildResult);
-        Assert.Equal((HealthModelBuildMode.Preview, HealthModelBuildOutcome.Previewed, "0123456789abcdef", 1), (result.Mode, result.Outcome, result.PlanId, result.Counts["Update"]["entities"]));
-        var item = Assert.Single(result.Items);
-        Assert.Equal(("api", HealthModelBuildRisk.High), (Assert.Single(item.Names), item.Risk));
-        Assert.Equal(new HealthModelBuildRequest(TestManifest, HealthModelBuildMode.Preview), request);
-    }
-
-    [Fact]
-    public async Task ExecuteAsync_AppliesOnlyWhenAsked_WithThePlanItNames()
-    {
-        HealthModelBuildRequest? request = null;
-        Service.BuildHealthModel(TestSubscription, TestResourceGroup, TestHealthModel, Arg.Do<HealthModelBuildRequest>(value => request = value), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Result(HealthModelBuildMode.Apply, HealthModelBuildOutcome.Applied));
-
-        var response = await ExecuteCommandAsync(
-            "--subscription", TestSubscription, "--resource-group", TestResourceGroup, "--health-model", TestHealthModel, "--manifest", TestManifest,
-            "--mode", "Apply", "--expected-plan", "0123456789abcdef", "--output", "Full");
+        var response = await BuildAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
-        Assert.Equal(new HealthModelBuildRequest(TestManifest, HealthModelBuildMode.Apply, "0123456789abcdef", HealthModelBuildOutput.Full), request);
+        var result = ValidateAndDeserializeResponse(response, MonitorJsonContext.Default.HealthModelBuildResult);
+        Assert.Equal([s_created, s_unchanged], result.Succeeded);
+        Assert.Empty(result.Errors);
+        await Service.Received(1).BuildHealthModel(TestSubscription, TestResourceGroup, TestHealthModel, TestManifest, Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
-    // An apply that wrote nothing, or not everything, says so in its status, and still carries the plan and its ID.
+    // 200 when everything was done, 207 when some of it was, 400 when nothing was written. Either way the result carries both lists.
     [Theory]
-    [InlineData(HealthModelBuildOutcome.Blocked, HttpStatusCode.Forbidden, "Nothing was written: the server's policy")]
-    [InlineData(HealthModelBuildOutcome.PlanRequired, HttpStatusCode.Conflict, "Nothing was written: the plan holds changes that need a review.")]
-    [InlineData(HealthModelBuildOutcome.PlanChanged, HttpStatusCode.Conflict, "Nothing was written: the health model or the manifest changed")]
-    [InlineData(HealthModelBuildOutcome.PartiallyApplied, HttpStatusCode.MultiStatus, "Some changes were not made")]
-    [InlineData(HealthModelBuildOutcome.Failed, HttpStatusCode.BadRequest, "Nothing was written: the API refused")]
-    public async Task ExecuteAsync_ReportsAnApplyThatDidNotFinish_InItsStatus(HealthModelBuildOutcome outcome, HttpStatusCode status, string message)
+    [InlineData(true, true, HttpStatusCode.MultiStatus, "Some resources were not written")]
+    [InlineData(false, true, HttpStatusCode.BadRequest, "Nothing was written")]
+    [InlineData(false, false, HttpStatusCode.BadRequest, "Nothing was written")]
+    public async Task ExecuteAsync_ReportsWhatWentWrong_InItsStatus(bool wrote, bool unchanged, HttpStatusCode status, string message)
     {
-        Service.BuildHealthModel(TestSubscription, TestResourceGroup, TestHealthModel, Arg.Any<HealthModelBuildRequest>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Result(HealthModelBuildMode.Apply, outcome));
+        Returns(new([.. wrote ? [s_created] : Array.Empty<HealthModelBuildSuccess>(), .. unchanged ? [s_unchanged] : Array.Empty<HealthModelBuildSuccess>()], [s_refused]));
 
-        var response = await ExecuteCommandAsync("--subscription", TestSubscription, "--resource-group", TestResourceGroup, "--health-model", TestHealthModel, "--manifest", TestManifest, "--mode", "Apply");
+        var response = await BuildAsync();
 
         Assert.Equal(status, response.Status);
         Assert.StartsWith(message, response.Message);
-        Assert.Equal(outcome, ValidateAndDeserializeResponse(response, MonitorJsonContext.Default.HealthModelBuildResult, status).Outcome);
+        Assert.Equal([s_refused], ValidateAndDeserializeResponse(response, MonitorJsonContext.Default.HealthModelBuildResult, status).Errors);
     }
 
+    // The options of the build are the model, the manifest and where it lives. Nothing else is taken.
     [Theory]
     [InlineData("--manifest {")]
     [InlineData("""--manifest {"nope":1}""")]
-    [InlineData("--manifest {} --mode Sideways")]
-    [InlineData("--manifest {} --output Everything")]
+    [InlineData("--manifest {} --mode Apply")]
+    [InlineData("--manifest {} --output Full")]
+    [InlineData("--manifest {} --expected-plan abc")]
     public async Task ExecuteAsync_RejectsInvalidOptions(string options)
     {
         var response = await ExecuteCommandAsync($"--subscription {TestSubscription} --resource-group {TestResourceGroup} --health-model {TestHealthModel} {options}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
-        await Service.DidNotReceive().BuildHealthModel(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<HealthModelBuildRequest>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await Service.DidNotReceive().BuildHealthModel(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
-    public static TheoryData<string> MistakenManifests => new()
-    {
-        """{"entities":[],"entities":[{"name":"x"}]}""",
-        """{"delete":{"authenticationSettings,signalDefinitions":["web"]}}""",
-        new JsonObject { ["patches"] = new JsonArray(new JsonObject { ["kind"] = "entities", ["names"] = new JsonArray("api"), ["set"] = new JsonObject { ["/properties" + string.Concat(Enumerable.Repeat("/a", 10_000))] = 1 } }) }.ToJsonString(),
-    };
-
-    // A mistake in the manifest is answered by the build's own message, which names it, and the service is never called.
     [Theory]
-    [MemberData(nameof(MistakenManifests))]
+    [InlineData("""{"entities":[],"entities":[{"name":"x"}]}""")]
+    [InlineData("""{"delete":{"authenticationSettings,signalDefinitions":["web"]}}""")]
+    [InlineData("""{"delete":{"healthModel":true}}""")]
+    [InlineData("""{"patches":[{"kind":"entities","names":["api"],"set":{"/properties/impact":"Limited"}}]}""")]
     public async Task ExecuteAsync_RefusesAMistakenManifest_ByItsOwnMessage(string manifest)
     {
-        var response = await ExecuteCommandAsync("--subscription", TestSubscription, "--resource-group", TestResourceGroup, "--health-model", TestHealthModel, "--manifest", manifest);
+        var response = await BuildAsync(manifest);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
         Assert.StartsWith("Invalid --manifest:", response.Message);
-        await Service.DidNotReceive().BuildHealthModel(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<HealthModelBuildRequest>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await Service.DidNotReceive().BuildHealthModel(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
-    // A manifest under the size limit that names far more objects than allowed is refused at once, not after the time it takes to read it.
+    // A manifest under the size limit that names far more resources than allowed is refused at once, not after the time it takes to read it.
     [Fact]
-    public async Task ExecuteAsync_RefusesAManifestOfTooManyObjects_Quickly()
+    public async Task ExecuteAsync_RefusesAManifestOfTooManyResources_Quickly()
     {
         var manifest = $"{{\"entities\":[{string.Join(',', Enumerable.Range(0, 58_000).Select(index => $"{{\"name\":\"{index:x}\"}}"))}]}}";
         Assert.True(manifest.Length < HealthModelBuildManifest.MaxLength);
 
         var watch = Stopwatch.StartNew();
-        var response = await ExecuteCommandAsync("--subscription", TestSubscription, "--resource-group", TestResourceGroup, "--health-model", TestHealthModel, "--manifest", manifest);
+        var response = await BuildAsync(manifest);
         watch.Stop();
 
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
@@ -124,13 +107,13 @@ public class HealthModelBuildCommandTests : SubscriptionCommandUnitTestsBase<Hea
 
     [Theory]
     [InlineData(404, "ParentResourceNotFound", HttpStatusCode.NotFound, "Health model or resource group not found.")]
-    [InlineData(403, "AuthorizationFailed", HttpStatusCode.Forbidden, "Authorization failed building the health model. Details: Forbidden")]
+    [InlineData(403, "AuthorizationFailed", HttpStatusCode.Forbidden, "Authorization failed building the health model. If the subscription is in another tenant, pass --tenant. Details: Forbidden")]
     public async Task ExecuteAsync_MapsServiceFailures(int status, string code, HttpStatusCode expected, string message)
     {
-        Service.BuildHealthModel(TestSubscription, TestResourceGroup, TestHealthModel, Arg.Any<HealthModelBuildRequest>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        Service.BuildHealthModel(TestSubscription, TestResourceGroup, TestHealthModel, Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException<HealthModelBuildResult>(new RequestFailedException(status, "Forbidden\nStatus: 403\nHeaders:", code, null)));
 
-        var response = await ExecuteCommandAsync("--subscription", TestSubscription, "--resource-group", TestResourceGroup, "--health-model", TestHealthModel, "--manifest", TestManifest);
+        var response = await BuildAsync();
 
         Assert.Equal(expected, response.Status);
         Assert.StartsWith(message, response.Message);

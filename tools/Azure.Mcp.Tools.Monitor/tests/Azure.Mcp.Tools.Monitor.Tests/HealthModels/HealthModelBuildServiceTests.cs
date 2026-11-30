@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Azure.Mcp.Tools.Monitor.Models.HealthModels;
 using Azure.Mcp.Tools.Monitor.Services;
@@ -12,152 +11,101 @@ namespace Azure.Mcp.Tools.Monitor.Tests.HealthModels;
 
 public class HealthModelBuildServiceTests
 {
-    private const string DeleteEntity = """{"delete":{"entities":["hm-test-resource-1"]}}""";
+    private static Task<HealthModelBuildResult> Run(FakeHealthModelBuildClient client, string manifest) =>
+        MonitorHealthModelBuildService.RunAsync(client, HealthModelBuildManifest.Parse(manifest, Model), Model, TestContext.Current.CancellationToken);
 
-    // A health model held in memory, which does for a step what the service does.
-    private sealed class FakeClient(Dictionary<HealthModelKind, Dictionary<string, JsonObject>> live, string? fails = null) : IHealthModelBuildClient
-    {
-        internal Dictionary<HealthModelKind, Dictionary<string, JsonObject>> Live => live;
+    private static int Count(HealthModelBuildResult result, HealthModelBuildAction action) => result.Succeeded.Count(item => item.Action == action);
 
-        internal ConcurrentQueue<string> Written { get; } = new();
-
-        public string ModelId => HealthModelBuildFixture.ModelId;
-
-        public Task<Dictionary<HealthModelKind, Dictionary<string, JsonObject>>> ReadAsync(IReadOnlySet<HealthModelKind> kinds, CancellationToken cancellationToken)
-        {
-            lock (live)
-            {
-                return Task.FromResult(live
-                    .Where(pair => pair.Key == HealthModelKind.HealthModel || kinds.Contains(pair.Key))
-                    .ToDictionary(pair => pair.Key, pair => pair.Value.ToDictionary(item => item.Key, item => (JsonObject)item.Value.DeepClone(), StringComparer.OrdinalIgnoreCase)));
-            }
-        }
-
-        public Task<JsonObject?> WriteAsync(HealthModelBuildStep step, CancellationToken cancellationToken)
-        {
-            if (step.Name == fails)
-            {
-                throw new RequestFailedException(500, "Boom", "InternalServerError", null);
-            }
-
-            lock (live)
-            {
-                Write(live, step);
-            }
-
-            Written.Enqueue(step.Label);
-            return Task.FromResult<JsonObject?>(null);
-        }
-    }
-
-    private static Task<HealthModelBuildResult> Run(FakeClient client, string manifest, HealthModelBuildMode mode, string? expectedPlan = null, string? policy = null) =>
-        MonitorHealthModelBuildService.RunAsync(
-            client, HealthModelBuildManifest.Parse(manifest, Model), Model, new(manifest, mode, expectedPlan), HealthModelBuildPolicy.Parse(policy), TestContext.Current.CancellationToken);
-
-    private static int Count(HealthModelBuildResult result, string action) => result.Counts.GetValueOrDefault(action)?.Values.Sum() ?? 0;
-
-    // Priority one: a whole model from nothing. The preview writes nothing and lists the plan; the apply of that plan writes all of
-    // it and lists nothing, since nothing went wrong; and the same manifest again finds nothing left to do.
+    // A whole model from nothing, and then nothing left to do: the second run reads every resource it names, once, and writes none.
     [Fact]
-    public async Task RunAsync_BuildsAModelFromScratch_AndIsDoneAfterOneApply()
+    public async Task RunAsync_BuildsAModelFromScratch_AndIsDoneAfterOneRun()
     {
-        var client = new FakeClient(new());
+        var client = new FakeHealthModelBuildClient();
         var manifest = Manifest().ToJsonString();
 
-        var preview = await Run(client, manifest, HealthModelBuildMode.Preview);
-        Assert.Equal((HealthModelBuildOutcome.Previewed, 55, 0), (preview.Outcome, Count(preview, "Create"), client.Written.Count));
-        Assert.Equal(55, preview.Items.Sum(item => item.Names.Count));
+        var built = await Run(client, manifest);
+        Assert.Equal((55, 0, 55, 1), (Count(built, HealthModelBuildAction.Created), built.Errors.Count, client.Made("put").Count, client.Made("get").Count));
 
-        var applied = await Run(client, manifest, HealthModelBuildMode.Apply, preview.PlanId);
-        Assert.Equal((HealthModelBuildOutcome.Applied, 55, 55), (applied.Outcome, Count(applied, "Create"), client.Written.Count));
-        Assert.Empty(applied.Items);
-
-        var again = await Run(client, manifest, HealthModelBuildMode.Preview);
-        Assert.Equal((55, 0), (Count(again, "Unchanged"), again.Items.Count));
+        client.Calls.Clear();
+        var again = await Run(client, manifest);
+        Assert.Equal((55, 0, 0, 55), (Count(again, HealthModelBuildAction.Unchanged), again.Errors.Count, client.Made("put").Count, client.Made("get").Count));
     }
 
-    // An apply that must not run writes nothing, and says which of the three reasons stopped it.
-    [Theory]
-    [InlineData(null, null, HealthModelBuildOutcome.PlanRequired)]
-    [InlineData("0000000000000000", null, HealthModelBuildOutcome.PlanChanged)]
-    [InlineData(null, "Create,Update", HealthModelBuildOutcome.Blocked)]
-    public async Task RunAsync_WritesNothing_WhenAnApplyIsStopped(string? expectedPlan, string? policy, HealthModelBuildOutcome outcome)
-    {
-        var client = new FakeClient(LiveModel());
-
-        var result = await Run(client, DeleteEntity, HealthModelBuildMode.Apply, expectedPlan, policy);
-
-        Assert.Equal(outcome, result.Outcome);
-        Assert.Empty(client.Written);
-        Assert.NotEmpty(result.Items);
-    }
-
-    // Someone else edits the entity between the preview and the apply. The plan is no longer the one that was reviewed, so it
-    // does not run, and the result carries the plan as it is now.
+    // One read for each named resource and the model, and no more: a model of thousands of resources is not listed to change one.
     [Fact]
-    public async Task RunAsync_StopsAnApply_WhenTheModelChangedSinceThePreview()
+    public async Task RunAsync_ReadsTheModelAndEachResourceItNames_AndNothingElse()
     {
-        var client = new FakeClient(LiveModel());
-        var preview = await Run(client, DeleteEntity, HealthModelBuildMode.Preview);
+        var client = new FakeHealthModelBuildClient(LiveModel());
 
-        client.Live[HealthModelKind.Entities][EntityName("resource-1")]["properties"]!["displayName"] = "Renamed by someone else";
-        var stale = await Run(client, DeleteEntity, HealthModelBuildMode.Apply, preview.PlanId);
+        await Run(client, """{"entities":[{"name":"hm-test-flow-1","properties":{"displayName":"Flow"}}],"delete":{"relationships":["link-hm-test-resource-1"]}}""");
 
-        Assert.Equal(HealthModelBuildOutcome.PlanChanged, stale.Outcome);
-        Assert.NotEqual(preview.PlanId, stale.PlanId);
-        Assert.Empty(client.Written);
-
-        var applied = await Run(client, DeleteEntity, HealthModelBuildMode.Apply, stale.PlanId);
-        Assert.Equal(HealthModelBuildOutcome.Applied, applied.Outcome);
-        Assert.Equal([$"relationships/{RelationshipName("resource-1")}", $"entities/{EntityName("resource-1")}"], client.Written);
+        Assert.Equal(
+            ["entities/hm-test-flow-1", "healthModel/hm-test", "relationships/link-hm-test-resource-1"],
+            client.Made("get").Order(StringComparer.Ordinal));
     }
 
-    // A model delete takes everything in the model with it, so the plan ID stands for that too: an object added since the preview
-    // is one nobody reviewed, and the apply does not run.
+    // A model that is not there is told at the first read; no resource is read or written.
     [Fact]
-    public async Task RunAsync_StopsAModelDelete_WhenAnObjectWasAddedSinceThePreview()
+    public async Task RunAsync_StopsAtOnce_WhenTheModelDoesNotExist()
     {
-        const string deleteModel = """{"delete":{"healthModel":true}}""";
-        var client = new FakeClient(LiveModel());
-        var preview = await Run(client, deleteModel, HealthModelBuildMode.Preview);
+        var client = new FakeHealthModelBuildClient();
 
-        client.Live[HealthModelKind.Entities]["added-later"] = JsonNode.Parse("""{"name":"added-later","properties":{"displayName":"Added"}}""")!.AsObject();
-        var stale = await Run(client, deleteModel, HealthModelBuildMode.Apply, preview.PlanId);
+        var failure = await Assert.ThrowsAsync<ArgumentException>(() => Run(client, """{"entities":[{"name":"api"}],"delete":{"relationships":["old"]}}"""));
 
-        Assert.Equal(HealthModelBuildOutcome.PlanChanged, stale.Outcome);
-        Assert.Empty(client.Written);
-
-        var applied = await Run(client, deleteModel, HealthModelBuildMode.Apply, stale.PlanId);
-        Assert.Equal(HealthModelBuildOutcome.Applied, applied.Outcome);
+        Assert.Contains("Health model 'hm-test' does not exist", failure.Message, StringComparison.Ordinal);
+        Assert.Equal(["get healthModel/hm-test"], client.Calls);
     }
 
-    // An entity is to move to another parent, and the service refuses the new relationship. The old one is then not deleted,
-    // so the entity still has a parent. Nothing was written, so the build did not partly apply: it failed.
+    // The API removes the relationships of a deleted entity itself, so the build asks for the entity only.
     [Fact]
-    public async Task RunAsync_DeletesNothing_AfterAWriteThatFailed()
+    public async Task RunAsync_DeletesAnEntity_AndLeavesItsRelationshipsToTheApi()
     {
-        var client = new FakeClient(LiveModel(), fails: "moved");
-        var manifest = """{"relationships":[{"name":"moved","properties":{"parentEntityName":"hm-test-component-1-1","childEntityName":"hm-test-resource-2"}}],"delete":{"relationships":["link-hm-test-resource-2"]}}""";
+        var client = new FakeHealthModelBuildClient(LiveModel());
 
-        var result = await Run(client, manifest, HealthModelBuildMode.Apply);
+        var result = await Run(client, """{"delete":{"entities":["hm-test-resource-1"]}}""");
 
-        Assert.Equal((HealthModelBuildOutcome.Failed, 1, 1), (result.Outcome, Count(result, "Failed"), Count(result, "Skipped")));
-        Assert.Empty(client.Written);
-        Assert.Contains(RelationshipName("resource-2"), client.Live[HealthModelKind.Relationships].Keys);
+        Assert.Equal([new HealthModelBuildSuccess("entities", "hm-test-resource-1", HealthModelBuildAction.Deleted)], result.Succeeded);
+        Assert.Equal(["entities/hm-test-resource-1"], client.Made("delete"));
+        Assert.DoesNotContain(Key(HealthModelKind.Relationships, "link-hm-test-resource-1"), client.Live.Keys);
     }
 
-    // The service refuses one entity. Its relationships are skipped, everything else is written, and the result lists only those four.
+    // A resource that is already gone counts as done, so the same manifest can be run again.
     [Fact]
-    public async Task RunAsync_ReportsAPartialApply_WithOnlyWhatWentWrong()
+    public async Task RunAsync_CountsAResourceThatIsAlreadyGone_AsDone()
     {
-        var client = new FakeClient(new(), fails: EntityName("component-1-2"));
-        var manifest = Manifest().ToJsonString();
-        var preview = await Run(client, manifest, HealthModelBuildMode.Preview);
+        var client = new FakeHealthModelBuildClient(LiveModel());
 
-        var result = await Run(client, manifest, HealthModelBuildMode.Apply, preview.PlanId);
+        var result = await Run(client, """{"delete":{"entities":["ghost"]}}""");
 
-        Assert.Equal((HealthModelBuildOutcome.PartiallyApplied, 51, 1, 3), (result.Outcome, Count(result, "Create"), Count(result, "Failed"), Count(result, "Skipped")));
-        Assert.Equal(4, result.Items.Sum(item => item.Names.Count));
-        Assert.All(result.Items, item => Assert.NotNull(item.Error));
+        Assert.Equal([new HealthModelBuildSuccess("entities", "ghost", HealthModelBuildAction.Unchanged)], result.Succeeded);
+        Assert.Empty(client.Made("delete"));
+    }
+
+    // A signal is removed by sending the entity's signals without it: the array replaces the live one, the rest of the entity stays.
+    [Fact]
+    public async Task RunAsync_ReplacesAnArray_AndKeepsTheRestOfTheResource()
+    {
+        var client = new FakeHealthModelBuildClient(LiveModel());
+        var entity = Key(HealthModelKind.Entities, EntityName("resource-1"));
+
+        var result = await Run(client, """{"entities":[{"name":"hm-test-resource-1","properties":{"signalGroups":{"azureResource":{"signals":[]}}}}]}""");
+
+        Assert.Equal([new HealthModelBuildSuccess("entities", EntityName("resource-1"), HealthModelBuildAction.Updated)], result.Succeeded);
+        var properties = client.Live[entity]["properties"]!;
+        Assert.True(properties["signalGroups"]!["azureResource"]!["signals"] is null or JsonArray { Count: 0 });
+        Assert.Equal(("ui-angular", 40), (properties["displayName"]!.GetValue<string>(), properties["canvasPosition"]!["x"]!.GetValue<int>()));
+    }
+
+    // An entity moves to another parent in one run: the new relationship first, then the old one goes.
+    [Fact]
+    public async Task RunAsync_WritesBeforeItDeletes()
+    {
+        var client = new FakeHealthModelBuildClient(LiveModel());
+        const string move = """{"relationships":[{"name":"moved","properties":{"parentEntityName":"hm-test-component-1-1","childEntityName":"hm-test-resource-2"}}],"delete":{"relationships":["link-hm-test-resource-2"]}}""";
+
+        var result = await Run(client, move);
+
+        Assert.Equal(["put relationships/moved", "delete relationships/link-hm-test-resource-2"], client.Calls.Where(call => !call.StartsWith("get", StringComparison.Ordinal)));
+        Assert.Equal([HealthModelBuildAction.Created, HealthModelBuildAction.Deleted], result.Succeeded.Select(item => item.Action));
     }
 }

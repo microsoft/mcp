@@ -1170,7 +1170,7 @@
     },
     {
       "name": "build_azure_monitor_health_models",
-      "description": "Build Azure Monitor health models from CloudHealth API objects: create a whole model, change any property of its entities, signals, rollups and relationships, edit many named objects at once, or delete objects. Previews the change set unless told to apply.",
+      "description": "Build Azure Monitor health models from CloudHealth API objects: create a whole model, change any property of its entities, signals, rollups and relationships, or delete its entities, relationships, signal definitions, authentication settings and discovery rules.",
       "toolMetadata": {
         "destructive": {
           "value": true,

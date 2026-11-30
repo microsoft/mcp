@@ -4176,26 +4176,18 @@ azmcp monitor healthmodels inspect --subscription <subscription> \
                                    [--top <top>] \
                                    [--cursor <cursor>]
 
-# Build the objects of a health model from CloudHealth API objects: create a whole model, change any property of existing
-# objects, edit many named objects at once, or delete objects. --manifest is one JSON object with the sections healthModel
-# ({location, tags, identity}), authenticationSettings, signalDefinitions, entities, relationships and discoveryRules
-# (arrays of {name, properties}), patches (array of {kind, names, set, remove} with JSON Pointers) and delete
-# ({<section>: [names]} or {healthModel: true}). Objects merge into live ones (null removes a property; arrays of named
-# objects such as signals merge by name). Entities without properties.canvasPosition are laid out by depth. A field the API
-# cannot store is refused by name. The default --mode Preview returns the change set and a planId and writes nothing; Apply
-# writes creates and updates, then deletes, in dependency order and skips only what depends on a failure. An apply that
-# deletes anything but a relationship, or takes a signal off an entity, needs --expected-plan and writes nothing when the
-# plan changed. The server's owner limits which
-# operation a build may make on which section with the environment variable AZURE_MCP_HEALTHMODELS_BUILD_ALLOW
-# (default: everything; for example Create,Update,Delete:relationships).
+# Create, update and delete the resources of one health model from a manifest of CloudHealth API objects. --manifest is one
+# JSON object with the sections healthModel ({location, tags, identity}), authenticationSettings, signalDefinitions, entities,
+# relationships and discoveryRules (arrays of {name, properties}) and delete ({<section>: [names]}, any section but
+# healthModel). A resource merges into the live one with the same name and is created when there is none: null removes a
+# property, and an array replaces the live one, so a signal is removed by sending the signals without it. A field the API cannot
+# store is refused by name. Writes go in dependency order, then deletes, and only when every write worked. The result lists the
+# resources that succeeded and the errors of those that did not (HTTP status 207 when some did, 400 when nothing was written).
 # ✅ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor healthmodels build --subscription <subscription> \
                                  --resource-group <resource-group> \
                                  --health-model <health-model-name> \
-                                 --manifest <manifest-json> \
-                                 [--mode <Preview|Apply>] \
-                                 [--expected-plan <plan-id>] \
-                                 [--output <Compact|ErrorsOnly|Summary|Full>]
+                                 --manifest <manifest-json>
 ```
 
 #### Metrics

@@ -34,7 +34,6 @@ public class MonitorSetup : IAreaSetup
         services.AddSingleton<IMonitorService, MonitorService>();
         services.AddSingleton<IMonitorLogSearchService, MonitorLogSearchService>();
         services.AddSingleton<IMonitorHealthModelService, MonitorHealthModelService>();
-        services.AddSingleton(HealthModelBuildPolicy.FromEnvironment());
         services.AddSingleton<IMonitorHealthModelBuildService, MonitorHealthModelBuildService>();
         services.AddSingleton<IMonitorWebTestService, MonitorWebTestService>();
         services.AddSingleton<IResourceResolverService, ResourceResolverService>();

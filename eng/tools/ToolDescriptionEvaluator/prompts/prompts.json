@@ -550,10 +550,9 @@
   ],
   "monitor_healthmodels_build": [
     "Create health model <health_model_name> in resource group <resource_group> from this manifest: <manifest>",
-    "Preview the changes that this manifest makes to health model <health_model_name>: <manifest>",
     "Set the unhealthy threshold of signal <signal_name> on entity <entity_name> in health model <health_model_name> to <threshold>",
-    "In health model <health_model_name>, lower the unhealthy threshold of every CPU signal to <threshold>",
-    "Rename entity <entity_name> in health model <health_model_name> to <display_name>"
+    "Rename entity <entity_name> in health model <health_model_name> to <display_name>",
+    "Delete entity <entity_name> from health model <health_model_name>"
   ],
   "monitor_healthmodels_get": [
     "Show me the health model <health_model_name> in resource group <resource_group>",

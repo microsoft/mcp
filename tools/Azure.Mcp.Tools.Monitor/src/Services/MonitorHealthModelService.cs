@@ -10,6 +10,7 @@ using Azure.ResourceManager;
 using Azure.ResourceManager.CloudHealth;
 using Azure.ResourceManager.CloudHealth.Models;
 using Azure.ResourceManager.Models;
+using Azure.ResourceManager.Resources;
 using Microsoft.Extensions.Logging;
 
 namespace Azure.Mcp.Tools.Monitor.Services;
@@ -18,6 +19,20 @@ public class MonitorHealthModelService(IAzureService azureService, ILogger<Monit
     : BaseAzureService(azureService), IMonitorHealthModelService
 {
     private readonly ILogger<MonitorHealthModelService> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+
+    /// <summary>
+    /// The ID of a subscription given as an ID or a name. The subscription itself is not read: that needs a role on the whole
+    /// subscription, and a caller with a role on the resource group only is refused.
+    /// </summary>
+    internal static async Task<string> ResolveSubscriptionId(IAzureService azureService, string subscription, string? tenant, CancellationToken cancellationToken) =>
+        azureService.IsSubscriptionId(subscription) ? subscription : await azureService.GetSubscriptionIdByName(subscription, tenant, cancellationToken);
+
+    private async Task<SubscriptionResource> GetSubscriptionHandle(string subscription, string? tenant, CancellationToken cancellationToken)
+    {
+        var subscriptionId = await ResolveSubscriptionId(AzureService, subscription, tenant, cancellationToken);
+        var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
+        return armClient.GetSubscriptionResource(SubscriptionResource.CreateResourceIdentifier(subscriptionId));
+    }
 
     internal static HealthModelSummary ToSummary(HealthModelData data) =>
         new()
@@ -37,7 +52,7 @@ public class MonitorHealthModelService(IAzureService azureService, ILogger<Monit
     {
         ValidateRequiredParameters((nameof(subscription), subscription));
 
-        var subscriptionResource = await AzureService.GetSubscription(subscription, tenant, cancellationToken: cancellationToken);
+        var subscriptionResource = await GetSubscriptionHandle(subscription, tenant, cancellationToken);
         var results = new List<HealthModelSummary>();
 
         if (string.IsNullOrEmpty(resourceGroup))
@@ -101,7 +116,7 @@ public class MonitorHealthModelService(IAzureService azureService, ILogger<Monit
             (nameof(resourceGroup), resourceGroup),
             (nameof(healthModelName), healthModelName));
 
-        var subscriptionResource = await AzureService.GetSubscription(subscription, tenant, cancellationToken: cancellationToken);
+        var subscriptionResource = await GetSubscriptionHandle(subscription, tenant, cancellationToken);
         var resourceGroupResource = await subscriptionResource.GetResourceGroupAsync(resourceGroup, cancellationToken);
         var model = await resourceGroupResource.Value.GetHealthModels().GetAsync(healthModelName, cancellationToken);
         var healthState = await TryGetRootHealthStateAsync(model.Value, healthModelName, cancellationToken);
@@ -161,7 +176,7 @@ public class MonitorHealthModelService(IAzureService azureService, ILogger<Monit
             (nameof(resourceGroup), resourceGroup),
             (nameof(healthModel), healthModel));
 
-        var subscriptionId = (await AzureService.GetSubscription(subscription, tenant, cancellationToken: cancellationToken)).Id.SubscriptionId!;
+        var subscriptionId = await ResolveSubscriptionId(AzureService, subscription, tenant, cancellationToken);
         var armClient = await CreateArmClientAsync(tenant, HealthModelApi.ClientOptions(), cancellationToken);
         var model = armClient.GetHealthModelResource(HealthModelResource.CreateResourceIdentifier(subscriptionId, resourceGroup, healthModel));
 
@@ -350,7 +365,7 @@ public class MonitorHealthModelService(IAzureService azureService, ILogger<Monit
     }
 
     /// <summary>The items of every page of a list, each as the API returns it, up to <see cref="MaxListed"/>.</summary>
-    internal static async Task<(List<JsonElement> Items, bool Truncated)> ListAsync<T>(AsyncPageable<T> pageable, CancellationToken cancellationToken)
+    private static async Task<(List<JsonElement> Items, bool Truncated)> ListAsync<T>(AsyncPageable<T> pageable, CancellationToken cancellationToken)
         where T : notnull
     {
         var items = new List<JsonElement>();

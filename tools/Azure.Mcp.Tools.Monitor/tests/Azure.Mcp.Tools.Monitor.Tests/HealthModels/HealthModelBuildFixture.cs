@@ -9,14 +9,13 @@ namespace Azure.Mcp.Tools.Monitor.Tests.HealthModels;
 
 /// <summary>
 /// A travel assistant model as a manifest: 27 entities and 26 relationships under a root named like the model, 12 of the
-/// resource entities with one metric signal each. The table holds the Designer positions of that model, which the layout engine must
-/// reproduce when a manifest leaves them out.
+/// resource entities with one metric signal each.
 /// </summary>
 internal static class HealthModelBuildFixture
 {
     internal const string Model = "hm-test";
 
-    internal static readonly HashSet<string> CpuEntities = ["resource-1", "resource-6", "resource-7", "resource-9", "resource-10", "resource-11", "resource-12", "resource-13"];
+    internal const string ModelId = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.CloudHealth/healthmodels/" + Model;
 
     // Entity, its parent (null for the root, "" for a child of the root), display name, impact, position, metric as namespace|name|aggregation|threshold.
     internal static readonly (string Suffix, string? Parent, string Display, string Impact, int X, int Y, string? Metric)[] Entities =
@@ -53,6 +52,8 @@ internal static class HealthModelBuildFixture
     internal static string EntityName(string suffix) => suffix.Length == 0 ? Model : $"{Model}-{suffix}";
 
     internal static string RelationshipName(string suffix) => $"link-{EntityName(suffix)}";
+
+    internal static string Key(HealthModelKind kind, string name) => HealthModelBuildManifest.Key(kind, name);
 
     internal static JsonObject Manifest(bool positions = false)
     {
@@ -122,64 +123,30 @@ internal static class HealthModelBuildFixture
         };
     }
 
-    internal const string ModelId = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.CloudHealth/healthmodels/" + Model;
+    internal static List<HealthModelBuildStep> Plan(string manifest, Dictionary<string, JsonObject>? live = null) =>
+        HealthModelBuildPlanner.Plan(HealthModelBuildManifest.Parse(manifest, Model), Model, live ?? new());
 
-    internal static HealthModelBuildPlan Plan(string manifest, Dictionary<HealthModelKind, Dictionary<string, JsonObject>>? live = null, string? policy = null) =>
-        HealthModelBuildPlanner.Plan(HealthModelBuildManifest.Parse(manifest, Model), Model, ModelId, live ?? new(), HealthModelBuildPolicy.Parse(policy));
+    /// <summary>The whole model of <see cref="Manifest"/>, live: positions included, and the fields only the service sets.</summary>
+    internal static Dictionary<string, JsonObject> LiveModel() => Live(Plan(Manifest(positions: true).ToJsonString()));
 
-    /// <summary>The whole model of <see cref="Manifest"/>, live.</summary>
-    internal static Dictionary<HealthModelKind, Dictionary<string, JsonObject>> LiveModel() => Live(Plan(Manifest(positions: true).ToJsonString()).Steps);
+    internal static Dictionary<string, JsonObject> Live(IEnumerable<HealthModelBuildStep> created) =>
+        new(created.Select(step => KeyValuePair.Create(Key(step.Kind, step.Name), AsStored(step.Kind, step.Name, step.Body!))), StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The changes of a step as path:before>after, joined by semicolons.</summary>
-    internal static string Changes(HealthModelBuildStep step) =>
-        string.Join(';', (step.Changes ?? []).Select(change => $"{change.Path}:{change.Before?.GetRawText()}>{change.After?.GetRawText()}"));
-
-    /// <summary>The objects a plan created, as the service would hold them: with the fields only the service sets.</summary>
-    internal static Dictionary<HealthModelKind, Dictionary<string, JsonObject>> Live(IEnumerable<HealthModelBuildStep> created)
+    /// <summary>A resource as the service holds it after a write: with the fields only the service sets.</summary>
+    internal static JsonObject AsStored(HealthModelKind kind, string name, JsonObject body)
     {
-        var live = new Dictionary<HealthModelKind, Dictionary<string, JsonObject>>();
-        foreach (var step in created)
-        {
-            Write(live, step);
-        }
-
-        return live;
-    }
-
-    /// <summary>Does to <paramref name="live"/> what the service does for one step.</summary>
-    internal static void Write(Dictionary<HealthModelKind, Dictionary<string, JsonObject>> live, HealthModelBuildStep step)
-    {
-        if (step.Action == HealthModelBuildAction.Delete)
-        {
-            if (step.Kind == HealthModelKind.HealthModel)
-            {
-                live.Clear();
-            }
-            else
-            {
-                live[step.Kind].Remove(step.Name);
-            }
-
-            return;
-        }
-
-        var body = (JsonObject)step.Body!.DeepClone();
-        body["name"] = step.Name;
-        body["id"] = $"{ModelId}/{step.Name}";
-        if (body["properties"] is JsonObject properties)
+        var stored = (JsonObject)body.DeepClone();
+        stored["name"] = name;
+        stored["id"] = $"{ModelId}/{name}";
+        if (stored["properties"] is JsonObject properties)
         {
             properties["provisioningState"] = "Succeeded";
-            if (step.Kind == HealthModelKind.Entities)
+            if (kind == HealthModelKind.Entities)
             {
                 properties["healthState"] = "Healthy";
             }
         }
 
-        if (!live.TryGetValue(step.Kind, out var ofKind))
-        {
-            live[step.Kind] = ofKind = new(StringComparer.OrdinalIgnoreCase);
-        }
-
-        ofKind[step.Name] = body;
+        return stored;
     }
 }

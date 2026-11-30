@@ -16,19 +16,14 @@ namespace Azure.Mcp.Tools.Monitor.Commands.HealthModels;
 [CommandMetadata(
     Id = "fa0f91ee-2a23-4cdf-9afe-78984cb29a7e",
     Name = "build",
-    Title = "Build the Objects of an Azure Monitor Health Model",
+    Title = "Build the Resources of an Azure Monitor Health Model",
     Description = $"""
-        Build an Azure Monitor health model from CloudHealth API objects: create a whole model from scratch, change any property of
-        existing objects, edit many named objects at once, or delete objects. The manifest holds the objects as 'inspect' returns them
-        (api-version {HealthModelApi.Version}, defined in {HealthModelApi.Contract}). Unless mode is Apply the build is a preview: it
-        returns the change set, with the live and new value at every path an update changes, and a planId, and writes nothing. An
-        apply writes in dependency order (model, authentication settings, signal definitions, entities, relationships, then deletes)
-        with independent objects side by side, and skips only the objects that depend on a failure, so repeating it finishes the
-        rest. An apply with a change marked High risk (a delete of anything but a relationship, or a signal or part of one removed from an entity) needs the planId of a
-        preview and writes nothing when the health model changed since. Entities without a canvasPosition are laid out by depth. The server's owner limits which
-        operations on which kinds of object a build may make. Objects go to the API as written: what it accepts (names, lengths,
-        values, references) is defined in {HealthModelApi.Contract}, and when it refuses an object its own error is returned for that
-        item. Calls only the CloudHealth API. Use 'inspect' to read a model and 'get' for the model resource.
+        Create, update, or delete resources in one Azure Monitor health model from a manifest of CloudHealth API objects. The objects
+        use the shapes returned by 'inspect'. The API version is {HealthModelApi.Version}, as defined in {HealthModelApi.Contract}.
+        Each resource merges into the live resource with the same name. The build creates a resource when no live resource exists.
+        Writes run in dependency order. Deletes run only after every write succeeds. Values go to the API as written, and the API
+        returns its own error when it rejects a resource. The result lists the resources that succeeded and the resources that failed.
+        Use 'inspect' to read a model and 'get' to read the model resource.
         """,
     OperationPlane = ToolOperationPlane.Control,
     Destructive = true,
@@ -63,27 +58,14 @@ public sealed class HealthModelBuildCommand(IMonitorHealthModelBuildService buil
     {
         try
         {
-            var result = await _buildService.BuildHealthModel(
-                options.Subscription!,
-                options.ResourceGroup,
-                options.HealthModel,
-                new(options.Manifest, options.Mode ?? HealthModelBuildMode.Preview, options.ExpectedPlan, options.Output),
-                options.Tenant,
-                cancellationToken);
+            var result = await _buildService.BuildHealthModel(options.Subscription!, options.ResourceGroup, options.HealthModel, options.Manifest, options.Tenant, cancellationToken);
             SetResult(context, result);
-            (context.Response.Status, context.Response.Message) = result.Outcome switch
+            (context.Response.Status, context.Response.Message) = result switch
             {
-                HealthModelBuildOutcome.Blocked =>
-                    (HttpStatusCode.Forbidden, "Nothing was written: the server's policy does not allow the items marked Blocked. Their errors say what is missing."),
-                HealthModelBuildOutcome.PlanRequired =>
-                    (HttpStatusCode.Conflict, $"Nothing was written: the plan holds changes that need a review. Check the items, then apply again with --expected-plan {result.PlanId}."),
-                HealthModelBuildOutcome.PlanChanged =>
-                    (HttpStatusCode.Conflict, $"Nothing was written: the health model or the manifest changed since that plan was previewed. Check the items, then apply again with --expected-plan {result.PlanId}."),
-                HealthModelBuildOutcome.Failed =>
-                    (HttpStatusCode.BadRequest, $"Nothing was written: the API refused every change it was asked to make. See the items marked Failed, which carry its own error (an authorization error means the caller may not write here), and Skipped. What the API accepts is defined in {HealthModelApi.Contract}."),
-                HealthModelBuildOutcome.PartiallyApplied =>
-                    (HttpStatusCode.MultiStatus, $"Some changes were not made: see the items marked Failed, which carry the API's own error, and Skipped. What the API accepts is defined in {HealthModelApi.Contract}. Applying a corrected manifest finishes the rest."),
-                _ => (context.Response.Status, context.Response.Message),
+                { Errors.Count: 0 } => (context.Response.Status, context.Response.Message),
+                { Succeeded: var done } when done.Any(item => item.Action != HealthModelBuildAction.Unchanged) =>
+                    (HttpStatusCode.MultiStatus, $"Some resources were not written or deleted: see errors, which carry the API's own message. What the API accepts is defined in {HealthModelApi.Contract}. Running a corrected manifest finishes the rest."),
+                _ => (HttpStatusCode.BadRequest, $"Nothing was written: see errors, which carry the API's own message. What the API accepts is defined in {HealthModelApi.Contract}."),
             };
         }
         catch (Exception ex)
@@ -99,7 +81,7 @@ public sealed class HealthModelBuildCommand(IMonitorHealthModelBuildService buil
         RequestFailedException { Status: 404 } =>
             "Health model or resource group not found. Verify the names and that you have access",
         RequestFailedException { Status: 403 } reqEx =>
-            $"Authorization failed building the health model. Details: {reqEx.Message.Split('\n')[0].Trim()}",
+            HealthModelAuthorization.Message("building the health model", reqEx),
         _ => base.GetErrorMessage(ex)
     };
 }

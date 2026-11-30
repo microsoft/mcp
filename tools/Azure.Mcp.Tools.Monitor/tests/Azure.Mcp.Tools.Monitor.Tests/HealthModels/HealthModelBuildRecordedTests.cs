@@ -18,8 +18,6 @@ namespace Azure.Mcp.Tools.Monitor.Tests.HealthModels;
 public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, TestProxyFixture fixture, LiveServerFixture liveServerFixture)
     : RecordedCommandTestsBase(output, fixture, liveServerFixture)
 {
-    private const string Threshold = "/properties/signalGroups/azureResource/signals/transactions/evaluationRules/unhealthyRule/threshold";
-
     private static readonly string[] s_sanitizedHeaders =
     [
         "x-ms-correlation-request-id",
@@ -67,6 +65,8 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
     [
         .. base.BodyKeySanitizers,
         new BodyKeySanitizer(new BodyKeySanitizerBody("$..resourceGroup")),
+        // Root only: the subscription's display name. The displayName of an entity sits under properties and is compared by the build, so it stays.
+        new BodyKeySanitizer(new BodyKeySanitizerBody("$.displayName")),
         new BodyKeySanitizer(new BodyKeySanitizerBody("$..Owners")),
         new BodyKeySanitizer(new BodyKeySanitizerBody("$..id")
         {
@@ -88,86 +88,55 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         _model = $"{Settings.ResourceBaseName}-hm-build";
     }
 
-    // The whole life of a model through the tool: build it, find nothing left to do, change one value of one signal by a patch,
-    // delete an entity (which needs a reviewed plan and takes its relationship along), and put everything back.
+    // The whole life of a model through the tool: build it, find nothing left to do, change one value of one signal, add and remove
+    // a tag, take a signal off an entity, delete an entity (the API takes its relationship along), and put everything back.
     [Fact]
     public async Task Should_Build_Change_And_Restore_A_HealthModel()
     {
         var manifest = Manifest();
 
-        var built = await BuildAsync(manifest, ("mode", "Apply"));
-        Assert.Equal((200, "Applied"), (Status(built), Outcome(built)));
+        // The model may be left complete by an earlier run, so what is created, and what is not, is not asserted here.
+        var built = await BuildAsync(manifest);
+        Assert.Equal((200, 9, 0), (Status(built), Succeeded(built).GetArrayLength(), Errors(built).GetArrayLength()));
 
         var settled = await BuildAsync(manifest);
-        Assert.Equal(("Previewed", 0, 9), (Outcome(settled), Changing(settled), Count(settled, "Unchanged")));
+        Assert.Equal((200, 9), (Status(settled), Count(settled, "Unchanged")));
 
-        var patch = new JsonObject
-        {
-            ["patches"] = new JsonArray(new JsonObject { ["kind"] = "entities", ["names"] = new JsonArray("storage"), ["set"] = new JsonObject { [Threshold] = 2000000 } }),
-        }.ToJsonString();
-        var patched = await BuildAsync(patch, ("mode", "Apply"));
-        Assert.Equal((200, "Applied", 1), (Status(patched), Outcome(patched), Count(patched, "Update")));
+        // An array replaces the live one, so the signal goes in whole, and only the value that changed is a change.
+        var changed = await BuildAsync(StorageEntity(2000000));
+        Assert.Equal((200, "storage"), (Status(changed), Names(changed, "Updated")));
 
         // Against the manifest, the model now differs in exactly that value.
         var drifted = await BuildAsync(manifest);
-        var update = Assert.Single(Items(drifted).EnumerateArray());
-        Assert.Equal(("entities", "Update", "storage"), (update.GetProperty("kind").GetString(), update.GetProperty("action").GetString(), update.GetProperty("names")[0].GetString()));
-        var change = Assert.Single(update.GetProperty("changes").EnumerateArray());
-        Assert.Equal(
-            ("properties.signalGroups.azureResource.signals[transactions].evaluationRules.unhealthyRule.threshold", 2000000, 1000000),
-            (change.GetProperty("path").GetString(), change.GetProperty("before").GetInt32(), change.GetProperty("after").GetInt32()));
+        Assert.Equal(("storage", 8), (Names(drifted, "Updated"), Count(drifted, "Unchanged")));
 
         // The model's own tags: one added, then removed again with null.
-        var tagged = await BuildAsync("""{"healthModel":{"tags":{"purpose":"build-test"}}}""", ("mode", "Apply"));
-        Assert.Equal((200, "Applied", 1), (Status(tagged), Outcome(tagged), Count(tagged, "Update")));
-        var untagged = await BuildAsync("""{"healthModel":{"tags":{"purpose":null}}}""", ("mode", "Apply"));
-        Assert.Equal((200, "Applied", 1), (Status(untagged), Outcome(untagged), Count(untagged, "Update")));
+        var tagged = await BuildAsync("""{"healthModel":{"tags":{"purpose":"build-test"}}}""");
+        Assert.Equal(_model, Names(tagged, "Updated"));
+        var untagged = await BuildAsync("""{"healthModel":{"tags":{"purpose":null}}}""");
+        Assert.Equal(_model, Names(untagged, "Updated"));
 
-        // Taking a signal off an entity is high risk, though it is an update.
-        var unhook = new JsonObject
-        {
-            ["patches"] = new JsonArray(new JsonObject { ["kind"] = "entities", ["names"] = new JsonArray("storage"), ["remove"] = new JsonArray(Threshold[..Threshold.IndexOf("/evaluationRules", StringComparison.Ordinal)]) }),
-        }.ToJsonString();
-        var unhookRefused = await BuildAsync(unhook, ("mode", "Apply"));
-        Assert.Equal((409, "PlanRequired", 1), (Status(unhookRefused), Outcome(unhookRefused), Count(unhookRefused, "Update")));
-        Assert.Equal("High", Assert.Single(Items(unhookRefused).EnumerateArray()).GetProperty("risk").GetString());
-        var unhooked = await BuildAsync(unhook, ("mode", "Apply"), ("expected-plan", Results(unhookRefused).GetProperty("planId").GetString()!));
-        Assert.Equal((200, "Applied"), (Status(unhooked), Outcome(unhooked)));
-        Assert.Equal(0, Changing(await BuildAsync(unhook)));
+        // A signal is taken off an entity by sending the entity's signals without it: the PUT replaces what was there.
+        const string unhook = """{"entities":[{"name":"storage","properties":{"signalGroups":{"azureResource":{"signals":[]}}}}]}""";
+        Assert.Equal("storage", Names(await BuildAsync(unhook), "Updated"));
+        Assert.Equal("storage", Names(await BuildAsync(unhook), "Unchanged"));
+        Assert.Equal("storage", Names(await BuildAsync(manifest), "Updated"));
 
-        // Deleting an entity is high risk: it is not applied without the ID of a plan, nor with the ID of another plan.
-        const string Delete = """{"delete":{"entities":["audit"]}}""";
-        var unreviewed = await BuildAsync(Delete, ("mode", "Apply"));
-        Assert.Equal((409, "PlanRequired", 2), (Status(unreviewed), Outcome(unreviewed), Count(unreviewed, "Delete")));
-        Assert.Contains(Items(unreviewed).EnumerateArray(), item => item.GetProperty("kind").GetString() == "entities" && item.GetProperty("risk").GetString() == "High");
-        Assert.Contains(Items(unreviewed).EnumerateArray(), item => item.GetProperty("kind").GetString() == "relationships" && item.GetProperty("names")[0].GetString() == "checkout-audit");
+        // Deleting an entity takes its relationship along, and what is already gone is done.
+        const string delete = """{"delete":{"entities":["audit"]}}""";
+        var deleted = await BuildAsync(delete);
+        Assert.Equal((200, "audit"), (Status(deleted), Names(deleted, "Deleted")));
+        Assert.Equal("audit", Names(await BuildAsync(delete), "Unchanged"));
+        Assert.Equal("checkout-audit", Names(await BuildAsync("""{"delete":{"relationships":["checkout-audit"]}}"""), "Unchanged"));
 
-        var stale = await BuildAsync(Delete, ("mode", "Apply"), ("expected-plan", "0000000000000000"));
-        Assert.Equal((409, "PlanChanged"), (Status(stale), Outcome(stale)));
-
-        var deleted = await BuildAsync(Delete, ("mode", "Apply"), ("expected-plan", Results(unreviewed).GetProperty("planId").GetString()!));
-        Assert.Equal((200, "Applied", 2), (Status(deleted), Outcome(deleted), Count(deleted, "Delete")));
-
-        // Asking again for what is gone changes nothing.
-        var gone = await BuildAsync(Delete);
-        Assert.Equal((0, 1), (Changing(gone), Count(gone, "Unchanged")));
-
-        var restored = await BuildAsync(manifest, ("mode", "Apply"));
-        Assert.Equal((200, "Applied", 2, 1), (Status(restored), Outcome(restored), Count(restored, "Create"), Count(restored, "Update")));
-
-        // With output Full every object is listed with its body, as the API shapes it.
-        var final = await BuildAsync(manifest, ("output", "Full"));
-        Assert.Equal((0, 9), (Changing(final), Count(final, "Unchanged")));
-        Assert.Equal(9, Items(final).GetArrayLength());
-        var storage = Items(final).EnumerateArray().Single(item => item.GetProperty("names")[0].GetString() == "storage").GetProperty("resource");
-        Assert.Equal(1000000, storage.GetProperty("properties").GetProperty("signalGroups").GetProperty("azureResource").GetProperty("signals")[0]
-            .GetProperty("evaluationRules").GetProperty("unhealthyRule").GetProperty("threshold").GetInt32());
+        var restored = await BuildAsync(manifest);
+        Assert.Equal((200, "audit,checkout-audit", 7), (Status(restored), Names(restored, "Created"), Count(restored, "Unchanged")));
     }
 
-    // A graph of thirteen entities with none of them placed, one of them under two parents. The layout gives every entity its
-    // own place below its parents, one patch changes four entities, and an entity moves to another parent in one apply.
+    // A graph of thirteen entities, one of them under two parents, built without a position for any of them. An entity moves to
+    // another parent in one run: the new relationship is written, then the old one deleted.
     [Fact]
-    public async Task Should_Lay_Out_Patch_And_Rewire_A_Graph()
+    public async Task Should_Build_And_Rewire_A_Graph()
     {
         var model = $"{Settings.ResourceBaseName}-hm-build-graph";
         string[] resources = ["res-1", "res-2", "res-3", "res-4"];
@@ -197,104 +166,99 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
             ["delete"] = new JsonObject { ["relationships"] = new JsonArray("moved-res-1") },
         }.ToJsonString();
 
-        var built = await BuildInAsync(model, canonical, ("mode", "Apply"));
-        Assert.Equal((200, "Applied"), (Status(built), Outcome(built)));
+        var built = await BuildInAsync(model, canonical);
+        Assert.Equal((200, 0), (Status(built), Errors(built).GetArrayLength()));
+        var settled = await BuildInAsync(model, canonical);
+        Assert.Equal((200, 1 + 1 + 13 + 13 + 1), (Status(settled), Count(settled, "Unchanged")));
 
-        var settled = await BuildInAsync(model, canonical, ("output", "Full"));
-        Assert.Equal((0, 1 + 1 + 13 + 13 + 1), (Changing(settled), Count(settled, "Unchanged")));
-        var places = Items(settled).EnumerateArray()
-            .Where(item => item.GetProperty("kind").GetString() == "entities")
-            .ToDictionary(
-                item => item.GetProperty("names")[0].GetString()!,
-                item => item.GetProperty("resource").GetProperty("properties").GetProperty("canvasPosition") is var spot ? (X: spot.GetProperty("x").GetDouble(), Y: spot.GetProperty("y").GetDouble()) : default);
-        Assert.Equal(13, places.Values.Distinct().Count());
-        Assert.All(edges, edge => Assert.True(places[edge.Parent].Y < places[edge.Child].Y, $"{edge.Parent} is not above {edge.Child}"));
-
-        // One patch, four entities, one item in the result.
-        var patch = new JsonObject
+        // One manifest, four entities changed.
+        var changed = new JsonObject
         {
-            ["patches"] = new JsonArray(new JsonObject { ["kind"] = "entities", ["names"] = new JsonArray([.. resources.Select(name => (JsonNode)name)]), ["set"] = new JsonObject { [Threshold] = 500000 } }),
+            ["entities"] = new JsonArray([.. resources.Select(name => (JsonNode)new JsonObject { ["name"] = name, ["properties"] = new JsonObject { ["signalGroups"] = StorageSignals(500000) } })]),
         }.ToJsonString();
-        var planned = await BuildInAsync(model, patch);
-        Assert.Equal(4, Assert.Single(Items(planned).EnumerateArray()).GetProperty("names").GetArrayLength());
-        var patched = await BuildInAsync(model, patch, ("mode", "Apply"));
-        Assert.Equal((200, "Applied", 4), (Status(patched), Outcome(patched), Count(patched, "Update")));
+        var updated = await BuildInAsync(model, changed);
+        Assert.Equal((200, 4), (Status(updated), Count(updated, "Updated")));
 
-        // res-1 moves from comp-1 to events. Relationship changes are low risk, so this needs no plan.
+        // res-1 moves from comp-1 to events.
         var move = new JsonObject
         {
             ["relationships"] = new JsonArray(Relationship("moved-res-1", "events", "res-1")),
             ["delete"] = new JsonObject { ["relationships"] = new JsonArray("comp-1-res-1") },
         }.ToJsonString();
-        var moved = await BuildInAsync(model, move, ("mode", "Apply"));
-        Assert.Equal((200, "Applied", 1, 1), (Status(moved), Outcome(moved), Count(moved, "Create"), Count(moved, "Delete")));
+        var moved = await BuildInAsync(model, move);
+        Assert.Equal((200, 1, 1), (Status(moved), Count(moved, "Created"), Count(moved, "Deleted")));
 
-        var restored = await BuildInAsync(model, canonical, ("mode", "Apply"));
-        Assert.Equal((200, "Applied", 1, 4, 1), (Status(restored), Outcome(restored), Count(restored, "Create"), Count(restored, "Update"), Count(restored, "Delete")));
-        Assert.Equal(0, Changing(await BuildInAsync(model, canonical)));
+        var restored = await BuildInAsync(model, canonical);
+        Assert.Equal((200, 1, 4, 1), (Status(restored), Count(restored, "Created"), Count(restored, "Updated"), Count(restored, "Deleted")));
+        Assert.Equal(0, Count(await BuildInAsync(model, canonical), "Created") + Count(await BuildInAsync(model, canonical), "Updated"));
     }
 
-    // A signal definition, and a whole model: both are created without a plan and deleted only with one. The model deleted
-    // here is one this test made a moment before; it holds nothing.
+    // A signal definition is created and deleted by name, and deleting it again is done.
     [Fact]
-    public async Task Should_Delete_A_Signal_Definition_And_A_Model_Only_With_A_Plan()
+    public async Task Should_Create_And_Delete_A_Signal_Definition()
     {
-        Assert.Equal("Applied", Outcome(await BuildAsync(Manifest(), ("mode", "Apply"))));
+        Assert.Equal(0, Errors(await BuildAsync(Manifest())).GetArrayLength());
         const string Definition = """
             {"signalDefinitions":[{"name":"storage-transactions","properties":{"signalKind":"AzureResourceMetric","displayName":"Storage transactions",
             "metricNamespace":"Microsoft.Storage/storageAccounts","metricName":"Transactions","aggregationType":"Total","timeGrain":"PT5M","refreshInterval":"PT5M",
             "evaluationRules":{"unhealthyRule":{"operator":"GreaterThan","threshold":1000000}}}}]}
             """;
-        var defined = await BuildAsync(Definition, ("mode", "Apply"));
-        Assert.Equal((200, "Applied"), (Status(defined), Outcome(defined)));
-        Assert.Equal((0, 1), (Changing(await BuildAsync(Definition)), Count(await BuildAsync(Definition), "Unchanged")));
-        await DeleteWithPlanAsync(_model, """{"delete":{"signalDefinitions":["storage-transactions"]}}""");
+        const string Delete = """{"delete":{"signalDefinitions":["storage-transactions"]}}""";
 
-        var temporary = $"{Settings.ResourceBaseName}-hm-build-tmp";
-        var created = await BuildInAsync(temporary, """{"healthModel":{"location":"swedencentral"}}""", ("mode", "Apply"));
-        Assert.Equal((200, "Applied"), (Status(created), Outcome(created)));
-        await DeleteWithPlanAsync(temporary, """{"delete":{"healthModel":true}}""");
+        Assert.Equal("storage-transactions", Names(await BuildAsync(Definition), "Created"));
+        Assert.Equal("storage-transactions", Names(await BuildAsync(Definition), "Unchanged"));
+        Assert.Equal("storage-transactions", Names(await BuildAsync(Delete), "Deleted"));
+        Assert.Equal("storage-transactions", Names(await BuildAsync(Delete), "Unchanged"));
     }
 
-    // A high-risk delete: refused without a plan, applied with the plan it was refused for, and nothing to do after.
-    private async Task DeleteWithPlanAsync(string model, string manifest)
-    {
-        var refused = await BuildInAsync(model, manifest, ("mode", "Apply"));
-        Assert.Equal((409, "PlanRequired", 1), (Status(refused), Outcome(refused), Count(refused, "Delete")));
-
-        var deleted = await BuildInAsync(model, manifest, ("mode", "Apply"), ("expected-plan", Results(refused).GetProperty("planId").GetString()!));
-        Assert.Equal((200, "Applied", 1), (Status(deleted), Outcome(deleted), Count(deleted, "Delete")));
-
-        var again = await BuildInAsync(model, manifest);
-        Assert.Equal((0, 1), (Changing(again), Count(again, "Unchanged")));
-    }
-
-    // What the API cannot store, and what is not there to patch, is refused by name, and nothing is written.
+    // What the API cannot store is refused by name, and a model that is not there is told by name, before anything is written.
     [Theory]
     [InlineData("""{"entities":[{"name":"checkout","properties":{"purpose":"Take payment"}}]}""", "has no properties.purpose")]
     [InlineData("""{"healthModel":{"description":"Shop availability"}}""", "has no description")]
-    [InlineData("""{"patches":[{"kind":"entities","names":["nobody"],"set":{"/properties/displayName":"Nobody"}}]}""", "entities/nobody does not exist")]
-    public async Task Should_Refuse_What_Cannot_Be_Planned(string manifest, string expected)
+    public async Task Should_Refuse_What_Cannot_Be_Sent(string manifest, string expected)
     {
-        var refused = await BuildAsync(manifest, ("mode", "Apply"));
+        var refused = await BuildAsync(manifest);
 
         Assert.Equal(400, Status(refused));
         Assert.Contains(expected, refused.GetProperty("message").GetString(), StringComparison.Ordinal);
     }
 
-    // A name the API does not accept is not checked by the build. The API refuses it, and its own words come back on the item.
     [Fact]
-    public async Task Should_Return_The_Apis_Own_Error_When_It_Refuses_An_Object()
+    public async Task Should_Name_A_Model_That_Does_Not_Exist()
     {
-        Assert.Equal("Applied", Outcome(await BuildAsync(Manifest(), ("mode", "Apply"))));
+        var refused = await BuildInAsync($"{Settings.ResourceBaseName}-hm-missing", """{"delete":{"entities":["checkout"]}}""");
 
-        var refused = await BuildAsync("""{"entities":[{"name":"c1","properties":{"displayName":"Name too short for the API"}}]}""", ("mode", "Apply"));
+        Assert.Equal(400, Status(refused));
+        Assert.Contains($"Health model '{Settings.ResourceBaseName}-hm-missing' does not exist", refused.GetProperty("message").GetString(), StringComparison.Ordinal);
+    }
 
-        Assert.Equal((400, "Failed", 1), (Status(refused), Outcome(refused), Count(refused, "Failed")));
-        var failed = Assert.Single(Items(refused).EnumerateArray());
-        Assert.Contains("HTTP 400", failed.GetProperty("error").GetString(), StringComparison.Ordinal);
-        Assert.Contains("does not match pattern", failed.GetProperty("error").GetString(), StringComparison.Ordinal);
-        Assert.Contains("azure-rest-api-specs", refused.GetProperty("message").GetString(), StringComparison.Ordinal);
+    // A name the API does not accept is not checked by the build. The API refuses it and its own words come back for that resource.
+    // The kinds after the entities are not tried, and the authentication setting before them is written.
+    [Fact]
+    public async Task Should_Return_The_Apis_Own_Error_And_Stop_The_Later_Kinds()
+    {
+        Assert.Equal(0, Errors(await BuildAsync(Manifest())).GetArrayLength());
+        var second = Authentication();
+        second["name"] = "second";
+        var manifest = new JsonObject
+        {
+            ["authenticationSettings"] = new JsonArray(second),
+            ["entities"] = new JsonArray(new JsonObject { ["name"] = "c1", ["properties"] = new JsonObject { ["displayName"] = "Name too short for the API" } }),
+            ["relationships"] = new JsonArray(Relationship("shop-c1", _model, "c1")),
+        }.ToJsonString();
+
+        var partial = await BuildAsync(manifest);
+
+        Assert.Equal((207, "second"), (Status(partial), Names(partial, "Created")));
+        var errors = Errors(partial).EnumerateArray().ToDictionary(error => error.GetProperty("name").GetString()!, error => error.GetProperty("message").GetString()!);
+        Assert.Contains("does not match pattern", errors["c1"], StringComparison.Ordinal);
+        Assert.Equal("Skipped: it waits for the write of entities, which failed.", errors["shop-c1"]);
+        Assert.Contains("azure-rest-api-specs", partial.GetProperty("message").GetString(), StringComparison.Ordinal);
+
+        Assert.Equal("second", Names(await BuildAsync("""{"delete":{"authenticationSettings":["second"]}}"""), "Deleted"));
+
+        var nothing = await BuildAsync("""{"entities":[{"name":"c1","properties":{"displayName":"Name too short for the API"}}]}""");
+        Assert.Equal((400, 0), (Status(nothing), Succeeded(nothing).GetArrayLength()));
     }
 
     private string Scope => $"/subscriptions/{Settings.SubscriptionId}/resourceGroups/{Settings.ResourceGroupName}/providers";
@@ -321,7 +285,8 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         ["azureResource"] = new JsonObject
         {
             ["authenticationSetting"] = "default",
-            ["azureResourceId"] = $"{Scope}/Microsoft.Storage/storageAccounts/{Settings.ResourceBaseName.ToLowerInvariant()}hm",
+            // Not lowercased: the base name already is, and in playback the recording holds "Sanitizedhm".
+            ["azureResourceId"] = $"{Scope}/Microsoft.Storage/storageAccounts/{Settings.ResourceBaseName}hm",
             ["signals"] = new JsonArray(new JsonObject
             {
                 ["signalKind"] = "AzureResourceMetric",
@@ -357,10 +322,17 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         }.ToJsonString();
     }
 
-    // The whole response of one build: status, message and results.
-    private Task<JsonElement> BuildAsync(string manifest, params (string Name, object Value)[] options) => BuildInAsync(_model, manifest, options);
+    // The entity storage with its signal at a threshold: the signals array goes in whole.
+    private string StorageEntity(int threshold)
+    {
+        var storage = new JsonObject { ["name"] = "storage", ["properties"] = new JsonObject { ["signalGroups"] = StorageSignals(threshold) } };
+        return new JsonObject { ["entities"] = new JsonArray(storage) }.ToJsonString();
+    }
 
-    private async Task<JsonElement> BuildInAsync(string model, string manifest, params (string Name, object Value)[] options)
+    // The whole response of one build: status, message and results.
+    private Task<JsonElement> BuildAsync(string manifest) => BuildInAsync(_model, manifest);
+
+    private async Task<JsonElement> BuildInAsync(string model, string manifest)
     {
         var arguments = new Dictionary<string, object?>
         {
@@ -369,24 +341,19 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
             { "health-model", model },
             { "manifest", manifest },
         };
-        foreach (var (name, value) in options)
-        {
-            arguments[name] = value;
-        }
 
         return (await CallToolAsync("monitor_healthmodels_build", arguments, null, root => root))!.Value;
     }
 
     private static int Status(JsonElement response) => response.GetProperty("status").GetInt32();
 
-    private static JsonElement Results(JsonElement response) => response.GetProperty("results");
+    private static JsonElement Succeeded(JsonElement response) => response.GetProperty("results").GetProperty("succeeded");
 
-    private static string? Outcome(JsonElement response) => Results(response).GetProperty("outcome").GetString();
+    private static JsonElement Errors(JsonElement response) => response.GetProperty("results").GetProperty("errors");
 
-    private static JsonElement Items(JsonElement response) => Results(response).GetProperty("items");
+    private static int Count(JsonElement response, string action) => Succeeded(response).EnumerateArray().Count(item => item.GetProperty("action").GetString() == action);
 
-    private static int Count(JsonElement response, string action) =>
-        Results(response).GetProperty("counts").TryGetProperty(action, out var sections) ? sections.EnumerateObject().Sum(section => section.Value.GetInt32()) : 0;
-
-    private static int Changing(JsonElement response) => Count(response, "Create") + Count(response, "Update") + Count(response, "Delete");
+    // The names of the resources an action covers, in name order, joined by commas.
+    private static string Names(JsonElement response, string action) =>
+        string.Join(',', Succeeded(response).EnumerateArray().Where(item => item.GetProperty("action").GetString() == action).Select(item => item.GetProperty("name").GetString()!).Order(StringComparer.Ordinal));
 }
