@@ -31,11 +31,13 @@ The `Interaction` column describes whether a prompt can invoke its tool immediat
 | adme_storage_record_list | List ADME records of kind osdu:wks:master-data--Well:1.0.0 from endpoint \<endpoint> in data partition \<data-partition> | none |
 | adme_storage_record_list | List the first 25 ADME record IDs for kind osdu:wks:master-data--Well:1.0.0 from endpoint \<endpoint> in data partition \<data-partition> | none |
 | adme_storage_record_list | Continue listing ADME record IDs for kind osdu:wks:master-data--Well:1.0.0 using cursor \<cursor> from endpoint \<endpoint> in data partition \<data-partition> | none |
+| adme_storage_record_list | Fetch up to 25 ADME record IDs on the next page using the previous nextCursor unchanged, keeping the same endpoint, data partition, kind, and authentication options | context-required |
 | adme_storage_record_version_list | List all versions of ADME record \<record-id> from endpoint \<endpoint> in data partition \<data-partition> | none |
 | adme_search | Search ADME records of kind osdu:wks:master-data--Well:1.0.0 matching indexed-field Lucene filter \<lucene-query> from endpoint \<endpoint> in data partition \<data-partition> | none |
 | adme_search | Search ADME records matching \<lucene-query> across wildcard or multiple kinds osdu:wks:master-data--Well:* and osdu:wks:master-data--Wellbore:*, returning only id, kind, and data.Name, from endpoint \<endpoint> in data partition \<data-partition> | none |
 | adme_search | Search more than 10000 ADME records across kind osdu:wks:master-data--Wellbore:* as a cursor-paginated point-in-time snapshot, returning id, kind, and data.Name, from endpoint \<endpoint> in data partition \<data-partition> | none |
 | adme_search | Continue an ADME snapshot search using cursor <cursor>, resending the original kind osdu:wks:master-data--Wellbore:*, limit, and returned fields id, kind, and data.Name unchanged, from endpoint \<endpoint> in data partition \<data-partition> | none |
+| adme_search | Continue the previous ADME cursor search using nextCursor unchanged as cursor and resend all original criteria; stop when nextCursor is absent | context-required |
 | adme_search | Search more than 10000 ADME records using the cursor API with its search_after option for kind osdu:wks:master-data--Wellbore:*, returning only id and kind, from endpoint \<endpoint> in data partition \<data-partition> | none |
 | adme_search | Search ADME records of kind osdu:wks:master-data--Well:1.0.0 inside bounding box <bounding-box>, sorted by id descending, from endpoint \<endpoint> in data partition \<data-partition> | none |
 | adme_search | Query records as owner for kind osdu:wks:master-data--Well:1.0.0, highlighting <field>, from endpoint \<endpoint> in data partition \<data-partition> | none |
@@ -451,6 +453,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | azurebackup_policy_update | Negative test: request archive mode CopyOnExpiry for RSV VM policy <policy_name> in vault <vault_name> under resource group <resource_group>; expect rejection because update accepts TierAfter or TierRecommended | investigation-required |
 | azurebackup_policy_update | Negative test: switch Daily VM policy <policy_name> with positive daily retention to Weekly on Sunday in RSV vault <vault_name> under resource group <resource_group> without explicit weekly retention weeks and days; expect rejection rather than silent removal of daily retention | investigation-required |
 | azurebackup_policy_update | Negative test: switch Weekly VM policy <policy_name> with no daily retention to Daily at 03:00 in RSV vault <vault_name> under resource group <resource_group> without supplying daily retention; expect rejection | investigation-required |
+| azurebackup_policy_update | Negative test: set instant recovery retention to 10 days on Standard Daily VM policy <policy_name> in RSV vault <vault_name> under resource group <resource_group>; expect rejection explaining Standard policies allow 1-5 days | investigation-required |
 | azurebackup_policy_get | Get backup policy <policy_name> from vault <vault_name> in resource group <resource_group> | investigation-required |
 | azurebackup_policy_get | Show me the details of backup policy <policy_name> in vault <vault_name> under resource group <resource_group> | investigation-required |
 | azurebackup_policy_get | Show the full schedule, retention, and tiering details for backup policy <policy_name> in vault <vault_name> under resource group <resource_group> | investigation-required |
@@ -498,6 +501,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | azurebackup_vault_create | Create Backup vault <vault_name> with vault-type 'dpp' in <resource_group> in \<location>, rejecting the request if the vault exists | investigation-required |
 | azurebackup_vault_create | Create Recovery Services vault <vault_name> in <resource_group> in \<location> with public network access disabled | investigation-required |
 | azurebackup_vault_create | Create Recovery Services vault <vault_name> in <resource_group> in \<location> and explicitly enable public network access for this test deployment | investigation-required |
+| azurebackup_vault_create | Create Recovery Services vault <vault_name> in <resource_group> in \<location> with locally redundant storage | investigation-required |
 | azurebackup_vault_create | Set up a new backup vault called <vault_name> in \<location> under resource group <resource_group> with vault-type 'dpp' | investigation-required |
 | azurebackup_vault_get | Get details of Recovery Services vault <vault_name> in resource group <resource_group> | investigation-required |
 | azurebackup_vault_get | Show me information about Azure Backup vault <vault_name> in resource group <resource_group> | investigation-required |
@@ -510,6 +514,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | azurebackup_vault_update | Change the identity type of Azure Backup vault <vault_name> in resource group <resource_group> to SystemAssigned | investigation-required |
 | azurebackup_vault_update | Attach user-assigned managed identity <identity_id> to Recovery Services vault <vault_name> in resource group <resource_group> by setting identity type to UserAssigned | investigation-required |
 | azurebackup_vault_update | Disable public network access on Recovery Services vault <vault_name> in resource group <resource_group> | investigation-required |
+| azurebackup_vault_update | Change the storage redundancy of Recovery Services vault <vault_name> in resource group <resource_group> to zone-redundant | investigation-required |
 | azurebackup_vault_privateendpoint_create | Create a Private Endpoint named <pe_name> on Recovery Services vault <vault_name> in resource group <resource_group> using subnet <subnet_id> and auto-approve it | investigation-required |
 | azurebackup_vault_privateendpoint_create | Provision a Private Endpoint <pe_name> for vault <vault_name> in resource group <resource_group> connected to subnet <subnet_id> with group-id AzureBackup | investigation-required |
 | azurebackup_vault_privateendpoint_create | Set up private connectivity for Recovery Services vault <vault_name> in resource group <resource_group> by creating Private Endpoint <pe_name> in subnet <subnet_id> | investigation-required |
@@ -777,6 +782,12 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | netappfiles_account_get | Get the Azure NetApp Files accounts in resource group \<resource_group> | none |
 | netappfiles_account_get | Show me details for NetApp Files accounts in resource group \<resource_group> | none |
 | netappfiles_account_update | Set the tags on Azure NetApp Files account \<account> in resource group \<resource_group> to {"environment":"production"} | none |
+| netappfiles_pool_create | Create a 4 TiB Premium capacity pool named \<pool> in Azure NetApp Files account \<account> in resource group \<resource_group> | none |
+| netappfiles_pool_create | Create an Azure NetApp Files capacity pool called \<pool> with Flexible service level, Manual QoS, and 128 MiB/s custom throughput in account \<account> | none |
+| netappfiles_pool_get | Get capacity pool \<pool> from Azure NetApp Files account \<account> in resource group \<resource_group> | none |
+| netappfiles_pool_get | Show me the configuration and provisioning state of NetApp Files capacity pool \<pool> in account \<account> | none |
+| netappfiles_pool_update | Resize Azure NetApp Files capacity pool \<pool> in account \<account> to 8 TiB | none |
+| netappfiles_pool_update | Set the tags on NetApp Files capacity pool \<pool> in account \<account> to {"environment":"production"} | none |
 
 ## Azure Database for PostgreSQL
 
@@ -1142,6 +1153,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | marketplace_product_get | Get details about marketplace product <product_name> | none |
 | marketplace_product_list | Search for Microsoft products in the marketplace | none |
 | marketplace_product_list | Show me marketplace products from publisher <publisher_name> | none |
+| marketplace_product_list | Get the next page of the previous Marketplace product listing using nextCursor unchanged as cursor and keep all original arguments, including sort and selected fields | context-required |
 
 ## Azure MCP Best Practices
 
@@ -1510,6 +1522,19 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | resiliencyagent_terraform_review | Review this Terraform for availability-zone resiliency while preserving the resource address: `resource "azurerm_service_plan" "api" { name = "contoso-plan" location = "East US 2" resource_group_name = "contoso-rg" os_type = "Linux" sku_name = "P1v3" zone_balancing_enabled = false }` | none |
 | resiliencyagent_terraform_review | Review the attached Terraform root module and local child modules for zone resiliency | context-required |
 | resiliencyagent_terraform_review | Correct the attached Terraform while preserving resource addresses, variables, and provider constraints | context-required |
+| resiliencyagent_goals_get | Show the zonal-resiliency goal assignment for Service Group `ContosoAppFleetSG` | context-required |
+| resiliencyagent_goals_get | List the resources included in or excluded from the goal for Service Group `ContosoAppFleetSG` | context-required |
+| resiliencyagent_goals_get | Show which visible Service Groups have a zonal-resiliency goal assigned | none |
+| resiliencyagent_goals_manage | Assign a zonal-resiliency goal to Service Group `ContosoAppFleetSG` and ask for confirmation before changing Azure | none |
+| resiliencyagent_goals_manage | Exclude storage account `<storage-account-name>` from the goal for Service Group `ContosoAppFleetSG` with the reason that a custom resiliency solution is used | none |
+| resiliencyagent_usageplan_get | List the available Standard Azure Resilience Management Usage Plans | none |
+| resiliencyagent_usageplan_get | Check whether Service Group `ContosoAppFleetSG` is enrolled in a Standard Usage Plan | context-required |
+| resiliencyagent_usageplan_manage | Create a Standard Azure Resilience Management Usage Plan and ask me for every required value before confirmation | clarification-required |
+| resiliencyagent_usageplan_manage | Attach an existing Standard Usage Plan to Service Group `ContosoAppFleetSG` only after explicit confirmation | none |
+| resiliencyagent_servicegroup_get | List the members of Azure Service Group `ContosoAppFleetSG` | context-required |
+| resiliencyagent_servicegroup_get | Show the parent, criticality, and resource-type summary for Service Group `ContosoAppFleetSG` | context-required |
+| resiliencyagent_servicegroup_manage | Create a nested Azure Service Group under `ContosoAppFleetSG` and ask for confirmation before writing | none |
+| resiliencyagent_servicegroup_manage | Add resource group `contoso-rg` as a direct scope member of Service Group `ContosoAppFleetSG` | none |
 
 ## Azure Resource Health
 
@@ -1710,11 +1735,16 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | storage_blob_container_get | List all blob containers in the storage account \<account> | none |
 | storage_blob_container_get | List all blob containers in the storage account \<account> with prefix \<prefix> | none |
 | storage_blob_container_get | Show me the containers in the storage account \<account> | none |
+| storage_blob_container_get | Get the next page of containers using nextCursor \<cursor> with the same storage account and prefix | context-required |
 | storage_blob_get | Show me the properties for blob \<blob> in container \<container> in storage account \<account> | none |
 | storage_blob_get | Get the details about blob \<blob> in the container \<container> in storage account \<account> | none |
 | storage_blob_get | List all blobs in the blob container \<container> in the storage account \<account> | none |
 | storage_blob_get | List all blobs in the blob container \<container> in the storage account \<account> with prefix \<prefix> | none |
 | storage_blob_get | Show me the blobs in the blob container \<container> in the storage account \<account> | none |
+| storage_blob_get | Get the next page of blobs using nextCursor \<cursor> with the same storage account, container, prefix, and delimiter | context-required |
+| storage_blob_get | Browse the top-level blobs and virtual folders in container \<container> in storage account \<account> using / as the delimiter and at most 100 results | none |
+| storage_blob_get | Show blobs and subfolders directly under datasets/ in container \<container> in storage account \<account>, using / as the delimiter | none |
+| storage_blob_get | Get the next page of blobs and virtual folders under datasets/ using the same account, container, prefix, delimiter, and nextCursor \<cursor> | context-required |
 | storage_blob_upload | Upload file \<local-file-path> to storage blob \<blob> in container \<container> in storage account \<account> | none |
 | storage_disk_diagnose | Diagnose disk performance and throttling for virtual machine \<vm-resource-id> | none |
 | storage_disk_diagnose | Diagnose disks attached to virtual machine scale set instance \<vmss-instance-resource-id> | none |
@@ -1725,6 +1755,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | storage_disk_diagnose | Show disk configuration, per-LUN performance, throttled intervals, and recommendations for virtual machine \<vm-resource-id> | none |
 | storage_table_list | List all tables in the storage account \<account> | none |
 | storage_table_list | Show me the tables in the storage account \<account> | none |
+| storage_table_list | Get the next page of table names using nextCursor \<cursor> with the same storage account | context-required |
 
 ## Azure Storage Sync
 
