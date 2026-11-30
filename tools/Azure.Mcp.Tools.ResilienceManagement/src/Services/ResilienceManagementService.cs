@@ -1302,6 +1302,8 @@ public sealed partial class ResilienceManagementService(IAzureService azureServi
             ValidateResourceType(detail.StagingStorageAccountResourceId, "Microsoft.Storage/storageAccounts", resourceId, "diskReprotectInputDetails.stagingStorageAccountResourceId");
         }
 
+        ValidateResourceType(siteRecoverySetting.TestFailoverParamsNetworkResourceId, "Microsoft.Network/virtualNetworks", resourceId, "testFailoverParams.networkResourceId");
+
         if (!existing.ResourceProtectionSolutions.Any(solution =>
             solution.ProtectionSolutionType == ResourceProtectionSolutionType.AzureSiteRecovery &&
             solution.ProtectionStatus == ResourceProtectionStatus.Protected))

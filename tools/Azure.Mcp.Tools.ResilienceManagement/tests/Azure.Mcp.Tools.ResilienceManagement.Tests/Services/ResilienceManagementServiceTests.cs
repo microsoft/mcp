@@ -1248,8 +1248,7 @@ public sealed class ResilienceManagementServiceTests
     [Theory]
     [InlineData(null)]
     [InlineData("/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/network")]
-    [InlineData("/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.Storage/storageAccounts/account")]
-    public void ValidateRecoveryResourceUpdate_AllowsAzureSiteRecoveryRegardlessOfUnusedTestFailoverNetwork(string? networkResourceId)
+    public void ValidateRecoveryResourceUpdate_AllowsAzureSiteRecoveryWithOptionalTestFailoverNetwork(string? networkResourceId)
     {
         ResourceSiteRecoveryProtectionSetting setting = CreateSiteRecoverySetting();
         setting.TestFailoverParamsNetworkResourceId = networkResourceId is null ? null : new ResourceIdentifier(networkResourceId);
@@ -1263,6 +1262,25 @@ public sealed class ResilienceManagementServiceTests
 
         Assert.Same(setting, requested.Properties!.SelectedProtectionSolutionSetting);
         Assert.Equal(networkResourceId, setting.TestFailoverParamsNetworkResourceId?.ToString());
+    }
+
+    [Fact]
+    public void ValidateRecoveryResourceUpdate_RejectsAzureSiteRecoveryWithInvalidTestFailoverNetwork()
+    {
+        ResourceSiteRecoveryProtectionSetting setting = CreateSiteRecoverySetting();
+        setting.TestFailoverParamsNetworkResourceId = new ResourceIdentifier(
+            "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.Storage/storageAccounts/account");
+        RecoveryMembersData requested = CreateRecoveryResource(
+            ResourceInclusionState.Included,
+            ResourceProtectionSolutionType.AzureSiteRecovery,
+            setting);
+        RecoveryMembersData existing = CreateProtectedSiteRecoveryResource();
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => ResilienceManagementService.ValidateRecoveryResourceUpdate(requested, existing));
+
+        Assert.Contains("testFailoverParams.networkResourceId", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("Microsoft.Network/virtualNetworks", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

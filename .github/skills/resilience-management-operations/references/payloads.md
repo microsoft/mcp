@@ -239,7 +239,7 @@ Use only for `Microsoft.Compute/virtualMachines` resources with healthy Azure Si
 
 The VM must already have a discovered `AzureSiteRecovery` solution in `Protected` state. `selectedProtectionSolutionSetting` requires at least one `reprotectParams.diskReprotectInputDetails` entry containing a `Microsoft.Compute/disks` ID and a `Microsoft.Storage/storageAccounts` staging ID. Do not use this protection type for non-VM resources.
 
-`testFailoverParams` is not required for inclusion or re-inclusion. RO does not currently support ASR test failover for either Zonal or Regional plans and skips its parameter validation. Preserve supplied test-failover settings without requiring or inventing a network ID.
+`testFailoverParams` is not required for inclusion or re-inclusion. When supplied, `testFailoverParams.networkResourceId` must identify a `Microsoft.Network/virtualNetworks` resource. Preserve supplied test-failover settings without requiring or inventing a network ID.
 
 ### Protection choice
 
