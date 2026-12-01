@@ -284,7 +284,6 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         ["azureResource"] = new JsonObject
         {
             ["authenticationSetting"] = "default",
-            // Not lowercased: the base name already is, and in playback the recording holds "Sanitizedhm".
             ["azureResourceId"] = $"{Scope}/Microsoft.Storage/storageAccounts/{Settings.ResourceBaseName}hm",
             ["signals"] = new JsonArray(new JsonObject
             {

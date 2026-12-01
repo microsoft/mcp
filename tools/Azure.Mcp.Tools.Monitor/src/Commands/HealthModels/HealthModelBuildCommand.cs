@@ -17,13 +17,12 @@ namespace Azure.Mcp.Tools.Monitor.Commands.HealthModels;
     Id = "fa0f91ee-2a23-4cdf-9afe-78984cb29a7e",
     Name = "build",
     Title = "Build the Resources of an Azure Monitor Health Model",
-    Description = $"""
-        Create, update, or delete resources in one Azure Monitor health model from a manifest of CloudHealth API objects. The objects
-        use the shapes returned by 'inspect'. The API version is {HealthModelApi.Version}, as defined in {HealthModelApi.Contract}.
-        Each resource merges into the live resource with the same name. The build creates a resource when no live resource exists.
-        Writes run in dependency order. Deletes run only after every write succeeds. Values go to the API as written, and the API
-        returns its own error when it rejects a resource. The result lists the resources that succeeded and the resources that failed.
-        Use 'inspect' to read a model and 'get' to read the model resource.
+    Description = """
+        Create, update, or delete Azure Monitor health model content from a JSON manifest of CloudHealth API objects. Use this write
+        tool to set the unhealthy threshold of a signal on an entity, create a model, rename an entity by changing its display name,
+        move an entity by changing its canvas x/y position, add or remove tags, change rollups or relationships, or delete child
+        resources. The manifest uses object shapes returned by 'inspect'. It merges named resources, removes properties with null,
+        and replaces arrays. Use 'inspect' to read or investigate a model, and 'get' to read the model resource.
         """,
     OperationPlane = ToolOperationPlane.Control,
     Destructive = true,
