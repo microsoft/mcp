@@ -2806,6 +2806,11 @@ azmcp confidentialledger entries get --ledger <ledger-name> \
 -   `--collection-id`: Collection ID to store the data with (optional)
 -   `--transaction-id`: Ledger transaction identifier to retrieve (required for the get command)
 
+**Results:** Both commands support MCP output schemas with camel-case property names when structured output is enabled.
+Append returns `transactionId` and `state`; get returns `ledgerName`, `transactionId`,
+and `contents` when non-null. Null `contents` is omitted instead of returned as `null`.
+Non-null contents, including empty strings and JSON text containing `false` or `0`, are preserved unchanged.
+
 ### Azure Container Apps Operations
 
 ```bash

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.ConfidentialLedger.Models;
 using Azure.Mcp.Tools.ConfidentialLedger.Options;
 using Azure.Mcp.Tools.ConfidentialLedger.Services;
@@ -28,12 +29,14 @@ public sealed class LedgerEntryAppendCommand(IConfidentialLedgerService service,
     private readonly IConfidentialLedgerService _service = service;
     private readonly ILogger<LedgerEntryAppendCommand> _logger = logger;
 
+    public override JsonTypeInfo<AppendEntryResult> ResultTypeInfo => ConfidentialLedgerJsonContext.Default.AppendEntryResult;
+
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, AppendEntryOptions options, CancellationToken cancellationToken)
     {
         try
         {
             var result = await _service.AppendEntryAsync(options.Ledger, options.Content, options.CollectionId, cancellationToken);
-            context.Response.Results = ResponseResult.Create(result, ConfidentialLedgerJsonContext.Default.AppendEntryResult);
+            SetResult(context, result);
         }
         catch (Exception ex)
         {
