@@ -1,5 +1,3 @@
-<!-- cspell:ignore CIMD PKCE -->
-
 # Authentication in Azure MCP Server
 
 Azure MCP Server runs in two transport modes — **stdio** (local) and **HTTP** (remote) — each with a different authentication model.
