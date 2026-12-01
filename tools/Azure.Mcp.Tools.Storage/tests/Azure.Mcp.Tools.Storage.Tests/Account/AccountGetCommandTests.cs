@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Schema;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.Storage.Commands;
@@ -16,6 +18,35 @@ namespace Azure.Mcp.Tools.Storage.Tests.Account;
 
 public class AccountGetCommandTests : SubscriptionCommandUnitTestsBase<AccountGetCommand, IStorageService>
 {
+    [Fact]
+    public async Task ExecuteAsync_DefaultValues_MatchCamelCaseResultSchema()
+    {
+        Service.GetAccountDetails(
+            Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns(new ResourceQueryResults<StorageAccountInfo>(
+                [new("account", null, null, null, null, false, null, null, false, false)], false));
+
+        var response = await ExecuteCommandAsync("--subscription", "sub123");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        Assert.False(payload.GetProperty("areResultsTruncated").GetBoolean());
+        var account = Assert.Single(payload.GetProperty("accounts").EnumerateArray());
+        Assert.Equal("account", account.GetProperty("name").GetString());
+        Assert.False(account.GetProperty("hnsEnabled").GetBoolean());
+        Assert.False(account.GetProperty("allowBlobPublicAccess").GetBoolean());
+        Assert.False(account.GetProperty("enableHttpsTrafficOnly").GetBoolean());
+        Assert.False(account.TryGetProperty("location", out _));
+        Assert.False(payload.TryGetProperty("AreResultsTruncated", out _));
+
+        var schema = StorageJsonContext.Default.AccountGetCommandResult.GetJsonSchemaAsNode();
+        Assert.Equal("boolean", schema["properties"]?["areResultsTruncated"]?["type"]?.GetValue<string>());
+        Assert.NotNull(schema["properties"]?["accounts"]);
+        Assert.Null(schema["properties"]?["AreResultsTruncated"]);
+    }
+
     [Fact]
     public async Task ExecuteAsync_NoParameters_ReturnsSubscriptions()
     {

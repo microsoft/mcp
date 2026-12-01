@@ -7,7 +7,6 @@ using System.Text;
 using System.Text.Json;
 using Azure.Core;
 using Azure.Mcp.Core.Services.Azure;
-using Azure.Mcp.Tools.Storage.Commands;
 using Azure.Mcp.Tools.Storage.Models;
 using Microsoft.Mcp.Core.Services.Azure.Authentication;
 
@@ -104,7 +103,7 @@ public sealed class StorageIntelligenceService(
             IssueStartTime = startTime,
             IssueEndTime = endTime
         };
-        var requestJson = JsonSerializer.Serialize(requestBody, StorageJsonContext.Default.DiskAnalysisRequest);
+        var requestJson = JsonSerializer.Serialize(requestBody, StorageServiceJsonContext.Default.DiskAnalysisRequest);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
         {

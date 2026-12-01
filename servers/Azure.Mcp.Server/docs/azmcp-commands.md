@@ -5973,6 +5973,10 @@ azmcp sreagent commonprompts delete --subscription <s> --resource-group <rg> --a
 
 ### Azure Storage Operations
 
+Storage command results use camel-case property names and omit null properties. Non-null
+default values, including `false` (for example, `areResultsTruncated`) and zero, are retained.
+Azure service request and response formats are unchanged.
+
 #### Account
 
 ```bash

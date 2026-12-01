@@ -1,0 +1,3 @@
+changes:
+  - section: Bugs Fixed
+    description: "Preserve non-null default values, including false and zero, in camel-case Storage tool results while continuing to omit null properties. Azure service request and response serialization is unchanged."

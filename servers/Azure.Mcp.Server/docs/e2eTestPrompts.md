@@ -1733,6 +1733,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | storage_account_get | List all storage accounts in my subscription including their location and SKU | none |
 | storage_account_get | Show me my storage accounts with whether hierarchical namespace (HNS) is enabled | none |
 | storage_account_get | Show me the storage accounts in my subscription and include HTTPS-only and public blob access settings | none |
+| storage_account_get | List my storage accounts as JSON, preserving false values such as areResultsTruncated and disabled settings while omitting null properties | none |
 | storage_blob_container_create | Create the storage container mycontainer in storage account \<account> | none |
 | storage_blob_container_get | Show me the properties of the storage container \<container> in the storage account \<account> | none |
 | storage_blob_container_get | List all blob containers in the storage account \<account> | none |
@@ -1741,6 +1742,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | storage_blob_container_get | Get the next page of containers using nextCursor \<cursor> with the same storage account and prefix | context-required |
 | storage_blob_get | Show me the properties for blob \<blob> in container \<container> in storage account \<account> | none |
 | storage_blob_get | Get the details about blob \<blob> in the container \<container> in storage account \<account> | none |
+| storage_blob_get | Show the JSON details for an empty blob \<blob> in container \<container> in storage account \<account>, including its zero contentLength and omitting null properties | none |
 | storage_blob_get | List all blobs in the blob container \<container> in the storage account \<account> | none |
 | storage_blob_get | List all blobs in the blob container \<container> in the storage account \<account> with prefix \<prefix> | none |
 | storage_blob_get | Show me the blobs in the blob container \<container> in the storage account \<account> | none |
