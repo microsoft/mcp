@@ -539,8 +539,10 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | extension_cli_generate | What's the Azure CLI command for getting a storage account's details? | none |
 | extension_cli_generate | List all virtual machines in my subscription using Azure CLI | none |
 | extension_cli_generate | Show me the details of the storage account <account_name> using Azure CLI commands | none |
+| extension_cli_generate | Generate an Azure CLI command to list resource groups. Return the result with camel-case property names and omit null properties. | none |
 | extension_cli_install | How to install azd | none |
 | extension_cli_install | What is Azure Functions Core tools and how to install it | none |
+| extension_cli_install | Show Azure CLI installation instructions with camel-case result property names and no null properties. | none |
 
 ## Azure Container Apps
 
@@ -1304,6 +1306,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | extension_azqr | Check my Azure subscription for any compliance issues or recommendations | none |
 | extension_azqr | Provide compliance recommendations for my current Azure subscription | none |
 | extension_azqr | Scan my Azure subscription for compliance recommendations | none |
+| extension_azqr | Scan my Azure subscription and return the report paths and stdout with camel-case property names, omitting null properties. | none |
 
 ## Azure Quota
 

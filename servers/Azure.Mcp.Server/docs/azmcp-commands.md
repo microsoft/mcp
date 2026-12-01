@@ -1859,6 +1859,8 @@ azmcp azurebackup resourceguard delete --subscription <subscription> \
 
 ### Azure CLI Operations
 
+Extension CLI results use camel-case property names and omit null properties. Generate returns `command` and `cliType`; install returns `installationInstructions` and `cliType`. Generated command text and installation instructions are preserved verbatim.
+
 #### Generate
 
 ```bash
@@ -4767,6 +4769,8 @@ azmcp datadog monitoredresources list --subscription <subscription> \
 ### Azure Quick Review CLI Operations
 
 These local-only commands are available when Azure Quick Review CLI (`azqr`) version 3.0.0 or later is installed and available on `PATH`.
+
+Results use camel-case properties `xlsxReportPath`, `jsonReportPath`, and `stdout`, omitting null properties while retaining empty strings.
 
 ```bash
 # Scan a subscription for recommendations
