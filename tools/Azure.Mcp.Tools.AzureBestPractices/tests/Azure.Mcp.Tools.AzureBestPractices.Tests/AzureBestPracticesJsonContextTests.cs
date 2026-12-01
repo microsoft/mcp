@@ -34,7 +34,8 @@ public class AzureBestPracticesJsonContextTests()
     {
         var typeInfo = AzureBestPracticesJsonContext.Default.GetTypeInfo(resultType);
         Assert.NotNull(typeInfo);
-        var schema = JsonSerializer.SerializeToElement(typeInfo.GetJsonSchemaAsNode());
+        var schema = JsonSerializer.SerializeToElement(typeInfo.GetJsonSchemaAsNode(
+            new JsonSchemaExporterOptions { TreatNullObliviousAsNonNullable = true }));
         var property = Assert.Single(schema.GetProperty("properties").EnumerateObject());
 
         Assert.Equal("bestPractices", property.Name);
