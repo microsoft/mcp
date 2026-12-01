@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.ResilienceManagement.Models;
 using Azure.Mcp.Tools.ResilienceManagement.Options.Drills.Runs.Resources;
 using Azure.Mcp.Tools.ResilienceManagement.Services;
@@ -85,5 +86,5 @@ public sealed class DrillRunResourceGetCommand(ILogger<DrillRunResourceGetComman
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record DrillRunResourceGetCommandResult(List<ResourceSummary>? DrillRunResources = null, JsonElement DrillRunResource = default);
+    public sealed record DrillRunResourceGetCommandResult(List<ResourceSummary>? DrillRunResources = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] JsonElement DrillRunResource = default);
 }

@@ -4867,6 +4867,10 @@ azmcp redis list --subscription <subscription>
 
 ### Azure Resilience Management Operations
 
+Results use camel-case properties and omit null-valued properties. `false` and `0`
+values are retained, for example `isValid`, `success`, `orderId`, and the
+`hasCompleted`/`deleted` completion flags. Azure request payloads are unchanged.
+
 #### Goals: GA API contract
 
 Goals use API version `2026-10-01` through `Azure.ResourceManager.ResilienceManagement`
