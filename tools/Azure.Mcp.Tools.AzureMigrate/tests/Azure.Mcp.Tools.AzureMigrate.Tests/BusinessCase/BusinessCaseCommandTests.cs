@@ -278,7 +278,7 @@ public class BusinessCaseCommandTests
 
     [Theory]
     [InlineData("sessionBusy", 200, "Session 'bc-earlier' is Invoking.", "earlier ROI summary")]
-    [InlineData("invokeSession", 400, "HTTP 400: InvalidSessionState", "heterogeneous assessment (stage 2 of 3)")]
+    [InlineData("invokeSession", 400, "HTTP 400: InvalidSessionState", "heterogeneous assessment")]
     public async Task Status_HaSkillReusedSessionStillBusy_WaitsForIt(string failedStep, int httpStatus, string error, string instructions)
     {
         AssessmentSucceeded();
@@ -354,7 +354,7 @@ public class BusinessCaseCommandTests
 
         Assert.Equal("HeterogeneousAssessment", result.Stage);
         Assert.False(result.IsCompleted);
-        Assert.Contains("'Assessment completed.' 'Starting heterogeneous assessment (2 of 3)…'", result.Instructions);
+        Assert.Contains("'Assessment completed.' 'Starting heterogeneous assessment…'", result.Instructions);
         await _evaluation.DidNotReceiveWithAnyArgs().GetOnPremTcoAsync(default!, default!, default!, TestContext.Current.CancellationToken);
     }
 
@@ -372,9 +372,9 @@ public class BusinessCaseCommandTests
     }
 
     [Theory]
-    [InlineData("Assessment", "HeterogeneousAssessment", "Assessment completed.\nStarting heterogeneous assessment (2 of 3)…")]
-    [InlineData("HeterogeneousAssessment", "RoiSummary", "Heterogeneous assessment completed.\nCreating ROI summary (3 of 3)…")]
-    [InlineData("Assessment", "RoiSummary", "Assessment completed.\nHeterogeneous assessment completed.\nCreating ROI summary (3 of 3)…")]
+    [InlineData("Assessment", "HeterogeneousAssessment", "Assessment completed.\nStarting heterogeneous assessment…")]
+    [InlineData("HeterogeneousAssessment", "RoiSummary", "Heterogeneous assessment completed.\nCreating ROI summary…")]
+    [InlineData("Assessment", "RoiSummary", "Assessment completed.\nHeterogeneous assessment completed.\nCreating ROI summary…")]
     [InlineData("HaSkill", null, "ROI summary created.")]
     [InlineData("Assessment", null, "Assessment completed.\nHeterogeneous assessment completed.\nROI summary created.")]
     public void StatusLine_NamesTheFinishedStagesAndTheNextOne(string from, string? to, string expected) =>

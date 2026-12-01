@@ -230,7 +230,7 @@ public sealed class GetBusinessCaseStatusCommand(
         {
             return Finished(ctx, BusinessCaseStages.Failed, sessionId, operationIdText, "haSkill", status.HttpStatus, status.ErrorCode,
                 status.ErrorMessage, null,
-                ReplyFormat.Failure("Business case did not complete while creating the ROI summary (stage 3 of 3).", RecreateNextStep));
+                ReplyFormat.Failure("Business case did not complete while creating the ROI summary.", RecreateNextStep));
         }
 
         return Running(ctx, BusinessCaseStages.RoiSummary, sessionId, operationIdText, status.HttpStatus, status.RetryAfterSeconds,
@@ -254,7 +254,7 @@ public sealed class GetBusinessCaseStatusCommand(
         if (!string.Equals(operation.Status, BusinessCaseStages.Succeeded, StringComparison.OrdinalIgnoreCase))
         {
             return Finished(ctx, BusinessCaseStages.Failed, null, null, "assessment", operation.HttpStatus, operation.ErrorCode,
-                operation.ErrorMessage, null, ReplyFormat.Failure("Business case assessment did not complete (stage 1 of 3).", RecreateNextStep));
+                operation.ErrorMessage, null, ReplyFormat.Failure("Business case assessment did not complete.", RecreateNextStep));
         }
 
         if (!AssessmentValidation.IsValidInventorySasUri(operation.OutputUrl))
@@ -324,7 +324,7 @@ public sealed class GetBusinessCaseStatusCommand(
     private sealed record StartedStage(string SessionId, string OperationId, DateTime StartedUtc);
 
     private const string FinalStageRunningText =
-        "If you have not already said so, tell the user once that the business case is creating its ROI summary (stage 3 of 3).";
+        "If you have not already said so, tell the user once that the business case is creating its ROI summary.";
 
     private static void RememberStart(Guid asOperationId, string sessionId, string operationId)
     {
@@ -373,7 +373,7 @@ public sealed class GetBusinessCaseStatusCommand(
             start.HttpStatus == (int)HttpStatusCode.Conflict
                 ? ReplyFormat.Failure("Business case could not start its final stage: another of your sessions is active.",
                     "wait for that session to finish, then create the business case again.")
-                : ReplyFormat.Failure("Business case could not start creating its ROI summary (stage 3 of 3).", RecreateNextStep),
+                : ReplyFormat.Failure("Business case could not start creating its ROI summary.", RecreateNextStep),
             BusinessCaseStages.RoiSummary);
     }
 
@@ -385,11 +385,11 @@ public sealed class GetBusinessCaseStatusCommand(
         : ReplyFormat.Failure("You are not allowed to read this business case.", "sign in with the account that created it, then ask again.");
 
     private const string AssessmentRunningText =
-        "If you have not already said so, tell the user once that the business case is creating its assessment (stage 1 of 3); do not repeat it.";
+        "If you have not already said so, tell the user once that the business case is creating its assessment; do not repeat it.";
 
     private const string HeterogeneousRunningText =
         "If you have not already said so, tell the user once that the assessment has completed and the business case is starting its " +
-        "heterogeneous assessment (stage 2 of 3); do not repeat it.";
+        "heterogeneous assessment; do not repeat it.";
 
     /// <summary>
     /// While the HA skill is not deployed on the Discovery Service (HA mocked), the business case finishes with the HA evaluation's
@@ -434,7 +434,7 @@ public sealed class GetBusinessCaseStatusCommand(
 
         return Finished(ctx, BusinessCaseStages.Failed, null, null, step, evaluation.HttpStatus, evaluation.ErrorCode,
             evaluation.ErrorMessage ?? (succeeded ? "The response did not include a valid manifest URL." : null), null,
-            ReplyFormat.Failure("Business case heterogeneous assessment failed (stage 2 of 3).", RecreateNextStep), BusinessCaseStages.HeterogeneousAssessment);
+            ReplyFormat.Failure("Business case heterogeneous assessment failed.", RecreateNextStep), BusinessCaseStages.HeterogeneousAssessment);
     }
 
     private static BusinessCaseCommandResult Running(

@@ -141,18 +141,18 @@ internal static class BusinessCaseStages
         return Array.Find(s_order, s => string.Equals(s, trimmed, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>Returns the line that tells the user a stage started; for example "Creating assessment (1 of 3)…".</summary>
+    /// <summary>Returns the line that tells the user a stage started; for example "Creating assessment…".</summary>
     internal static string StartedLine(string? stage)
     {
         int number = StageNumber(stage);
-        return $"{s_startedTexts[number - 1]} ({number} of {Total})…";
+        return $"{s_startedTexts[number - 1]}…";
     }
 
     /// <summary>
     /// Returns the status lines for the user, separated by line breaks, once a business case moved from stage
     /// <paramref name="from"/> to stage <paramref name="to"/>, or finished when <paramref name="to"/> is null: one completed line
     /// per finished stage, then the started line of the next stage; for example "Assessment completed." and "Starting
-    /// heterogeneous assessment (2 of 3)…".
+    /// heterogeneous assessment…".
     /// </summary>
     internal static string StatusLine(string? from, string? to)
     {
