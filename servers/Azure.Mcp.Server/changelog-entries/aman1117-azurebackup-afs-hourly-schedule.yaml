@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed Azure Backup `policy create` failing with `UserErrorInvalidRequestParameter` for hourly Azure Files (`AzureFileShare`) policies. The schedule is now sent as `SimpleSchedulePolicy` with an `hourlySchedule`, the shape the Recovery Services service accepts for Azure Files."

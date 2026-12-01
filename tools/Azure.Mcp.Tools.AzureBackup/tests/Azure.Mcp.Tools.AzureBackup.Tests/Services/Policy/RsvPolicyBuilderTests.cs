@@ -306,7 +306,7 @@ public class RsvPolicyBuilderTests
     }
 
     [Fact]
-    public void Build_AzureFileShareHourly_ProducesV2WithHourlySchedule()
+    public void Build_AzureFileShareHourly_ProducesSimpleScheduleWithHourlySchedule()
     {
         var req = new PolicyCreateRequest
         {
@@ -321,10 +321,11 @@ public class RsvPolicyBuilderTests
 
         var policy = (FileShareProtectionPolicy)RsvPolicyBuilder.Build(req);
 
-        var schedule = Assert.IsType<SimpleSchedulePolicyV2>(policy.SchedulePolicy);
+        var schedule = Assert.IsType<SimpleSchedulePolicy>(policy.SchedulePolicy);
         Assert.Equal(ScheduleRunType.Hourly, schedule.ScheduleRunFrequency);
         Assert.Equal(6, schedule.HourlySchedule!.Interval);
         Assert.Equal(12, schedule.HourlySchedule.ScheduleWindowDuration);
+        Assert.NotNull(schedule.HourlySchedule.ScheduleWindowStartOn);
     }
 
     [Fact]
