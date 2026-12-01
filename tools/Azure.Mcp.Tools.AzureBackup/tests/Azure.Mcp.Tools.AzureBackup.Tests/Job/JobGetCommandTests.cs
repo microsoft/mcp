@@ -93,6 +93,38 @@ public class JobGetCommandTests : SubscriptionCommandUnitTestsBase<JobGetCommand
     }
 
     [Fact]
+    public async Task ExecuteAsync_GetsSingleJob_ReturnsFailureDiagnostics()
+    {
+        // Arrange
+        var expectedJob = new BackupJobInfo(
+            "id1", "job1", "rsv", "Backup", "Failed", DateTimeOffset.UtcNow.AddHours(-2), DateTimeOffset.UtcNow.AddHours(-1), null, "vm1",
+            ErrorDetails: [new BackupJobErrorInfo("400211", "UserErrorRequestDisallowedByPolicy", "Snapshot creation was blocked by policy.", ["Remove the policy assignment."])],
+            DynamicErrorMessage: "Policy assignment 'deny-snapshots' disallowed the request.",
+            FailedTasks: [new BackupJobTaskInfo("Take Snapshot", "Failed")]);
+
+        Service.GetJobAsync(
+            Arg.Is("v"), Arg.Is("rg"), Arg.Is("sub"), Arg.Is("job1"), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(expectedJob);
+
+        // Act
+        var response = await ExecuteCommandAsync(
+            "--subscription", "sub",
+            "--vault", "v",
+            "--resource-group", "rg",
+            "--job", "job1");
+
+        // Assert
+        var job = Assert.Single(ValidateAndDeserializeResponse(response, AzureBackupJsonContext.Default.JobGetCommandResult).Jobs);
+        var error = Assert.Single(job.ErrorDetails!);
+        Assert.Equal("400211", error.ErrorCode);
+        Assert.Equal("UserErrorRequestDisallowedByPolicy", error.ErrorTitle);
+        Assert.Equal("Snapshot creation was blocked by policy.", error.ErrorString);
+        Assert.Equal(["Remove the policy assignment."], error.Recommendations);
+        Assert.Equal("Policy assignment 'deny-snapshots' disallowed the request.", job.DynamicErrorMessage);
+        Assert.Equal("Take Snapshot", Assert.Single(job.FailedTasks!).Name);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ReturnsEmpty_WhenNoJobsExist()
     {
         // Arrange

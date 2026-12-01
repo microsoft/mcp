@@ -596,7 +596,7 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
         try
         {
             var job = await jobResource.GetAsync(cancellationToken);
-            return MapToJobInfo(job.Value.Data);
+            return MapToJobInfo(job.Value.Data, includeDiagnostics: true);
         }
         catch (FormatException)
         {
@@ -608,15 +608,20 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
             // exist beyond the point where the enumerator broke. Re-throw FormatException
             // (not KeyNotFoundException) to preserve SDK-parse-failure semantics.
             // Tracked in azure-sdk-for-net#59306.
-            var jobs = await ListJobsAsync(vaultName, resourceGroup, subscription, tenant, cancellationToken);
+            var jobs = await ListJobsCoreAsync(vaultName, resourceGroup, subscription, tenant, includeDiagnostics: true, cancellationToken);
             return jobs.FirstOrDefault(j => j.Name == jobId)
                 ?? throw new FormatException($"Job '{jobId}' exists but the Azure SDK cannot parse its duration field (XmlConvert.ToTimeSpan limitation).");
         }
     }
 
-    public async Task<List<BackupJobInfo>> ListJobsAsync(
+    public Task<List<BackupJobInfo>> ListJobsAsync(
         string vaultName, string resourceGroup, string subscription,
-        string? tenant, CancellationToken cancellationToken)
+        string? tenant, CancellationToken cancellationToken) =>
+        ListJobsCoreAsync(vaultName, resourceGroup, subscription, tenant, includeDiagnostics: false, cancellationToken);
+
+    private async Task<List<BackupJobInfo>> ListJobsCoreAsync(
+        string vaultName, string resourceGroup, string subscription,
+        string? tenant, bool includeDiagnostics, CancellationToken cancellationToken)
     {
         ValidateRequiredParameters(
             (nameof(vaultName), vaultName),
@@ -648,7 +653,7 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
                         break;
                     }
 
-                    jobs.Add(MapToJobInfo(enumerator.Current.Data));
+                    jobs.Add(MapToJobInfo(enumerator.Current.Data, includeDiagnostics));
                     consecutiveFailures = 0;
                 }
                 catch (FormatException)
@@ -1512,9 +1517,9 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
         return mapped.Count > 0 ? mapped : null;
     }
 
-    private static BackupJobInfo MapToJobInfo(DataProtectionBackupJobData data)
+    internal static BackupJobInfo MapToJobInfo(DataProtectionBackupJobData data, bool includeDiagnostics = false)
     {
-        return new BackupJobInfo(
+        var job = new BackupJobInfo(
             data.Id?.ToString(),
             data.Name,
             VaultType,
@@ -1524,6 +1529,8 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
             data.Properties?.EndOn,
             data.Properties?.DataSourceType,
             data.Properties?.DataSourceName);
+
+        return includeDiagnostics ? BackupJobDiagnostics.AddDppDiagnostics(job, data.Properties) : job;
     }
 
     private static RecoveryPointInfo MapToRecoveryPointInfo(DataProtectionBackupRecoveryPointData data)
