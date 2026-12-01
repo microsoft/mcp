@@ -1187,7 +1187,7 @@ export AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS=true
 ```
 
 
-### AADSTS9010010 when signing in to a remote server
+### AADSTS9010010 when signing in to a remote server using CIMD
 
 **What to check:** Compare the [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707) `resource` parameter and requested scopes with the server's app registration. Clients may use the `resource` and `scopes_supported` values from the server's protected resource metadata. Check that the resource exactly matches an Application ID URI and that the scope is exposed by the app registration. Pay attention to trailing-slash differences, such as `https://mcp.contoso.com` versus `https://mcp.contoso.com/`. These checks may identify configuration issues, but do not establish the cause of the error.
 
