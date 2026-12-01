@@ -176,9 +176,9 @@ public sealed class CreateBusinessCaseCommand(
                 // Only a completed inventory with warnings stops here; a failed status read is left to the export below.
                 InventoryOperationResult inventory = await _exportService.GetOperationAsync(sessionId!, inventoryOperationId, token, cancellationToken);
                 if (string.Equals(inventory.Status, BusinessCaseStages.Succeeded, StringComparison.OrdinalIgnoreCase)
-                    && InventoryIssues.HasWarnings(inventory.Result))
+                    && inventory.HasWarnings)
                 {
-                    return NeedsConfirmation(name, InventoryIssues.Summarize(inventory.Result!));
+                    return NeedsConfirmation(name, InventoryIssues.Summarize(inventory.Result ?? "The inventory completed with warnings."));
                 }
             }
 

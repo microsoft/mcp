@@ -219,9 +219,26 @@ public class InventoryCommandTests
         Assert.DoesNotContain("Continue anyway", clean.Instructions);
     }
 
+    [Fact]
+    public void ParseStatus_OutputResultCompletedWithWarnings_AsksToFixOrContinueEvenWhenTheTextIsClean()
+    {
+        var warned = GetInventoryStatusCommand.Parse("s1", "op", new(200,
+            "{\"status\":\"Succeeded\",\"properties\":{\"result\":\"Inventory ready.\",\"outputResult\":\"CompletedWithWarnings\"}}", null, null));
+        var completed = GetInventoryStatusCommand.Parse("s1", "op", new(200,
+            "{\"status\":\"Succeeded\",\"properties\":{\"result\":\"Inventory ready.\",\"outputResult\":\"Completed\"}}", null, null));
+
+        Assert.Contains("'Fix first' and 'Continue anyway'", warned.Instructions);
+        Assert.DoesNotContain("Continue anyway", completed.Instructions);
+        Assert.True(new InventoryOperationResult(200, "Succeeded", "Inventory ready.", "CompletedWithWarnings").HasWarnings);
+        Assert.False(new InventoryOperationResult(200, "Succeeded", "Inventory ready.", "Completed").HasWarnings);
+    }
+
     [Theory]
     [InlineData("**Import completed with warnings.** Rows imported.", true)]
     [InlineData("Data-quality items:\n- **2 servers** have missing memory.", true)]
+    [InlineData("- **Warning:** 3 servers have no usable allocated storage capacity.", true)]
+    [InlineData("Warnings: 2 servers have missing memory.", true)]
+    [InlineData("Inventory ready: 12 servers. No warnings were found.", false)]
     [InlineData("Inventory ready: 12 servers. No issues were found.", false)]
     [InlineData(null, false)]
     public void InventoryIssues_HasWarnings_DetectsTheAgentsWarningWording(string? result, bool expected) =>

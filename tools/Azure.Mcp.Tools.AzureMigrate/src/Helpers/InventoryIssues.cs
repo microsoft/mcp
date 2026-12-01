@@ -13,13 +13,26 @@ internal static class InventoryIssues
     internal const string WarningsMarker = "completed with warnings";
     internal const string ItemsMarker = "Data-quality items";
 
+    // A text update's summary flags issues with a "Warning:" item instead (for example "**Warning:** 3 servers have no usable
+    // allocated storage capacity"); "Warning" followed by "**:" covers the bold form.
+    private static readonly System.Text.RegularExpressions.Regex s_warningItem =
+        new(@"\bWarnings?(\*\*)?\s*:", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>The operation outcome the Discovery Service reports, in 'properties.outputResult', for a run with warnings.</summary>
+    internal const string WarningOutcome = "CompletedWithWarnings";
+
     private const int MaxSummaryLength = 600;
+
+    /// <summary>Returns true when the operation outcome is <see cref="WarningOutcome"/>.</summary>
+    internal static bool IsWarningOutcome(string? outputResult) =>
+        string.Equals(outputResult?.Trim(), WarningOutcome, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Returns true when the inventory result reports data-quality warnings.</summary>
     internal static bool HasWarnings(string? result) =>
         !string.IsNullOrWhiteSpace(result)
         && (result.Contains(WarningsMarker, StringComparison.OrdinalIgnoreCase)
-            || result.Contains(ItemsMarker, StringComparison.OrdinalIgnoreCase));
+            || result.Contains(ItemsMarker, StringComparison.OrdinalIgnoreCase)
+            || s_warningItem.IsMatch(result));
 
     /// <summary>
     /// Returns the data-quality items of the result as one line (for example "1 server has a missing or invalid CPU core count;

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using Azure.Mcp.Tools.AzureMigrate.Helpers;
 using Microsoft.Extensions.Logging;
 
 namespace Azure.Mcp.Tools.AzureMigrate.Services;
@@ -19,9 +20,13 @@ public interface IInventoryExportService
 }
 
 /// <summary>
-/// Status and 'result' of an inventory operation. <see cref="HttpStatus"/> is null on a network error or timeout.
+/// Status, 'result' and 'outputResult' of an inventory operation. <see cref="HttpStatus"/> is null on a network error or timeout.
 /// </summary>
-public sealed record InventoryOperationResult(int? HttpStatus, string? Status, string? Result);
+public sealed record InventoryOperationResult(int? HttpStatus, string? Status, string? Result, string? OutputResult = null)
+{
+    /// <summary>True when the outcome is CompletedWithWarnings or the result text reports data-quality warnings.</summary>
+    public bool HasWarnings => InventoryIssues.IsWarningOutcome(OutputResult) || InventoryIssues.HasWarnings(Result);
+}
 
 /// <summary>
 /// Result of an inventory export. <see cref="Uri"/> is a read SAS URL, so it is left out of <see cref="ToString"/>.
@@ -67,6 +72,7 @@ public sealed class InventoryExportService(ILogger<InventoryExportService> logge
         return response.Status is not (>= 200 and < 300)
             ? new(response.Status, null, null)
             : new(response.Status, DiscoveryServiceApi.ReadValue(response.Body, "status"),
-                DiscoveryServiceApi.ReadValue(response.Body, "properties", "result"));
+                DiscoveryServiceApi.ReadValue(response.Body, "properties", "result"),
+                DiscoveryServiceApi.ReadValue(response.Body, "properties", "outputResult"));
     }
 }
