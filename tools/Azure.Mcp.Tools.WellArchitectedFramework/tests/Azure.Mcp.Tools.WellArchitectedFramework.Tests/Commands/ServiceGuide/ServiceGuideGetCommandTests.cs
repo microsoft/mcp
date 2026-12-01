@@ -110,7 +110,8 @@ public class ServiceGuideGetCommandTests : CommandUnitTestsBase<ServiceGuideGetC
         Assert.Equal(JsonValueKind.String, Assert.Single(property.Value.EnumerateArray()).ValueKind);
 
         var schema = JsonSchemaExporter.GetJsonSchemaAsNode(
-            WellArchitectedFrameworkJsonContext.Default.ServiceGuideGetCommandResult);
+            WellArchitectedFrameworkJsonContext.Default.ServiceGuideGetCommandResult,
+            new JsonSchemaExporterOptions { TreatNullObliviousAsNonNullable = true });
         Assert.Equal("object", schema["type"]?.GetValue<string>());
         var schemaProperty = Assert.Single(Assert.IsType<JsonObject>(schema["properties"]));
         Assert.Equal(property.Name, schemaProperty.Key);
