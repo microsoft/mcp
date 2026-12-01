@@ -93,7 +93,9 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
                 "Use at most 3 short lines: a bold headline with the answer, one short sentence of key facts (when the answer is a " +
                 "few servers, name up to 5 of them inline and give the count of the rest), and a '**Next step:**' line in bold on its " +
                 "own new line, each separated by a blank line. No tables, headings or pasted 'result'. Do not call the inventory " +
-                "status or export tools for it, and do not say which tool you used.";
+                "status or export tools for it, and do not say which tool you used. If 'result' still reports warnings or servers " +
+                "with missing or invalid data, the '**Next step:**' is to give the missing values in the chat; never offer, suggest " +
+                "or create a business case from this reply.";
         }
 
         return ReplyFormat.Failure(

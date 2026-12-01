@@ -254,6 +254,7 @@ public class InventoryCommandTests
             "{\"status\":\"Succeeded\",\"properties\":{\"result\":\"Inventory ready.\",\"outputResult\":\"Completed\"}}", null, null));
 
         Assert.Contains("'Fix first' and 'Continue anyway'", warned.Instructions);
+        Assert.Contains("Do not offer, suggest or create a business case", warned.Instructions);
         Assert.DoesNotContain("Continue anyway", completed.Instructions);
         Assert.True(new InventoryOperationResult(200, "Succeeded", "Inventory ready.", "CompletedWithWarnings").HasWarnings);
         Assert.False(new InventoryOperationResult(200, "Succeeded", "Inventory ready.", "Completed").HasWarnings);
@@ -264,7 +265,10 @@ public class InventoryCommandTests
     [InlineData("Data-quality items:\n- **2 servers** have missing memory.", true)]
     [InlineData("- **Warning:** 3 servers have no usable allocated storage capacity.", true)]
     [InlineData("Warnings: 2 servers have missing memory.", true)]
+    [InlineData("One remaining warning affects **3 servers** with no usable value in **Allocated storage (GB)**.", true)]
+    [InlineData("2 warnings remain for servers with missing memory.", true)]
     [InlineData("Inventory ready: 12 servers. No warnings were found.", false)]
+    [InlineData("Inventory ready: 12 servers. 0 warnings.", false)]
     [InlineData("Inventory ready: 12 servers. No issues were found.", false)]
     [InlineData(null, false)]
     public void InventoryIssues_HasWarnings_DetectsTheAgentsWarningWording(string? result, bool expected) =>

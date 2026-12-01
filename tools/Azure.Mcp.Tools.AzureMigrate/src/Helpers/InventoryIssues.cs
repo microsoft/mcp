@@ -18,6 +18,11 @@ internal static class InventoryIssues
     private static readonly System.Text.RegularExpressions.Regex s_warningItem =
         new(@"\bWarnings?(\*\*)?\s*:", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
+    // A refreshed inventory may count them in prose instead (for example "One remaining warning affects 3 servers").
+    private static readonly System.Text.RegularExpressions.Regex s_countedWarning =
+        new(@"\b(?:[1-9]\d*|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:(?:remaining|outstanding|open)\s+)?warnings?\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     /// <summary>The operation outcome the Discovery Service reports, in 'properties.outputResult', for a run with warnings.</summary>
     internal const string WarningOutcome = "CompletedWithWarnings";
 
@@ -32,7 +37,8 @@ internal static class InventoryIssues
         !string.IsNullOrWhiteSpace(result)
         && (result.Contains(WarningsMarker, StringComparison.OrdinalIgnoreCase)
             || result.Contains(ItemsMarker, StringComparison.OrdinalIgnoreCase)
-            || s_warningItem.IsMatch(result));
+            || s_warningItem.IsMatch(result)
+            || s_countedWarning.IsMatch(result));
 
     /// <summary>
     /// Returns the data-quality items of the result as one line (for example "1 server has a missing or invalid CPU core count;
