@@ -1082,6 +1082,8 @@ Example prompts that generate Azure CLI commands:
 
 ### 🖥️ Azure Compute
 
+Compute results use camelCase property names and omit null properties, including nested VM, scale set, and disk details. Boolean `false`, zero, and empty collections remain present; user-defined tag keys are unchanged.
+
 * "List all my managed disks in subscription 'my-subscription'"
 * "Show me all disks in resource group 'my-resource-group'"
 * "Get details of disk 'my-disk' in resource group 'my-resource-group'"
