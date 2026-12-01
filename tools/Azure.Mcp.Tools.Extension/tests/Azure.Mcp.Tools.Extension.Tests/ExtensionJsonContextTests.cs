@@ -57,7 +57,7 @@ public sealed class ExtensionJsonContextTests
 
         var schema = JsonSchemaExporter.GetJsonSchemaAsNode(typeInfo);
 
-        Assert.Equal("object", schema["type"]!.GetValue<string>());
+        Assert.Contains("object", schema["type"]!.AsArray().Select(type => type!.GetValue<string>()));
         Assert.Equal(expectedProperties, schema["properties"]!.AsObject().Select(property => property.Key));
     }
 
