@@ -1352,8 +1352,7 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
         var vaultName = $"{Settings.ResourceBaseName}-rsv";
         var policyName = RegisterOrRetrieveVariable("createdAfsDailyMultiTierPolicyName", $"test-afs-daily-mt-{Random.Shared.NextInt64()}");
 
-        // AFS supports Daily schedule + multi-tier (weekly/monthly/yearly) long-term retention.
-        // Hourly schedule + LTR is not supported by AFS today (rejected with UserErrorInvalidRequestParameter).
+        // AFS supports Daily or Hourly schedules with multi-tier (weekly/monthly/yearly) long-term retention.
         var result = await CallToolAsync(
             "azurebackup_policy_create",
             new()
