@@ -196,7 +196,7 @@ public class ChatMessageResponseBody
 
     public static ChatMessageResponseBody FromJson(string json)
     {
-        return JsonSerializer.Deserialize(json, AppLensJsonContext.Default.ChatMessageResponseBody)!;
+        return JsonSerializer.Deserialize(json, AppLensSignalRJsonContext.Default.ChatMessageResponseBody)!;
     }
 }
 

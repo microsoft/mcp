@@ -319,12 +319,12 @@ public class AppLensService(IAzureService azureService)
         await using HubConnection connection = new HubConnectionBuilder()
             .AddJsonProtocol(options =>
             {
-                // TypeInfo resolver chain needs to be update to use AppLensJsonContext first to resolve App Lens
+                // TypeInfo resolver chain needs to use AppLensSignalRJsonContext first to resolve App Lens
                 // types. Without this it'll attempt to use reflection-based serialization, which will result in a
                 // runtime error when using the native AoT server, as that disables reflection.
                 // More information about configuring HubConnection JSON serialization can be found here:
                 // https://learn.microsoft.com/aspnet/core/signalr/configuration?view=aspnetcore-9.0&tabs=dotnet#jsonmessagepack-serialization-options
-                options.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, AppLensJsonContext.Default);
+                options.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, AppLensSignalRJsonContext.Default);
             })
             .WithUrl(new Uri(GetConversationalDiagnosticsSignalREndpoint()), options =>
             {
@@ -388,7 +388,7 @@ public class AppLensService(IAzureService azureService)
         };
 
         // fire request
-        Task request = connection.InvokeAsync("sendMessage", JsonSerializer.Serialize(appLensRequest, AppLensJsonContext.Default.ChatMessageRequestBody), cancellationToken: cancellationToken);
+        Task request = connection.InvokeAsync("sendMessage", JsonSerializer.Serialize(appLensRequest, AppLensSignalRJsonContext.Default.ChatMessageRequestBody), cancellationToken: cancellationToken);
 
         bool waitForRequestToFinish = true;
         while (!completed)

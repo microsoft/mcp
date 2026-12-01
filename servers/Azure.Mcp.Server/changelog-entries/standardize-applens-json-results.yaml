@@ -1,0 +1,3 @@
+changes:
+  - section: Bugs Fixed
+    description: "AppLens diagnostic results now omit null-valued properties while retaining camel-case property names and empty collections. AppLens SignalR request and response serialization is unchanged."

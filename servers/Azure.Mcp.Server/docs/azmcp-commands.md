@@ -1002,6 +1002,8 @@ azmcp appconfig kv set --subscription <subscription> \
 
 ### Azure App Lens Operations
 
+Diagnostic results use camel-case properties (`result`, `insights`, `solutions`, `resourceId`, and `resourceType`) and omit null-valued properties. Empty insight and solution arrays are retained. The AppLens service's SignalR payload format is unchanged.
+
 ```bash
 # Diagnose resource using Azure App Lens
 # Only --resource and --question are required; --subscription, --resource-group, and --resource-type are optional and used to narrow down results when multiple resources share the same name; --tenant is optional
