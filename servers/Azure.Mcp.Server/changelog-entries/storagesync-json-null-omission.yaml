@@ -1,0 +1,3 @@
+changes:
+  - section: Bugs Fixed
+    description: "Storage Sync tool results now omit null-valued JSON properties, including nested resource details, while preserving camel-case and explicit property names, false and zero values, and empty collections."

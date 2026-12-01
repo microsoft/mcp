@@ -1764,6 +1764,8 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
+| storagesync_service_get | Get Storage Sync Service \<service-name> in resource group \<resource-group-name> and verify the JSON uses camel-case property names, omits null fields including nested properties, and retains any false or zero values | none |
+| storagesync_registeredserver_get | Get registered server \<server-name> in service \<service-name> and verify its JSON preserves the explicit serverOsVersion property name and omits null fields | none |
 | storagesync_service_create | Create a new Storage Sync Service named \<service-name> in resource group \<resource-group-name> at location \<location> | none |
 | storagesync_service_delete | Delete the Storage Sync Service \<service-name> from resource group \<resource-group-name> | none |
 | storagesync_service_get | Get the details of Storage Sync Service \<service-name> in resource group \<resource-group-name> | none |

@@ -43,5 +43,7 @@ namespace Azure.Mcp.Tools.StorageSync;
 [JsonSerializable(typeof(ServerEndpointRecallErrorSchema))]
 [JsonSerializable(typeof(StorageSyncServiceIdentitySchema))]
 [JsonSerializable(typeof(StorageSyncServicePropertiesSchema))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal partial class StorageSyncJsonContext : JsonSerializerContext;
