@@ -50,21 +50,31 @@ public sealed class DeviceProvisioningOnboardingServiceTests
         });
 
         var result = await service.GetOnboardingStatus(
-            CreateStatusRequest(["device1", "device2", "device3", "device4"]),
+            CreateStatusRequest(["device1", "device2", "device3", "device4", "device5"]),
             TestContext.Current.CancellationToken);
 
         Assert.Equal("issuesFound", result.OverallStatus);
         Assert.Equal("complete", result.StatusCompleteness);
-        Assert.Equal(4, result.RequestedDeviceCount);
+        Assert.Equal(5, result.RequestedDeviceCount);
         Assert.Equal(3, result.ObservedDeviceCount);
         Assert.Equal(1, result.AssignedCount);
         Assert.Equal(1, result.AssigningCount);
         Assert.Equal(1, result.FailedCount);
-        Assert.Equal(1, result.MissingCount);
+        Assert.Equal(2, result.MissingCount);
         var hub = Assert.Single(result.HubDistribution);
         Assert.Equal("hub1.azure-devices.net", hub.Hub);
         Assert.Equal(1, hub.DeviceCount);
         Assert.Contains("Onboarding status: ISSUES FOUND", result.CustomerSummary);
+        Assert.Contains("Limitations:", result.CustomerSummary);
+        Assert.Contains(
+            "Stored DPS registration state does not prove",
+            result.CustomerSummary,
+            StringComparison.Ordinal);
+        Assert.Contains("Recommended actions:", result.CustomerSummary);
+        Assert.Contains(
+            "`device4`, `device5`: Confirm that the device has attempted provisioning",
+            result.CustomerSummary,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -137,6 +147,18 @@ public sealed class DeviceProvisioningOnboardingServiceTests
             limitation.Operation == "registrationState.read");
         var device = Assert.Single(result.DeviceResults!);
         Assert.Equal("indeterminate", device.Status);
+        Assert.Contains(
+            "The stored registration state could not be read with the current identity.",
+            result.CustomerSummary,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Microsoft.Devices/provisioningServices/registrationStates/read",
+            result.CustomerSummary,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "`device1`: Grant registration-state read access and retry.",
+            result.CustomerSummary,
+            StringComparison.Ordinal);
     }
 
     [Fact]

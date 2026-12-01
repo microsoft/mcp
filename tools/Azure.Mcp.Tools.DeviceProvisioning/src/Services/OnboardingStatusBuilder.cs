@@ -8,6 +8,8 @@ namespace Azure.Mcp.Tools.DeviceProvisioning.Services;
 
 internal static class OnboardingStatusBuilder
 {
+    private const int MaximumSummaryItems = 12;
+
     public static OnboardingStatusResult Build(
         DeviceProvisioningOnboardingStatusRequest request,
         DeviceProvisioningServiceDescription service,
@@ -84,7 +86,10 @@ internal static class OnboardingStatusBuilder
             indeterminateCount,
             expectedHubMatchCount,
             expectedHubMismatchCount,
-            hubDistribution);
+            hubDistribution,
+            executionLimitations,
+            limitations,
+            deviceResults);
 
         return new OnboardingStatusResult(
             overallStatus,
@@ -125,12 +130,18 @@ internal static class OnboardingStatusBuilder
         var customerSummary =
             $"Onboarding status: {FormatStatus(overallStatus)}{Environment.NewLine}{Environment.NewLine}" +
             $"Requested devices: {request.RegistrationIds.Count}. {message}";
+        var statusLimitations = new List<string>
+        {
+            "No device status was inferred when the DPS resource or service-plane evidence was unavailable."
+        };
+        var summary = new StringBuilder(customerSummary);
+        AppendGuidance(summary, limitations, statusLimitations, null);
 
         return new OnboardingStatusResult(
             overallStatus,
             completeness,
             request.ServiceName,
-            customerSummary,
+            summary.ToString(),
             string.Empty,
             string.Empty,
             request.ExpectedHub,
@@ -148,9 +159,7 @@ internal static class OnboardingStatusBuilder
             string.IsNullOrWhiteSpace(request.ExpectedHub) ? null : 0,
             [],
             limitations,
-            [
-                "No device status was inferred when the DPS resource or service-plane evidence was unavailable."
-            ],
+            statusLimitations,
             null);
     }
 
@@ -169,7 +178,10 @@ internal static class OnboardingStatusBuilder
         int indeterminateCount,
         int? expectedHubMatchCount,
         int? expectedHubMismatchCount,
-        List<OnboardingHubDistribution> hubDistribution)
+        List<OnboardingHubDistribution> hubDistribution,
+        List<OnboardingValidationExecutionLimitation> executionLimitations,
+        List<string> limitations,
+        List<OnboardingDeviceStatusResult> deviceResults)
     {
         var summary = new StringBuilder();
         summary.Append("Onboarding status: ")
@@ -230,8 +242,82 @@ internal static class OnboardingStatusBuilder
                         $"`{item.Hub}` ({item.DeviceCount})")));
         }
 
+        AppendGuidance(
+            summary,
+            executionLimitations,
+            limitations,
+            deviceResults);
+
         return summary.ToString().TrimEnd();
     }
+
+    private static void AppendGuidance(
+        StringBuilder summary,
+        IReadOnlyCollection<OnboardingValidationExecutionLimitation> executionLimitations,
+        IReadOnlyCollection<string> limitations,
+        IReadOnlyCollection<OnboardingDeviceStatusResult>? deviceResults)
+    {
+        var summaryLimitations = limitations
+            .Concat(executionLimitations.Select(FormatExecutionLimitation))
+            .Where(item => !string.IsNullOrWhiteSpace(item))
+            .Distinct(StringComparer.Ordinal)
+            .Take(MaximumSummaryItems)
+            .ToList();
+        if (summaryLimitations.Count > 0)
+        {
+            summary.AppendLine()
+                .AppendLine()
+                .AppendLine("Limitations:");
+            foreach (var limitation in summaryLimitations)
+            {
+                summary.Append("- ").AppendLine(limitation);
+            }
+        }
+
+        var actions = deviceResults?
+            .Where(IsExceptionalDevice)
+            .Where(result => !string.IsNullOrWhiteSpace(result.RecommendedAction))
+            .GroupBy(
+                result => result.RecommendedAction,
+                StringComparer.Ordinal)
+            .Select(group => (
+                Action: group.Key,
+                RegistrationIds: group
+                    .Select(result => result.RegistrationId)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)
+                    .ToList()))
+            .Take(MaximumSummaryItems)
+            .ToList();
+        if (actions is not { Count: > 0 })
+        {
+            return;
+        }
+
+        summary.AppendLine()
+            .AppendLine("Recommended actions:");
+        foreach (var action in actions)
+        {
+            summary.Append("- ")
+                .Append(string.Join(
+                    ", ",
+                    action.RegistrationIds.Select(id => $"`{id}`")))
+                .Append(": ")
+                .AppendLine(action.Action);
+        }
+    }
+
+    private static string FormatExecutionLimitation(
+        OnboardingValidationExecutionLimitation limitation) =>
+        string.IsNullOrWhiteSpace(limitation.RequiredAction)
+            ? limitation.Message
+            : $"{limitation.Message} Required action: {limitation.RequiredAction}.";
+
+    private static bool IsExceptionalDevice(
+        OnboardingDeviceStatusResult result) =>
+        !string.Equals(result.Status, "assigned", StringComparison.OrdinalIgnoreCase) ||
+        result.ExpectedHubMatch == false ||
+        !string.IsNullOrWhiteSpace(result.Limitation);
 
     private static int CountStatus(
         IEnumerable<OnboardingDeviceStatusResult> deviceResults,
