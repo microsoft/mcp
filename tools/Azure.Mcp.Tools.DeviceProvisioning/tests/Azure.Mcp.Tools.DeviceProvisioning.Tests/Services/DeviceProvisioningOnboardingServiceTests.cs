@@ -18,6 +18,128 @@ namespace Azure.Mcp.Tools.DeviceProvisioning.Tests.Services;
 public sealed class DeviceProvisioningOnboardingServiceTests
 {
     [Fact]
+    public async Task GetOnboardingStatus_AggregatesCohortStateAndHubDistribution()
+    {
+        var service = CreateService(request =>
+        {
+            var registrationId = request.RequestUri!.Segments[^1].Trim('/');
+            return registrationId switch
+            {
+                "device1" => JsonResponse(
+                    HttpStatusCode.OK,
+                    CreateRegistrationStateJson(
+                        registrationId,
+                        "assigned",
+                        "hub1.azure-devices.net")),
+                "device2" => JsonResponse(
+                    HttpStatusCode.OK,
+                    CreateRegistrationStateJson(
+                        registrationId,
+                        "assigning",
+                        string.Empty)),
+                "device3" => JsonResponse(
+                    HttpStatusCode.OK,
+                    CreateRegistrationStateJson(
+                        registrationId,
+                        "failed",
+                        string.Empty,
+                        errorCode: 401002,
+                        errorMessage: "Invalid certificate.")),
+                _ => JsonResponse(HttpStatusCode.NotFound, """{"error":"not found"}""")
+            };
+        });
+
+        var result = await service.GetOnboardingStatus(
+            CreateStatusRequest(["device1", "device2", "device3", "device4"]),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("issuesFound", result.OverallStatus);
+        Assert.Equal("complete", result.StatusCompleteness);
+        Assert.Equal(4, result.RequestedDeviceCount);
+        Assert.Equal(3, result.ObservedDeviceCount);
+        Assert.Equal(1, result.AssignedCount);
+        Assert.Equal(1, result.AssigningCount);
+        Assert.Equal(1, result.FailedCount);
+        Assert.Equal(1, result.MissingCount);
+        var hub = Assert.Single(result.HubDistribution);
+        Assert.Equal("hub1.azure-devices.net", hub.Hub);
+        Assert.Equal(1, hub.DeviceCount);
+        Assert.Contains("Onboarding status: ISSUES FOUND", result.CustomerSummary);
+    }
+
+    [Fact]
+    public async Task GetOnboardingStatus_ComparesExpectedHub()
+    {
+        var service = CreateService(request =>
+        {
+            var registrationId = request.RequestUri!.Segments[^1].Trim('/');
+            var hub = registrationId == "device1"
+                ? "hub1.azure-devices.net"
+                : "hub2.azure-devices.net";
+            return JsonResponse(
+                HttpStatusCode.OK,
+                CreateRegistrationStateJson(registrationId, "assigned", hub));
+        });
+
+        var result = await service.GetOnboardingStatus(
+            CreateStatusRequest(["device1", "device2"]) with
+            {
+                ExpectedHub = "hub1.azure-devices.net"
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("issuesFound", result.OverallStatus);
+        Assert.Equal(1, result.ExpectedHubMatchCount);
+        Assert.Equal(1, result.ExpectedHubMismatchCount);
+        Assert.Contains(
+            "1 matches, 1 mismatches",
+            result.CustomerSummary,
+            StringComparison.Ordinal);
+        Assert.Contains(result.DeviceResults!, device =>
+            device.RegistrationId == "device2" &&
+            device.ExpectedHubMatch == false);
+    }
+
+    [Fact]
+    public async Task GetOnboardingStatus_ReturnsInProgressForMissingAndAssigningDevices()
+    {
+        var service = CreateService(request =>
+            request.RequestUri!.Segments[^1].Trim('/') == "device1"
+                ? JsonResponse(
+                    HttpStatusCode.OK,
+                    CreateRegistrationStateJson("device1", "assigning", string.Empty))
+                : JsonResponse(HttpStatusCode.NotFound, """{"error":"not found"}"""));
+
+        var result = await service.GetOnboardingStatus(
+            CreateStatusRequest(["device1", "device2"]),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("inProgress", result.OverallStatus);
+        Assert.Equal(1, result.AssigningCount);
+        Assert.Equal(1, result.MissingCount);
+        Assert.Empty(result.ExecutionLimitations);
+    }
+
+    [Fact]
+    public async Task GetOnboardingStatus_PreservesIndeterminateStateWhenReadIsDenied()
+    {
+        var service = CreateService(_ =>
+            JsonResponse(HttpStatusCode.Forbidden, """{"error":"forbidden"}"""));
+
+        var result = await service.GetOnboardingStatus(
+            CreateStatusRequest(["device1"]),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("indeterminate", result.OverallStatus);
+        Assert.Equal("partial", result.StatusCompleteness);
+        Assert.Equal(1, result.IndeterminateCount);
+        Assert.Contains(result.ExecutionLimitations, limitation =>
+            limitation.Operation == "registrationState.read");
+        var device = Assert.Single(result.DeviceResults!);
+        Assert.Equal("indeterminate", device.Status);
+    }
+
+    [Fact]
     public async Task ValidateOnboarding_ReturnsPassedForConsistentEnrollment()
     {
         var service = CreateService(request =>
@@ -735,6 +857,16 @@ public sealed class DeviceProvisioningOnboardingServiceTests
             IncludeRegistrationState: true,
             Devices: devices);
 
+    private static DeviceProvisioningOnboardingStatusRequest CreateStatusRequest(
+        List<string> registrationIds) =>
+        new(
+            ServiceName: "dps1",
+            ResourceGroup: "rg1",
+            Subscription: "sub123",
+            Tenant: null,
+            RegistrationIds: registrationIds,
+            ExpectedHub: null);
+
     private static DeviceProvisioningServiceDescription CreateServiceDescription(
         string publicNetworkAccess,
         bool hub1AllocationEnabled = true,
@@ -783,6 +915,26 @@ public sealed class DeviceProvisioningOnboardingServiceTests
             "updateHubAssignment": true,
             "migrateDeviceData": true
           }
+        }
+        """;
+
+    private static string CreateRegistrationStateJson(
+        string registrationId,
+        string status,
+        string assignedHub,
+        int? errorCode = null,
+        string errorMessage = "") =>
+        $$"""
+        {
+          "registrationId": "{{registrationId}}",
+          "assignedHub": "{{assignedHub}}",
+          "deviceId": "{{registrationId}}",
+          "status": "{{status}}",
+          "substatus": "{{(status == "assigned" ? "initialAssignment" : string.Empty)}}",
+          "errorCode": {{(errorCode?.ToString() ?? "null")}},
+          "errorMessage": "{{errorMessage}}",
+          "createdDateTimeUtc": "2026-11-17T20:00:00Z",
+          "lastUpdatedDateTimeUtc": "2026-11-17T20:05:00Z"
         }
         """;
 

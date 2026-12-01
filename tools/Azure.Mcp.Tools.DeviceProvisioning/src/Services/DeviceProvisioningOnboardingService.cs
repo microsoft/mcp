@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Core;
 using Azure.Core.Pipeline;
 using Azure.Mcp.Core.Services.Azure;
@@ -50,7 +51,8 @@ public sealed class DeviceProvisioningOnboardingService(
         {
             return await ExecuteWithTimeoutAsync(
                 ct => ValidateCoreAsync(request, targetType, targetId, result, ct),
-                cancellationToken);
+                cancellationToken,
+                "validation");
         }
         catch (Exception ex)
         {
@@ -63,6 +65,260 @@ public sealed class DeviceProvisioningOnboardingService(
             throw;
         }
     }
+
+    public async Task<OnboardingStatusResult> GetOnboardingStatus(
+        DeviceProvisioningOnboardingStatusRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ValidateRequiredParameters(
+            (nameof(request.ServiceName), request.ServiceName),
+            (nameof(request.ResourceGroup), request.ResourceGroup),
+            (nameof(request.Subscription), request.Subscription));
+
+        if (request.RegistrationIds is not { Count: >= 1 and <= 10 })
+        {
+            throw new ArgumentException(
+                "One to 10 registration IDs are required.",
+                nameof(request));
+        }
+
+        try
+        {
+            return await ExecuteWithTimeoutAsync(
+                ct => GetOnboardingStatusCoreAsync(request, ct),
+                cancellationToken,
+                "status");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Error reading onboarding status for DPS '{ServiceName}'.",
+                request.ServiceName);
+            throw;
+        }
+    }
+
+    private async Task<OnboardingStatusResult> GetOnboardingStatusCoreAsync(
+        DeviceProvisioningOnboardingStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        DeviceProvisioningServiceDescription service;
+        try
+        {
+            service = await _deviceProvisioningService.GetService(
+                request.ServiceName,
+                request.ResourceGroup,
+                request.Subscription,
+                request.Tenant,
+                cancellationToken);
+        }
+        catch (RequestFailedException ex) when (ex.Status == (int)HttpStatusCode.NotFound)
+        {
+            return OnboardingStatusBuilder.CreateUnavailable(
+                request,
+                "issuesFound",
+                "complete",
+                "The selected DPS ARM resource was not found.",
+                limitation: null);
+        }
+        catch (RequestFailedException ex) when (ex.Status is
+            (int)HttpStatusCode.Unauthorized or
+            (int)HttpStatusCode.Forbidden)
+        {
+            return OnboardingStatusBuilder.CreateUnavailable(
+                request,
+                "indeterminate",
+                "partial",
+                "The DPS ARM resource could not be read with the current identity.",
+                new OnboardingValidationExecutionLimitation(
+                    "dps.arm.read",
+                    "authorizationDenied",
+                    "The DPS ARM resource could not be read with the current identity.",
+                    "Microsoft.Devices/provisioningServices/read"));
+        }
+
+        AccessToken accessToken;
+        try
+        {
+            var credential = await GetCredential(request.Tenant, cancellationToken);
+            accessToken = await credential.GetTokenAsync(
+                new TokenRequestContext([GetTokenScope(service.ServiceOperationsHostName)]),
+                cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return OnboardingStatusBuilder.CreateUnavailable(
+                request,
+                "indeterminate",
+                "partial",
+                "A DPS service-plane token could not be acquired.",
+                new OnboardingValidationExecutionLimitation(
+                    "dps.service.authentication",
+                    "authenticationFailed",
+                    "A DPS service-plane token could not be acquired."));
+        }
+
+        var deviceResults = await Task.WhenAll(
+            request.RegistrationIds.Select(registrationId =>
+                GetRegistrationStatusAsync(
+                    service,
+                    registrationId,
+                    request.ExpectedHub,
+                    accessToken.Token,
+                    cancellationToken)));
+
+        return OnboardingStatusBuilder.Build(
+            request,
+            service,
+            [.. deviceResults]);
+    }
+
+    private async Task<OnboardingDeviceStatusResult> GetRegistrationStatusAsync(
+        DeviceProvisioningServiceDescription service,
+        string registrationId,
+        string? expectedHub,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var (status, content) = await SendGetAsync(
+                service.ServiceOperationsHostName,
+                $"/registrations/{Uri.EscapeDataString(registrationId)}",
+                accessToken,
+                cancellationToken);
+
+            if (status == HttpStatusCode.NotFound)
+            {
+                return new OnboardingDeviceStatusResult(
+                    registrationId,
+                    "missing",
+                    string.Empty,
+                    string.Empty,
+                    string.Empty,
+                    null,
+                    string.Empty,
+                    null,
+                    null,
+                    null,
+                    "Confirm that the device has attempted provisioning and that the registration ID is correct.");
+            }
+
+            if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                return new OnboardingDeviceStatusResult(
+                    registrationId,
+                    "indeterminate",
+                    string.Empty,
+                    string.Empty,
+                    string.Empty,
+                    null,
+                    string.Empty,
+                    null,
+                    null,
+                    null,
+                    "Grant registration-state read access and retry.",
+                    "The stored registration state could not be read with the current identity.",
+                    "authorizationDenied");
+            }
+
+            EnsureSuccessOrThrow(status, "read the stored registration state");
+            var state = DpsResponseParser.ParseRegistrationState(content);
+            var normalizedStatus = NormalizeRegistrationStatus(state.Status);
+            bool? expectedHubMatch = string.IsNullOrWhiteSpace(expectedHub) ||
+                string.IsNullOrWhiteSpace(state.AssignedHub)
+                    ? null
+                    : string.Equals(
+                        state.AssignedHub,
+                        expectedHub,
+                        StringComparison.OrdinalIgnoreCase);
+
+            return new OnboardingDeviceStatusResult(
+                string.IsNullOrWhiteSpace(state.RegistrationId)
+                    ? registrationId
+                    : state.RegistrationId,
+                normalizedStatus,
+                state.AssignedHub,
+                state.DeviceId,
+                state.Substatus,
+                state.ErrorCode,
+                state.ErrorMessage,
+                state.CreatedDateTimeUtc,
+                state.LastUpdatedDateTimeUtc,
+                expectedHubMatch,
+                GetRecommendedAction(normalizedStatus, expectedHubMatch));
+        }
+        catch (HttpRequestException ex)
+        {
+            return new OnboardingDeviceStatusResult(
+                registrationId,
+                "indeterminate",
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                null,
+                string.Empty,
+                null,
+                null,
+                null,
+                "Retry the status read or use device diagnosis if the failure persists.",
+                ex.StatusCode.HasValue
+                    ? $"The registration-state read failed with HTTP status {(int)ex.StatusCode.Value}."
+                    : "The registration-state read failed before a complete response was received.",
+                "httpError");
+        }
+        catch (JsonException)
+        {
+            return new OnboardingDeviceStatusResult(
+                registrationId,
+                "indeterminate",
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                null,
+                string.Empty,
+                null,
+                null,
+                null,
+                "Retry the status read or use device diagnosis if the response remains invalid.",
+                "The registration-state response could not be parsed.",
+                "invalidResponse");
+        }
+    }
+
+    private static string NormalizeRegistrationStatus(string status) =>
+        status.ToLowerInvariant() switch
+        {
+            "assigned" => "assigned",
+            "assigning" => "assigning",
+            "failed" => "failed",
+            "disabled" => "disabled",
+            "unassigned" => "unassigned",
+            _ => "unknown"
+        };
+
+    private static string GetRecommendedAction(
+        string status,
+        bool? expectedHubMatch) =>
+        (status, expectedHubMatch) switch
+        {
+            ("assigned", false) =>
+                "Confirm whether the current Hub assignment matches the intended allocation and reprovisioning policy.",
+            ("assigned", _) =>
+                "No DPS registration-state action is required.",
+            ("assigning", _) =>
+                "Allow the current attempt to complete; use device diagnosis if the state remains assigning.",
+            ("failed", _) =>
+                "Use device diagnosis with the error code and message to identify the failing boundary.",
+            ("disabled", _) =>
+                "Review why the registration is disabled before retrying provisioning.",
+            ("unassigned", _) =>
+                "Confirm that assignment prerequisites are satisfied and retry only with appropriate backoff.",
+            _ =>
+                "Use device diagnosis because DPS returned an unrecognized registration status."
+        };
 
     private async Task<OnboardingValidationResult> ValidateCoreAsync(
         DeviceProvisioningOnboardingValidationRequest request,
@@ -519,7 +775,8 @@ public sealed class DeviceProvisioningOnboardingService(
 
     private static async Task<T> ExecuteWithTimeoutAsync<T>(
         Func<CancellationToken, Task<T>> operation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string operationName)
     {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(s_operationTimeout);
@@ -532,7 +789,7 @@ public sealed class DeviceProvisioningOnboardingService(
             !cancellationToken.IsCancellationRequested)
         {
             throw new TimeoutException(
-                $"The DPS onboarding validation operation timed out after {s_operationTimeout.TotalSeconds:N0} seconds.");
+                $"The DPS onboarding {operationName} operation timed out after {s_operationTimeout.TotalSeconds:N0} seconds.");
         }
     }
 }

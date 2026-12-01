@@ -3275,6 +3275,17 @@ azmcp deviceprovisioning service get --subscription <subscription> \
                                         --resource-group <resource-group> \
                                         --service <device-provisioning-service-name>
 
+# Get a point-in-time stored registration-state snapshot for one to 10 devices.
+# Reports cohort progress, assigned-Hub distribution, expected-Hub mismatches, and exceptional devices.
+# The command does not poll, register devices, prove IoT Hub connectivity, or infer matched enrollments or retries.
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp deviceprovisioning onboarding status --subscription <subscription> \
+                                           --resource-group <resource-group> \
+                                           --service <device-provisioning-service-name> \
+                                           --registration-ids <registration-id>... \
+                                           [--expected-hub <iot-hub-hostname>] \
+                                           [--include-device-details <true-or-false>]
+
 # Validate one existing individual enrollment or an enrollment group with an optional manifest of up to 10 devices.
 # X.509 validation resolves verified DPS CA references and checks the complete public chain, registration identity,
 # trust-anchor match, and supported RSA or ECDSA algorithms.

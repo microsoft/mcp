@@ -831,6 +831,9 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | deviceprovisioning_onboarding_validate | Check whether enrollment group <enrollment_group_id> is consistently configured with the linked IoT Hubs in DPS <service_name> | none |
 | deviceprovisioning_onboarding_validate | Compare this public device certificate chain with the selected DPS enrollment and explain compatibility limitations | none |
 | deviceprovisioning_onboarding_validate | Validate these 10 X.509 devices against enrollment group <enrollment_group_id> in DPS <service_name> before production rollout | context-required |
+| deviceprovisioning_onboarding_status | Show the current provisioning status of these 10 registration IDs in DPS <service_name> | context-required |
+| deviceprovisioning_onboarding_status | Which devices in this DPS test cohort are assigned, still assigning, failed, or missing? | context-required |
+| deviceprovisioning_onboarding_status | Verify whether this device cohort was assigned to the expected IoT Hub <iot_hub_name> | context-required |
 
 ## Azure Device Registry
 
