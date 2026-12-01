@@ -6,6 +6,7 @@ using System.Net;
 using Azure.Mcp.Tools.AzureMigrate.Options.BusinessCase;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
+using ModelContextProtocol;
 
 namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
 
@@ -49,7 +50,26 @@ public sealed class WaitBusinessCaseCommand(GetBusinessCaseStatusCommand statusC
     /// <inheritdoc/>
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, GetBusinessCaseStatusOptions options, CancellationToken cancellationToken)
     {
-        BusinessCaseCommandResult result = await RunAsync(options, MaxWait, cancellationToken);
+        int checks = 0;
+        BusinessCaseCommandResult result = await RunAsync(options, MaxWait, cancellationToken, async (message, token) =>
+        {
+            if (context.McpServer is null || context.ProgressToken is null)
+            {
+                return;
+            }
+
+            try
+            {
+                await context.McpServer.NotifyProgressAsync(
+                    context.ProgressToken.Value,
+                    new ProgressNotificationValue { Progress = ++checks, Message = message },
+                    cancellationToken: token);
+            }
+            catch (Exception) when (!token.IsCancellationRequested)
+            {
+                // Progress is best effort: a client that drops it must not fail the wait.
+            }
+        });
 
         context.Response.Status = HttpStatusCode.OK;
         context.Response.Results = ResponseResult.Create(result, AzureMigrateJsonContext.Default.BusinessCaseCommandResult);
@@ -57,13 +77,30 @@ public sealed class WaitBusinessCaseCommand(GetBusinessCaseStatusCommand statusC
         return context.Response;
     }
 
-    internal async Task<BusinessCaseCommandResult> RunAsync(GetBusinessCaseStatusOptions options, TimeSpan maxWait, CancellationToken cancellationToken)
+    /// <summary>The progress message sent while a stage runs, for example 'ROI summary in progress…'.</summary>
+    internal static string ProgressMessage(string? stage) => BusinessCaseStages.Normalize(stage) switch
+    {
+        BusinessCaseStages.HeterogeneousAssessment => "Heterogeneous assessment in progress…",
+        BusinessCaseStages.RoiSummary => "ROI summary in progress…",
+        _ => "Assessment in progress…",
+    };
+
+    internal async Task<BusinessCaseCommandResult> RunAsync(
+        GetBusinessCaseStatusOptions options,
+        TimeSpan maxWait,
+        CancellationToken cancellationToken,
+        Func<string, CancellationToken, Task>? notifyProgress = null)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
         string previousStage = BusinessCaseStages.Normalize(options.Stage)
             ?? (string.IsNullOrWhiteSpace(options.DsSessionId) ? BusinessCaseStages.Assessment : BusinessCaseStages.RoiSummary);
         while (true)
         {
+            if (notifyProgress is not null)
+            {
+                await notifyProgress(ProgressMessage(options.Stage ?? previousStage), cancellationToken);
+            }
+
             BusinessCaseCommandResult result = await _statusCommand.RunAsync(options, cancellationToken);
             if (result.Success && result.Status == BusinessCaseStages.Succeeded && BusinessCaseReportWidget.IsEnabled)
             {

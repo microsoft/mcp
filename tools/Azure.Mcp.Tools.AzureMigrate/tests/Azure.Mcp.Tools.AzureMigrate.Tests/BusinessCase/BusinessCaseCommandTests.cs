@@ -323,12 +323,14 @@ public class BusinessCaseCommandTests
             new HaOperationStatus(200, "Failed", null, "HaFailed", "bad", null, null));
         WaitBusinessCaseCommand.CheckInterval = TimeSpan.Zero;
 
+        var messages = new List<string>();
         var result = await new WaitBusinessCaseCommand(StatusCommand()).RunAsync(
             StatusOptions(o => { o.DsSessionId = "bc-x"; o.DsOperationId = dsOperationId.ToString("D"); }), TimeSpan.FromSeconds(10),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken, (message, _) => { messages.Add(message); return Task.CompletedTask; });
 
         Assert.Equal("Failed", result.Status);
         Assert.True(result.IsCompleted);
+        Assert.Equal(["ROI summary in progress…", "ROI summary in progress…"], messages);
         await _ha.ReceivedWithAnyArgs(2).GetOperationStatusAsync(default!, default!, default, TestContext.Current.CancellationToken);
     }
 
