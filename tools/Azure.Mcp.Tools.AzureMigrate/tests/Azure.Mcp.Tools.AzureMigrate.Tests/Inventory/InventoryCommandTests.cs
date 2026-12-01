@@ -80,7 +80,7 @@ public class InventoryCommandTests
 
         Assert.Contains("plain chat with no card", done);
         Assert.Contains("Do not call the inventory status tool", done);
-        Assert.Contains("Here is your updated refined inventory: [Download the refined inventory]", done);
+        Assert.Contains("Here is your updated refined inventory: **[Download the refined inventory]", done);
         Assert.Contains("For a question, do not call the export tool", done);
         Assert.Contains("name up to 5 of them", done);
         Assert.DoesNotContain("business case", done);
@@ -242,8 +242,8 @@ public class InventoryCommandTests
         Assert.Contains("Want me to build a business case and ROI summary from this inventory?", clean);
         Assert.Contains("were validated successfully with no missing or invalid data.", clean);
         Assert.Contains("ask me anytime for a fresh one.", clean);
-        Assert.Contains("[Download the imported inventory](<downloadUrl>)", clean);
-        Assert.Contains("[Download the refined inventory](<downloadUrl>)", clean);
+        Assert.Contains("**[Download the imported inventory](<downloadUrl>)**", clean);
+        Assert.Contains("**[Download the refined inventory](<downloadUrl>)**", clean);
         Assert.DoesNotContain("offer to export", GetInventoryStatusCommand.GetInstructions("Succeeded", true, null, "HA assessment"));
         Assert.StartsWith(GetInventoryStatusCommand.ExportLinkInstructions, GetInventoryStatusCommand.GetInstructions("Succeeded", true, null));
         Assert.DoesNotContain("export tool", GetInventoryStatusCommand.GetInstructions("Failed", true, null));
