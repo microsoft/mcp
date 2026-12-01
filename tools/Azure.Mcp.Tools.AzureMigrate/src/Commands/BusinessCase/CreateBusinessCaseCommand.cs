@@ -24,7 +24,9 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
     Title = "Create Azure Catalyst Business Case",
     Description = "Creates an Azure Catalyst business case for the signed-in user from their inventory: an assessment of their servers " +
         "for Azure, then cost savings, payback, ROI and Azure versus on-premises cost per migration strategy, and returns at once. " +
-        "When: the user asks to create, build or run an assessment, a business case, an ROI or cost savings analysis, an ROI summary, " +
+        "When: the user asks to create, build or run an assessment (Azure readiness, right-sizing, VM sizing or SKU " +
+        "recommendations, AVS, SQL or web app assessment, TCO or Azure cost estimate), a business case, an ROI or cost savings " +
+        "analysis, an ROI summary, " +
         "or executive artifacts (an executive summary of the migration), or a business proposal, migration proposal or cost case " +
         "for moving servers or a VMware estate or datacenter to Azure, for example 'I want to generate a business proposal for " +
         "VMware estate migration'. Use this tool for all of these, not a document, slides or file search. If the conversation " +

@@ -28,7 +28,11 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
     Id = CommandId,
     Name = "create",
     Title = "Create Azure Catalyst Inventory",
-    Description = "Starts the signed-in user's Azure Catalyst server inventory; the required first step before exporting " +
+    Description = "Start here for any request to plan, assess, size, price or migrate servers, a VMware estate or a datacenter " +
+        "to Azure, including an assessment (Azure readiness, right-sizing, VM sizing or SKU recommendations, AVS, SQL or web app " +
+        "assessment, TCO or cost estimate), a business case, business proposal, migration proposal or ROI, when the conversation " +
+        "has no inventory yet. " +
+        "Starts the signed-in user's Azure Catalyst server inventory; the required first step before exporting " +
         "the inventory, assessing an estate or generating an ROI summary. " +
         "When: the user has a new inventory file (a CMDB, CSV, Excel or zip export on their machine), for example 'I want " +
         "to upload the inventory of my estate'; or wants a new or fresh inventory or session, for example 'I want to create a new " +
