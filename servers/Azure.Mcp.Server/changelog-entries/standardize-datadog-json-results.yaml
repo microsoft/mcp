@@ -1,0 +1,3 @@
+changes:
+  - section: Bugs Fixed
+    description: "Datadog command results now omit null-valued properties while retaining camel-case property names and non-null values."

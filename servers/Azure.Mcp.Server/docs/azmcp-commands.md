@@ -4756,6 +4756,10 @@ azmcp azuremigrate platformlandingzone request --subscription <subscription> \
 
 ### Azure Native ISV Operations
 
+Datadog command results use camel-case property names and omit null-valued properties.
+The monitored-resources result contains a `resources` array. When no resources are found,
+the array retains the message `"No monitored resources found for the specified Datadog resource."`.
+
 ```bash
 # List monitored resources in Datadog
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired

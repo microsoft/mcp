@@ -2,9 +2,11 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.AzureIsv.Commands.Datadog;
 using Azure.Mcp.Tools.AzureIsv.Services;
+using Microsoft.Mcp.Core.Models.Command;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
@@ -33,6 +35,10 @@ public class MonitoredResourcesListCommandTests : SubscriptionCommandUnitTestsBa
         // Assert
         Assert.NotNull(response);
         Assert.NotNull(response.Results);
+        using var result = SerializeResult(response.Results);
+        var resources = Assert.Single(result.RootElement.EnumerateObject());
+        Assert.Equal("resources", resources.Name);
+        Assert.Equal(expectedResources, resources.Value.EnumerateArray().Select(resource => resource.GetString()));
     }
 
     [Fact]
@@ -50,6 +56,23 @@ public class MonitoredResourcesListCommandTests : SubscriptionCommandUnitTestsBa
 
         // Assert
         Assert.NotNull(response);
+        Assert.NotNull(response.Results);
+        using var result = SerializeResult(response.Results);
+        Assert.Equal(
+            "No monitored resources found for the specified Datadog resource.",
+            Assert.Single(result.RootElement.GetProperty("resources").EnumerateArray()).GetString());
+    }
+
+    [Fact]
+    public void SerializeResult_OmitsNullProperties()
+    {
+        var response = ResponseResult.Create(
+            new MonitoredResourcesListCommand.MonitoredResourcesListResult(null!),
+            DatadogJsonContext.Default.MonitoredResourcesListResult);
+
+        using var result = SerializeResult(response);
+
+        Assert.Empty(result.RootElement.EnumerateObject());
     }
 
     [Fact]
@@ -70,5 +93,16 @@ public class MonitoredResourcesListCommandTests : SubscriptionCommandUnitTestsBa
         Assert.NotNull(response);
         Assert.Equal(HttpStatusCode.InternalServerError, response.Status);
         Assert.StartsWith(expectedError, response.Message);
+    }
+
+    private static JsonDocument SerializeResult(ResponseResult result)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            result.Write(writer);
+        }
+
+        return JsonDocument.Parse(stream.ToArray());
     }
 }
