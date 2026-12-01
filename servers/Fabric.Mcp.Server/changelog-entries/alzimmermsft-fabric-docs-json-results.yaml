@@ -1,0 +1,3 @@
+changes:
+  - section: Breaking Changes
+    description: "Fabric documentation tool results now use camelCase property names and omit null properties. In docs_list-item-types, ItemTypes is now itemTypes; in docs_api-examples, Examples is now examples. Explicit property names, dictionary keys, and document contents are unchanged."
