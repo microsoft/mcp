@@ -1,0 +1,3 @@
+changes:
+  - section: Other Changes
+    description: Standardized Azure Terraform Best Practices result serialization to omit null properties while preserving camel-case property names and empty arrays. Normal guidance responses are unchanged.

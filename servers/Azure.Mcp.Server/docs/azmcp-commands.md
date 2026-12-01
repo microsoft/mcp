@@ -6326,6 +6326,9 @@ azmcp subscription list [--tenant-id <tenant-id>]
 azmcp azureterraformbestpractices get
 ```
 
+The result contains a camel-case `bestPractices` array of guidance strings.
+Null result properties are omitted; empty arrays are preserved.
+
 ### Azure Terraform Operations
 
 #### AzureRM Provider Documentation

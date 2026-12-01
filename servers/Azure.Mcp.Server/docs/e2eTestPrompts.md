@@ -1802,6 +1802,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
 | azureterraformbestpractices_get | Fetch the Azure Terraform best practices | none |
+| azureterraformbestpractices_get | Fetch Azure Terraform best practices and verify the result contains a camel-case bestPractices array of guidance strings | none |
 | azureterraformbestpractices_get | Show me the Azure Terraform best practices and generate code sample to get a secret from Azure Key Vault | none |
 
 ## Azure Terraform
