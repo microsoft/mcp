@@ -4846,6 +4846,11 @@ azmcp role assignment list --scope <scope> \
 
 ### Azure Redis Operations
 
+Redis command results use camel-case property names and omit only null properties, retaining
+`false` and `0` values (including nested identity and database settings). Create returns
+`resource`; list returns `resources`, which is an empty array when no resources are found.
+Azure deployment request serialization is unchanged.
+
 ```bash
 # Creates a new Azure Managed Redis resource (asynchronous; poll provisioningState until 'Succeeded')
 # ✅ Destructive | ❌ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired

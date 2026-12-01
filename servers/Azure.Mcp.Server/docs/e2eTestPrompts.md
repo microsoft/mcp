@@ -1334,6 +1334,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | redis_list | Show me the Redis resources in my subscription | none |
 | redis_list | Show me my Redis caches | none |
 | redis_list | Get Redis clusters | none |
+| redis_list | List Redis resources in subscription <subscription> and include disabled settings and zero counts; retain false and 0 in the camel-case JSON and omit null properties | none |
 
 ## Azure Resilience Management
 

@@ -3,7 +3,6 @@
 
 using System.Text.Json;
 using Azure.Mcp.Core.Services.Azure;
-using Azure.Mcp.Tools.Redis.Commands;
 using Azure.Mcp.Tools.Redis.Models;
 using Azure.Mcp.Tools.Redis.Models.CacheForRedis;
 using Azure.Mcp.Tools.Redis.Models.ManagedRedis;
@@ -119,7 +118,7 @@ public class RedisService(IAzureService _azureService, ILogger<RedisService> _lo
             Modules = requestedModules
         };
 
-        var parametersJson = JsonSerializer.Serialize(parameters, RedisJsonContext.Default.RedisCreateParameters);
+        var parametersJson = JsonSerializer.Serialize(parameters, RedisRequestJsonContext.Default.RedisCreateParameters);
 
         var deploymentProperties = new ArmDeploymentProperties(ArmDeploymentMode.Incremental)
         {
