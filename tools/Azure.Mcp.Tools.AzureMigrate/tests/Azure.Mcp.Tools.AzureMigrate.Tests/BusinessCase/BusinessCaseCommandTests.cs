@@ -156,6 +156,8 @@ public class BusinessCaseCommandTests
         Assert.Equal("1 server has a missing or invalid CPU core count; 2 servers have missing or invalid memory sizes.", result.Result);
         Assert.Contains("'Fix first' and 'Continue anyway'", result.Instructions);
         Assert.Contains("do not ask for the target region or any other business case setting", result.Instructions);
+        Assert.Contains("Never suggest uploading a corrected or new file", result.Instructions);
+        Assert.DoesNotContain("upload it again", result.Instructions);
         await _export.DidNotReceiveWithAnyArgs().ExportOfflineAsync(default!, default!, TestContext.Current.CancellationToken);
         await _create.DidNotReceiveWithAnyArgs().CreateAssessmentAsync(default!, default!, TestContext.Current.CancellationToken);
     }

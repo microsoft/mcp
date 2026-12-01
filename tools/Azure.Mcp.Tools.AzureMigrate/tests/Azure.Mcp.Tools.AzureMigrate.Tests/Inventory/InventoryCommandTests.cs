@@ -216,6 +216,8 @@ public class InventoryCommandTests
 
         Assert.Contains("'Fix first' and 'Continue anyway'", warned.Instructions);
         Assert.Contains("do not create it yet", warned.Instructions);
+        Assert.DoesNotContain("upload it again", warned.Instructions);
+        Assert.DoesNotContain("upload it again", clean.Instructions);
         Assert.DoesNotContain("Continue anyway", clean.Instructions);
     }
 

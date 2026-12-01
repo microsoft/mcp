@@ -248,14 +248,14 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
                     "estimate those values. Never list the servers or VMs; they are in the card.",
                     "if the user has already asked in this conversation for a business case or an ROI summary, do not create it yet: " +
                     "ask whether to fix the data first or continue with the business case. " +
-                    BusinessCase.CreateBusinessCaseCommand.FixOrContinue + " Otherwise say how to fix the data in a few words (correct " +
-                    "the file and upload it again, or describe the fix in text), then offer in one line to create the business case " +
-                    "and ROI summary from this inventory.")
+                    BusinessCase.CreateBusinessCaseCommand.FixOrContinue + " Otherwise say in a few words how to fix the data: " +
+                    "review and refine it in the chat, asking them to " + BusinessCase.CreateBusinessCaseCommand.FixInText + " Then " +
+                    "offer in one line to create the business case and ROI summary from this inventory.")
                 : ReplyFormat.Reply(Headline,
                     "the total storage only if the headline does not already give it, and the count of any issues found, such as " +
                     "missing or invalid data. Never list the servers or VMs; they are in the card.",
-                    "when there are issues the user can fix, say how in a few words (correct the file and upload it again, or describe " +
-                    "the fix in text); then " + ReplyFormat.AfterInventory);
+                    "when there are issues the user can fix, say in a few words to review and refine them in the chat, asking them to " +
+                    BusinessCase.CreateBusinessCaseCommand.FixInText + " Then " + ReplyFormat.AfterInventory);
             return ExportLinkInstructions + reply +
                 (InventorySummaryWidget.IsEnabled
                     ? " The full inventory summary is shown in the card above; do not paste 'result' or any table."
