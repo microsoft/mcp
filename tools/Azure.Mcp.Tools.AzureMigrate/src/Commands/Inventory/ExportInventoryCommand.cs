@@ -133,8 +133,8 @@ public sealed class ExportInventoryCommand(ILogger<ExportInventoryCommand> logge
             DownloadCommand: downloadCommand,
             Instructions: ReplyFormat.Reply(
                 $"Your {label} is ready to download.",
-                "downloadUrl as a clickable Markdown link exactly as returned, without retyping or shortening it; that the link is " +
-                "temporary and read-only (ask again for a new one when it expires). Only if they prefer the command line, show " +
+                $"downloadUrl as a clickable Markdown link labelled 'Download the {label}', exactly as returned, without retyping or " +
+                "shortening it, followed by 'The link stays active for a limited time; ask me anytime for a fresh one.'. Only if they prefer the command line, show " +
                 $"downloadCommand exactly as returned in a code block and ask them to replace {FilePathPlaceholder} with where to save " +
                 "the file (AzCopy v10: https://aka.ms/downloadazcopy-v10-windows).",
                 ReplyFormat.AfterInventory));

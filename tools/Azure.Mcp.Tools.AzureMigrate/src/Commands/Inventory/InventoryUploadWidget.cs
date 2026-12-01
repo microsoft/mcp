@@ -119,6 +119,11 @@ internal static class InventoryUploadWidget
             diag.toolResult = r ? { success: r.success, httpStatus: r.httpStatus, hasUploadCommand: !!r.uploadCommand } : 'not found';
             if (!r || ctx.uploadUrl) { show('status', ''); return; }
             if (!r.success) {
+              if (r.failedStep === 'chooseSession') {
+                el('title').textContent = 'You already have an inventory';
+                show('hint', 'Choose in the chat whether to continue with it or start a new one.', 'muted');
+                return;
+              }
               // Show the tool's own error when it is a readable sentence; raw service payloads stay in the chat.
               var reason = typeof r.error === 'string' && r.error.length < 300 && !/^\s*[{\[]/.test(r.error) ? r.error : null;
               el('title').textContent = 'Inventory not started';

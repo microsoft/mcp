@@ -212,6 +212,18 @@ public class InventoryCommandTests
     }
 
     [Fact]
+    public void ChooseSessionInstructions_AskBeforeContinuingOrStartingNew()
+    {
+        string instructions = CreateInventoryCommand.ChooseSessionInstructions("inv-old");
+
+        Assert.Contains("Do not choose for them", instructions);
+        Assert.Contains("'Continue in the same session'", instructions);
+        Assert.Contains("'Start a new session'", instructions);
+        Assert.Contains("session-id 'inv-old'", instructions);
+        Assert.Contains("call the session archive tool without asking again", instructions);
+    }
+
+    [Fact]
     public void ParseStatus_NotFound_InventoryOffersNewInventory_HaUnchanged()
     {
         var inventory = GetInventoryStatusCommand.Parse("s1", "op", new(404, "{}", "x", null));
@@ -224,8 +236,10 @@ public class InventoryCommandTests
     [Fact]
     public void GetInstructions_Succeeded_InventoryOffersNextSteps_HaUnchanged()
     {
-        Assert.Contains("create the business case and ROI summary",
-            GetInventoryStatusCommand.GetInstructions("Succeeded", true, null));
+        string clean = GetInventoryStatusCommand.GetInstructions("Succeeded", true, null);
+        Assert.Contains("Want me to build a business case and ROI summary from this inventory?", clean);
+        Assert.Contains("were validated successfully with no missing or invalid data.", clean);
+        Assert.Contains("ask me anytime for a fresh one.", clean);
         Assert.DoesNotContain("offer to export", GetInventoryStatusCommand.GetInstructions("Succeeded", true, null, "HA assessment"));
         Assert.StartsWith(GetInventoryStatusCommand.ExportLinkInstructions, GetInventoryStatusCommand.GetInstructions("Succeeded", true, null));
         Assert.DoesNotContain("export tool", GetInventoryStatusCommand.GetInstructions("Failed", true, null));

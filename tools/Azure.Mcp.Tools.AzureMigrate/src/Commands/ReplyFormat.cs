@@ -19,7 +19,7 @@ internal static class ReplyFormat
         "line 3 starting with '**Next step:**' in bold. Put each line in its own paragraph, separated by a blank line, so the " +
         "'**Next step:**' line always starts on a new line. " +
         "Never use tables, bullet lists, headings or extra paragraphs, and never repeat or re-list what a card above already " +
-        "shows (servers, VMs, costs or report sections). A link asked for below goes inside line 2; only a code block explicitly " +
+        "shows (servers, VMs, costs or report sections). A link asked for below goes inside line 2, together with any note asked for with it (these do not count toward the 25 words); only a code block explicitly " +
         "asked for below may follow the 3 lines. No greeting, preamble, recap of earlier messages, closing questions or extra " +
         "offers, and no tool or parameter names. Check the reply before sending: if it is longer than 3 lines, shorten it.";
 
@@ -36,8 +36,9 @@ internal static class ReplyFormat
         "if the user has already asked in this conversation for a business case or an ROI summary, create it from this inventory " +
         "without asking them to confirm: if they have not given a target Azure region, after the reply ask for it with your " +
         "question tool that shows choices (a dropdown), offering common regions such as Central India, East US, West Europe, " +
-        "UK South, Southeast Asia and Australia East, not in text. Otherwise only offer, in one line, to create the business case " +
-        "and ROI summary from this inventory, and do not ask for the region or create the business case until they ask for it.";
+        "UK South, Southeast Asia and Australia East, not in text. Otherwise only offer it with exactly '**Next step:** Want me to " +
+                "build a business case and ROI summary from this inventory?', and do not ask for the region or create the business case " +
+                "until they ask for it.";
 
     /// <summary>How to ask the user for a missing target region.</summary>
     internal const string AskRegion =

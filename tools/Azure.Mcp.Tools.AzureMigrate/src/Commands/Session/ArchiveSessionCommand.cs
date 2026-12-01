@@ -29,8 +29,9 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Session;
     Title = "Start a New Azure Catalyst Session",
     Description = "Closes (archives) the signed-in user's current Azure Catalyst session: both the inventory session and the business " +
         "case session, so the next inventory and business case start fresh. " +
-        "When: only when the user explicitly asks to archive, delete, close or reset their session; never call it automatically or " +
-        "as part of another flow. Before calling it, ask with your question tool that shows choices (a dropdown), offering exactly '" +
+        "When: only when the user explicitly asks to archive, delete, close or reset their session, or picks '" + NewSessionChoice +
+        "' when asked whether to continue with their existing inventory; never call it automatically otherwise. Unless they just " +
+        "made that choice, before calling it ask with your question tool that shows choices (a dropdown), offering exactly '" +
         NewSessionChoice + "' and '" + SameSessionChoice + "', not in text; call it only for '" + NewSessionChoice + "'. For '" +
         SameSessionChoice + "' do not call it and continue the existing flow. " +
         "How: takes no parameters. " +

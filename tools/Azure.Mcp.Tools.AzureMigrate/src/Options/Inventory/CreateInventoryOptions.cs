@@ -11,9 +11,10 @@ namespace Azure.Mcp.Tools.AzureMigrate.Options.Inventory;
 public sealed class CreateInventoryOptions
 {
     /// <summary>
-    /// Gets or sets the session to load the new file into. When omitted, a new session is created, or the caller's active one is reused.
+    /// Gets or sets the session to load the new file into. When omitted, a new session is created; if the caller already has an
+    /// active one, nothing is started and the user is asked whether to continue with it or start a new one.
     /// </summary>
-    [Option(Description = "Optional. ID of an existing inventory session to load a new or edited file into, as returned by an earlier call (1-20 characters: letters, digits, '-' or '_'). Omit to create a new inventory; if the user already has an active session it is reused.")]
+    [Option(Description = "Optional. ID of the user's existing inventory session to load a new or edited file into (1-20 characters: letters, digits, '-' or '_'). Pass it only after the user chose to continue with that inventory. Omit to create a new inventory; if the user already has one, nothing is started and the result asks you to let them choose.")]
     public string? SessionId { get; set; }
 
     /// <summary>

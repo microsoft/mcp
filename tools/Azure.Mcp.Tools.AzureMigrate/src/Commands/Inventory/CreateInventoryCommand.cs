@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using Azure.Mcp.Tools.AzureMigrate.Commands.Session;
 using Azure.Mcp.Tools.AzureMigrate.Options.Inventory;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
@@ -12,8 +13,8 @@ using Azure.Mcp.Tools.AzureMigrate.Services;
 namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 
 /// <summary>
-/// POC: creates an Azure Catalyst inventory from a file for the signed-in user. It creates (or reuses) a user-owned
-/// session (PUT /mcprestapi/sessions/{id}) and invokes it (POST /mcprestapi/sessions/{id}/invoke) on the Discovery
+/// POC: creates an Azure Catalyst inventory from a file for the signed-in user. It creates a user-owned session
+/// (PUT /mcprestapi/sessions/{id}), or uses the existing one the user chose to continue with, and invokes it (POST /mcprestapi/sessions/{id}/invoke) on the Discovery
 /// Service, forwarding the caller's bearer token unchanged. It does not upload or poll: it returns an azcopy
 /// command the user runs on their own machine to upload the file, and the IDs to check progress with the status tool.
 /// Text-only changes go to <see cref="UpdateInventoryCommand"/>, which has no upload panel.
@@ -41,8 +42,9 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
         "servers or a VMware estate to Azure when the conversation has no inventory yet, for example 'I want to generate a " +
         "business proposal for VMware estate migration'. " +
         "For a correction or question about an existing inventory given in text, use the inventory update tool instead. " +
-        "How: before calling it, write nothing to the user (never say which tool you chose or how you classified the request); do not ask them to attach or send the file in the chat. Omit 'session-id' for a new " +
-        "inventory; pass the 'sessionId' from an earlier result to update that inventory. " +
+        "How: before calling it, write nothing to the user (never say which tool you chose or how you classified the request); do not ask them to attach or send the file in the chat.         Omit 'session-id' unless the user " +
+                "chose to continue with their existing inventory; never pass one on your own. If the user already has an inventory, the " +
+                "result asks you to let them choose first. " +
         "Returns: 'sessionId', 'operationId', 'instructions' and 'uploadCommand' (an azcopy command the user runs on " +
         "their own machine). Unless 'instructions' say an upload panel is shown, show 'uploadCommand' exactly as returned, in a code " +
         "block, without retyping or shortening it. " +
@@ -114,15 +116,20 @@ public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logge
             _logger, HttpMethod.Put, DiscoveryServiceApi.SessionUrl(baseUrl, sessionId), token, createBody, clientRequestId, "create session", cancellationToken);
         if (create.Status == (int)HttpStatusCode.Conflict && DiscoveryServiceApi.ReadActiveSessionId(create.Body) is { } activeSessionId)
         {
-            if (requestedSessionId is not null && !string.Equals(activeSessionId, requestedSessionId, StringComparison.OrdinalIgnoreCase))
+            // Never decide for the user whether a new file updates their existing inventory or starts a new one.
+            if (requestedSessionId is null)
+            {
+                return ChooseSession(activeSessionId, clientRequestId, create.Status);
+            }
+
+            if (!string.Equals(activeSessionId, requestedSessionId, StringComparison.OrdinalIgnoreCase))
             {
                 return Fail("createSession", requestedSessionId, clientRequestId, create.Status,
                     $"The user already has a different active inventory session '{activeSessionId}'. Update that session instead.",
                     instructions: ActiveSessionInstructions(activeSessionId));
             }
 
-            // The Discovery Service allows one active session per user and skill type and has no close API yet,
-            // so a new inventory reuses the caller's active session.
+            // The user chose to continue with their active inventory.
             sessionId = activeSessionId;
             reusedSession = true;
         }
@@ -243,6 +250,27 @@ public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logge
             "that only one active inventory is kept per user.",
             "offer to continue with it.") +
         $" If they agree, use '{activeSessionId}' as the session ID for this and later updates.";
+
+    /// <summary>Failed step of a call that stopped to ask whether to continue with the user's active inventory or start a new one.</summary>
+    internal const string ChooseSessionStep = "chooseSession";
+
+    /// <summary>Error returned when the user already has an active inventory and has not chosen what to do with it.</summary>
+    internal const string ChooseSessionError =
+        "You already have an inventory. Choose in the chat whether to continue with it or start a new one.";
+
+    /// <summary>Returns the instructions that ask the user whether to continue with their active inventory or start a new one.</summary>
+    internal static string ChooseSessionInstructions(string activeSessionId) =>
+        "Nothing was started: the user already has an inventory. Do not choose for them. Write nothing else, and ask with your " +
+        "question tool that shows choices (a dropdown), not in text, 'You already have an inventory. Do you want to continue with " +
+        $"it or start a new one?', offering exactly '{ArchiveSessionCommand.SameSessionChoice}' and " +
+        $"'{ArchiveSessionCommand.NewSessionChoice}'. For '{ArchiveSessionCommand.SameSessionChoice}', call this tool again with " +
+        $"session-id '{activeSessionId}' and the same message. For '{ArchiveSessionCommand.NewSessionChoice}', call the session " +
+        "archive tool without asking again, then, once it succeeds, call this tool again without session-id and with the same " +
+        "message. Do not mention the session ID to the user.";
+
+    private static InventoryChangeResult ChooseSession(string activeSessionId, string clientRequestId, int? status) =>
+        Fail(ChooseSessionStep, activeSessionId, clientRequestId, status, ChooseSessionError,
+            instructions: ChooseSessionInstructions(activeSessionId));
 
     /// <summary>Error shown when the inventory is still busy with an earlier operation.</summary>
     internal const string BusyError =

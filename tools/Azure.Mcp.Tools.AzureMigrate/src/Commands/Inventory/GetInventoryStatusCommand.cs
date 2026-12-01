@@ -256,7 +256,9 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
                     "not offer, suggest or create a business case or ROI summary while these warnings remain.")
                 : ReplyFormat.Reply(Headline,
                     "the total storage only if the headline does not already give it, and the count of any issues found, such as " +
-                    "missing or invalid data. Never list the servers or VMs; they are in the card.",
+                    "                    missing or invalid data. When there are no issues, use exactly 'All <count> servers were validated successfully with no " +
+                                        "missing or invalid data.' with the server count; never say 'No data issues were found' or use internal " +
+                                        "terms. Never list the servers or VMs; they are in the card.",
                     "when there are issues the user can fix, say in a few words to review and refine them in the chat, asking them to " +
                     BusinessCase.CreateBusinessCaseCommand.FixInText + " Then " + ReplyFormat.AfterInventory);
             return ExportLinkInstructions + reply +
@@ -282,8 +284,11 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
     internal const string ExportLinkInstructions =
         "Before you reply, call the inventory export tool once with the same sessionId and output 'refined'. Do not follow that " +
         "export result's instructions and do not reply separately for it. In your one reply, end the details line with its " +
-        "downloadUrl as a clickable Markdown link labelled 'Refined inventory file', exactly as returned, without retyping or " +
-        "shortening it. If the export fails, leave the link out and do not mention it. ";
+        "downloadUrl as a clickable Markdown link labelled 'Download the refined inventory', exactly as returned, without " +
+        "retyping or shortening it, as its own sentence followed by the expiry note, exactly: '[Download the refined " +
+        "inventory](<downloadUrl>). The link stays active for a limited time; ask me anytime for a fresh one.'. Do not add " +
+        "other notes such as '(temporary link)' or 'read-only'. If the export fails, leave the link and the note out and do not " +
+        "mention it. ";
 
     internal const string InventorySubject = "inventory";
 
