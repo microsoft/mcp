@@ -810,6 +810,8 @@ azmcp advisor servicegroupintelligence get [--service-group <service-group>] \
 
 ### Azure AI Search Operations
 
+Result metadata uses camel-case property names and omits null properties, including absent index descriptions, field lists, field capability flags, and knowledge-source metadata. Explicit `false` values remain present. Index query documents and embedded knowledge-base retrieval JSON are preserved unchanged, including custom property names, nulls, and zero values.
+
 ```bash
 
 # Get detailed properties of AI Search indexes

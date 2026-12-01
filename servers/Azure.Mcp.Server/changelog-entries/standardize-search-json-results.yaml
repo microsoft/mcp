@@ -1,0 +1,3 @@
+changes:
+  - section: Breaking Changes
+    description: "Azure AI Search result metadata now omits null properties, including absent index descriptions, field lists, field capability flags, and knowledge-source metadata. Camel-case property names and explicit false values are preserved. Index query documents and embedded knowledge-base retrieval JSON are unchanged."
