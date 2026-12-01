@@ -3,10 +3,14 @@
 
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Azure.Mcp.Core.Areas.Subscription.Commands;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tests.Commands;
+using Azure.ResourceManager.Models;
 using Azure.ResourceManager.Resources;
+using Azure.ResourceManager.Resources.Models;
+using Microsoft.Mcp.Core.Areas.Server.Commands;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
@@ -15,6 +19,61 @@ namespace Azure.Mcp.Core.Tests.Areas.Subscription;
 
 public class SubscriptionListCommandTests : SubscriptionCommandUnitTestsBase<SubscriptionListCommand, IAzureService>
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_SubscriptionMetadata_MatchesSerializedOutputSchema(bool includeMetadata)
+    {
+        var tenantId = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        Service.GetSubscriptions(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns([ResourceManagerModelFactory.SubscriptionData(
+                subscriptionId: "sub1",
+                displayName: "Subscription 1",
+                state: includeMetadata ? SubscriptionState.Enabled : null,
+                tenantId: includeMetadata ? tenantId : null)]);
+        Service.GetDefaultSubscriptionId().Returns((string?)null);
+
+        var result = await ExecuteCommandAsync();
+
+        Assert.Equal(HttpStatusCode.OK, result.Status);
+        Assert.NotNull(result.Results);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            result.Results.Write(writer);
+        }
+        using var document = JsonDocument.Parse(stream.ToArray());
+        var payload = document.RootElement;
+        var subscription = Assert.Single(payload.GetProperty("subscriptions").EnumerateArray());
+        Assert.Equal("sub1", subscription.GetProperty("subscriptionId").GetString());
+        Assert.Equal("Subscription 1", subscription.GetProperty("displayName").GetString());
+        Assert.False(subscription.GetProperty("isDefault").GetBoolean());
+        Assert.Equal(includeMetadata, subscription.TryGetProperty("state", out var state));
+        Assert.Equal(includeMetadata, subscription.TryGetProperty("tenantId", out var tenant));
+        if (includeMetadata)
+        {
+            Assert.Equal("Enabled", state.GetString());
+            Assert.Equal(tenantId.ToString(), tenant.GetString());
+        }
+        Assert.Equal(includeMetadata ? 5 : 3, subscription.EnumerateObject().Count());
+
+        var schema = OptionSchemaGenerator.CreateOutputSchema(
+            SubscriptionJsonContext.Default.SubscriptionListCommandResult);
+        var properties = Assert.IsType<JsonObject>(schema["properties"]);
+        var subscriptionsSchema = Assert.IsType<JsonObject>(properties["subscriptions"]);
+        var itemSchema = Assert.IsType<JsonObject>(subscriptionsSchema["items"]);
+        var itemProperties = Assert.IsType<JsonObject>(itemSchema["properties"]);
+        Assert.Equal(
+            ["displayName", "isDefault", "state", "subscriptionId", "tenantId"],
+            itemProperties.Select(property => property.Key).Order().ToArray());
+        var required = Assert.IsType<JsonArray>(itemSchema["required"])
+            .Select(property => property!.GetValue<string>()).ToArray();
+        Assert.DoesNotContain("state", required);
+        Assert.DoesNotContain("tenantId", required);
+        Assert.Contains("isDefault", required);
+        Assert.All(required, property => Assert.True(subscription.TryGetProperty(property, out _)));
+    }
+
     [Fact]
     public async Task ExecuteAsync_NoParameters_ReturnsSubscriptions()
     {
@@ -85,6 +144,8 @@ public class SubscriptionListCommandTests : SubscriptionCommandUnitTestsBase<Sub
         Assert.NotNull(result);
         Assert.Equal(HttpStatusCode.OK, result.Status);
         Assert.NotNull(result.Results);
+        var payload = JsonSerializer.SerializeToElement(result.Results);
+        Assert.Empty(payload.GetProperty("subscriptions").EnumerateArray());
     }
 
     [Fact]
