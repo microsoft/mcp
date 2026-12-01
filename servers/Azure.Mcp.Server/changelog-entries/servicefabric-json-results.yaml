@@ -1,0 +1,3 @@
+changes:
+  - section: Bugs Fixed
+    description: "Service Fabric tool results now use camel-case nodes and response wrappers and continue to omit null fields. Service Fabric REST request and response property names are preserved using a separate API serialization context."

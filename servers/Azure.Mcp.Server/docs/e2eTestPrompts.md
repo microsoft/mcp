@@ -1590,8 +1590,10 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | servicefabric_managedcluster_node_get | Get all nodes in Service Fabric managed cluster <cluster_name> in resource group <resource_group_name> | none |
 | servicefabric_managedcluster_node_get | Show me the nodes and their status for Service Fabric managed cluster <cluster_name> | none |
 | servicefabric_managedcluster_node_get | Get node <node_name> from Service Fabric managed cluster <cluster_name> | none |
+| servicefabric_managedcluster_node_get | Get nodes in Service Fabric managed cluster <cluster_name> in resource group <resource_group_name> and subscription <subscription>; inspect the raw result for a camel-case nodes wrapper, omitted null fields, and preserved Service Fabric node property names | none |
 | servicefabric_managedcluster_nodetype_restart | Restart nodes <node_name_1> and <node_name_2> in Service Fabric managed cluster <cluster_name> UD by UD | none |
 | servicefabric_managedcluster_nodetype_restart | Restart node <node_name_1> in node type <node_type_name> on managed cluster <cluster_name> | none |
+| servicefabric_managedcluster_nodetype_restart | Restart node <node_name> in node type <node_type_name> on Service Fabric managed cluster <cluster_name> in resource group <resource_group_name> and subscription <subscription>; inspect the raw result for a camel-case response wrapper and omitted absent polling URLs | none |
 
 ## Azure SignalR
 

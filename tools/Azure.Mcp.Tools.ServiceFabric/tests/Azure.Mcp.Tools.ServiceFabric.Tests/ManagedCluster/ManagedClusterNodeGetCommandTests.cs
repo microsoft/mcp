@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.ServiceFabric.Commands;
 using Azure.Mcp.Tools.ServiceFabric.Commands.ManagedCluster;
@@ -127,6 +128,21 @@ public class ManagedClusterNodeGetCommandTests : SubscriptionCommandUnitTestsBas
             Arg.Any<CancellationToken>());
 
         var result = ValidateAndDeserializeResponse(response, ServiceFabricJsonContext.Default.ManagedClusterNodeGetCommandResult);
+
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            response.Results!.Write(writer);
+        }
+        using var document = JsonDocument.Parse(stream.ToArray());
+        var root = document.RootElement;
+        Assert.False(root.TryGetProperty("Nodes", out _));
+        var serializedNodes = root.GetProperty("nodes");
+        Assert.Equal(2, serializedNodes.GetArrayLength());
+        var properties = serializedNodes[0].GetProperty("properties");
+        Assert.Equal("primary_0", properties.GetProperty("Name").GetString());
+        Assert.False(properties.TryGetProperty("CodeVersion", out _));
+        Assert.False(serializedNodes[1].GetProperty("properties").GetProperty("IsSeedNode").GetBoolean());
 
         Assert.Equal(expectedNodes.Count, result.Nodes.Count);
         Assert.Equal(expectedNodes[0].Id, result.Nodes[0].Id);
