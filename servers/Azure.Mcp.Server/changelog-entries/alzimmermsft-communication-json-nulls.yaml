@@ -1,0 +1,3 @@
+changes:
+  - section: Breaking Changes
+    description: "Communication SMS send results now omit null messageId, to, and errorMessage properties instead of returning explicit null values. Existing camel-case names, non-null values, false delivery statuses, and numeric status codes are preserved."

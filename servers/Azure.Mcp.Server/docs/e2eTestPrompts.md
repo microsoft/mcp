@@ -584,6 +584,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | communication_sms_send | Send broadcast SMS to \<phone-number-1> and \<phone-number-2> saying "Urgent notification" | clarification-required |
 | communication_sms_send | Send SMS from my communication service to \<phone-number-1> | clarification-required |
 | communication_sms_send | Send an SMS with delivery receipt tracking | clarification-required |
+| communication_sms_send | Send an SMS using endpoint \<endpoint> from \<phone-number-1> to \<phone-number-2> saying "Test message"; show the JSON result and verify null fields are omitted while delivery status and any error are retained | clarification-required |
 
 ## Azure Compute
 
