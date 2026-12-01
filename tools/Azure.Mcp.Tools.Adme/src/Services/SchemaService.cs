@@ -41,7 +41,7 @@ public sealed class SchemaService(
             dataPartition,
             tenant,
             $"{BasePath}/{Uri.EscapeDataString(kind)}",
-            AdmeJsonContext.Default.JsonElement,
+            AdmeServiceJsonContext.Default.JsonElement,
             authAppId,
             cancellationToken: cancellationToken);
     }
@@ -90,7 +90,7 @@ public sealed class SchemaService(
             dataPartition,
             tenant,
             AdmeServiceHelper.AppendQuery(BasePath, query),
-            AdmeJsonContext.Default.SchemaListResponse,
+            AdmeServiceJsonContext.Default.SchemaListResponse,
             authAppId,
             cancellationToken: cancellationToken);
     }

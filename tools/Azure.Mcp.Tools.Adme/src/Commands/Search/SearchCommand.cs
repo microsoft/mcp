@@ -136,7 +136,7 @@ public sealed class SearchCommand(IEndpointValidator endpointValidator, ISearchS
             : request;
         var cursor = new PaginationCursor(Id, options.Endpoint, options.DataPartition, options.Tenant,
             AdmeServiceHelper.GetAuthScope(options.AuthAppId), options.SearchAfter ? "search_after" : "snapshot",
-            JsonSerializer.Serialize(fixedCriteria, AdmeJsonContext.Default.SearchCursorRequest));
+            JsonSerializer.Serialize(fixedCriteria, AdmeServiceJsonContext.Default.SearchCursorRequest));
         var response = await _searchService.QueryWithCursorAsync(
             options.Endpoint,
             options.DataPartition,

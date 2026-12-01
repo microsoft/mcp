@@ -30,8 +30,8 @@ public sealed class SearchService(
         ValidateKinds(request.Kind);
         return AdmeServiceHelper.PostAsync(endpointValidator,
             _azureService, _httpClientFactory, endpoint, dataPartition, tenant,
-            $"{BasePath}/query", request, AdmeJsonContext.Default.SearchQueryRequest,
-            AdmeJsonContext.Default.SearchQueryResponse, extraHeaders: null, authAppId,
+            $"{BasePath}/query", request, AdmeServiceJsonContext.Default.SearchQueryRequest,
+            AdmeServiceJsonContext.Default.SearchQueryResponse, extraHeaders: null, authAppId,
             cancellationToken: cancellationToken);
     }
 
@@ -49,8 +49,8 @@ public sealed class SearchService(
         return AdmeServiceHelper.PostAsync(endpointValidator,
             _azureService, _httpClientFactory, endpoint, dataPartition, tenant,
             $"{BasePath}/query_with_cursor{(searchAfter ? "?search_after=true" : string.Empty)}",
-            request, AdmeJsonContext.Default.SearchCursorRequest,
-            AdmeJsonContext.Default.SearchCursorResponse, extraHeaders: null, authAppId,
+            request, AdmeServiceJsonContext.Default.SearchCursorRequest,
+            AdmeServiceJsonContext.Default.SearchCursorResponse, extraHeaders: null, authAppId,
             disableRetries: !string.IsNullOrWhiteSpace(request.Cursor),
             cancellationToken);
     }

@@ -385,6 +385,12 @@ azmcp server info
 
 ### Azure Data Manager for Energy Operations
 
+ADME tool results use camelCase property names and omit null-valued model properties,
+including an absent `correlationId` and optional search, schema, and record metadata.
+Zero and false values are retained. Embedded schema definitions, record data, and raw search
+documents preserve their original JSON property names and explicit nulls. OSDU request bodies
+and pagination cursors are unchanged.
+
 ```bash
 # Check authentication and connectivity for an ADME endpoint and data partition
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired

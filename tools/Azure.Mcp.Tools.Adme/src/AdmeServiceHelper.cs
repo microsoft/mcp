@@ -72,12 +72,12 @@ internal static class AdmeServiceHelper
     public static SearchSort? ParseSort(string? value) =>
         string.IsNullOrWhiteSpace(value)
             ? null
-            : JsonSerializer.Deserialize(value, AdmeJsonContext.Default.SearchSort);
+            : JsonSerializer.Deserialize(value, AdmeServiceJsonContext.Default.SearchSort);
 
     public static JsonElement? ParseJsonObject(string? value) =>
         string.IsNullOrWhiteSpace(value)
             ? null
-            : JsonSerializer.Deserialize(value, AdmeJsonContext.Default.JsonElement);
+            : JsonSerializer.Deserialize(value, AdmeServiceJsonContext.Default.JsonElement);
 
     public static Task<AdmeResponse<T>> SendAsync<T>(
         IEndpointValidator endpointValidator,
