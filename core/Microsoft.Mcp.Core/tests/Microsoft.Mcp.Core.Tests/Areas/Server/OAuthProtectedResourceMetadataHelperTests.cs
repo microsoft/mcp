@@ -34,7 +34,6 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
         McpHttpEndpointOptions options = CreateOptions();
         ProtectedResourceMetadata metadata = OAuthProtectedResourceMetadataHelper.CreateMetadata(
             options.ProtectedResource.AuthorizationServers,
-            options.ProtectedResource.ScopesSupported,
             options.ProtectedResource.Resource,
             "client-id",
             "tenant-id",
@@ -92,8 +91,7 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
         McpHttpEndpointOptions options = CreateOptions(
             ("McpServer:EndpointPath", "/mcp"),
             ("McpServer:ProtectedResource:Resource", resource),
-            ("McpServer:ProtectedResource:AuthorizationServers:0", "https://login.contoso.com/tenant/v2.0"),
-            ("McpServer:ProtectedResource:ScopesSupported:0", "https://mcp.contoso.com/mcp/Mcp.Tools.ReadWrite"));
+            ("McpServer:ProtectedResource:AuthorizationServers:0", "https://login.contoso.com/tenant/v2.0"));
         McpAuthenticationOptions authenticationOptions = new();
 
         OAuthProtectedResourceMetadataHelper.ConfigureAuthenticationOptions(
@@ -112,7 +110,9 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
             authenticationOptions.ResourceMetadataUri);
         Assert.Equal(resource, authenticationOptions.ResourceMetadata?.Resource);
         Assert.Equal(["https://login.contoso.com/tenant/v2.0"], authenticationOptions.ResourceMetadata?.AuthorizationServers);
-        Assert.Equal(["https://mcp.contoso.com/mcp/Mcp.Tools.ReadWrite"], authenticationOptions.ResourceMetadata?.ScopesSupported);
+        Assert.Equal(
+            [$"{resource.TrimEnd('/')}/Mcp.Tools.ReadWrite"],
+            authenticationOptions.ResourceMetadata?.ScopesSupported);
     }
 
     [Fact]
@@ -121,8 +121,7 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
         McpHttpEndpointOptions endpointOptions = CreateOptions(
             ("McpServer:EndpointPath", "/mcp"),
             ("McpServer:ProtectedResource:Resource", "https://mcp.contoso.com/mcp/"),
-            ("McpServer:ProtectedResource:AuthorizationServers:0", "https://login.contoso.com/tenant/v2.0"),
-            ("McpServer:ProtectedResource:ScopesSupported:0", "https://mcp.contoso.com/mcp/Mcp.Tools.ReadWrite"));
+            ("McpServer:ProtectedResource:AuthorizationServers:0", "https://login.contoso.com/tenant/v2.0"));
         McpAuthenticationOptions configuredOptions = new();
         OAuthProtectedResourceMetadataHelper.ConfigureAuthenticationOptions(
             configuredOptions,
@@ -152,6 +151,9 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
             Assert.Equal(
                 "https://login.contoso.com/tenant/v2.0",
                 metadata.RootElement.GetProperty("authorization_servers")[0].GetString());
+            Assert.Equal(
+                "https://mcp.contoso.com/mcp/Mcp.Tools.ReadWrite",
+                metadata.RootElement.GetProperty("scopes_supported")[0].GetString());
 
             DefaultHttpContext challengeContext = CreateContext(services, HttpMethods.Post, "/mcp");
             IAuthenticationHandler challengeHandler = await GetMcpHandlerAsync(services, challengeContext);
@@ -230,7 +232,6 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
     [InlineData("McpServer:ProtectedResource:Resource", "https://mcp.contoso.com/mcp#fragment")]
     [InlineData("McpServer:ProtectedResource:Resource", "https://mcp.contoso.com/mcp?x=1")]
     [InlineData("McpServer:ProtectedResource:AuthorizationServers:0", "http://login.contoso.com/tenant/v2.0")]
-    [InlineData("McpServer:ProtectedResource:ScopesSupported:0", "scope-a scope-b")]
     public void InvalidSettings_Throw(string key, string value)
     {
         Assert.Throws<InvalidOperationException>(() => CreateOptions((key, value)));

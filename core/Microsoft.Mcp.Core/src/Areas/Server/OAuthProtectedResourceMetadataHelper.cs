@@ -107,25 +107,6 @@ internal static class OAuthProtectedResourceMetadataHelper
     }
 
     /// <summary>
-    /// Validates configured OAuth scopes.
-    /// </summary>
-    /// <param name="values">The configured OAuth scopes.</param>
-    /// <returns>The validated scopes.</returns>
-    public static string[] ValidateScopes(string[] values)
-    {
-        foreach (string value in values)
-        {
-            if (value.Any(char.IsWhiteSpace) || value.Contains('"'))
-            {
-                throw new InvalidOperationException(
-                    $"Each {ConfigurationSectionName}:{ProtectedResourceSectionName}:ScopesSupported entry must be a single scope without whitespace or quotes.");
-            }
-        }
-
-        return values;
-    }
-
-    /// <summary>
     /// Validates the configured HTTP endpoint options.
     /// </summary>
     /// <param name="options">The options to validate.</param>
@@ -139,7 +120,6 @@ internal static class OAuthProtectedResourceMetadataHelper
             ?? throw new InvalidOperationException($"{ConfigurationSectionName}:{ProtectedResourceSectionName} must be an object.");
         _ = ValidateResource(protectedResource.Resource);
         _ = ValidateAuthorizationServers(protectedResource.AuthorizationServers ?? []);
-        _ = ValidateScopes(protectedResource.ScopesSupported ?? []);
         return true;
     }
 
@@ -157,7 +137,6 @@ internal static class OAuthProtectedResourceMetadataHelper
         ProtectedResourceOptions protectedResource = endpointOptions.ProtectedResource;
         authenticationOptions.ResourceMetadata = CreateMetadata(
             protectedResource.AuthorizationServers ?? [],
-            protectedResource.ScopesSupported ?? [],
             protectedResource.Resource,
             azureAdOptions.ClientId,
             azureAdOptions.TenantId,
@@ -206,7 +185,6 @@ internal static class OAuthProtectedResourceMetadataHelper
     /// Creates the protected resource metadata document.
     /// </summary>
     /// <param name="authorizationServers">Configured authorization server issuer identifiers.</param>
-    /// <param name="scopesSupported">Configured scopes to advertise.</param>
     /// <param name="resource">The configured protected resource identifier, if any.</param>
     /// <param name="clientId">The protected resource application's client ID.</param>
     /// <param name="tenantId">The tenant ID used by the protected resource.</param>
@@ -214,7 +192,6 @@ internal static class OAuthProtectedResourceMetadataHelper
     /// <returns>The metadata document configured for the MCP SDK handler.</returns>
     public static ProtectedResourceMetadata CreateMetadata(
         string[] authorizationServers,
-        string[] scopesSupported,
         string? resource,
         string? clientId,
         string? tenantId,
@@ -233,11 +210,8 @@ internal static class OAuthProtectedResourceMetadataHelper
             // Clients with users send these scopes to the identity platform to acquire an
             // access token. Service principals are expected to request the Entra-specific
             // `app-id/.default` scope and rely on app roles (Mcp.Tools.ReadWrite.All) instead.
-            // Configured scopes must still resolve to the Mcp.Tools.ReadWrite delegated scope
-            // on this server's app registration, because that is what the authorization policy requires.
-            ScopesSupported = scopesSupported.Length > 0
-                ? [.. scopesSupported]
-                : [$"{clientId}/{DelegatedScope}"],
+            // The configured resource is the Application ID URI for the documented setup.
+            ScopesSupported = [$"{resource?.TrimEnd('/') ?? clientId}/{DelegatedScope}"],
             BearerMethodsSupported = ["header"],
             ResourceDocumentation = ResourceDocumentation
         };

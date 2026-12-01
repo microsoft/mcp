@@ -130,7 +130,7 @@ Every incoming request must carry a valid Entra ID bearer token with the require
 
 [CIMD support in Microsoft Entra ID](https://learn.microsoft.com/entra/agent-id/client-id-metadata-documents) is in public preview and is not recommended for production workloads. CIMD identifies the **client** using the URL of its metadata document; the MCP server remains a separately registered protected resource. The server does not host the client's document or require CIMD-specific token validation.
 
-The `McpServer` settings below were added to support CIMD discovery and resource alignment. For the CIMD setup documented here, configure a non-root MCP endpoint at `/mcp`, its canonical resource URI, the delegated scope, and the tenant-specific CIMD authorization server. Do not rely on the unchanged root-endpoint defaults for this walkthrough.
+The `McpServer` settings below were added to support CIMD discovery and resource alignment. For the CIMD setup documented here, configure a non-root MCP endpoint at `/mcp`, its canonical resource URI, and the tenant-specific CIMD authorization server. The server advertises the fixed `Mcp.Tools.ReadWrite` delegated scope using the configured resource as its Application ID URI. Do not rely on the unchanged root-endpoint defaults for this walkthrough.
 
 > [!IMPORTANT]
 > Use a non-root endpoint such as `https://mcp.contoso.com/mcp` for this setup, and match the resource URI and Application ID URI exactly, including trailing slashes. This avoids root-URL trailing-slash ambiguity; it is not a general CIMD prohibition on root MCP endpoints. The client's CIMD document URL is a separate URL and must itself have a nonempty path.
@@ -138,7 +138,7 @@ The `McpServer` settings below were added to support CIMD discovery and resource
 To use a CIMD-capable client with the remote server:
 
 1. **Prepare the client and tenant.** Use a client that supports CIMD and the authorization code flow with PKCE, and a tenant where CIMD is available. The client must provide a stable, publicly accessible HTTPS metadata document URL with a path. Its document's `client_id` must exactly match that URL, and its redirect URIs must match those used by the client. A public client uses `token_endpoint_auth_method: none`. The client owner normally provides this document; see [Configure a client to use CIMD](https://learn.microsoft.com/entra/agent-id/configure-client-id-metadata-document). CIMD does not support the client credentials flow.
-2. **Configure the server and its app registration.** Follow [Configure an MCP endpoint at `/mcp`](#configure-an-mcp-endpoint-at-mcp) below. That example sets all four `McpServer` options for this CIMD setup. Use the same canonical MCP endpoint URI for the Entra Application ID URI and `McpServer:ProtectedResource:Resource`, expose `Mcp.Tools.ReadWrite`, and advertise the corresponding `<Application ID URI>/Mcp.Tools.ReadWrite` scope. Configure `AzureAd` for the server's tenant and expected token audience.
+2. **Configure the server and its app registration.** Follow [Configure an MCP endpoint at `/mcp`](#configure-an-mcp-endpoint-at-mcp) below. That example sets the three `McpServer` options for this CIMD setup. Use the same canonical MCP endpoint URI for the Entra Application ID URI and `McpServer:ProtectedResource:Resource`, and expose `Mcp.Tools.ReadWrite`. The server advertises `<Application ID URI>/Mcp.Tools.ReadWrite` automatically. Configure `AzureAd` for the server's tenant and expected token audience.
 3. **Verify CIMD discovery.** The configuration below advertises the tenant-specific preview identifier `https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08`. Check `https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08/.well-known/openid-configuration` and confirm `client_id_metadata_document_supported` is `true`. If it is absent or false, do not use a CIMD client ID; use another supported client registration method.
 4. **Approve access.** The client requests the advertised resource and delegated scope. Tenant policy governs whether users can consent or an administrator must add the client and grant consent. During the preview, plan for administrator approval rather than relying on user consent; see [Manage CIMD clients in your tenant](#manage-cimd-clients-in-your-tenant). The signed-in user also needs appropriate Azure RBAC permissions for the requested operations.
 
@@ -171,14 +171,13 @@ These settings use the standard .NET configuration system. Set them in `appsetti
 | `McpServer:EndpointPath` | `McpServer__EndpointPath` | Path at which the MCP endpoint is mapped, for example `/mcp`. Defaults to `/`. When set, `/` no longer serves MCP requests. |
 | `McpServer:ProtectedResource:Resource` | `McpServer__ProtectedResource__Resource` | Canonical URI that clients use for the MCP endpoint, advertised as the PRM `resource`, for example `https://mcp.contoso.com/mcp`. Must be `https` (`http` is allowed only for loopback hosts) and must not contain a query or fragment. The value is advertised exactly as configured. |
 | `McpServer:ProtectedResource:AuthorizationServers:0` | `McpServer__ProtectedResource__AuthorizationServers__0` | Authorization server identifier to advertise instead of the default. For the CIMD preview, use the tenant-specific identifier shown below. Add more entries with `:1`, `:2`, and so on. |
-| `McpServer:ProtectedResource:ScopesSupported:0` | `McpServer__ProtectedResource__ScopesSupported__0` | Delegated scope to advertise instead of the default, for example `https://mcp.contoso.com/mcp/Mcp.Tools.ReadWrite`. Add more entries with `:1`, `:2`, and so on. |
 
 #### Configure an MCP endpoint at `/mcp`
 
 1. For this CIMD setup, choose a non-root URL that clients will use for the MCP endpoint, for example `https://mcp.contoso.com/mcp`.
 2. In the MCP server's Entra ID app registration, add the same URL as an Application ID URI. Make sure the app exposes the `Mcp.Tools.ReadWrite` delegated scope. Depending on your tenant's app management policies, Entra ID may require an `https` Application ID URI to use a verified domain of the tenant.
 3. Configure the server's `AzureAd` settings. If tokens are issued with the Application ID URI as their audience, set `AzureAd:Audience` to the value in the token's `aud` claim.
-4. Add all four `McpServer` settings to `appsettings.json`, replacing `<tenant-id>` with the same tenant configured in `AzureAd`:
+4. Add the three `McpServer` settings to `appsettings.json`, replacing `<tenant-id>` with the same tenant configured in `AzureAd`:
 
    ```json
    {
@@ -188,9 +187,6 @@ These settings use the standard .NET configuration system. Set them in `appsetti
          "Resource": "https://mcp.contoso.com/mcp",
          "AuthorizationServers": [
            "https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08"
-         ],
-         "ScopesSupported": [
-           "https://mcp.contoso.com/mcp/Mcp.Tools.ReadWrite"
          ]
        }
      }
@@ -203,7 +199,6 @@ These settings use the standard .NET configuration system. Set them in `appsetti
    export McpServer__EndpointPath=/mcp
    export McpServer__ProtectedResource__Resource=https://mcp.contoso.com/mcp
    export McpServer__ProtectedResource__AuthorizationServers__0="https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08"
-   export McpServer__ProtectedResource__ScopesSupported__0=https://mcp.contoso.com/mcp/Mcp.Tools.ReadWrite
    ```
 
 5. Start the server in remote HTTP mode and configure MCP clients to connect to `https://mcp.contoso.com/mcp`.
@@ -213,7 +208,7 @@ These settings use the standard .NET configuration system. Set them in `appsetti
    curl https://mcp.contoso.com/.well-known/oauth-protected-resource/mcp
    ```
 
-   The response should contain the configured `resource`, `authorization_servers`, and `scopes_supported` values. An unauthenticated request to `/mcp` returns `401` with a `resource_metadata` value that points to this metadata URL.
+   The response should contain the configured `resource` and `authorization_servers`, plus the `Mcp.Tools.ReadWrite` delegated scope derived from the resource. An unauthenticated request to `/mcp` returns `401` with a `resource_metadata` value that points to this metadata URL.
 
 When `Resource` is configured with a path, the server serves metadata at the corresponding resource-specific URL defined by RFC 9728 (for example `/.well-known/oauth-protected-resource/mcp`), and the `WWW-Authenticate` challenge points to that URL. The request origin must match the configured metadata URL; behind a proxy or tunnel, preserve the public host and scheme (or configure forwarded scheme handling where appropriate). When `Resource` is omitted, the MCP SDK derives the resource from each request and handles both root and resource-specific metadata URLs. Invalid values cause the server to fail at startup.
 
@@ -225,7 +220,7 @@ The equivalent environment variable is `McpServer__ProtectedResource__Authorizat
 
 Keep the following in mind when configuring these settings:
 
-- **Align the resource, Application ID URI, and scope.** Clients may request a token with the PRM `resource` as the RFC 8707 `resource` parameter together with the advertised scope. Use exactly the same resource value in server configuration and Entra ID, including any trailing slash, and advertise scopes in the form `<Application ID URI>/Mcp.Tools.ReadWrite`.
+- **Align the resource, Application ID URI, and scope.** Clients may request a token with the PRM `resource` as the RFC 8707 `resource` parameter together with the advertised scope. Use the same resource value in server configuration and Entra ID; the server advertises the fixed `Mcp.Tools.ReadWrite` scope by appending it to the configured resource URI (removing trailing slashes before appending).
 - **Token validation is unchanged.** These settings only change what is advertised to clients and where the endpoint is mapped. Incoming tokens are still validated by Microsoft.Identity.Web using the `AzureAd` configuration section, including the issuer for `AzureAd__TenantId`, the audience, and the `Mcp.Tools.ReadWrite` scope or `Mcp.Tools.ReadWrite.All` app role. Advertised scopes must resolve to the `Mcp.Tools.ReadWrite` delegated permission on the server's app registration. If tokens are issued with an audience other than the client ID or `api://<client ID>`, configure the expected audience in the `AzureAd` section (for example, `AzureAd__Audience`).
 - **Advertised authorization servers must issue tokens the server accepts.** Overriding `AuthorizationServers`, for example to point clients to a different or preview Entra ID discovery endpoint, does not change the issuer the server validates. Only advertise authorization servers whose tokens are issued by the tenant configured in `AzureAd__TenantId`.
 - **Consent.** Users, or an administrator on their behalf, must consent to the client requesting the `Mcp.Tools.ReadWrite` delegated permission. If the client is not pre-registered in your tenant, review your tenant's user consent settings and grant admin consent where required.

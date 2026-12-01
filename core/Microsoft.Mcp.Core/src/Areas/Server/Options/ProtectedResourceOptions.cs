@@ -17,9 +17,4 @@ public sealed class ProtectedResourceOptions
     /// Gets or sets authorization server issuer identifiers.
     /// </summary>
     public string[] AuthorizationServers { get; set; } = [];
-
-    /// <summary>
-    /// Gets or sets the delegated scopes advertised by the protected resource.
-    /// </summary>
-    public string[] ScopesSupported { get; set; } = [];
 }
