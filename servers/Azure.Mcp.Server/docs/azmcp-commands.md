@@ -3421,6 +3421,8 @@ azmcp eventhubs namespace update --subscription <subscription> \
 
 ### Azure File Shares Operations
 
+File Shares results use camelCase property names and omit properties whose values are `null`; `false` and `0` values are still returned.
+
 ```bash
 # Get a specific Azure File Share or list Azure File Shares in a subscription or resource group
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
