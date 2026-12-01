@@ -254,7 +254,7 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
                     "missing or invalid data. Never list the servers or VMs; they are in the card.",
                     "when there are issues the user can fix, say how in a few words (correct the file and upload it again, or describe " +
                     "the fix in text); then " + ReplyFormat.AfterInventory);
-            return reply +
+            return ExportLinkInstructions + reply +
                 (InventorySummaryWidget.IsEnabled
                     ? " The full inventory summary is shown in the card above; do not paste 'result' or any table."
                     : string.Empty);
@@ -269,6 +269,16 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
         return ReplyFormat.Failure("The inventory did not complete.",
             "say how to fix the cause (for example correct the file and upload it again), then offer to start again.");
     }
+
+    /// <summary>
+    /// Leads the reply instructions of a succeeded inventory: the agent exports the refined inventory file first, so that its
+    /// reply links the file.
+    /// </summary>
+    internal const string ExportLinkInstructions =
+        "Before you reply, call the inventory export tool once with the same sessionId and output 'refined'. Do not follow that " +
+        "export result's instructions and do not reply separately for it. In your one reply, end the details line with its " +
+        "downloadUrl as a clickable Markdown link labelled 'Refined inventory file', exactly as returned, without retyping or " +
+        "shortening it. If the export fails, leave the link out and do not mention it. ";
 
     internal const string InventorySubject = "inventory";
 

@@ -199,6 +199,9 @@ public class InventoryCommandTests
         Assert.Contains("create the business case and ROI summary",
             GetInventoryStatusCommand.GetInstructions("Succeeded", true, null));
         Assert.DoesNotContain("offer to export", GetInventoryStatusCommand.GetInstructions("Succeeded", true, null, "HA assessment"));
+        Assert.StartsWith(GetInventoryStatusCommand.ExportLinkInstructions, GetInventoryStatusCommand.GetInstructions("Succeeded", true, null));
+        Assert.DoesNotContain("export tool", GetInventoryStatusCommand.GetInstructions("Failed", true, null));
+        Assert.DoesNotContain("export tool", GetInventoryStatusCommand.GetInstructions("Succeeded", true, null, "HA assessment"));
     }
 
     [Fact]
