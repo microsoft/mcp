@@ -3175,6 +3175,12 @@ azmcp netappfiles account update --account <account> \
 
 ### Azure Database for PostgreSQL Operations
 
+PostgreSQL result properties and output schemas use camelCase: `servers`, `databases`, `tables`,
+`resultsTruncated`, `queryResult`, `schema`, `configuration`, `parameterValue`, `message`,
+`parameter`, and `value`. Consumers using the former PascalCase names must update their lookups.
+Null properties remain omitted, including unused list fields and `resultsTruncated` when results
+are not truncated. Resource names, query results, schema text, and parameter values are unchanged.
+
 ```bash
 # Hierarchical list command for PostgreSQL resources
 # Without parameters: lists all PostgreSQL servers in the resource group

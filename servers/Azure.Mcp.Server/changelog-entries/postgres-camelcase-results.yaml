@@ -1,0 +1,3 @@
+changes:
+  - section: "Breaking Changes"
+    description: "PostgreSQL tool result properties and output schemas now use camelCase instead of PascalCase (for example, queryResult, parameterValue, and resultsTruncated). Null properties remain omitted. Consumers must update case-sensitive property lookups; returned values and command inputs are unchanged."
