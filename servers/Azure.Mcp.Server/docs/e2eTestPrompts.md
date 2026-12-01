@@ -349,6 +349,10 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 
 ## Azure App Service
 
+For App Service results, verify camelCase property names and omitted null properties,
+including nested diagnostic datasets. Verify that `false` and `0` remain present and that
+app setting dictionary keys keep their original casing.
+
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
 | appservice_database_add | Add database connection <connection_string> to my app service <app_name> for database <database_name> in resource group <resource_group> | none |
