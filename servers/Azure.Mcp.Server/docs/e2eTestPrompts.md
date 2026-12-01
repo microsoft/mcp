@@ -391,6 +391,9 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 
 ## Azure Backup
 
+Verify that JSON results retain `false` and `0` values while omitting null properties. Container lookup intentionally
+retains `container: null` with `registered: false` when the container is not registered.
+
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
 | azurebackup_backup_status | Check backup status for resource <resource_id> in location \<location> | investigation-required |

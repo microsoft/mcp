@@ -1299,6 +1299,10 @@ azmcp appservice webapp diagnostic diagnose --subscription "my-subscription" \
 
 ### Azure Backup Operations
 
+Azure Backup results use camel-case property names, omit null properties, and retain `false` and `0` values
+(including `alreadyRegistered: false` after a new container registration). Container lookup preserves its
+explicit unregistered response: `registered: false` and `container: null`. Azure SDK request payloads are unchanged.
+
 `--vault` accepts a vault name or a full vault resource ID
 (`/subscriptions/{subscription}/resourceGroups/{resourceGroup}/providers/Microsoft.RecoveryServices/vaults/{vault}` or
 `.../providers/Microsoft.DataProtection/backupVaults/{vault}`), and `--resource-group` accepts a resource group name or

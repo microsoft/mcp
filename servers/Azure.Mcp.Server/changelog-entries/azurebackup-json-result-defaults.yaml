@@ -1,0 +1,3 @@
+changes:
+  - section: Bugs Fixed
+    description: "Azure Backup JSON results now retain non-nullable false and zero values instead of omitting them, including alreadyRegistered: false after a new container registration. Camel-case naming, null omission, and the explicit container lookup null response are preserved."

@@ -2,6 +2,10 @@
 
 The Azure Backup toolset exposes backup operations through `azmcp azurebackup` for Recovery Services vaults (RSV) and Backup vaults (DPP). Individual commands have workload-specific support. See the [command reference](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/azmcp-commands.md#policy), [end-to-end test prompts](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/e2eTestPrompts.md#azure-backup), and [architecture](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/docs/architecture.md).
 
+## JSON results
+
+Results use camel-case property names and omit null properties while retaining `false` and `0` values. For example, container registration includes `alreadyRegistered: false` for a newly registered container. The container lookup's explicit idempotency contract remains unchanged: an unregistered container returns `registered: false` and `container: null`. Azure SDK request serialization is unchanged.
+
 ## Updating an existing backup policy
 
 `azmcp azurebackup policy update` requires `--subscription`, `--resource-group`, `--vault`, and `--policy`. The policy must already exist. Use `--vault-type rsv` to select Recovery Services explicitly; policy update does not support DPP vaults.
