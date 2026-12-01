@@ -162,7 +162,106 @@ public class RsvVaultStorageRedundancyTests
         Assert.Equal(redundancy, GetRequestedRedundancy(redundancyPatch.Body));
         Assert.Equal("Disabled", GetRequestedCrossRegionRestore(redundancyPatch.Body));
         Assert.Equal((HttpMethod.Get, VaultPath), (vault.Requests[^1].Method, vault.Requests[^1].Path));
-        // The vault GET reported Cross-Region Restore, so the backup configuration is not read.
+        // The vault GET reports Cross-Region Restore as Disabled, which can be stale, so the backup configuration is also read.
+        Assert.Contains(vault.Requests, r => r.Method == HttpMethod.Get && r.Path == StorageConfigPath);
+    }
+
+    [Fact]
+    public async Task UpdateVaultAsync_VaultReportsCrrDisabledButBackupConfigEnabled_RejectsBeforeAnyPatch()
+    {
+        var vault = new FakeVault { Exists = true, Redundancy = "GeoRedundant", CrossRegionRestore = "Disabled", ConfigCrossRegionRestore = true };
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => UpdateRedundancyAsync(vault, "LocallyRedundant", identityType: "None"));
+
+        Assert.Contains("Cross-Region Restore enabled", exception.Message);
+        Assert.Contains(vault.Requests, r => r.Method == HttpMethod.Get && r.Path == StorageConfigPath);
+        Assert.DoesNotContain(vault.Requests, r => r.Method == HttpMethod.Patch);
+        Assert.Equal("GeoRedundant", vault.Redundancy);
+    }
+
+    [Fact]
+    public async Task UpdateVaultAsync_VaultReportsCrrDisabledAndBackupConfigUnreadable_UsesVaultState()
+    {
+        var vault = new FakeVault { Exists = true, Redundancy = "GeoRedundant", CrossRegionRestore = "Disabled", ConfigStatus = 403 };
+
+        var result = await UpdateRedundancyAsync(vault, "LocallyRedundant");
+
+        Assert.Equal("Succeeded", result.Status);
+        var redundancyPatch = Assert.Single(vault.Requests, r => r.Method == HttpMethod.Patch && GetRequestedRedundancy(r.Body) is not null);
+        Assert.Equal("Disabled", GetRequestedCrossRegionRestore(redundancyPatch.Body));
+        Assert.Equal("LocallyRedundant", vault.Redundancy);
+    }
+
+    [Fact]
+    public async Task UpdateVaultAsync_GeoRedundantWithCrrEnabledOnlyInBackupConfig_PatchesWithEnabled()
+    {
+        var vault = new FakeVault { Exists = true, Redundancy = "LocallyRedundant", CrossRegionRestore = "Disabled", ConfigCrossRegionRestore = true };
+
+        await UpdateRedundancyAsync(vault, "GeoRedundant");
+
+        var redundancyPatch = Assert.Single(vault.Requests, r => r.Method == HttpMethod.Patch && GetRequestedRedundancy(r.Body) is not null);
+        Assert.Equal("GeoRedundant", GetRequestedRedundancy(redundancyPatch.Body));
+        // A stale 'Disabled' from the vault GET must not be sent over the enabled state from the backup configuration.
+        Assert.Equal("Enabled", GetRequestedCrossRegionRestore(redundancyPatch.Body));
+    }
+
+    [Fact]
+    public async Task UpdateVaultAsync_CrrMissingAndBackupConfigUnreadable_Throws()
+    {
+        var vault = new FakeVault { Exists = true, Redundancy = "GeoRedundant", ConfigStatus = 403 };
+
+        await Assert.ThrowsAsync<RequestFailedException>(() => UpdateRedundancyAsync(vault, "LocallyRedundant"));
+
+        Assert.DoesNotContain(vault.Requests, r => r.Method == HttpMethod.Patch);
+    }
+
+    [Theory]
+    [InlineData("Disabled", true, "Enabled", true)]
+    [InlineData("Enabled", false, "Enabled", true)]
+    [InlineData(null, true, "Enabled", false)]
+    [InlineData(null, false, "Disabled", false)]
+    [InlineData("Disabled", false, "Disabled", false)]
+    [InlineData("Enabled", true, "Enabled", false)]
+    public async Task GetVaultAsync_SecurityExpand_ReconcilesCrossRegionRestoreWithBackupConfig(
+        string? vaultState, bool configEnabled, string expectedState, bool expectNote)
+    {
+        var vault = new FakeVault { Exists = true, Redundancy = "GeoRedundant", CrossRegionRestore = vaultState, ConfigCrossRegionRestore = configEnabled };
+
+        var info = await GetVaultAsync(vault, VaultExpand.Security);
+
+        Assert.Equal(expectedState, info.CrossRegionRestoreState);
+        if (expectNote)
+        {
+            Assert.Contains("backup storage configuration", info.CrossRegionRestoreNote);
+            Assert.Contains("cannot be disabled once enabled", info.CrossRegionRestoreNote);
+        }
+        else
+        {
+            Assert.Null(info.CrossRegionRestoreNote);
+        }
+        Assert.Contains(vault.Requests, r => r.Method == HttpMethod.Get && r.Path == StorageConfigPath);
+    }
+
+    [Fact]
+    public async Task GetVaultAsync_SecurityExpand_BackupConfigUnreadable_ReportsVaultState()
+    {
+        var vault = new FakeVault { Exists = true, Redundancy = "GeoRedundant", CrossRegionRestore = "Disabled", ConfigStatus = 403 };
+
+        var info = await GetVaultAsync(vault, VaultExpand.Security);
+
+        Assert.Equal("Disabled", info.CrossRegionRestoreState);
+        Assert.Null(info.CrossRegionRestoreNote);
+    }
+
+    [Fact]
+    public async Task GetVaultAsync_WithoutSecurityExpand_DoesNotReadBackupConfig()
+    {
+        var vault = new FakeVault { Exists = true, Redundancy = "GeoRedundant", CrossRegionRestore = "Disabled", ConfigCrossRegionRestore = true };
+
+        var info = await GetVaultAsync(vault, VaultExpand.None);
+
+        Assert.Null(info.CrossRegionRestoreState);
+        Assert.Null(info.CrossRegionRestoreNote);
         Assert.DoesNotContain(vault.Requests, r => r.Path == StorageConfigPath);
     }
 
@@ -249,6 +348,10 @@ public class RsvVaultStorageRedundancyTests
             "vault", "rg", Subscription, redundancy, null, null, null, identityType, null, null, null, null,
             TestContext.Current.CancellationToken);
 
+    private static Task<BackupVaultInfo> GetVaultAsync(FakeVault vault, VaultExpand expand) =>
+        new RsvBackupOperations(vault.CreateAzureService()).GetVaultAsync(
+            "vault", "rg", Subscription, null, TestContext.Current.CancellationToken, expand);
+
     private static JsonElement? GetRedundancySettings(string? body)
     {
         if (string.IsNullOrEmpty(body))
@@ -284,6 +387,7 @@ public class RsvVaultStorageRedundancyTests
         public bool IgnoreRedundancyOnPatch { get; init; }
         public int PatchStatus { get; init; } = 200;
         public bool ConfigCrossRegionRestore { get; init; }
+        public int ConfigStatus { get; init; } = 200;
         public List<(HttpMethod Method, string Path, string? Body)> Requests { get; } = [];
 
         public IAzureService CreateAzureService()
@@ -321,7 +425,9 @@ public class RsvVaultStorageRedundancyTests
             // The backup configuration is only read for Cross-Region Restore; any write fails the test.
             if (path == StorageConfigPath && request.Method == HttpMethod.Get)
             {
-                return Respond(200, StorageConfigBody());
+                return ConfigStatus == 200
+                    ? Respond(200, StorageConfigBody())
+                    : Respond(ConfigStatus, Error("AuthorizationFailed"));
             }
             if (path != VaultPath)
             {
