@@ -217,7 +217,32 @@ When `Resource` is configured with a path, the server maps MCP requests at that 
 
 #### Override advertised authorization servers
 
-For the CIMD preview, use the tenant-specific `AuthorizationServers` value in the complete example above. Outside this walkthrough, omitting `AuthorizationServers` preserves the default authorization server derived from `AzureAd`. Override it only when clients need a different authorization server identifier whose endpoints issue tokens for the configured tenant.
+The following examples assume `AzureAd` is configured as above and show the effect of `McpServer:AuthorizationServers`. In both cases, the resource, endpoint path, and derived `Mcp.Tools.ReadWrite` scope stay the same.
+
+Without an override, the server derives the advertised authorization server from `AzureAd:Instance` and `AzureAd:TenantId`:
+
+```json
+{
+  "McpServer": {
+    "Resource": "https://mcp.contoso.com/mcp"
+  }
+}
+```
+
+With an override, the server advertises the configured authorization server identifier instead. For the CIMD preview, use the tenant-specific identifier:
+
+```json
+{
+  "McpServer": {
+    "Resource": "https://mcp.contoso.com/mcp",
+    "AuthorizationServers": [
+      "https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08"
+    ]
+  }
+}
+```
+
+The override changes discovery metadata only; it does not change `AzureAd` token validation. The advertised authorization server must issue tokens accepted by the server's `AzureAd` configuration. Without an override, the standard `<AzureAd:Instance>/<AzureAd:TenantId>/v2.0` authorization server is advertised; it may not support CIMD discovery.
 
 The equivalent environment variable is `McpServer__AuthorizationServers__0`. Advertise the authorization server identifier, not the full `/.well-known/openid-configuration` metadata URL.
 
