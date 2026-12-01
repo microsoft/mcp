@@ -28,11 +28,11 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
     Id = CommandId,
     Name = "create",
     Title = "Create Azure Catalyst Inventory",
-    Description = "Starts the signed-in user's Azure Catalyst server inventory from a file; the required first step before exporting " +
+    Description = "Starts the signed-in user's Azure Catalyst server inventory; the required first step before exporting " +
         "the inventory, assessing an estate or generating an ROI summary. " +
-        "When: only when the user has a new or edited inventory file to upload (a CMDB, CSV, Excel or zip export on their machine), " +
-        "for example 'I want to upload the inventory of my estate', or wants to start again after a failed or expired inventory. " +
-        "Never for a correction, guidance or question about an existing inventory given in text: use the inventory update tool. " +
+        "When: the user has a new or updated inventory file (a CMDB, CSV, Excel or zip export on their machine), for example 'I want " +
+        "to upload the inventory of my estate'; or wants to start again after a failed or expired inventory. " +
+        "For a correction or question about an existing inventory given in text, use the inventory update tool instead. " +
         "How: before calling it, write nothing to the user; do not ask them to attach or send the file in the chat. Omit 'session-id' for a new " +
         "inventory; pass the 'sessionId' from an earlier result to load a new file into that inventory. " +
         "Returns: 'sessionId', 'operationId', 'instructions' and 'uploadCommand' (an azcopy command the user runs on " +
