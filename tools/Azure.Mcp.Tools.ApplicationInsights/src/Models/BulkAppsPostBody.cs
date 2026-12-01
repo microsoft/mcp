@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
+
 namespace Azure.Mcp.Tools.ApplicationInsights.Models;
 
 /// <summary>
@@ -11,5 +13,7 @@ public class BulkAppsPostBody
     /// <summary>
     /// List of apps.
     /// </summary>
+    // Preserve the Profiler request contract independently of MCP result null omission.
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public IEnumerable<Guid> Apps { get; init; } = default!;
 }

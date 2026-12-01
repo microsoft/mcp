@@ -1,0 +1,3 @@
+changes:
+  - section: Other Changes
+    description: Standardized Application Insights result serialization to camel-case property names with null result-wrapper properties omitted, preserving provider recommendation JSON and Profiler API request serialization.
