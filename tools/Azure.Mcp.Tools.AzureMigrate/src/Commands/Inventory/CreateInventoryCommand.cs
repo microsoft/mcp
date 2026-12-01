@@ -33,7 +33,9 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
         "When: the user has a new inventory file (a CMDB, CSV, Excel or zip export on their machine), for example 'I want " +
         "to upload the inventory of my estate'; or wants a new or fresh inventory or session, for example 'I want to create a new " +
         "session', 'I have a fresh inventory' or 'I have a new inventory to start an ROI summary'; or wants to start again after a " +
-        "failed or expired inventory. " +
+        "failed or expired inventory; or asks for a business case, business proposal, migration proposal or ROI for moving " +
+        "servers or a VMware estate to Azure when the conversation has no inventory yet, for example 'I want to generate a " +
+        "business proposal for VMware estate migration'. " +
         "For a correction or question about an existing inventory given in text, use the inventory update tool instead. " +
         "How: before calling it, write nothing to the user (never say which tool you chose or how you classified the request); do not ask them to attach or send the file in the chat. Omit 'session-id' for a new " +
         "inventory; pass the 'sessionId' from an earlier result to update that inventory. " +
