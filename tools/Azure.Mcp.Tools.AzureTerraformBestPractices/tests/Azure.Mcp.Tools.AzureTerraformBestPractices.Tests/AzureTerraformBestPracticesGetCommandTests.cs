@@ -52,7 +52,8 @@ public class AzureTerraformBestPracticesGetCommandTests : CommandUnitTestsBase<A
     public void ResultSchema_UsesCamelCaseBestPracticesArray()
     {
         var schema = JsonSchemaExporter.GetJsonSchemaAsNode(
-            AzureTerraformBestPracticesJsonContext.Default.AzureTerraformBestPracticesGetCommandResult);
+            AzureTerraformBestPracticesJsonContext.Default.AzureTerraformBestPracticesGetCommandResult,
+            new JsonSchemaExporterOptions { TreatNullObliviousAsNonNullable = true });
 
         Assert.Equal("object", schema["type"]?.GetValue<string>());
         var properties = Assert.IsType<JsonObject>(schema["properties"]);
