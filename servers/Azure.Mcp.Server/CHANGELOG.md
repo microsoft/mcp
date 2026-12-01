@@ -2,7 +2,7 @@
 
 The Azure MCP Server updates automatically by default whenever a new release comes out 🚀. We ship updates twice a week on Tuesdays and Thursdays 😊
 
-## 4.0.0-beta.12 (Unreleased)
+## 4.0.0-beta.13 (Unreleased)
 
 ### Features Added
 
@@ -11,6 +11,16 @@ The Azure MCP Server updates automatically by default whenever a new release com
 ### Bugs Fixed
 
 ### Other Changes
+
+## 4.0.0-beta.12 (2026-12-01)
+
+### Bugs Fixed
+
+- Fixed Azure Backup `vault get` and `governance find-unprotected` returning HTTP 422 instead of an actionable 401 sign-in error when both Recovery Services and Backup vault listings fail to authenticate. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
+- Fixed Azure Backup `job get` failing when `--job` is the full backup job resource ID returned by job listings. Malformed job IDs are now rejected with a clear validation error. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
+- Fixed Azure Backup Recovery Services protected item listing failing entirely when a single item (for example, a classic VM with empty resource IDs) cannot be deserialized. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
+- Fixed Azure Backup `protecteditem get` and `recoverypoint get` rejecting friendly names (such as a VM name) passed as `--protected-item` or `--container`, and recovery point lookups failing for IaaS VMs when the container was auto-discovered. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
+- Fixed option validation failures being recorded in telemetry as generic tool errors instead of validation errors. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
 
 ## 4.0.0-beta.11 (2026-11-27)
 
