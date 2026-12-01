@@ -33,6 +33,8 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
         "to Azure, including an assessment (Azure readiness, right-sizing, VM sizing or SKU recommendations, AVS, SQL or web app " +
         "assessment, TCO or cost estimate), a business case, business proposal, migration proposal or ROI, when the conversation " +
         "has no inventory yet. " +
+        "Start Discovery, the mandatory first step before assessing an estate or generating an ROI summary. Use when the user " +
+        "says 'I wanted to upload inventory of my estate' or 'I have an updated inventory'. " +
         "Starts the signed-in user's Azure Catalyst server inventory; the required first step before exporting " +
         "the inventory, assessing an estate or generating an ROI summary. " +
         "When: the user has a new inventory file (a CMDB, CSV, Excel or zip export on their machine), for example 'I want " +
