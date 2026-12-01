@@ -414,6 +414,8 @@ Read-only Core retains List/Get Workspace Role Assignment but hides and denies A
 
 ### OneLake Data Operations
 
+OneLake command results use camel-case property names and omit null properties, including nested metadata and unused result variants. Non-null defaults such as `false` and `0` remain present, and raw JSON/XML response strings are unchanged. Fabric API payloads retain their existing wire contract.
+
 | Tool Name | Description |
 |-----------|-------------|
 | `onelake_list-workspaces` | Lists available Microsoft Fabric workspaces. |

@@ -183,9 +183,9 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
     public async Task<OneLakeItem> CreateItemAsync(string workspaceId, CreateItemRequest request, CancellationToken cancellationToken = default)
     {
         var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/items";
-        var jsonContent = JsonSerializer.Serialize(request, OneLakeJsonContext.Default.CreateItemRequest);
+        var jsonContent = JsonSerializer.Serialize(request, OneLakeWireJsonContext.Default.CreateItemRequest);
         var response = await SendFabricApiRequestAsync(HttpMethod.Post, url, jsonContent, null, cancellationToken);
-        return await JsonSerializer.DeserializeAsync<OneLakeItem>(response, OneLakeJsonContext.Default.OneLakeItem, cancellationToken) ?? new OneLakeItem();
+        return await JsonSerializer.DeserializeAsync<OneLakeItem>(response, OneLakeWireJsonContext.Default.OneLakeItem, cancellationToken) ?? new OneLakeItem();
     }
 
     // Private helper method for internal use
@@ -193,7 +193,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
     {
         var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}";
         var response = await SendFabricApiRequestAsync(HttpMethod.Get, url, cancellationToken: cancellationToken);
-        return await JsonSerializer.DeserializeAsync<Workspace>(response, OneLakeJsonContext.Default.Workspace, cancellationToken) ?? new Workspace();
+        return await JsonSerializer.DeserializeAsync<Workspace>(response, OneLakeWireJsonContext.Default.Workspace, cancellationToken) ?? new Workspace();
     }
 
     // Data Operations (OneLake Data Plane)
@@ -1719,7 +1719,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
             }
 
             var stateStream = await pollResponse.Content.ReadAsStreamAsync(cancellationToken);
-            var state = await JsonSerializer.DeserializeAsync(stateStream, OneLakeJsonContext.Default.OperationState, cancellationToken);
+            var state = await JsonSerializer.DeserializeAsync(stateStream, OneLakeWireJsonContext.Default.OperationState, cancellationToken);
 
             switch (state?.Status)
             {
@@ -1920,7 +1920,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
         }
 
         var response = await SendFabricApiRequestAsync(HttpMethod.Get, url, cancellationToken: cancellationToken);
-        return await JsonSerializer.DeserializeAsync(response, OneLakeJsonContext.Default.DataAccessRoleListResponse, cancellationToken) ?? new DataAccessRoleListResponse();
+        return await JsonSerializer.DeserializeAsync(response, OneLakeWireJsonContext.Default.DataAccessRoleListResponse, cancellationToken) ?? new DataAccessRoleListResponse();
     }
 
     public async Task<DataAccessRole> GetDataAccessRoleAsync(string workspaceId, string itemId, string roleName, CancellationToken cancellationToken = default)
@@ -1928,7 +1928,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
         var encodedRoleName = Uri.EscapeDataString(roleName);
         var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/items/{itemId}/dataAccessRoles/{encodedRoleName}?preview=true";
         var response = await SendFabricApiRequestAsync(HttpMethod.Get, url, cancellationToken: cancellationToken);
-        return await JsonSerializer.DeserializeAsync(response, OneLakeJsonContext.Default.DataAccessRole, cancellationToken) ?? new DataAccessRole();
+        return await JsonSerializer.DeserializeAsync(response, OneLakeWireJsonContext.Default.DataAccessRole, cancellationToken) ?? new DataAccessRole();
     }
 
     public async Task<DataAccessRole> CreateOrUpdateDataAccessRoleAsync(string workspaceId, string itemId, string roleDefinitionJson, CancellationToken cancellationToken = default)
@@ -1936,7 +1936,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
         DataAccessRole roleDefinition;
         try
         {
-            roleDefinition = JsonSerializer.Deserialize(roleDefinitionJson, OneLakeJsonContext.Default.DataAccessRole)
+            roleDefinition = JsonSerializer.Deserialize(roleDefinitionJson, OneLakeWireJsonContext.Default.DataAccessRole)
                 ?? throw new ArgumentException("Invalid role definition JSON: deserialized to null.", nameof(roleDefinitionJson));
         }
         catch (JsonException ex)
@@ -1974,9 +1974,9 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
         // This creates the role if it doesn't exist, or replaces it if it does — without
         // touching other roles on the item (unlike the bulk PUT approach).
         var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/items/{itemId}/dataAccessRoles?preview=true&dataAccessRoleConflictPolicy=Overwrite";
-        var requestBody = JsonSerializer.Serialize(roleDefinition, OneLakeJsonContext.Default.DataAccessRole);
+        var requestBody = JsonSerializer.Serialize(roleDefinition, OneLakeWireJsonContext.Default.DataAccessRole);
         var responseStream = await SendFabricApiRequestAsync(HttpMethod.Post, url, requestBody, cancellationToken: cancellationToken);
-        return await JsonSerializer.DeserializeAsync(responseStream, OneLakeJsonContext.Default.DataAccessRole, cancellationToken) ?? roleDefinition;
+        return await JsonSerializer.DeserializeAsync(responseStream, OneLakeWireJsonContext.Default.DataAccessRole, cancellationToken) ?? roleDefinition;
     }
 
     public async Task DeleteDataAccessRoleAsync(string workspaceId, string itemId, string roleName, CancellationToken cancellationToken = default)
@@ -2007,7 +2007,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
         }
 
         var response = await SendFabricApiRequestAsync(HttpMethod.Get, url, cancellationToken: cancellationToken);
-        return await JsonSerializer.DeserializeAsync(response, OneLakeJsonContext.Default.ShortcutListResponse, cancellationToken) ?? new ShortcutListResponse();
+        return await JsonSerializer.DeserializeAsync(response, OneLakeWireJsonContext.Default.ShortcutListResponse, cancellationToken) ?? new ShortcutListResponse();
     }
 
     public async Task<OneLakeShortcut> GetShortcutAsync(string workspaceId, string itemId, string shortcutPath, string shortcutName, CancellationToken cancellationToken = default)
@@ -2016,7 +2016,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
         var encodedName = Uri.EscapeDataString(shortcutName);
         var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/items/{itemId}/shortcuts/{encodedPath}/{encodedName}";
         var response = await SendFabricApiRequestAsync(HttpMethod.Get, url, cancellationToken: cancellationToken);
-        return await JsonSerializer.DeserializeAsync(response, OneLakeJsonContext.Default.OneLakeShortcut, cancellationToken) ?? new OneLakeShortcut();
+        return await JsonSerializer.DeserializeAsync(response, OneLakeWireJsonContext.Default.OneLakeShortcut, cancellationToken) ?? new OneLakeShortcut();
     }
 
     public async Task<BulkCreateShortcutResponse> CreateOrUpdateShortcutsAsync(string workspaceId, string itemId, string shortcutsJson, ShortcutConflictPolicy? shortcutConflictPolicy = null, CancellationToken cancellationToken = default)
@@ -2024,7 +2024,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
         BulkCreateShortcutsRequest request;
         try
         {
-            request = JsonSerializer.Deserialize(shortcutsJson, OneLakeJsonContext.Default.BulkCreateShortcutsRequest)
+            request = JsonSerializer.Deserialize(shortcutsJson, OneLakeWireJsonContext.Default.BulkCreateShortcutsRequest)
                 ?? throw new ArgumentException("Invalid shortcuts JSON: deserialized to null.", nameof(shortcutsJson));
         }
         catch (JsonException ex)
@@ -2036,13 +2036,13 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
         if (shortcutConflictPolicy != null)
             url += $"?shortcutConflictPolicy={Uri.EscapeDataString(shortcutConflictPolicy.ToString()!)}";
 
-        var body = JsonSerializer.Serialize(request, OneLakeJsonContext.Default.BulkCreateShortcutsRequest);
+        var body = JsonSerializer.Serialize(request, OneLakeWireJsonContext.Default.BulkCreateShortcutsRequest);
         var response = await SendFabricApiRequestAsync(HttpMethod.Post, url, body, cancellationToken: cancellationToken);
         using var reader = new StreamReader(response);
         var responseBody = await reader.ReadToEndAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(responseBody))
             return new BulkCreateShortcutResponse();
-        return JsonSerializer.Deserialize(responseBody, OneLakeJsonContext.Default.BulkCreateShortcutResponse)
+        return JsonSerializer.Deserialize(responseBody, OneLakeWireJsonContext.Default.BulkCreateShortcutResponse)
             ?? new BulkCreateShortcutResponse();
     }
 
@@ -2052,13 +2052,13 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
         if (shortcutConflictPolicy != null)
             url += $"?shortcutConflictPolicy={Uri.EscapeDataString(shortcutConflictPolicy.ToString()!)}";
 
-        var body = JsonSerializer.Serialize(shortcut, OneLakeJsonContext.Default.OneLakeShortcut);
+        var body = JsonSerializer.Serialize(shortcut, OneLakeWireJsonContext.Default.OneLakeShortcut);
         var response = await SendFabricApiRequestAsync(HttpMethod.Post, url, body, cancellationToken: cancellationToken);
         using var reader = new StreamReader(response);
         var responseBody = await reader.ReadToEndAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(responseBody))
             return shortcut;
-        return JsonSerializer.Deserialize(responseBody, OneLakeJsonContext.Default.OneLakeShortcut) ?? shortcut;
+        return JsonSerializer.Deserialize(responseBody, OneLakeWireJsonContext.Default.OneLakeShortcut) ?? shortcut;
     }
 
     public async Task DeleteShortcutAsync(string workspaceId, string itemId, string shortcutPath, string shortcutName, CancellationToken cancellationToken = default)
@@ -2080,20 +2080,20 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
     {
         var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/onelake/settings";
         var response = await SendFabricApiRequestAsync(HttpMethod.Get, url, cancellationToken: cancellationToken);
-        return await JsonSerializer.DeserializeAsync(response, OneLakeJsonContext.Default.OneLakeSettings, cancellationToken) ?? new OneLakeSettings();
+        return await JsonSerializer.DeserializeAsync(response, OneLakeWireJsonContext.Default.OneLakeSettings, cancellationToken) ?? new OneLakeSettings();
     }
 
     public async Task ModifyDiagnosticsAsync(string workspaceId, OneLakeDiagnosticSettings settings, CancellationToken cancellationToken = default)
     {
         var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/onelake/settings/modifyDiagnostics";
-        var jsonContent = JsonSerializer.Serialize(settings, OneLakeJsonContext.Default.OneLakeDiagnosticSettings);
+        var jsonContent = JsonSerializer.Serialize(settings, OneLakeWireJsonContext.Default.OneLakeDiagnosticSettings);
         await SendFabricApiRequestAsync(HttpMethod.Post, url, jsonContent, cancellationToken: cancellationToken);
     }
 
     public async Task ModifyImmutabilityPolicyAsync(string workspaceId, ImmutabilityPolicy policy, CancellationToken cancellationToken = default)
     {
         var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/onelake/settings/modifyImmutabilityPolicy";
-        var jsonContent = JsonSerializer.Serialize(policy, OneLakeJsonContext.Default.ImmutabilityPolicy);
+        var jsonContent = JsonSerializer.Serialize(policy, OneLakeWireJsonContext.Default.ImmutabilityPolicy);
         await SendFabricApiRequestAsync(HttpMethod.Post, url, jsonContent, cancellationToken: cancellationToken);
     }
 

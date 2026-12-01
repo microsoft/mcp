@@ -1,0 +1,3 @@
+changes:
+  - section: Breaking Changes
+    description: OneLake command results now omit null properties, including nested metadata and unused result variants. Camel-case and explicit JSON names, non-null default values, raw response strings, and Fabric API payloads are preserved.
