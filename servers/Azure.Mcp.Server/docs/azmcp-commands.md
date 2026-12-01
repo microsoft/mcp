@@ -3826,6 +3826,9 @@ azmcp keyvault secret get --vault <vault-name> \
 
 ### Azure Kubernetes Service (AKS) Operations
 
+Cluster and nodepool results omit properties whose values are null, including nested properties.
+Existing JSON property names are unchanged; false, zero, empty strings, and empty collections remain in results.
+
 ```bash
 # Lists Azure Kubernetes Service (AKS) clusters
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired

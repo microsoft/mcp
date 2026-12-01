@@ -1,0 +1,3 @@
+changes:
+  - section: Breaking Changes
+    description: "AKS cluster and nodepool results now omit null-valued properties, including nested properties. Existing JSON property names and non-null values (including false, zero, and empty collections) are unchanged."
