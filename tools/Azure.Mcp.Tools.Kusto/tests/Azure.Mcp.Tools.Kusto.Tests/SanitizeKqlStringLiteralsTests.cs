@@ -225,4 +225,46 @@ public class SanitizeKqlStringLiteralsTests
 
         Assert.Equal(input, result);
     }
+
+    [Theory]
+    [InlineData(@"MyTable | where Name == 'it\'s here'")]
+    [InlineData(@"MyTable | where Path == 'C:\\temp\\' | take 1")]
+    [InlineData(@"MyTable | where Name == 'a\\\'b' and City == 'Seattle'")]
+    [InlineData(@"MyTable | where Name == ""say \""it's\"""" and City == 'Seattle'")]
+    [InlineData(@"MyTable | where Secret == h'it\'s' and City == 'Seattle'")]
+    public void SanitizeKqlStringLiterals_BackslashEscapes_PreservedAsIs(string input)
+    {
+        var result = KustoService.SanitizeKqlStringLiterals(input);
+
+        Assert.Equal(input, result);
+    }
+
+    [Theory]
+    [InlineData("MyTable | where Name == 'abc", "MyTable | where Name == 'abc'")]
+    [InlineData("MyTable | where Name == 'abc\\", "MyTable | where Name == 'abc\\\\'")]
+    public void SanitizeKqlStringLiterals_UnterminatedLiteral_IsClosed(string input, string expected)
+    {
+        var result = KustoService.SanitizeKqlStringLiterals(input);
+
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData("table1")]
+    [InlineData("x\\' ]")]
+    [InlineData("it's")]
+    [InlineData("trailing\\")]
+    [InlineData("a\"b")]
+    [InlineData("line\nbreak")]
+    public void SanitizeKqlStringLiterals_EscapedIdentifier_PreservedAsIs(string table)
+    {
+        // kusto_sample builds "<escaped identifier> | sample N" and QueryItemsAsync then sanitizes it,
+        // so escaping and sanitizing must agree on literal boundaries.
+        var query = $"{KustoService.EscapeKqlIdentifier(table)} | sample 10";
+
+        var result = KustoService.SanitizeKqlStringLiterals(query);
+
+        Assert.Equal(query, result);
+        Assert.EndsWith("'] | sample 10", result);
+    }
 }

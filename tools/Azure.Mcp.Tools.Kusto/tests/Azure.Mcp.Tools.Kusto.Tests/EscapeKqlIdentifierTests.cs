@@ -13,10 +13,12 @@ public sealed class EscapeKqlIdentifierTests
     [InlineData("MyTable", "['MyTable']")]
     [InlineData("table_name", "['table_name']")]
     [InlineData("table with spaces", "['table with spaces']")]
-    [InlineData("table'name", "['table''name']")]
-    [InlineData("table''double", "['table''''double']")]
-    [InlineData("table\ninjection", "['table\ninjection']")]
-    [InlineData("table\rinjection", "['table\rinjection']")]
+    [InlineData("table'name", "['table\\'name']")]
+    [InlineData("table''double", "['table\\'\\'double']")]
+    [InlineData("table\\name", "['table\\\\name']")]
+    [InlineData("x\\' ]", "['x\\\\\\' ]']")]
+    [InlineData("table\ninjection", "['table\\ninjection']")]
+    [InlineData("table\rinjection", "['table\\rinjection']")]
     [InlineData("table\0injection", "['table\0injection']")]
     public static void EscapeKqlIdentifier_EscapesCorrectly(string input, string expected)
     {
@@ -27,7 +29,7 @@ public sealed class EscapeKqlIdentifierTests
     [Theory]
     [InlineData("['MyTable']", "['MyTable']")]
     [InlineData("[\"MyTable\"]", "['MyTable']")]
-    [InlineData("['table''name']", "['table''''name']")]
+    [InlineData("['table''name']", "['table\\'\\'name']")]
     public static void EscapeKqlIdentifier_UnescapesAndReescapes(string input, string expected)
     {
         var result = KustoService.EscapeKqlIdentifier(input);
@@ -59,10 +61,10 @@ public sealed class EscapeKqlIdentifierTests
     [Fact]
     public static void EscapeKqlIdentifier_PreventsKqlInjection()
     {
-        // Simulates the attack from the vulnerability report - newlines are safely wrapped in brackets
+        // Simulates the attack from the vulnerability report - newlines are escaped inside the brackets
         var malicious = "TestTable cslschema\n| take 0\n.show databases";
         var result = KustoService.EscapeKqlIdentifier(malicious);
-        Assert.Equal("['TestTable cslschema\n| take 0\n.show databases']", result);
+        Assert.Equal("['TestTable cslschema\\n| take 0\\n.show databases']", result);
     }
 
     [Fact]

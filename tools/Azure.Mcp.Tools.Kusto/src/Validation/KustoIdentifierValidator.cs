@@ -9,9 +9,10 @@ namespace Azure.Mcp.Tools.Kusto.Validation;
 
 /// <summary>
 /// Validates Kusto identifiers (table names, database names) to prevent KQL injection.
-/// Kusto identifiers follow specific naming rules:
-/// - Letters, digits, underscores, spaces, hyphens, and periods are allowed
-/// - Must start with a letter or underscore
+/// Follows the Kusto entity naming rules
+/// (https://learn.microsoft.com/kusto/query/schema-entities/entity-names):
+/// - Letters (including non-ASCII), digits, underscores, spaces, hyphens, and periods are allowed
+/// - Any of those characters may appear first (for example <c>2024_Events</c>)
 /// - Maximum length of 1024 characters
 /// This prevents injection attacks where a user-supplied table name could contain
 /// KQL operators like "|" to chain additional commands.
@@ -20,10 +21,9 @@ internal static class KustoIdentifierValidator
 {
     private const int MaxIdentifierLength = 1024;
 
-    // Kusto identifiers: letters, digits, underscores, spaces, hyphens, periods.
-    // Must start with a letter or underscore.
+    // Kusto identifiers: Unicode letters, decimal digits, underscores, spaces, hyphens, periods.
     private static readonly Regex ValidIdentifierPattern = RegexHelper.CreateRegex(
-        @"^[A-Za-z_][A-Za-z0-9_ .\-]*$",
+        @"^[\p{L}\p{Nd}_ .\-]+$",
         RegexOptions.Compiled);
 
     /// <summary>
@@ -62,9 +62,9 @@ internal static class KustoIdentifierValidator
         if (!ValidIdentifierPattern.IsMatch(identifier))
         {
             throw new CommandValidationException(
-                $"{parameterName} is not a valid Kusto identifier. Must start with a letter or underscore and contain only letters, digits, underscores, spaces, hyphens, and periods.")
+                $"{parameterName} is not a valid Kusto identifier. Only letters, digits, underscores, spaces, hyphens, and periods are allowed.")
             {
-                TelemetrySafeMessage = $"{parameterName} is not a valid Kusto identifier. Must start with a letter or underscore and contain only letters, digits, underscores, spaces, hyphens, and periods."
+                TelemetrySafeMessage = $"{parameterName} is not a valid Kusto identifier. Only letters, digits, underscores, spaces, hyphens, and periods are allowed."
             };
         }
     }

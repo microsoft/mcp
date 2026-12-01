@@ -74,6 +74,9 @@ public sealed class KustoClient(
         "adx.monitor.azure.de"
     };
 
+    private const string QueryEndpointPath = "/v1/rest/query";
+    private const string ManagementEndpointPath = "/v1/rest/mgmt";
+
     private readonly string _clusterUri = ValidateAndNormalizeClusterUri(clusterUri);
     private readonly TokenCredential _tokenCredential = tokenCredential;
     // Tokens are cached only within this client instance. Cross-call reuse depends
@@ -92,7 +95,13 @@ public sealed class KustoClient(
     /// Validates that the cluster URI is a valid Azure Data Explorer endpoint.
     /// Prevents SSRF attacks by rejecting arbitrary URLs.
     /// </summary>
-    private static string ValidateAndNormalizeClusterUri(string clusterUri)
+    /// <remarks>
+    /// A path is allowed because the Azure Monitor ADX proxy endpoints (for example
+    /// <c>https://ade.loganalytics.io/subscriptions/.../workspaces/name</c>) carry the target
+    /// resource in the path. A query string, fragment, or user info is rejected because the REST
+    /// endpoint path is appended to the cluster URI, and any of those would change the request target.
+    /// </remarks>
+    internal static string ValidateAndNormalizeClusterUri(string clusterUri)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(clusterUri, nameof(clusterUri));
 
@@ -114,6 +123,20 @@ public sealed class KustoClient(
                 nameof(clusterUri));
         }
 
+        if (!string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+        {
+            throw new ArgumentException(
+                "Kusto cluster URI must not contain a query string or fragment.",
+                nameof(clusterUri));
+        }
+
+        if (HasUserInfo(normalizedUri, uri))
+        {
+            throw new ArgumentException(
+                "Kusto cluster URI must not contain user info.",
+                nameof(clusterUri));
+        }
+
         // Validate it's a legitimate Kusto cluster domain using simple string matching
         if (!IsValidKustoHost(uri.Host))
         {
@@ -123,6 +146,29 @@ public sealed class KustoClient(
         }
 
         return normalizedUri;
+    }
+
+    /// <summary>
+    /// Detects user info in the authority, including an empty user info segment such as
+    /// <c>https://@host</c>, which <see cref="Uri.UserInfo"/> reports as empty.
+    /// </summary>
+    private static bool HasUserInfo(string rawUri, Uri uri)
+    {
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+        {
+            return true;
+        }
+
+        var schemeSeparator = rawUri.IndexOf("://", StringComparison.Ordinal);
+        if (schemeSeparator < 0)
+        {
+            return false;
+        }
+
+        var authorityStart = schemeSeparator + 3;
+        var authorityEnd = rawUri.IndexOfAny(['/', '?', '#', '\\'], authorityStart);
+        var authority = authorityEnd < 0 ? rawUri.AsSpan(authorityStart) : rawUri.AsSpan(authorityStart, authorityEnd - authorityStart);
+        return authority.Contains('@');
     }
 
     /// <summary>
@@ -224,21 +270,37 @@ public sealed class KustoClient(
     }
 
     public Task<KustoResult> ExecuteQueryCommandAsync(string database, string text, CancellationToken cancellationToken)
-        => ExecuteCommandAsync("/v1/rest/query", database, text, cancellationToken);
+        => ExecuteCommandAsync(BuildRequestUri(_clusterUri, QueryEndpointPath), database, text, cancellationToken);
 
     public Task<KustoResult> ExecuteControlCommandAsync(string database, string text, CancellationToken cancellationToken)
-        => ExecuteCommandAsync("/v1/rest/mgmt", database, text, cancellationToken);
+        => ExecuteCommandAsync(BuildRequestUri(_clusterUri, ManagementEndpointPath), database, text, cancellationToken);
 
-    private async Task<KustoResult> ExecuteCommandAsync(string endpoint, string database, string text, CancellationToken cancellationToken)
+    /// <summary>
+    /// Appends a REST endpoint path to a validated cluster URI. The cluster URI has no query,
+    /// fragment, or trailing slash, so the result always targets <c>{cluster}{endpointPath}</c>.
+    /// </summary>
+    internal static Uri BuildRequestUri(string normalizedClusterUri, string endpointPath)
     {
-        var uri = _clusterUri + endpoint;
+        var requestUri = new Uri(normalizedClusterUri + endpointPath, UriKind.Absolute);
+        if (!requestUri.AbsolutePath.EndsWith(endpointPath, StringComparison.Ordinal) ||
+            !string.IsNullOrEmpty(requestUri.Query) ||
+            !string.IsNullOrEmpty(requestUri.Fragment))
+        {
+            throw new InvalidOperationException($"Kusto request URI does not target the '{endpointPath}' endpoint.");
+        }
+
+        return requestUri;
+    }
+
+    private async Task<KustoResult> ExecuteCommandAsync(Uri uri, string database, string text, CancellationToken cancellationToken)
+    {
         var httpRequest = await GenerateRequestAsync(uri, database, text, cancellationToken).ConfigureAwait(false);
         var client = _azureService.GetClient();
         client.Timeout = s_httpClientTimeout;
         return await SendRequestAsync(client, httpRequest, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<HttpRequestMessage> GenerateRequestAsync(string uri, string database, string text, CancellationToken cancellationToken)
+    private async Task<HttpRequestMessage> GenerateRequestAsync(Uri uri, string database, string text, CancellationToken cancellationToken)
     {
         var clientRequestId = s_clientRequestIdPrefix + Guid.NewGuid().ToString();
         var accessToken = await GetAccessTokenAsync(clientRequestId, cancellationToken).ConfigureAwait(false);

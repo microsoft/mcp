@@ -122,4 +122,39 @@ public sealed class SampleCommandTests : SubscriptionCommandUnitTestsBase<Sample
         Assert.NotNull(response);
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
     }
+
+    [Theory]
+    [InlineData("2024_Events")]
+    [InlineData("Sales_\u00c9t\u00e9")] // Non-ASCII letters
+    [InlineData("my-table.v2")]
+    public async Task ExecuteAsync_AcceptsValidKustoTableNames(string table)
+    {
+        Service.QueryItemsAsync(
+            "https://mycluster.kusto.windows.net", "db1", $"['{table}'] | sample 10",
+            Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        var response = await ExecuteCommandAsync(
+            "--cluster-uri", "https://mycluster.kusto.windows.net", "--database", "db1", "--table", table);
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        await Service.Received(1).QueryItemsAsync(
+            "https://mycluster.kusto.windows.net", "db1", $"['{table}'] | sample 10",
+            Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("bad|table")]
+    [InlineData("x\\' ]")]
+    [InlineData("['table1']")]
+    public async Task ExecuteAsync_RejectsInvalidTableBeforeServiceCall(string table)
+    {
+        var response = await ExecuteCommandAsync(
+            "--cluster-uri", "https://mycluster.kusto.windows.net", "--database", "db1", "--table", table);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Equal("tableName contains invalid characters. Only letters, digits, underscores, spaces, hyphens, and periods are allowed.", response.Message);
+        await Service.DidNotReceiveWithAnyArgs().QueryItemsAsync(
+            default!, default!, default!, default, TestContext.Current.CancellationToken);
+    }
 }
