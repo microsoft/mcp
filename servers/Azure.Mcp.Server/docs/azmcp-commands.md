@@ -4032,6 +4032,10 @@ azmcp tools list --name-only --namespace storage --namespace keyvault
 
 ### Azure Monitor Operations
 
+Monitor's typed command results use camel-case property names and omit null properties.
+Values such as `false`, zero, empty collections, and null cells in log-query rows are preserved.
+Service-provided JSON and JSON embedded in strings retain their original content.
+
 #### Activity Logs
 
 ```bash

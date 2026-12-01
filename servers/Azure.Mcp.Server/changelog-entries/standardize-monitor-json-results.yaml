@@ -1,0 +1,3 @@
+changes:
+  - section: Breaking Changes
+    description: "Azure Monitor typed command results now omit null properties rather than returning them as null. Consumers should handle absent optional properties."
