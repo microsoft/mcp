@@ -7,9 +7,10 @@ using Azure.Mcp.Tools.AzureMigrate.Models;
 namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
 
 /// <summary>
-/// Result of the business case create and status commands. The flow has two stages: Assessment (the assessment, then the Business
-/// Case Service on-premises TCO and the HA evaluate, all run by the status command once the assessment succeeds) and HaSkill (the HA
-/// skill run on the Discovery Service). Nothing is stored on the server: <see cref="NextStatusParameters"/> carries every value the
+/// Result of the business case create and status commands. The flow has three stages: Assessment (the assessment),
+/// HeterogeneousAssessment (the Business Case Service on-premises TCO and the HA evaluate, run by the status command once the
+/// assessment succeeds) and RoiSummary (the HA skill run on the Discovery Service). Nothing is stored on the server:
+/// <see cref="NextStatusParameters"/> carries every value the
 /// next status call needs and is null once the business case has finished. <see cref="Success"/> is false only for invalid input or
 /// a missing token; a failed business case has <see cref="Status"/> Failed.
 /// </summary>
@@ -58,14 +59,15 @@ public sealed record BusinessCaseNextStatusParameters(
     [property: JsonPropertyName("paas-labor-cost-percentage")] double PaasLaborCostPercentage,
     [property: JsonPropertyName("management-labor-cost-percentage")] double ManagementLaborCostPercentage,
     [property: JsonPropertyName("infrastructure-growth-rate")] double InfrastructureGrowthRate,
-    [property: JsonPropertyName("migration-completion-by-year")] IReadOnlyList<double> MigrationCompletionByYear)
+    [property: JsonPropertyName("migration-completion-by-year")] IReadOnlyList<double> MigrationCompletionByYear,
+    [property: JsonPropertyName("stage")] string? Stage)
 {
     internal static BusinessCaseNextStatusParameters Create(
         string? assessmentName, Guid asOperationId, string inventorySasUri, BusinessCaseHaSettings settings,
-        string? dsSessionId = null, string? dsOperationId = null) =>
+        string? dsSessionId = null, string? dsOperationId = null, string stage = BusinessCaseStages.Assessment) =>
         new(assessmentName, asOperationId.ToString("D"), inventorySasUri, dsSessionId, dsOperationId,
             settings.NetworkCostPercentage, settings.IaasLaborCostPercentage, settings.PaasLaborCostPercentage,
-            settings.ManagementLaborCostPercentage, settings.InfrastructureGrowthRate, settings.MigrationCompletionByYear);
+            settings.ManagementLaborCostPercentage, settings.InfrastructureGrowthRate, settings.MigrationCompletionByYear, stage);
 
     /// <inheritdoc/>
     public override string ToString() => $"BusinessCaseNextStatusParameters {{ AsOperationId = {AsOperationId}, SAS URL hidden }}";
@@ -75,8 +77,12 @@ public sealed record BusinessCaseNextStatusParameters(
 internal static class BusinessCaseStages
 {
     internal const string Assessment = "Assessment";
-    internal const string HaSkill = "HaSkill";
-    internal const int Total = 2;
+    internal const string HeterogeneousAssessment = "HeterogeneousAssessment";
+    internal const string RoiSummary = "RoiSummary";
+    internal const int Total = 3;
+
+    private static readonly string[] s_order = [Assessment, HeterogeneousAssessment, RoiSummary];
+    private static readonly string[] s_names = ["assessment", "heterogeneous assessment", "ROI summary"];
 
     internal const string Running = "Running";
     internal const string Succeeded = "Succeeded";
@@ -87,14 +93,16 @@ internal static class BusinessCaseStages
         "Do not change or invent any of them. Call the status tool directly yourself; never write or run a script or code to call it.";
 
     /// <summary>
-    /// Used instead of <see cref="CheckAgainInstructions"/> when the report card is enabled: the agent keeps its turn open by waiting
-    /// quietly with the wait tool, then shows the report card with one status call and replies once with the ROI summary.
+    /// Used instead of <see cref="CheckAgainInstructions"/> when the report card is enabled: the agent keeps its turn open with the
+    /// wait tool, posting only the one-line status the wait tool gives when a stage finishes, then shows the report card with one
+    /// status call and replies once with the ROI summary.
     /// </summary>
     internal const string WaitInstructions =
         "Right away, without waiting for the user, call the business case wait tool with exactly the values in " +
         "'nextStatusParameters', and keep calling it with the latest 'nextStatusParameters' it returns, one call at a time, until " +
-        "'isCompleted' is true. Do not write anything to the user between these calls and do not call the business case status tool " +
-        "for this; once 'isCompleted' is true, follow the 'instructions' of that last result.";
+        "'isCompleted' is true. Between these calls, write to the user only the exact one-line status a wait result's " +
+        "'instructions' give, and nothing else; do not call the business case status tool for this. Once 'isCompleted' is true, " +
+        "follow the 'instructions' of that last result.";
 
     /// <summary>Instructions of a wait tool result while the business case still runs.</summary>
     internal const string WaitAgainInstructions =
@@ -102,16 +110,53 @@ internal static class BusinessCaseStages
         "'nextStatusParameters', without writing anything to the user and without changing or inventing any value. Call it directly " +
         "yourself; never write or run a script or code to call it.";
 
+    /// <summary>Instructions of a wait tool result whose business case moved to a later stage but still runs.</summary>
+    internal static string StageChangedInstructions(string statusLine) =>
+        $"Write exactly this one line to the user, and nothing else: '{statusLine}' Then right away call the business case wait " +
+        "tool again with exactly the values in 'nextStatusParameters', without changing or inventing any value. Call it directly " +
+        "yourself; never write or run a script or code to call it.";
+
     /// <summary>Instructions of a wait tool result once the business case succeeded and the report card is enabled.</summary>
-    internal const string ShowReportInstructions =
-        "The business case has finished. Right away, without writing anything to the user first, call the business case status tool " +
-        "once with exactly the same values you passed to this last wait call; it shows the ROI report card to the user. Then reply once " +
-        "by following the 'instructions' of that status result.";
+    internal static string ShowReportInstructions(string statusLine) =>
+        $"The business case has finished. Write exactly this one line to the user, and nothing else: '{statusLine}' Then right " +
+        "away call the business case status tool once with exactly the same values you passed to this last wait call; it shows the " +
+        "ROI report card to the user. Then reply once by following the 'instructions' of that status result.";
 
     /// <summary>Returns what the agent should do next while the business case runs, depending on whether the card is enabled.</summary>
     internal static string TrackingInstructions => BusinessCaseReportWidget.IsEnabled ? WaitInstructions : CheckAgainInstructions;
 
-    internal static int StageNumber(string stage) => stage == HaSkill ? 2 : 1;
+    /// <summary>Returns the 1-based number of a stage; unknown stages count as the first.</summary>
+    internal static int StageNumber(string? stage) => Math.Max(Array.IndexOf(s_order, Normalize(stage)), 0) + 1;
+
+    /// <summary>Returns the stage name, mapping the earlier name 'HaSkill' to <see cref="RoiSummary"/>; null when unknown.</summary>
+    internal static string? Normalize(string? stage)
+    {
+        string? trimmed = stage?.Trim();
+        if (string.Equals(trimmed, "HaSkill", StringComparison.OrdinalIgnoreCase))
+        {
+            return RoiSummary;
+        }
+
+        return Array.Find(s_order, s => string.Equals(s, trimmed, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Returns the one-line status for the user once a business case moved from stage <paramref name="from"/> to stage
+    /// <paramref name="to"/>, or finished when <paramref name="to"/> is null; for example "Assessment finished. Creating
+    /// heterogeneous assessment (2 of 3)…". Stages finished within one check are named together.
+    /// </summary>
+    internal static string StatusLine(string? from, string? to)
+    {
+        int first = StageNumber(from) - 1;
+        int next = to is null ? Total : StageNumber(to) - 1;
+        string[] finished = s_names[first..Math.Max(next, first + 1)];
+        string names = finished.Length == 1
+            ? finished[0]
+            : string.Join(", ", finished[..^1]) + " and " + finished[^1];
+        string line = char.ToUpperInvariant(names[0]) + names[1..] + " finished.";
+        return next >= Total ? line : $"{line} Creating {s_names[next]} ({next + 1} of {Total})…";
+    }
+
 
     internal static BusinessCaseCommandResult Invalid(string? error, string? assessmentName = null, string? asOperationId = null) =>
         new(false, error ?? "Unknown error.", null, false, null, null, Total, assessmentName, asOperationId, null, null,

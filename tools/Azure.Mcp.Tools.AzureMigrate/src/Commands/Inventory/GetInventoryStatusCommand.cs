@@ -199,17 +199,21 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
             Instructions: GetInstructions(status, isCompleted, errorCode, subject, InventoryIssues.HasWarnings(result)));
     }
 
+    /// <summary>The one-line status the agent writes once while an inventory is processed.</summary>
+    internal const string ProcessingLine = "Processing inventory…";
+
     internal static string GetInstructions(
         string status, bool isCompleted, string? errorCode, string subject = InventorySubject, bool hasWarnings = false)
     {
         bool inventory = subject == InventorySubject;
         if (!isCompleted)
         {
-            // "Quietly": the agent calls this repeatedly in one reply, and Running covers both waiting for the upload and
-            // processing it, so any progress text can contradict the upload panel; the agent replies only once it completes.
+            // Running covers both waiting for the upload and processing it, so the only progress text is the neutral one line
+            // "Processing inventory…", which cannot contradict the upload panel; the agent replies only once it completes.
             return inventory
-                ? "Do not write anything to the user yet, and never tell them to upload their file or that you are waiting for it: " +
-                    "this status cannot tell whether the file has arrived. Call the inventory wait tool again quietly with the same " +
+                ? "If you have not already said so, write exactly this one line to the user: '" + ProcessingLine + "', and nothing " +
+                    "else. Never tell them to upload their file or that you are waiting for it: this status cannot tell whether the " +
+                    "file has arrived. Call the inventory wait tool again with the same " +
                     "sessionId and operationId, and keep calling it until isCompleted is true before exporting the inventory or creating " +
                     "a business case; give your explanation only in the final reply. If you must stop before it completes, reply only: " +
                     "'Your inventory isn't ready yet. Ask me for its status in a minute.' Call the wait tool directly yourself; never " +

@@ -230,8 +230,9 @@ public class InventoryCommandTests
         var r = GetInventoryStatusCommand.Parse("s1", "op", new(200, "{\"status\":\"Running\"}", null, null));
 
         Assert.Contains("keep calling it until isCompleted is true", r.Instructions);
-        Assert.Contains("never tell them to upload their file or that you are waiting for it", r.Instructions);
-        Assert.Contains("Call the inventory wait tool again quietly", r.Instructions);
+        Assert.Contains("Never tell them to upload their file or that you are waiting for it", r.Instructions);
+        Assert.Contains("Call the inventory wait tool again with the same", r.Instructions);
+        Assert.Contains("'Processing inventory…'", r.Instructions);
         Assert.DoesNotContain("wait for them to confirm the upload", r.Instructions);
     }
 

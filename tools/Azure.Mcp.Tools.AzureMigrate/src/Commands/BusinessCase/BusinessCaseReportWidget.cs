@@ -17,7 +17,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
 /// </summary>
 internal static class BusinessCaseReportWidget
 {
-    internal const string ResourceUri = "ui://azurecatalyst/business-case-report-v8.html";
+    internal const string ResourceUri = "ui://azurecatalyst/business-case-report-v9.html";
 
     /// <summary>Set to 'false' to turn the card off.</summary>
     internal const string EnabledSetting = "AZMIGRATE_REPORT_WIDGET_ENABLED";
@@ -226,7 +226,7 @@ internal static class BusinessCaseReportWidget
             return null;
           }
           function state(text, cls) { var s = el('state'); s.textContent = text; s.className = 'state ' + (cls || ''); s.style.display = text ? '' : 'none'; }
-          var stageText = { Assessment: 'assessing the servers and evaluating costs', HaSkill: 'building the ROI report' };
+          var stageText = { Assessment: 'creating the assessment', HeterogeneousAssessment: 'creating the heterogeneous assessment', RoiSummary: 'creating the ROI summary', HaSkill: 'creating the ROI summary' };
           function renderInventory(r) {
             el('title').firstChild.textContent = 'Inventory summary';
             if (r.success === false) { state(r.error || 'The inventory status could not be read.', 'err'); size(); return; }
@@ -294,7 +294,7 @@ internal static class BusinessCaseReportWidget
               state('The business case failed' + (r.errorMessage ? ': ' + r.errorMessage : '.'), 'err');
             } else {
               var n = r.stageNumber || 1;
-              state('Stage ' + n + ' of ' + (r.totalStages || 2) + ': ' + (stageText[r.stage] || 'running') + '... Copilot posts the result in the chat when it is ready.', '');
+              state('Stage ' + n + ' of ' + (r.totalStages || 3) + ': ' + (stageText[r.stage] || 'running') + '... Copilot posts the result in the chat when it is ready.', '');
             }
             size();
           }

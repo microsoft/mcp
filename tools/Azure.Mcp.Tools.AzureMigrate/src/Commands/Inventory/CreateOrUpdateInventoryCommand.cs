@@ -196,8 +196,8 @@ public sealed class CreateOrUpdateInventoryCommand(ILogger<CreateOrUpdateInvento
         : "Inventory started.";
 
     private const string TrackUntilDone =
-        "Track it with the inventory wait tool (same sessionId and operationId), calling it again quietly, writing nothing to the " +
-        "user between calls, until isCompleted is true; then reply once with the format the final result gives, and give your " +
+        "Track it with the inventory wait tool (same sessionId and operationId), calling it again until isCompleted is true and " +
+        "writing to the user between calls only, once, the exact line '" + GetInventoryStatusCommand.ProcessingLine + "'; then reply once with the format the final result gives, and give your " +
         "explanation only in that final reply. Never tell the user to upload or choose their file, or that you are still waiting for it: you " +
         "cannot tell whether it has arrived. If you must stop before it completes, reply only: 'Your inventory isn't ready yet. Ask " +
         "me for its status in a minute.' Do not export the inventory or create a business case before it completes.";

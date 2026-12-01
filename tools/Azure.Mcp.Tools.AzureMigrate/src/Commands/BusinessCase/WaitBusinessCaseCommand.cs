@@ -26,8 +26,8 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
         "any. Call it directly yourself, one call at a time; never write or run a script or code to call it. " +
         "Returns: the same fields as the business case status tool: 'status', 'stage', 'isCompleted', 'nextStatusParameters' while it " +
         "runs, 'result' and 'report' once it succeeded, and 'instructions'. " +
-        "Next: follow 'instructions': call this tool again while it runs, without writing to the user; once 'isCompleted' is true, " +
-        "do what they say. Do not mention tool or parameter names to the user. " + ReplyFormat.ToolRule,
+        "Next: follow 'instructions': call this tool again while it runs, writing to the user only the one-line status they give " +
+        "when a stage finishes; once 'isCompleted' is true, do what they say. Do not mention tool or parameter names to the user. " + ReplyFormat.ToolRule,
     OperationPlane = ToolOperationPlane.NotApplicable,
     Destructive = false,
     Idempotent = true,
@@ -60,18 +60,34 @@ public sealed class WaitBusinessCaseCommand(GetBusinessCaseStatusCommand statusC
     internal async Task<BusinessCaseCommandResult> RunAsync(GetBusinessCaseStatusOptions options, TimeSpan maxWait, CancellationToken cancellationToken)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
+        string previousStage = BusinessCaseStages.Normalize(options.Stage)
+            ?? (string.IsNullOrWhiteSpace(options.DsSessionId) ? BusinessCaseStages.Assessment : BusinessCaseStages.RoiSummary);
         while (true)
         {
             BusinessCaseCommandResult result = await _statusCommand.RunAsync(options, cancellationToken);
             if (result.Success && result.Status == BusinessCaseStages.Succeeded && BusinessCaseReportWidget.IsEnabled)
             {
                 // The agent shows the report card with one status call, which returns the report again; leave it out here.
-                return result with { Report = null, Artifacts = null, Instructions = BusinessCaseStages.ShowReportInstructions };
+                return result with
+                {
+                    Report = null,
+                    Artifacts = null,
+                    Instructions = BusinessCaseStages.ShowReportInstructions(BusinessCaseStages.StatusLine(previousStage, null)),
+                };
             }
 
             if (!result.Success || result.IsCompleted || result.NextStatusParameters is null)
             {
                 return result;
+            }
+
+            // A stage finished: return so that the agent posts its one-line status, then waits again.
+            if (BusinessCaseStages.StageNumber(result.Stage) > BusinessCaseStages.StageNumber(previousStage))
+            {
+                return result with
+                {
+                    Instructions = BusinessCaseStages.StageChangedInstructions(BusinessCaseStages.StatusLine(previousStage, result.Stage)),
+                };
             }
 
             TimeSpan remaining = maxWait - elapsed.Elapsed;
@@ -83,6 +99,7 @@ public sealed class WaitBusinessCaseCommand(GetBusinessCaseStatusCommand statusC
             // Carry the final stage's session and operation into the next check once it has started.
             options.DsSessionId = result.NextStatusParameters.DsSessionId;
             options.DsOperationId = result.NextStatusParameters.DsOperationId;
+            options.Stage = result.NextStatusParameters.Stage;
             await Task.Delay(CheckInterval, cancellationToken);
         }
     }

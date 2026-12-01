@@ -19,10 +19,10 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
 /// <summary>
 /// POC: checks a business case and moves it forward, statelessly. Which stage the business case is in follows from the parameters:
 /// <list type="bullet">
-/// <item>With 'ds-session-id' and 'ds-operation-id' (stage 2, HaSkill), it reads the HA skill operation on the Discovery Service.</item>
+/// <item>With 'ds-session-id' and 'ds-operation-id' (stage 3, RoiSummary), it reads the HA skill operation on the Discovery Service.</item>
 /// <item>Otherwise (stage 1, Assessment), it reads the assessment operation. Once it has succeeded, the same call runs the Business
 /// Case Service on-premises TCO and the HA evaluate (both synchronous; identical requests reuse earlier results, so repeating them
-/// is safe) and starts the HA skill in a session derived from the assessment operation ID. While the HA skill is mocked (it is not
+/// is safe; stage 2, HeterogeneousAssessment) and starts the HA skill in a session derived from the assessment operation ID. While the HA skill is mocked (it is not
 /// deployed on the Discovery Service yet), it instead finishes with the business case per migration strategy read from the HA
 /// evaluation result. A transient failure of any step leaves
 /// the business case Running so that the next call repeats it.</item>
@@ -166,8 +166,8 @@ public sealed class GetBusinessCaseStatusCommand(
 
         if (status.HttpStatus is not (>= 200 and < 300) || string.IsNullOrWhiteSpace(status.Status))
         {
-            return Running(ctx, BusinessCaseStages.HaSkill, sessionId, operationIdText, status.HttpStatus, status.RetryAfterSeconds,
-                "If you have not already said so, tell the user once that the business case is in its final stage (2 of 2).");
+            return Running(ctx, BusinessCaseStages.RoiSummary, sessionId, operationIdText, status.HttpStatus, status.RetryAfterSeconds,
+                FinalStageRunningText);
         }
 
         if (string.Equals(status.Status, BusinessCaseStages.Succeeded, StringComparison.OrdinalIgnoreCase))
@@ -217,7 +217,7 @@ public sealed class GetBusinessCaseStatusCommand(
 
             if (IsTransient(report.HttpStatus))
             {
-                return Running(ctx, BusinessCaseStages.HaSkill, sessionId, operationIdText, report.HttpStatus, null,
+                return Running(ctx, BusinessCaseStages.RoiSummary, sessionId, operationIdText, report.HttpStatus, null,
                     "If you have not already said so, tell the user once that the business case report is being prepared.");
             }
 
@@ -230,11 +230,11 @@ public sealed class GetBusinessCaseStatusCommand(
         {
             return Finished(ctx, BusinessCaseStages.Failed, sessionId, operationIdText, "haSkill", status.HttpStatus, status.ErrorCode,
                 status.ErrorMessage, null,
-                ReplyFormat.Failure("Business case did not complete (final stage 2 of 2).", RecreateNextStep));
+                ReplyFormat.Failure("Business case did not complete while creating the ROI summary (stage 3 of 3).", RecreateNextStep));
         }
 
-        return Running(ctx, BusinessCaseStages.HaSkill, sessionId, operationIdText, status.HttpStatus, status.RetryAfterSeconds,
-            "If you have not already said so, tell the user once that the business case is in its final stage (2 of 2).");
+        return Running(ctx, BusinessCaseStages.RoiSummary, sessionId, operationIdText, status.HttpStatus, status.RetryAfterSeconds,
+            FinalStageRunningText);
     }
 
     private async Task<BusinessCaseCommandResult> AdvanceAssessmentAsync(Context ctx, string token, CancellationToken cancellationToken)
@@ -254,7 +254,7 @@ public sealed class GetBusinessCaseStatusCommand(
         if (!string.Equals(operation.Status, BusinessCaseStages.Succeeded, StringComparison.OrdinalIgnoreCase))
         {
             return Finished(ctx, BusinessCaseStages.Failed, null, null, "assessment", operation.HttpStatus, operation.ErrorCode,
-                operation.ErrorMessage, null, ReplyFormat.Failure("Business case assessment did not complete (stage 1 of 2).", RecreateNextStep));
+                operation.ErrorMessage, null, ReplyFormat.Failure("Business case assessment did not complete (stage 1 of 3).", RecreateNextStep));
         }
 
         if (!AssessmentValidation.IsValidInventorySasUri(operation.OutputUrl))
@@ -285,20 +285,20 @@ public sealed class GetBusinessCaseStatusCommand(
         // assessment operation and give later callers the same session and operation.
         if (s_started.TryGetValue(ctx.AsOperationId, out StartedStage? started))
         {
-            return Running(ctx, BusinessCaseStages.HaSkill, started.SessionId, started.OperationId, null, null, FinalStageRunningText);
+            return Running(ctx, BusinessCaseStages.RoiSummary, started.SessionId, started.OperationId, null, null, FinalStageRunningText);
         }
 
         SemaphoreSlim gate = s_startGates.GetOrAdd(ctx.AsOperationId, _ => new SemaphoreSlim(1, 1));
         if (!await gate.WaitAsync(StartGateTimeout, cancellationToken))
         {
-            return Running(ctx, BusinessCaseStages.Assessment, null, null, null, null, AssessmentRunningText);
+            return Running(ctx, BusinessCaseStages.HeterogeneousAssessment, null, null, null, null, HeterogeneousRunningText);
         }
 
         try
         {
             if (s_started.TryGetValue(ctx.AsOperationId, out started))
             {
-                return Running(ctx, BusinessCaseStages.HaSkill, started.SessionId, started.OperationId, null, null, FinalStageRunningText);
+                return Running(ctx, BusinessCaseStages.RoiSummary, started.SessionId, started.OperationId, null, null, FinalStageRunningText);
             }
 
             return await StartFinalStageAsync(ctx, token, operation.OutputUrl!, tco.ManifestUri!, ha.ManifestUri!, cancellationToken);
@@ -317,7 +317,7 @@ public sealed class GetBusinessCaseStatusCommand(
     private sealed record StartedStage(string SessionId, string OperationId, DateTime StartedUtc);
 
     private const string FinalStageRunningText =
-        "If you have not already said so, tell the user once that the business case is in its final stage (2 of 2).";
+        "If you have not already said so, tell the user once that the business case is creating its ROI summary (stage 3 of 3).";
 
     private static void RememberStart(Guid asOperationId, string sessionId, string operationId)
     {
@@ -342,14 +342,14 @@ public sealed class GetBusinessCaseStatusCommand(
         if (start.FailedStep is null && start.SessionId is not null && start.OperationId is not null)
         {
             RememberStart(ctx.AsOperationId, start.SessionId, start.OperationId);
-            return Running(ctx, BusinessCaseStages.HaSkill, start.SessionId, start.OperationId, start.HttpStatus, null,
-                "Tell the user the business case evaluations have completed and its final stage (2 of 2) has started.");
+            return Running(ctx, BusinessCaseStages.RoiSummary, start.SessionId, start.OperationId, start.HttpStatus, null,
+                "Tell the user exactly: '" + BusinessCaseStages.StatusLine(BusinessCaseStages.HeterogeneousAssessment, BusinessCaseStages.RoiSummary) + "'");
         }
 
         // The caller's active session still runs an earlier business case: wait for it to finish, then run in it.
         if (start.FailedStep == HaSessionService.SessionBusyStep)
         {
-            return Running(ctx, BusinessCaseStages.Assessment, null, null, start.HttpStatus, null,
+            return Running(ctx, BusinessCaseStages.HeterogeneousAssessment, null, null, start.HttpStatus, null,
                 "If you have not already said so, tell the user once that an earlier ROI summary of theirs is still running and this one " +
                 "will start as soon as it finishes; do not repeat it.");
         }
@@ -358,7 +358,7 @@ public sealed class GetBusinessCaseStatusCommand(
         // another invocation in the meantime) or the Discovery Service is busy: try again.
         if (IsTransient(start.HttpStatus) || (start.FailedStep == "invokeSession" && start.Error?.Contains("SessionState", StringComparison.Ordinal) == true))
         {
-            return Running(ctx, BusinessCaseStages.Assessment, null, null, start.HttpStatus, null, AssessmentRunningText);
+            return Running(ctx, BusinessCaseStages.HeterogeneousAssessment, null, null, start.HttpStatus, null, HeterogeneousRunningText);
         }
 
         return Finished(ctx, BusinessCaseStages.Failed, start.SessionId, start.OperationId, start.FailedStep ?? "haSkillStart", start.HttpStatus,
@@ -366,7 +366,8 @@ public sealed class GetBusinessCaseStatusCommand(
             start.HttpStatus == (int)HttpStatusCode.Conflict
                 ? ReplyFormat.Failure("Business case could not start its final stage: another of your sessions is active.",
                     "wait for that session to finish, then create the business case again.")
-                : ReplyFormat.Failure("Business case could not start its final stage (2 of 2).", RecreateNextStep));
+                : ReplyFormat.Failure("Business case could not start creating its ROI summary (stage 3 of 3).", RecreateNextStep),
+            BusinessCaseStages.RoiSummary);
     }
 
     private const string RecreateNextStep =
@@ -377,7 +378,11 @@ public sealed class GetBusinessCaseStatusCommand(
         : ReplyFormat.Failure("You are not allowed to read this business case.", "sign in with the account that created it, then ask again.");
 
     private const string AssessmentRunningText =
-        "If you have not already said so, tell the user once that the business case is being evaluated (stage 1 of 2); do not repeat it.";
+        "If you have not already said so, tell the user once that the business case is creating its assessment (stage 1 of 3); do not repeat it.";
+
+    private const string HeterogeneousRunningText =
+        "If you have not already said so, tell the user once that the assessment has finished and the business case is creating its " +
+        "heterogeneous assessment (stage 2 of 3); do not repeat it.";
 
     /// <summary>
     /// While the HA skill is not deployed on the Discovery Service (HA mocked), the business case finishes with the HA evaluation's
@@ -394,16 +399,16 @@ public sealed class GetBusinessCaseStatusCommand(
                     "savings from 'result', in 'currency', quoting the figures exactly.",
                     "the ROI and total Azure versus on-premises cost of that strategy from 'result', in 'currency'; do not list " +
                     "the other strategies.",
-                    ReplyFormat.AfterBusinessCase), BusinessCaseStages.HaSkill);
+                    ReplyFormat.AfterBusinessCase), BusinessCaseStages.RoiSummary);
         }
 
         if (IsTransient(summary.HttpStatus))
         {
-            return Running(ctx, BusinessCaseStages.Assessment, null, null, summary.HttpStatus, null, AssessmentRunningText);
+            return Running(ctx, BusinessCaseStages.HeterogeneousAssessment, null, null, summary.HttpStatus, null, HeterogeneousRunningText);
         }
 
         return Finished(ctx, BusinessCaseStages.Failed, null, null, "haResult", summary.HttpStatus, null, summary.Error, null,
-            ReplyFormat.Failure("Business case evaluated, but its result could not be read.", RecreateNextStep));
+            ReplyFormat.Failure("Business case evaluated, but its result could not be read.", RecreateNextStep), BusinessCaseStages.HeterogeneousAssessment);
     }
 
     private static BusinessCaseCommandResult? CheckEvaluation(Context ctx, EvaluationResult evaluation, string step)
@@ -417,12 +422,12 @@ public sealed class GetBusinessCaseStatusCommand(
 
         if (IsTransient(evaluation.HttpStatus) || (evaluation.HttpStatus is >= 200 and < 300 && !AssessmentValidation.IsTerminal(evaluation.Status)))
         {
-            return Running(ctx, BusinessCaseStages.Assessment, null, null, evaluation.HttpStatus, evaluation.RetryAfterSeconds, AssessmentRunningText);
+            return Running(ctx, BusinessCaseStages.HeterogeneousAssessment, null, null, evaluation.HttpStatus, evaluation.RetryAfterSeconds, HeterogeneousRunningText);
         }
 
         return Finished(ctx, BusinessCaseStages.Failed, null, null, step, evaluation.HttpStatus, evaluation.ErrorCode,
             evaluation.ErrorMessage ?? (succeeded ? "The response did not include a valid manifest URL." : null), null,
-            ReplyFormat.Failure("Business case evaluation failed (stage 1 of 2).", RecreateNextStep));
+            ReplyFormat.Failure("Business case heterogeneous assessment failed (stage 2 of 3).", RecreateNextStep), BusinessCaseStages.HeterogeneousAssessment);
     }
 
     private static BusinessCaseCommandResult Running(
@@ -430,14 +435,14 @@ public sealed class GetBusinessCaseStatusCommand(
         new(true, null, BusinessCaseStages.Running, false, stage, BusinessCaseStages.StageNumber(stage), BusinessCaseStages.Total,
             ctx.AssessmentName, ctx.AsOperationId.ToString("D"), dsSessionId, dsOperationId, null, httpStatus, null, null, null,
             retryAfterSeconds ?? DefaultRetryAfterSeconds,
-            BusinessCaseNextStatusParameters.Create(ctx.AssessmentName, ctx.AsOperationId, ctx.InventorySasUri, ctx.Settings, dsSessionId, dsOperationId),
+            BusinessCaseNextStatusParameters.Create(ctx.AssessmentName, ctx.AsOperationId, ctx.InventorySasUri, ctx.Settings, dsSessionId, dsOperationId, stage),
             instructions + " " + BusinessCaseStages.TrackingInstructions);
 
     private static BusinessCaseCommandResult Finished(
         Context ctx, string status, string? dsSessionId, string? dsOperationId, string? failedStep, int? httpStatus, string? errorCode,
         string? errorMessage, string? result, string instructions, string? stage = null)
     {
-        stage ??= dsSessionId is null ? BusinessCaseStages.Assessment : BusinessCaseStages.HaSkill;
+        stage ??= dsSessionId is null ? BusinessCaseStages.Assessment : BusinessCaseStages.RoiSummary;
         return new(true, null, status, true, stage, BusinessCaseStages.StageNumber(stage), BusinessCaseStages.Total, ctx.AssessmentName,
             ctx.AsOperationId.ToString("D"), dsSessionId, dsOperationId, failedStep, httpStatus, errorCode, errorMessage, result, null, null,
             instructions);

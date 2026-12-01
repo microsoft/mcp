@@ -30,4 +30,8 @@ public sealed class GetBusinessCaseStatusOptions : BusinessCaseHaSettingsOptions
     /// <summary>Gets or sets the Discovery Service operation id of the HA skill run.</summary>
     [Option(Description = "Optional. Operation ID (GUID) of the HA skill run, from 'nextStatusParameters' once present.")]
     public string? DsOperationId { get; set; }
+
+    /// <summary>Gets or sets the stage the business case was in at the previous result.</summary>
+    [Option(Description = "Optional. Stage of the business case, from 'nextStatusParameters'.")]
+    public string? Stage { get; set; }
 }

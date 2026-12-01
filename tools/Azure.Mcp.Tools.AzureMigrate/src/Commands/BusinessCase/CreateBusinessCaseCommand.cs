@@ -212,7 +212,7 @@ public sealed class CreateBusinessCaseCommand(
             operationId.ToString("D"), null, null, null, operation.HttpStatus, null, null, null, operation.RetryAfterSeconds ?? 30,
             BusinessCaseNextStatusParameters.Create(name, operationId, inventorySasUri!, haSettings!),
             ReplyFormat.Reply(
-                $"Business case '{name}' started. It usually takes 2 to 5 minutes: first assessing the servers, then building the ROI report.",
+                $"Business case '{name}' started. Creating assessment (1 of {BusinessCaseStages.Total})…",
                 "the inventory used (" + inventorySource + ") and the region, plus any setting the user asked for. The full " +
                 "list, to answer questions only and not to show: " + DescribeSettings(region, assessmentSettings!, haSettings!) + ".",
                 "the ROI summary and report follow here when it is ready.") + " " +

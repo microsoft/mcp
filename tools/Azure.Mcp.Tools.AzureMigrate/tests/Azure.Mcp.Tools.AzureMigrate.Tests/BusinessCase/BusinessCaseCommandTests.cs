@@ -57,7 +57,7 @@ public class BusinessCaseCommandTests
         Assert.True(result.Success);
         Assert.Equal("Running", result.Status);
         Assert.Equal("Assessment", result.Stage);
-        Assert.Equal(2, result.TotalStages);
+        Assert.Equal(3, result.TotalStages);
         Assert.Equal(10, result.RetryAfterSeconds);
         Assert.Equal(_asOperationId.ToString("D"), result.NextStatusParameters!.AsOperationId);
         Assert.Equal(new double[] { 0, 20, 50, 100 }, result.NextStatusParameters.MigrationCompletionByYear);
@@ -231,7 +231,9 @@ public class BusinessCaseCommandTests
         var result = await StatusCommand().RunAsync(StatusOptions(o => o.NetworkCostPercentage = 7), TestContext.Current.CancellationToken);
 
         Assert.Equal("Running", result.Status);
-        Assert.Equal("HaSkill", result.Stage);
+        Assert.Equal("RoiSummary", result.Stage);
+        Assert.Equal(3, result.StageNumber);
+        Assert.Equal("RoiSummary", result.NextStatusParameters!.Stage);
         Assert.Equal(sessionId, result.NextStatusParameters!.DsSessionId);
         Assert.Equal(dsOperationId, result.NextStatusParameters.DsOperationId);
         Assert.Equal(7, result.NextStatusParameters.NetworkCostPercentage);
@@ -276,7 +278,7 @@ public class BusinessCaseCommandTests
 
     [Theory]
     [InlineData("sessionBusy", 200, "Session 'bc-earlier' is Invoking.", "earlier ROI summary")]
-    [InlineData("invokeSession", 400, "HTTP 400: InvalidSessionState", "being evaluated")]
+    [InlineData("invokeSession", 400, "HTTP 400: InvalidSessionState", "heterogeneous assessment (stage 2 of 3)")]
     public async Task Status_HaSkillReusedSessionStillBusy_WaitsForIt(string failedStep, int httpStatus, string error, string instructions)
     {
         AssessmentSucceeded();
@@ -339,6 +341,31 @@ public class BusinessCaseCommandTests
         Assert.Equal(BusinessCaseStages.WaitAgainInstructions, result.Instructions);
     }
 
+    [Fact]
+    public async Task Wait_StageFinished_ReturnsWithItsStatusLine()
+    {
+        AssessmentSucceeded();
+        Evaluations(new EvaluationResult(200, "Succeeded", TcoUri, null, null, null), new EvaluationResult(200, "Succeeded", HaUri, null, null, null));
+        _ha.StartInSessionAsync(default!, default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
+            new HaSessionResult(null, 202, "bc-x", false, Guid.NewGuid().ToString("D"), "req", null));
+
+        var result = await new WaitBusinessCaseCommand(StatusCommand()).RunAsync(
+            StatusOptions(), TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal("RoiSummary", result.Stage);
+        Assert.False(result.IsCompleted);
+        Assert.Contains("'Assessment and heterogeneous assessment finished. Creating ROI summary (3 of 3)…'", result.Instructions);
+    }
+
+    [Theory]
+    [InlineData("Assessment", "HeterogeneousAssessment", "Assessment finished. Creating heterogeneous assessment (2 of 3)…")]
+    [InlineData("HeterogeneousAssessment", "RoiSummary", "Heterogeneous assessment finished. Creating ROI summary (3 of 3)…")]
+    [InlineData("Assessment", "RoiSummary", "Assessment and heterogeneous assessment finished. Creating ROI summary (3 of 3)…")]
+    [InlineData("HaSkill", null, "ROI summary finished.")]
+    [InlineData("Assessment", null, "Assessment, heterogeneous assessment and ROI summary finished.")]
+    public void StatusLine_NamesTheFinishedStagesAndTheNextOne(string from, string? to, string expected) =>
+        Assert.Equal(expected, BusinessCaseStages.StatusLine(from, to));
+
     [Theory]
     [InlineData(200, "Succeeded", "Succeeded", true)]
     [InlineData(200, "Failed", "Failed", true)]
@@ -359,7 +386,7 @@ public class BusinessCaseCommandTests
 
         Assert.Equal(expectedStatus, result.Status);
         Assert.Equal(expectedCompleted, result.IsCompleted);
-        Assert.Equal("HaSkill", result.Stage);
+        Assert.Equal("RoiSummary", result.Stage);
         Assert.Equal(expectedStatus == "Succeeded" ? "https://acct.blob.core.windows.net/c/ROI.md?sv=1&sig=x" : null, result.Result);
         await _ha.Received(1).GetOperationStatusAsync("token", "bc-0123456789abcdef", dsOperationId, Arg.Any<CancellationToken>());
         await _asStatus.DidNotReceiveWithAnyArgs().GetOperationAsync(default, default, default!, TestContext.Current.CancellationToken);
@@ -380,7 +407,7 @@ public class BusinessCaseCommandTests
 
         Assert.True(result.IsCompleted);
         Assert.Null(result.Report);
-        Assert.Equal(BusinessCaseStages.ShowReportInstructions, result.Instructions);
+        Assert.Equal(BusinessCaseStages.ShowReportInstructions("ROI summary finished."), result.Instructions);
     }
 
     [Fact]
@@ -450,7 +477,7 @@ public class BusinessCaseCommandTests
     public void NextStatusParameters_SerializeWithToolParameterNames()
     {
         var parameters = BusinessCaseNextStatusParameters.Create("bc-1", _asOperationId, SasUri, BusinessCaseHaSettings.Default, "bc-s", "op");
-        var result = new BusinessCaseCommandResult(true, null, "Running", false, "HaSkill", 2, 2, "bc-1", null, null, null, null, null, null,
+        var result = new BusinessCaseCommandResult(true, null, "Running", false, "RoiSummary", 3, 3, "bc-1", null, null, null, null, null, null,
             null, null, 30, parameters, null);
 
         string json = JsonSerializer.Serialize(result, AzureMigrateJsonContext.Default.BusinessCaseCommandResult);

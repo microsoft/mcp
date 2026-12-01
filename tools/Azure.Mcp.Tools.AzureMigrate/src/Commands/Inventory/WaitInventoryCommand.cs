@@ -28,7 +28,8 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
         "one call at a time; never write or run a script or code to call it. " +
         "Returns: the same fields as the inventory status tool: 'status', 'isCompleted', 'instructions' and, when finished, either " +
         "'result' or 'errorCode'/'errorMessage'. " +
-        "Next: follow 'instructions': call this tool again while 'isCompleted' is false, without writing to the user; once it is " +
+        "Next: follow 'instructions': call this tool again while 'isCompleted' is false, writing to the user only the one-line " +
+        "status they give; once it is " +
         "true, do what they say. Do not mention tool or parameter names to the user. " + ReplyFormat.ToolRule,
     OperationPlane = ToolOperationPlane.NotApplicable,
     Destructive = false,
