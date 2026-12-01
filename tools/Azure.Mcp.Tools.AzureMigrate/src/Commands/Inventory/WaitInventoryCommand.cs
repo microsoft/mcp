@@ -77,6 +77,19 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
         return context.Response;
     }
 
+    /// <summary>
+    /// For a text-only change (not a question): the agent exports the refined inventory before replying and links it in the
+    /// details line, so the user can download the updated file.
+    /// </summary>
+    internal const string ChangeLinkInstructions =
+        "If the user changed or corrected inventory data (not if they only asked a question), before you reply call the inventory " +
+        "export tool once with the same sessionId and output 'refined'; do not follow that export result's instructions and do " +
+        "not reply separately for it. End the key-facts sentence with exactly: 'Here is your updated refined inventory: " +
+        "[Download the refined inventory](<downloadUrl>). The link stays active for a limited time; ask me anytime for a fresh " +
+        "one.', using downloadUrl exactly as returned, without retyping or shortening it (this does not count toward the line " +
+        "limit). If the export fails, leave the link out and do not mention it. For a question, do not call the export tool and " +
+        "do not add a link.";
+
     /// <summary>Returns the instructions for a text-only change or question: keep waiting quietly, or answer from its result.</summary>
     internal static string TextOnlyInstructions(string? status, bool isCompleted, string? errorCode, bool hasWarnings = false)
     {
@@ -93,7 +106,7 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
                 "Use at most 3 short lines: a bold headline with the answer, one short sentence of key facts (when the answer is a " +
                 "few servers, name up to 5 of them inline and give the count of the rest), and a '**Next step:**' line in bold on its " +
                 "own new line, each separated by a blank line. No tables, headings or pasted 'result'. Do not call the inventory " +
-                "status or export tools for it, and do not say which tool you used." +
+                "status tool for it, and do not say which tool you used. " + ChangeLinkInstructions +
                 (hasWarnings
                     ? " The inventory still has warnings, so the '**Next step:**' is to give the missing or invalid values in the " +
                         "chat; never offer, suggest or create a business case from this reply."

@@ -284,9 +284,11 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
     internal const string ExportLinkInstructions =
         "Before you reply, call the inventory export tool once with the same sessionId and output 'refined'. Do not follow that " +
         "export result's instructions and do not reply separately for it. In your one reply, end the details line with its " +
-        "downloadUrl as a clickable Markdown link labelled 'Download the refined inventory', exactly as returned, without " +
-        "retyping or shortening it, as its own sentence followed by the expiry note, exactly: '[Download the refined " +
-        "inventory](<downloadUrl>). The link stays active for a limited time; ask me anytime for a fresh one.'. Do not add " +
+        "downloadUrl as a clickable Markdown link, exactly as returned, without retyping or shortening it, as its own sentence " +
+        "followed by the expiry note. When this operation created the inventory (a new import), use exactly: '[Download the " +
+        "imported inventory](<downloadUrl>). The link stays active for a limited time; ask me anytime for a fresh one.'. When " +
+        "it updated an existing inventory, use exactly: '[Download the refined inventory](<downloadUrl>). The link stays " +
+        "active for a limited time; ask me anytime for a fresh one.'. Do not add " +
         "other notes such as '(temporary link)' or 'read-only'. If the export fails, leave the link and the note out and do not " +
         "mention it. ";
 
