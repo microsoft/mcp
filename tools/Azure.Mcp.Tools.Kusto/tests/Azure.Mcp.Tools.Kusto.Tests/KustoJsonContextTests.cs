@@ -11,7 +11,7 @@ using Xunit;
 
 namespace Azure.Mcp.Tools.Kusto.Tests;
 
-public sealed class KustoJsonContextTests
+public sealed class KustoJsonContextTests()
 {
     [Fact]
     public void ClusterGetResult_OmitsNullPropertiesAndPreservesFalseAndEmptyStrings()
