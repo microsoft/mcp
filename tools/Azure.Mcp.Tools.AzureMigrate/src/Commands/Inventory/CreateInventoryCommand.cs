@@ -36,13 +36,13 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
         "Starts the signed-in user's Azure Catalyst server inventory; the required first step before exporting " +
         "the inventory, assessing an estate or generating an ROI summary. " +
         "When: the user has a new inventory file (a CMDB, CSV, Excel or zip export on their machine), for example 'I want " +
-        "to upload the inventory of my estate'; or wants a new or fresh inventory or session, for example 'I want to create a new " +
+        "to upload the inventory of my estate' or 'I have an inventory of my estate and want to start refining it'; or wants a new or fresh inventory or session, for example 'I want to create a new " +
         "session', 'I have a fresh inventory' or 'I have a new inventory to start an ROI summary'; or wants to start again after a " +
         "failed or expired inventory; or asks for a business case, business proposal, migration proposal or ROI for moving " +
         "servers or a VMware estate to Azure when the conversation has no inventory yet, for example 'I want to generate a " +
         "business proposal for VMware estate migration'. " +
         "For a correction or question about an existing inventory given in text, use the inventory update tool instead. " +
-        "How: before calling it, write nothing to the user (never say which tool you chose or how you classified the request); do not ask them to attach or send the file in the chat.         Omit 'session-id' unless the user " +
+        "How: call it right away; before calling it, write nothing to the user (never say which tool you chose or how you classified the request); do not ask them to attach or send the file in the chat, where it is, or which format it has, and do not search input, grounding or other folders for it: the user uploads it from their own machine after this call.         Omit 'session-id' unless the user " +
                 "chose to continue with their existing inventory; never pass one on your own. If the user already has an inventory, the " +
                 "result asks you to let them choose first. " +
         "Returns: 'sessionId', 'operationId', 'instructions' and 'uploadCommand' (an azcopy command the user runs on " +

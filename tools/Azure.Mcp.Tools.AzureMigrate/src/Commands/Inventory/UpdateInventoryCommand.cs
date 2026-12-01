@@ -28,7 +28,8 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
     Description = "Updates the signed-in user's existing Azure Catalyst inventory from text alone, with nothing to upload. " +
         "When: the user corrects, refines or asks about an inventory created earlier in the conversation, for example 'set web-01's " +
         "OS to Windows Server 2025', 'memory is in GB', 'app-03 has 500 GB' or 'which servers have no usable storage capacity?'. " +
-        "Never for a new or edited file: use the inventory create tool. " +
+        "Never for a new or edited file, and never when the conversation has no inventory yet (for example 'I have an inventory " +
+        "of my estate and want to start refining it'): use the inventory create tool. " +
         "How: before calling it, write nothing to the user, and never say which tool you chose or how you classified the request. Pass 'session-id' from the latest inventory result in the conversation and " +
         "'message' with the user's request as written. " +
         "Returns: 'sessionId', 'operationId' and 'instructions'. " +
