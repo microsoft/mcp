@@ -204,6 +204,9 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
     /// <summary>The one-line status the agent writes once while an inventory is processed.</summary>
     internal const string ProcessingLine = "Processing inventory…";
 
+    /// <summary>The one progress line for a text-only change or question about an existing inventory.</summary>
+    internal const string CheckingLine = "Checking your inventory…";
+
     internal static string GetInstructions(
         string status, bool isCompleted, string? errorCode, string subject = InventorySubject, bool hasWarnings = false)
     {
@@ -213,7 +216,7 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
             // Running covers both waiting for the upload and processing it, so the only progress text is the neutral one line
             // "Processing inventory…", which cannot contradict the upload panel; the agent replies only once it completes.
             return inventory
-                ? "If you have not already said so, write exactly this one line to the user: '" + ProcessingLine + "', and nothing " +
+                ? "If you have not already written a progress line, write exactly this one line to the user: '" + ProcessingLine + "', and nothing " +
                     "else. Never tell them to upload their file or that you are waiting for it: this status cannot tell whether the " +
                     "file has arrived. Call the inventory wait tool again with the same " +
                     "sessionId and operationId, and keep calling it until isCompleted is true before exporting the inventory or creating " +

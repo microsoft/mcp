@@ -21,4 +21,11 @@ public sealed class WaitInventoryOptions
     /// </summary>
     [Option(Description = "Required. ID of the inventory operation (operationId, a GUID) returned when the inventory was created or updated.")]
     public string? OperationId { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the operation is a text-only change or question from the inventory update tool.
+    /// </summary>
+    [Option(Description = "Optional. Set true when tracking a text-only change or question started by the inventory update tool; " +
+        "omit it for an inventory started from a file.")]
+    public bool? TextOnly { get; set; }
 }

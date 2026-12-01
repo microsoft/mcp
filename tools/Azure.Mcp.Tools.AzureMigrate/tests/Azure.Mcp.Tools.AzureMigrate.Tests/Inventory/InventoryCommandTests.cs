@@ -56,9 +56,31 @@ public class InventoryCommandTests
         Assert.Equal("op-1", result.OperationId);
         Assert.Null(result.UploadCommand);
         Assert.Null(result.UploadWindowMinutes);
-        Assert.Contains("nothing needs to be uploaded", result.Instructions);
+        Assert.Contains(GetInventoryStatusCommand.CheckingLine, result.Instructions);
+        Assert.Contains("do not say which tool you used", result.Instructions);
         Assert.Contains("in this same reply, start tracking", result.Instructions);
         Assert.Contains("inventory wait tool", result.Instructions);
+        Assert.Contains("text-only true", result.Instructions);
+        Assert.DoesNotContain(GetInventoryStatusCommand.ProcessingLine, result.Instructions);
+    }
+
+    [Fact]
+    public void WaitTextOnlyInstructions_KeepWaitingQuietlyUntilCompleted()
+    {
+        string running = WaitInventoryCommand.TextOnlyInstructions("Running", isCompleted: false, errorCode: null);
+
+        Assert.Contains("Write nothing to the user", running);
+        Assert.Contains("text-only true", running);
+    }
+
+    [Fact]
+    public void WaitTextOnlyInstructions_AnswerInPlainChatWithoutTheStatusCard()
+    {
+        string done = WaitInventoryCommand.TextOnlyInstructions("Succeeded", isCompleted: true, errorCode: null);
+
+        Assert.Contains("plain chat with no card", done);
+        Assert.Contains("Do not call the inventory status or export tools", done);
+        Assert.Contains("name up to 5 of them", done);
     }
 
     [Theory]

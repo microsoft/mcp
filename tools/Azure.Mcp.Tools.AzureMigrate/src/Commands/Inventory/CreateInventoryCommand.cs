@@ -35,7 +35,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
         "session', 'I have a fresh inventory' or 'I have a new inventory to start an ROI summary'; or wants to start again after a " +
         "failed or expired inventory. " +
         "For a correction or question about an existing inventory given in text, use the inventory update tool instead. " +
-        "How: before calling it, write nothing to the user; do not ask them to attach or send the file in the chat. Omit 'session-id' for a new " +
+        "How: before calling it, write nothing to the user (never say which tool you chose or how you classified the request); do not ask them to attach or send the file in the chat. Omit 'session-id' for a new " +
         "inventory; pass the 'sessionId' from an earlier result to update that inventory. " +
         "Returns: 'sessionId', 'operationId', 'instructions' and 'uploadCommand' (an azcopy command the user runs on " +
         "their own machine). Unless 'instructions' say an upload panel is shown, show 'uploadCommand' exactly as returned, in a code " +
@@ -187,9 +187,17 @@ public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logge
         ? "Updating your existing inventory (not a new one)."
         : "Inventory started.";
 
-    internal const string TrackUntilDone =
-        "Track it with the inventory wait tool (same sessionId and operationId), calling it again until isCompleted is true and " +
-        "writing to the user between calls only, once, the exact line '" + GetInventoryStatusCommand.ProcessingLine + "'; then reply once with the format the final result gives, and give your " +
+    internal const string TrackUntilDone = "Track it with the inventory wait tool (same sessionId and operationId), calling it " +
+        "again until isCompleted is true and writing to the user between calls only, once, the exact line '" +
+        GetInventoryStatusCommand.ProcessingLine + "'; " + TrackUntilDoneEnd;
+
+    /// <summary>Tracking instructions for a text-only update: the wait tool with 'text-only' true, which returns the answer with no card.</summary>
+    internal const string TrackTextUntilDone = "Track it with the inventory wait tool (same sessionId and operationId, and " +
+        "text-only true), calling it again until isCompleted is true and writing nothing else to the user between calls; then " +
+        "reply once as its final result says. Never call the inventory status tool for it.";
+
+    private const string TrackUntilDoneEnd =
+        "then reply once with the format the final result gives, and give your " +
         "explanation only in that final reply. Never tell the user to upload or choose their file, or that you are still waiting for it: you " +
         "cannot tell whether it has arrived. If you must stop before it completes, reply only: 'Your inventory isn't ready yet. Ask " +
         "me for its status in a minute.' Do not export the inventory or create a business case before it completes.";

@@ -115,7 +115,8 @@ public class AzureMigrateSetup : IAreaSetup
         inventory.AddCommand<UpdateInventoryCommand>(serviceProvider);
         inventory.AddCommand<GetInventoryStatusCommand>(serviceProvider);
         inventory.AddCommand<ExportInventoryCommand>(serviceProvider);
-        // No card: the agent calls it repeatedly to wait quietly until the inventory completes.
+        // No card: the agent calls it repeatedly to wait quietly until the inventory completes. With 'text-only' it also returns
+        // the answer to a text change or question, so the agent replies in plain chat without the status card.
         inventory.AddCommand<WaitInventoryCommand>(serviceProvider);
 
         var businessCase = new CommandGroup(
