@@ -1603,6 +1603,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | signalr_runtime_get | Get information about my SignalR runtime <signalr_name> in <resource_group_name> | none |
 | signalr_runtime_get | Show all the SignalRs information in <resource_group_name> | none |
 | signalr_runtime_get | List all SignalRs in my subscription | none |
+| signalr_runtime_get | Get SignalR runtime <signalr_name> in resource group <resource_group_name> and verify the JSON uses camelCase names, omits null fields including nested properties, and preserves zero values and empty collections when returned. | none |
 
 ## Azure SQL Database
 

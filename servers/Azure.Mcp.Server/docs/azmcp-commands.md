@@ -5496,6 +5496,11 @@ azmcp signalr runtime get --subscription <subscription> \
                            [--signalr <signalr-name>]
 ```
 
+Results use camelCase property names and omit null properties, including nested identity,
+network ACL, SKU, and upstream template fields. Zero values, empty collections, and tag key
+casing are preserved. Consumers should treat omitted properties as unavailable rather than
+expecting explicit `null` values.
+
 ### Azure SQL Operations
 
 #### Database

@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Schema;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.SignalR.Commands;
 using Azure.Mcp.Tools.SignalR.Commands.Runtime;
@@ -118,6 +120,108 @@ public class RuntimeGetCommandTests : SubscriptionCommandUnitTestsBase<RuntimeGe
         var result = ValidateAndDeserializeResponse(response, SignalRJsonContext.Default.RuntimeGetCommandResult);
 
         Assert.Empty(result.Runtimes);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SerializesNestedResultsWithCamelCaseAndWithoutNullProperties()
+    {
+        Service.GetRuntimeAsync(
+            Arg.Any<string>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new Models.Runtime
+                {
+                    Name = "s1",
+                    Identity = new Models.Identity
+                    {
+                        Type = "SystemAssigned",
+                        ManagedIdentityInfo = new()
+                        {
+                            SystemAssignedIdentity = new() { PrincipalId = "principal" }
+                        }
+                    },
+                    Properties = new RuntimeProperties
+                    {
+                        ExternalIP = "192.0.2.1",
+                        PublicPort = 0,
+                        NetworkAcls = new NetworkAcls
+                        {
+                            DefaultAction = "Deny",
+                            PublicNetwork = new PublicNetwork { Allow = [] },
+                            PrivateEndpoints = [new PrivateEndpoint { Name = "endpoint", Deny = [] }]
+                        },
+                        UpstreamTemplates =
+                        [
+                            new UpstreamTemplate
+                            {
+                                Auth = new AuthSettings { Type = "ManagedIdentity" },
+                                UrlTemplate = "https://example.com/{userId}"
+                            }
+                        ]
+                    },
+                    Sku = new Sku { Capacity = 0 },
+                    Tags = new Dictionary<string, string> { ["EnvironmentName"] = "Test" }
+                }
+            ]);
+
+        var response = await ExecuteCommandAsync("--subscription", "sub1");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            response.Results.Write(writer);
+        }
+
+        using var document = JsonDocument.Parse(stream.ToArray());
+        var runtimes = document.RootElement.GetProperty("runtimes");
+        var runtime = Assert.Single(runtimes.EnumerateArray());
+        Assert.Equal(["identity", "name", "properties", "sku", "tags"],
+            runtime.EnumerateObject().Select(property => property.Name).Order());
+        Assert.Equal("s1", runtime.GetProperty("name").GetString());
+        var identity = runtime.GetProperty("identity");
+        Assert.Equal("SystemAssigned", identity.GetProperty("type").GetString());
+        Assert.Equal(
+            """{"systemAssignedIdentity":{"enabled":false,"principalId":"principal"}}""",
+            identity.GetProperty("managedIdentityInfo").GetRawText());
+        Assert.Equal("""{"capacity":0}""", runtime.GetProperty("sku").GetRawText());
+        Assert.Equal("Test", runtime.GetProperty("tags").GetProperty("EnvironmentName").GetString());
+
+        var properties = runtime.GetProperty("properties");
+        Assert.Equal(["externalIP", "networkAcls", "publicPort", "upstreamTemplates"],
+            properties.EnumerateObject().Select(property => property.Name).Order());
+        Assert.Equal("192.0.2.1", properties.GetProperty("externalIP").GetString());
+        Assert.Equal(0, properties.GetProperty("publicPort").GetInt32());
+        var networkAcls = properties.GetProperty("networkAcls");
+        Assert.Equal("Deny", networkAcls.GetProperty("defaultAction").GetString());
+        Assert.Equal("""{"allow":[]}""", networkAcls.GetProperty("publicNetwork").GetRawText());
+        var endpoint = Assert.Single(networkAcls.GetProperty("privateEndpoints").EnumerateArray());
+        Assert.Equal(["deny", "name"], endpoint.EnumerateObject().Select(property => property.Name).Order());
+        Assert.Equal("endpoint", endpoint.GetProperty("name").GetString());
+        Assert.Empty(endpoint.GetProperty("deny").EnumerateArray());
+        var upstream = Assert.Single(properties.GetProperty("upstreamTemplates").EnumerateArray());
+        Assert.Equal(["auth", "urlTemplate"], upstream.EnumerateObject().Select(property => property.Name));
+        Assert.Equal("""{"type":"ManagedIdentity"}""", upstream.GetProperty("auth").GetRawText());
+        Assert.Equal("https://example.com/{userId}", upstream.GetProperty("urlTemplate").GetString());
+    }
+
+    [Fact]
+    public void ResultSchema_UsesCamelCaseForNestedRuntimeProperties()
+    {
+        var schema = SignalRJsonContext.Default.RuntimeGetCommandResult.GetJsonSchemaAsNode();
+        var runtime = schema["properties"]!["runtimes"]!["items"]!["properties"]!.AsObject();
+        Assert.Equal(["id", "identity", "kind", "location", "name", "properties", "sku", "tags"], runtime.Select(property => property.Key));
+        var properties = runtime["properties"]!["properties"]!.AsObject();
+        Assert.Equal(
+            ["externalIP", "hostName", "networkAcls", "provisioningState", "publicNetworkAccess", "publicPort", "serverPort", "upstreamTemplates"],
+            properties.Select(property => property.Key));
+        Assert.NotNull(properties["networkAcls"]!["properties"]!["defaultAction"]);
+        Assert.NotNull(properties["upstreamTemplates"]!["items"]!["properties"]!["urlTemplate"]);
     }
 
     [Fact]
