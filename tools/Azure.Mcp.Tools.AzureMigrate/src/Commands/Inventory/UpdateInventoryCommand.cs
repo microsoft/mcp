@@ -119,8 +119,9 @@ public sealed class UpdateInventoryCommand(ILogger<UpdateInventoryCommand> logge
             UploadCommand: null,
             UploadWindowMinutes: null,
             MaxFileSizeMegabytes: null,
-            Instructions: "Write exactly one line to the user now, '" + GetInventoryStatusCommand.CheckingLine + "', and nothing " +
-                "else: do not say which tool you used, how you classified the request, or that it is a question or a change. Then, " +
+            Instructions: "Write exactly one line to the user now and nothing else: '" + GetInventoryStatusCommand.UpdatingLine +
+                "' if the user changed or corrected inventory data, or '" + GetInventoryStatusCommand.CheckingLine + "' if they " +
+                "only asked a question. Do not say which tool you used, how you classified the request, or that it is a question or a change. Then, " +
                 "right away in this same reply, start tracking the inventory status with this sessionId and operationId. " +
                 CreateInventoryCommand.TrackTextUntilDone);
 }

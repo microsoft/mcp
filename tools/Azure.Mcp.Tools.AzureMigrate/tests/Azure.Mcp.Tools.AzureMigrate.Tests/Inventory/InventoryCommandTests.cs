@@ -56,8 +56,9 @@ public class InventoryCommandTests
         Assert.Equal("op-1", result.OperationId);
         Assert.Null(result.UploadCommand);
         Assert.Null(result.UploadWindowMinutes);
-        Assert.Contains(GetInventoryStatusCommand.CheckingLine, result.Instructions);
-        Assert.Contains("do not say which tool you used", result.Instructions);
+        Assert.Contains("'" + GetInventoryStatusCommand.UpdatingLine + "' if the user changed or corrected inventory data", result.Instructions);
+        Assert.Contains("'" + GetInventoryStatusCommand.CheckingLine + "' if they only asked a question", result.Instructions);
+        Assert.Contains("Do not say which tool you used", result.Instructions);
         Assert.Contains("in this same reply, start tracking", result.Instructions);
         Assert.Contains("inventory wait tool", result.Instructions);
         Assert.Contains("text-only true", result.Instructions);
@@ -83,10 +84,12 @@ public class InventoryCommandTests
         Assert.Contains("Here is your updated refined inventory: **[Download the refined inventory]", done);
         Assert.Contains("For a question, do not call the export tool", done);
         Assert.Contains("name up to 5 of them", done);
-        Assert.DoesNotContain("business case", done);
+        Assert.Contains("Do not start a business case or ROI summary, or ask for its region", done);
+        Assert.Contains("offers to create the ROI summary now", done);
 
         string warned = WaitInventoryCommand.TextOnlyInstructions("Succeeded", isCompleted: true, errorCode: null, hasWarnings: true);
         Assert.Contains("never offer, suggest or create a business case", warned);
+        Assert.DoesNotContain("offers to create the ROI summary", warned);
     }
 
     [Theory]

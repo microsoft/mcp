@@ -204,8 +204,11 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
     /// <summary>The one-line status the agent writes once while an inventory is processed.</summary>
     internal const string ProcessingLine = "Processing inventory…";
 
-    /// <summary>The one progress line for a text-only change or question about an existing inventory.</summary>
+    /// <summary>The one progress line for a question about an existing inventory.</summary>
     internal const string CheckingLine = "Checking your inventory…";
+
+    /// <summary>The one progress line for a text-only change or correction to an existing inventory.</summary>
+    internal const string UpdatingLine = "Updating your inventory…";
 
     internal static string GetInstructions(
         string status, bool isCompleted, string? errorCode, string subject = InventorySubject, bool hasWarnings = false)
