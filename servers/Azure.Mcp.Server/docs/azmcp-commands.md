@@ -3092,6 +3092,13 @@ azmcp netappfiles pool update --account <account> \
 
 ### Azure Database for MySQL Operations
 
+MySQL result payloads use camelCase property names and omit null properties. The list command returns
+`servers`, `databases`, or `tables` (with `tablesTruncated` when listing tables); query and schema
+commands return `results` and `schema`. Parameter commands return `parameter` and `value`.
+Server configuration returns `configuration`, a JSON string containing `serverName`, `location`,
+`version`, `sku`, `storageSizeGB`, `backupRetentionDays`, and `geoRedundantBackup` when available.
+These names replace the previous PascalCase result properties; Azure API requests are unchanged.
+
 ```bash
 # Hierarchical list command for MySQL resources
 # Without parameters: lists all MySQL servers in the subscription

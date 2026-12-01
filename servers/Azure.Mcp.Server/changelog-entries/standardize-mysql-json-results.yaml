@@ -1,0 +1,3 @@
+changes:
+  - section: Breaking Changes
+    description: "MySQL tool result properties now use camelCase instead of PascalCase, including servers, databases, tables, tablesTruncated, results, schema, parameter, value, and configuration. The JSON string inside configuration also uses camelCase (serverName, location, version, sku, storageSizeGB, backupRetentionDays, geoRedundantBackup). Null properties remain omitted; Azure API requests are unchanged."

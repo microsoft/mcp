@@ -15,7 +15,7 @@ namespace Azure.Mcp.Tools.MySql.Commands.Server;
     Id = "677cef4f-0eb1-4665-a3a2-89301a75c201",
     Name = "get",
     Title = "Get MySQL Server Configuration",
-    Description = "Retrieves comprehensive configuration details for the specified Azure Database for MySQL Flexible Server instance. This command provides insights into server settings, performance parameters, security configurations, and operational characteristics essential for database administration and optimization. Returns configuration data in JSON format including ServerName, Location, Version, SKU, StorageSizeGB, BackupRetentionDays, and GeoRedundantBackup properties.",
+    Description = "Retrieves comprehensive configuration details for the specified Azure Database for MySQL Flexible Server instance. This command provides insights into server settings, performance parameters, security configurations, and operational characteristics essential for database administration and optimization. Returns configuration data in JSON format including serverName, location, version, sku, storageSizeGB, backupRetentionDays, and geoRedundantBackup properties.",
     OperationPlane = ToolOperationPlane.Control,
     Destructive = false,
     Idempotent = true,
