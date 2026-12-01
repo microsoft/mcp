@@ -12,11 +12,11 @@ using Azure.Mcp.Tools.AzureMigrate.Services;
 namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 
 /// <summary>
-/// POC: creates or updates an Azure Catalyst inventory for the signed-in user. It creates (or reuses) a user-owned
+/// POC: creates an Azure Catalyst inventory from a file for the signed-in user. It creates (or reuses) a user-owned
 /// session (PUT /mcprestapi/sessions/{id}) and invokes it (POST /mcprestapi/sessions/{id}/invoke) on the Discovery
 /// Service, forwarding the caller's bearer token unchanged. It does not upload or poll: it returns an azcopy
 /// command the user runs on their own machine to upload the file, and the IDs to check progress with the status tool.
-/// With 'text-only', it invokes an existing session with the message alone (inputType Text) and returns no upload command.
+/// Text-only changes go to <see cref="UpdateInventoryCommand"/>, which has no upload panel.
 /// </summary>
 /// <remarks>
 /// Status tracking is driven by text, not code: the server cannot call tools itself, so this description ("Next") and each
@@ -26,17 +26,16 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 /// </remarks>
 [CommandMetadata(
     Id = CommandId,
-    Name = "createorupdate",
-    Title = "Create or Update Azure Catalyst Inventory",
-    Description = "Starts or updates the signed-in user's Azure Catalyst server inventory; the required first step before exporting " +
+    Name = "create",
+    Title = "Create Azure Catalyst Inventory",
+    Description = "Starts the signed-in user's Azure Catalyst server inventory from a file; the required first step before exporting " +
         "the inventory, assessing an estate or generating an ROI summary. " +
-        "When: the user has a new or updated inventory file (a CMDB, CSV, Excel or zip export on their machine), for example 'I want " +
-        "to upload the inventory of my estate'; wants to correct or ask about their inventory in text, for example 'set web-01's OS " +
-        "to Windows Server 2025' or 'memory is in GB'; or wants to start again after a failed or expired inventory. " +
+        "When: only when the user has a new or edited inventory file to upload (a CMDB, CSV, Excel or zip export on their machine), " +
+        "for example 'I want to upload the inventory of my estate', or wants to start again after a failed or expired inventory. " +
+        "Never for a correction, guidance or question about an existing inventory given in text: use the inventory update tool. " +
         "How: before calling it, write nothing to the user; do not ask them to attach or send the file in the chat. Omit 'session-id' for a new " +
-        "inventory; pass the 'sessionId' from an earlier result to update that inventory. For a text change, pass 'session-id', " +
-        "'message' with the user's request as written, and 'text-only' true. " +
-        "Returns: 'sessionId', 'operationId', 'instructions' and, for a file, 'uploadCommand' (an azcopy command the user runs on " +
+        "inventory; pass the 'sessionId' from an earlier result to load a new file into that inventory. " +
+        "Returns: 'sessionId', 'operationId', 'instructions' and 'uploadCommand' (an azcopy command the user runs on " +
         "their own machine). Unless 'instructions' say an upload panel is shown, show 'uploadCommand' exactly as returned, in a code " +
         "block, without retyping or shortening it. " +
         "Next: success means the inventory has started, not finished. Follow 'instructions', then in the same turn track it with " +
@@ -50,8 +49,8 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
     ReadOnly = true,
     Secret = false,
     LocalRequired = false)]
-public sealed class CreateOrUpdateInventoryCommand(ILogger<CreateOrUpdateInventoryCommand> logger, IHttpContextAccessor httpContextAccessor)
-    : BaseCommand<CreateOrUpdateInventoryOptions, CreateOrUpdateInventoryCommand.CreateOrUpdateInventoryCommandResult>
+public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logger, IHttpContextAccessor httpContextAccessor)
+    : BaseCommand<CreateInventoryOptions, CreateInventoryCommand.InventoryChangeResult>
 {
     internal const string CommandId = "8f2d4b6a-1c3e-4a5f-9b7d-0e2c4a6b8d1f";
     internal const string FilePathPlaceholder = "<path to your file>";
@@ -61,21 +60,21 @@ public sealed class CreateOrUpdateInventoryCommand(ILogger<CreateOrUpdateInvento
     internal const int UploadWindowMinutes = 30;
     internal const int MaxFileSizeMegabytes = 500;
 
-    private readonly ILogger<CreateOrUpdateInventoryCommand> _logger = logger;
+    private readonly ILogger<CreateInventoryCommand> _logger = logger;
     private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
 
     /// <inheritdoc/>
-    public override async Task<CommandResponse> ExecuteAsync(CommandContext context, CreateOrUpdateInventoryOptions options, CancellationToken cancellationToken)
+    public override async Task<CommandResponse> ExecuteAsync(CommandContext context, CreateInventoryOptions options, CancellationToken cancellationToken)
     {
-        CreateOrUpdateInventoryCommandResult result = await RunAsync(DiscoveryServiceApi.BaseUrl, DiscoveryServiceApi.SkillType, options, cancellationToken);
+        InventoryChangeResult result = await RunAsync(DiscoveryServiceApi.BaseUrl, DiscoveryServiceApi.SkillType, options, cancellationToken);
 
         context.Response.Status = HttpStatusCode.OK;
-        context.Response.Results = ResponseResult.Create(result, AzureMigrateJsonContext.Default.CreateOrUpdateInventoryCommandResult);
+        context.Response.Results = ResponseResult.Create(result, AzureMigrateJsonContext.Default.InventoryChangeResult);
         context.Response.Message = string.Empty;
         return context.Response;
     }
 
-    private async Task<CreateOrUpdateInventoryCommandResult> RunAsync(string baseUrl, string skillType, CreateOrUpdateInventoryOptions options, CancellationToken cancellationToken)
+    private async Task<InventoryChangeResult> RunAsync(string baseUrl, string skillType, CreateInventoryOptions options, CancellationToken cancellationToken)
     {
         string? requestedSessionId = string.IsNullOrWhiteSpace(options.SessionId) ? null : options.SessionId.Trim();
         if (requestedSessionId is not null && !DiscoveryServiceApi.IsValidSessionId(requestedSessionId))
@@ -85,20 +84,11 @@ public sealed class CreateOrUpdateInventoryCommand(ILogger<CreateOrUpdateInvento
         }
 
         string? message = string.IsNullOrWhiteSpace(options.Message) ? null : options.Message.Trim();
-        if (ValidateTextOnly(options.TextOnly, requestedSessionId, message) is { } textOnlyError)
-        {
-            return Fail("validation", requestedSessionId, null, null, textOnlyError);
-        }
 
         (string? token, string? authError) = DiscoveryServiceApi.GetBearerToken(_httpContextAccessor);
         if (token is null)
         {
             return Fail("auth", requestedSessionId, null, null, authError);
-        }
-
-        if (options.TextOnly)
-        {
-            return await RunTextOnlyAsync(baseUrl, requestedSessionId!, message!, token, cancellationToken);
         }
 
         string sessionId = requestedSessionId ?? DiscoveryServiceApi.NewSessionId();
@@ -195,7 +185,7 @@ public sealed class CreateOrUpdateInventoryCommand(ILogger<CreateOrUpdateInvento
         ? "Updating your existing inventory (not a new one)."
         : "Inventory started.";
 
-    private const string TrackUntilDone =
+    internal const string TrackUntilDone =
         "Track it with the inventory wait tool (same sessionId and operationId), calling it again until isCompleted is true and " +
         "writing to the user between calls only, once, the exact line '" + GetInventoryStatusCommand.ProcessingLine + "'; then reply once with the format the final result gives, and give your " +
         "explanation only in that final reply. Never tell the user to upload or choose their file, or that you are still waiting for it: you " +
@@ -258,7 +248,7 @@ public sealed class CreateOrUpdateInventoryCommand(ILogger<CreateOrUpdateInvento
         status == (int)HttpStatusCode.BadRequest && error is not null &&
         error.Contains("SessionState", StringComparison.OrdinalIgnoreCase);
 
-    private static CreateOrUpdateInventoryCommandResult Busy(string sessionId, string clientRequestId, int? status) =>
+    private static InventoryChangeResult Busy(string sessionId, string clientRequestId, int? status) =>
         Fail("invokeSession", sessionId, clientRequestId, status, BusyError, instructions: BusyInstructions);
 
     /// <summary>
@@ -280,39 +270,6 @@ public sealed class CreateOrUpdateInventoryCommand(ILogger<CreateOrUpdateInvento
             "fix the cause named above (for example the file format or a column) and try again."),
     };
 
-    /// <summary>
-    /// Updates an existing inventory from the message alone (inputType Text): the Discovery Service continues the skill
-    /// conversation without issuing an upload URL. The session is not created first, so an unknown session fails with 404
-    /// rather than starting an empty inventory, and a session with no completed import fails with 400.
-    /// </summary>
-    private async Task<CreateOrUpdateInventoryCommandResult> RunTextOnlyAsync(
-        string baseUrl, string sessionId, string message, string token, CancellationToken cancellationToken)
-    {
-        string clientRequestId = Guid.NewGuid().ToString();
-        DiscoveryServiceApi.DsResponse invoke = await DiscoveryServiceApi.SendAsync(
-            _logger, HttpMethod.Post, DiscoveryServiceApi.InvokeUrl(baseUrl, sessionId), token, BuildInvokeBody(message, textOnly: true),
-            clientRequestId, "invoke session", cancellationToken);
-        if (invoke.Status is not (>= 200 and < 300))
-        {
-            return IsSessionBusy(invoke.Status, invoke.Error)
-                ? Busy(sessionId, clientRequestId, invoke.Status)
-                : Fail("invokeSession", sessionId, clientRequestId, invoke.Status, invoke.Error, textOnly: true);
-        }
-
-        string? operationId = DiscoveryServiceApi.ReadValue(invoke.Body, "operationId");
-        _logger.LogInformation(
-            "AzureMigrate inventory: session {SessionId} invoked with text only (operation {OperationId}, request {RequestId}).",
-            sessionId, operationId, clientRequestId);
-        return TextOnlyResult(sessionId, operationId, clientRequestId, invoke.Status);
-    }
-
-    /// <summary>Returns the validation error for a text-only update, or null when the options are valid.</summary>
-    internal static string? ValidateTextOnly(bool textOnly, string? sessionId, string? message) =>
-        !textOnly ? null
-        : sessionId is null ? "'session-id' is required for a text-only update: it updates an inventory created earlier in the conversation."
-        : message is null ? "'message' is required for a text-only update."
-        : null;
-
     /// <summary>Returns the invoke body: {"inputType":"Text","message"} for text only, else {} or {"message"} for blob input.</summary>
     internal static string BuildInvokeBody(string? message, bool textOnly) =>
         !textOnly && message is null
@@ -326,32 +283,6 @@ public sealed class CreateOrUpdateInventoryCommand(ILogger<CreateOrUpdateInvento
 
                 w.WriteString("message", message);
             });
-
-    /// <summary>Returns the result of a text-only update.</summary>
-    /// <remarks>
-    /// There is no upload, but the change still runs as a Discovery Service operation, so the agent tracks it the same way. Hosts
-    /// with the upload panel render it here too; the panel shows "Updating your inventory" instead of a file picker. Null fields are
-    /// omitted when serialized, so the panel recognises this result by 'sessionId' and 'success'.
-    /// </remarks>
-    internal static CreateOrUpdateInventoryCommandResult TextOnlyResult(string sessionId, string? operationId, string clientRequestId, int? status) =>
-        new(
-            Success: true,
-            Error: null,
-            FailedStep: null,
-            HttpStatus: status,
-            SessionId: sessionId,
-            ReusedExistingSession: true,
-            OperationId: operationId,
-            ClientRequestId: clientRequestId,
-            UploadCommand: null,
-            UploadWindowMinutes: null,
-            MaxFileSizeMegabytes: null,
-            Instructions: ReplyFormat.Reply(
-                "Applying your change to the inventory.",
-                "the change as the user asked for it, in their words; nothing needs to be uploaded.",
-                "the result follows here when it is applied.") +
-                " Right away, in this same reply, start tracking the inventory status with this sessionId and operationId. " +
-                TrackUntilDone);
 
     /// <summary>
     /// Builds the azcopy command for a write-only blob SAS URL, or returns null if the URL is not a valid http(s) URL.
@@ -370,13 +301,13 @@ public sealed class CreateOrUpdateInventoryCommand(ILogger<CreateOrUpdateInvento
         return $"azcopy copy \"{FilePathPlaceholder}\" \"{uploadUrl}\" --from-to=LocalBlob --blob-type=BlockBlob --overwrite=true --check-length=false";
     }
 
-    internal static CreateOrUpdateInventoryCommandResult Fail(
+    internal static InventoryChangeResult Fail(
         string step, string? sessionId, string? clientRequestId, int? status, string? error, bool textOnly = false, string? instructions = null) =>
         new(false, error ?? "Unknown error.", step, status, sessionId, false, null, clientRequestId, null, null, null,
             instructions ?? GetFailureInstructions(step, status, textOnly));
 
     /// <summary>Result of the inventory create-or-update command.</summary>
-    public sealed record CreateOrUpdateInventoryCommandResult(
+    public sealed record InventoryChangeResult(
         bool Success,
         string? Error,
         string? FailedStep,

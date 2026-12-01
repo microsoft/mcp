@@ -28,9 +28,9 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
     Name = "status",
     Title = "Get Azure Catalyst Inventory Status",
     Description = "Tracks an Azure Catalyst inventory operation (file upload and transformation, or a text-only update) started by " +
-        "the inventory create-or-update tool. " +
-        "When: right after create-or-update succeeds, and again while the operation has not completed. " +
-        "How: pass 'session-id' and 'operation-id' from the latest create-or-update result in the conversation; ask the user to " +
+        "the inventory create or update tool. " +
+        "When: right after create or update succeeds, and again while the operation has not completed. " +
+        "How: pass 'session-id' and 'operation-id' from the latest create or update result in the conversation; ask the user to " +
         "start an inventory if there is none. " +
         "Returns: 'status' (for example Running, Succeeded or Failed), 'isCompleted', 'instructions' and, when finished, either " +
         "'result' or 'errorCode'/'errorMessage'. Each call waits up to about 25 seconds for the operation to finish. " +

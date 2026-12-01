@@ -6,7 +6,7 @@ using Microsoft.Mcp.Core.Areas.Server.McpApps;
 namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 
 /// <summary>
-/// POC: MCP Apps upload widget for the inventory create-or-update tool. The host renders it with the tool result; it reads
+/// POC: MCP Apps upload widget for the inventory create tool (not the text-only update tool). The host renders it with the tool result; it reads
 /// the write-only SAS URL from 'uploadCommand', lets the user pick the file, PUTs it straight to blob storage from the browser
 /// (needs storage CORS for the host's widget origin). It does not track the inventory: the agent waits for it and then calls the
 /// status tool once, whose card shows the summary together with the agent's reply, so the panel never shows a stale state.
@@ -25,7 +25,7 @@ internal static class InventoryUploadWidget
 
     internal static bool IsEnabled => ConnectDomains.Count > 0;
 
-    /// <summary>Registers the widget for the create-or-update command when enabled.</summary>
+    /// <summary>Registers the widget for the create command when enabled.</summary>
     internal static void Register(string commandId)
     {
         if (IsEnabled)

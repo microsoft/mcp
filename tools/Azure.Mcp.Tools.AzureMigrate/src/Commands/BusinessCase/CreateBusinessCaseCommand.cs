@@ -252,7 +252,7 @@ public sealed class CreateBusinessCaseCommand(
     internal const string FixOrContinue =
         "After the reply, ask with your question tool that shows choices (a dropdown), not in text, offering exactly 'Fix first' and " +
         "'Continue anyway'. If they choose Fix first, say in a few words what to review and refine in the chat, asking them to " +
-        FixInText + " " +
+        FixInText + " When they give the values, apply them with the inventory update tool and track it in the same reply. " +
         "Then stop there: do not ask for the target region or any other business case setting, show no " +
         "further choices and call no business case tool until the corrected inventory is ready. Once it is ready, ask for the target " +
         "region only if they have not given one, then create the business case from its latest operation without asking about the " +

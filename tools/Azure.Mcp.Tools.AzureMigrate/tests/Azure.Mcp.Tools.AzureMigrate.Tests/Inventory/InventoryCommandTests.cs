@@ -15,7 +15,7 @@ public class InventoryCommandTests
     [Fact]
     public void BuildUploadCommand_QuotesSasAndDisablesLengthCheck()
     {
-        string? cmd = CreateOrUpdateInventoryCommand.BuildUploadCommand(Sas);
+        string? cmd = CreateInventoryCommand.BuildUploadCommand(Sas);
 
         Assert.Equal(
             $"azcopy copy \"<path to your file>\" \"{Sas}\" --from-to=LocalBlob --blob-type=BlockBlob --overwrite=true --check-length=false",
@@ -29,27 +29,27 @@ public class InventoryCommandTests
     [InlineData("ftp://acct/x")]
     [InlineData("https://acct/x?sig=\"bad")]
     public void BuildUploadCommand_RejectsInvalidUrl(string? url) =>
-        Assert.Null(CreateOrUpdateInventoryCommand.BuildUploadCommand(url));
+        Assert.Null(CreateInventoryCommand.BuildUploadCommand(url));
 
     [Theory]
     [InlineData(null, false, "{}")]
     [InlineData("only prod", false, "{\"message\":\"only prod\"}")]
     [InlineData("set web-01 OS", true, "{\"inputType\":\"Text\",\"message\":\"set web-01 OS\"}")]
     public void BuildInvokeBody_SelectsBlobOrTextInput(string? message, bool textOnly, string expected) =>
-        Assert.Equal(expected, CreateOrUpdateInventoryCommand.BuildInvokeBody(message, textOnly));
+        Assert.Equal(expected, CreateInventoryCommand.BuildInvokeBody(message, textOnly));
 
     [Theory]
-    [InlineData(false, null, null, false)]
-    [InlineData(true, "inv-1", "memory is in GB", false)]
-    [InlineData(true, null, "memory is in GB", true)]
-    [InlineData(true, "inv-1", null, true)]
-    public void ValidateTextOnly_RequiresSessionAndMessage(bool textOnly, string? sessionId, string? message, bool expectError) =>
-        Assert.Equal(expectError, CreateOrUpdateInventoryCommand.ValidateTextOnly(textOnly, sessionId, message) is not null);
+    [InlineData("inv-1", "memory is in GB", false)]
+    [InlineData(null, "memory is in GB", true)]
+    [InlineData("bad id!", "memory is in GB", true)]
+    [InlineData("inv-1", null, true)]
+    public void UpdateValidate_RequiresSessionAndMessage(string? sessionId, string? message, bool expectError) =>
+        Assert.Equal(expectError, UpdateInventoryCommand.Validate(sessionId, message) is not null);
 
     [Fact]
-    public void TextOnlyResult_HasNoUploadCommand()
+    public void UpdateResult_HasNoUploadCommandAndTracksInline()
     {
-        var result = CreateOrUpdateInventoryCommand.TextOnlyResult("inv-1", "op-1", "req-1", 202);
+        var result = UpdateInventoryCommand.Result("inv-1", "op-1", "req-1", 202);
 
         Assert.True(result.Success);
         Assert.Equal("inv-1", result.SessionId);
@@ -57,6 +57,8 @@ public class InventoryCommandTests
         Assert.Null(result.UploadCommand);
         Assert.Null(result.UploadWindowMinutes);
         Assert.Contains("nothing needs to be uploaded", result.Instructions);
+        Assert.Contains("in this same reply, start tracking", result.Instructions);
+        Assert.Contains("inventory wait tool", result.Instructions);
     }
 
     [Theory]
@@ -147,7 +149,7 @@ public class InventoryCommandTests
     [InlineData(true, "Updating your existing inventory (not a new one).")]
     public void FileInstructions_StartTrackingWithoutWaitingForUser(bool reused, string opening)
     {
-        string instructions = CreateOrUpdateInventoryCommand.FileInstructions(reused);
+        string instructions = CreateInventoryCommand.FileInstructions(reused);
 
         Assert.Contains(opening, instructions);
         Assert.Contains("do not wait for the user to say the upload has finished", instructions);
@@ -163,7 +165,7 @@ public class InventoryCommandTests
     [InlineData("invokeSession", 404, false, "Inventory could not be started.")]
     [InlineData("createSession", 403, false, "Inventory could not be started.")]
     public void GetFailureInstructions_SelectsByStepAndStatus(string step, int? status, bool textOnly, string expected) =>
-        Assert.Contains(expected, CreateOrUpdateInventoryCommand.GetFailureInstructions(step, status, textOnly));
+        Assert.Contains(expected, CreateInventoryCommand.GetFailureInstructions(step, status, textOnly));
 
     [Theory]
     [InlineData(400, "{\"error\":{\"fdsErrorCode\":\"BadRequest\",\"message\":\"An invalid parameter SessionState was passed.\"}}", true)]
@@ -171,13 +173,13 @@ public class InventoryCommandTests
     [InlineData(500, "SessionState", false)]
     [InlineData(400, null, false)]
     public void IsSessionBusy_DetectsInvokeRejectedWhileSessionRuns(int? status, string? error, bool expected) =>
-        Assert.Equal(expected, CreateOrUpdateInventoryCommand.IsSessionBusy(status, error));
+        Assert.Equal(expected, CreateInventoryCommand.IsSessionBusy(status, error));
 
     [Fact]
     public void Fail_UsesExplicitInstructionsWhenGiven()
     {
-        var r = CreateOrUpdateInventoryCommand.Fail("createSession", "inv-1", "req", 409, "conflict",
-            instructions: CreateOrUpdateInventoryCommand.ActiveSessionInstructions("inv-old"));
+        var r = CreateInventoryCommand.Fail("createSession", "inv-1", "req", 409, "conflict",
+            instructions: CreateInventoryCommand.ActiveSessionInstructions("inv-old"));
 
         Assert.False(r.Success);
         Assert.Contains("'inv-old'", r.Instructions);

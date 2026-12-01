@@ -44,8 +44,9 @@ public class AzureMigrateSetup : IAreaSetup
         // POC commands read the caller's token from the current HTTP request.
         services.AddHttpContextAccessor();
 
-        // Inventory (POC): create or update an inventory, then check its status, on the Discovery Service.
-        services.AddSingleton<CreateOrUpdateInventoryCommand>();
+        // Inventory (POC): create an inventory from a file or update it from text, then check its status, on the Discovery Service.
+        services.AddSingleton<CreateInventoryCommand>();
+        services.AddSingleton<UpdateInventoryCommand>();
         services.AddSingleton<GetInventoryStatusCommand>();
         services.AddSingleton<ExportInventoryCommand>();
         services.AddSingleton<WaitInventoryCommand>();
@@ -67,8 +68,9 @@ public class AzureMigrateSetup : IAreaSetup
         services.AddSingleton<WaitBusinessCaseCommand>();
         services.AddSingleton<ArchiveSessionCommand>();
 
-        // MCP Apps upload widget for create-or-update; registered only when AZMIGRATE_INVENTORY_WIDGET_DOMAINS is set.
-        InventoryUploadWidget.Register(CreateOrUpdateInventoryCommand.CommandId);
+        // MCP Apps upload widget for the create tool only; the update tool is text-only and shows no panel. Registered only when
+        // AZMIGRATE_INVENTORY_WIDGET_DOMAINS is set.
+        InventoryUploadWidget.Register(CreateInventoryCommand.CommandId);
         // MCP Apps card that renders the ROI report (ROI.md) like a Markdown preview; set AZMIGRATE_REPORT_WIDGET_ENABLED=false to turn
         // it off. Shown only with status results: the agent tracks the business case with the wait tool and then calls the status tool
         // once, so the card appears together with the agent's summary and never shows a stale stage. With storage connect domains
@@ -105,11 +107,12 @@ public class AzureMigrateSetup : IAreaSetup
 
         var inventory = new CommandGroup(
             "inventory",
-            "Azure Catalyst inventory operations - Create or update a server inventory for the signed-in user from a file on the " +
-            "user's machine (the user uploads it with a returned azcopy command), get the status of an inventory operation, and get " +
-            "a download link for the output of a finished inventory.");
+            "Azure Catalyst inventory operations - Create a server inventory for the signed-in user from a file on the " +
+            "user's machine (the user uploads it with a returned azcopy command), update it from text, get the status of an inventory " +
+            "operation, and get a download link for the output of a finished inventory.");
         azureMigrate.AddSubGroup(inventory);
-        inventory.AddCommand<CreateOrUpdateInventoryCommand>(serviceProvider);
+        inventory.AddCommand<CreateInventoryCommand>(serviceProvider);
+        inventory.AddCommand<UpdateInventoryCommand>(serviceProvider);
         inventory.AddCommand<GetInventoryStatusCommand>(serviceProvider);
         inventory.AddCommand<ExportInventoryCommand>(serviceProvider);
         // No card: the agent calls it repeatedly to wait quietly until the inventory completes.
