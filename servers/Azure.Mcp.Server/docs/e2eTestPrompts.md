@@ -1890,10 +1890,12 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | foundryextensions_knowledge_index_schema | Show me the schema for knowledge index \<index-name> in my Microsoft Foundry resource | context-required |
 | foundryextensions_knowledge_index_schema | Get the schema configuration for knowledge index \<index-name> | context-required |
 | foundryextensions_openai_chat-completions-create | Create a chat completion with the message "Hello, how are you today?" using my Microsoft Foundry resource | context-required |
+| foundryextensions_openai_chat-completions-create | Create a chat completion using my Microsoft Foundry resource and verify that the first choice includes index 0, OpenAI field names are preserved, and null fields are omitted | context-required |
 | foundryextensions_openai_create-completion | Create a completion with the prompt "What is Azure?" using my Microsoft Foundry resource | context-required |
 | foundryextensions_openai_embeddings-create | Generate embeddings for the text "Azure OpenAI Service" using my Microsoft Foundry resource | context-required |
 | foundryextensions_openai_embeddings-create | Create vector embeddings for my text using my Microsoft Foundry resource | context-required |
 | foundryextensions_openai_models-list | List all available OpenAI models in my Microsoft Foundry resource | context-required |
+| foundryextensions_openai_models-list | List my Microsoft Foundry OpenAI deployments and verify that unsupported model capabilities are explicitly false rather than omitted | context-required |
 | foundryextensions_openai_models-list | Use Microsoft Foundry Extensions to list the OpenAI model deployments in my Microsoft Foundry resource | context-required |
 | foundryextensions_resource_get | Use Microsoft Foundry Extensions to list all Microsoft Foundry resources in my subscription | none |
 | foundryextensions_resource_get | Use Microsoft Foundry Extensions to list Microsoft Foundry resources in resource group <resource_group_name> | none |

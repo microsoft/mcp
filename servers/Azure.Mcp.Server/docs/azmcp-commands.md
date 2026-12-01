@@ -3542,6 +3542,8 @@ azmcp fileshares usage --subscription <subscription> \
 
 ### Microsoft Foundry Extensions Operations
 
+Foundry Extensions results use camel-case property names except for explicitly named OpenAI-compatible fields such as `finish_reason` and `prompt_tokens`. Null properties are omitted; non-null default values are included, including zero-based choice and embedding indexes, zero token counts, and `false` model capability flags. Consumers should not interpret a missing property as a default value.
+
 ```bash
 # List knowledge indexes in a Microsoft Foundry project
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
