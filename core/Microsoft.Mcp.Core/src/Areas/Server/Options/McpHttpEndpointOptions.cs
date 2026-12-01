@@ -14,12 +14,12 @@ public sealed class McpHttpEndpointOptions
     public const string SectionName = "McpServer";
 
     /// <summary>
-    /// Gets or sets the path at which the MCP endpoint is mapped.
+    /// Gets or sets the canonical public resource URI. Its path also determines the MCP endpoint path.
     /// </summary>
-    public string? EndpointPath { get; set; }
+    public string? Resource { get; set; }
 
     /// <summary>
-    /// Gets or sets the OAuth protected resource metadata configuration.
+    /// Gets or sets authorization server issuer identifiers.
     /// </summary>
-    public ProtectedResourceOptions ProtectedResource { get; set; } = new();
+    public string[] AuthorizationServers { get; set; } = [];
 }

@@ -534,7 +534,7 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
 
         app.Use(ValidateMcpRoutingHeadersMiddleware);
 
-        string endpointPath = OAuthProtectedResourceMetadataHelper.NormalizeEndpointPath(endpointOptions.EndpointPath);
+        string endpointPath = OAuthProtectedResourceMetadataHelper.GetEndpointPath(endpointOptions.Resource);
         IEndpointConventionBuilder mcpEndpointBuilder = app.MapMcp(endpointPath);
         // All MCP endpoints require MCP.All scope or role
         mcpEndpointBuilder.RequireAuthorization("McpAccess");
@@ -594,8 +594,8 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         app.UseCors("McpCorsPolicy");
         app.UseRouting();
         app.Use(ValidateMcpRoutingHeadersMiddleware);
-        string endpointPath = OAuthProtectedResourceMetadataHelper.NormalizeEndpointPath(
-            app.Services.GetRequiredService<IOptions<McpHttpEndpointOptions>>().Value.EndpointPath);
+        string endpointPath = OAuthProtectedResourceMetadataHelper.GetEndpointPath(
+            app.Services.GetRequiredService<IOptions<McpHttpEndpointOptions>>().Value.Resource);
         app.MapMcp(endpointPath);
 
         return app;

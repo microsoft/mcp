@@ -19,42 +19,23 @@ internal static class OAuthProtectedResourceMetadataHelper
     public const string ResourceDocumentation = "https://github.com/Microsoft/mcp";
 
     private const string ConfigurationSectionName = "McpServer";
-    private const string ProtectedResourceSectionName = "ProtectedResource";
     private static readonly string[] s_reservedPathPrefixes = ["/.well-known", "/health"];
 
     /// <summary>
-    /// Validates and normalizes the configured MCP endpoint path.
+    /// Gets the MCP endpoint path from the configured public resource URI.
     /// </summary>
-    /// <param name="value">The configured endpoint path.</param>
-    /// <returns>The normalized endpoint path, or an empty string when no path is configured.</returns>
-    public static string NormalizeEndpointPath(string? value)
+    /// <param name="resource">The configured protected resource identifier.</param>
+    /// <returns>The normalized endpoint path, or an empty string when no resource path is configured.</returns>
+    public static string GetEndpointPath(string? resource)
     {
-        if (string.IsNullOrWhiteSpace(value))
+        if (ValidateResource(resource) is not string validatedResource)
         {
             return string.Empty;
         }
 
-        string path = value.Trim();
-        if (!path.StartsWith('/')
-            || path.IndexOfAny(['?', '#', '{', '}', '*', '\\']) >= 0
-            || path.Contains("//", StringComparison.Ordinal)
-            || path.Split('/').Any(segment => segment is "." or ".."))
-        {
-            throw new InvalidOperationException(
-                $"{ConfigurationSectionName}:EndpointPath must be an absolute URL path such as '/mcp' without query, fragment, route parameters, or dot segments.");
-        }
-
-        path = path.TrimEnd('/');
-        foreach (string reserved in s_reservedPathPrefixes)
-        {
-            if (path.Equals(reserved, StringComparison.OrdinalIgnoreCase)
-                || path.StartsWith(reserved + "/", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException($"{ConfigurationSectionName}:EndpointPath must not use the reserved path '{reserved}'.");
-            }
-        }
-
-        return path;
+        return GetEndpointPathFromValidatedResource(
+            validatedResource,
+            new Uri(validatedResource, UriKind.Absolute));
     }
 
     /// <summary>
@@ -77,9 +58,10 @@ internal static class OAuthProtectedResourceMetadataHelper
             || !string.IsNullOrEmpty(uri.UserInfo))
         {
             throw new InvalidOperationException(
-                $"{ConfigurationSectionName}:{ProtectedResourceSectionName}:Resource must be an absolute 'https' URI without query, fragment, or user info ('http' is only allowed for loopback hosts).");
+                $"{ConfigurationSectionName}:Resource must be an absolute 'https' URI without query, fragment, or user info ('http' is only allowed for loopback hosts).");
         }
 
+        _ = GetEndpointPathFromValidatedResource(resource, uri);
         return resource;
     }
 
@@ -99,7 +81,7 @@ internal static class OAuthProtectedResourceMetadataHelper
                 || !string.IsNullOrEmpty(uri.UserInfo))
             {
                 throw new InvalidOperationException(
-                    $"Each {ConfigurationSectionName}:{ProtectedResourceSectionName}:AuthorizationServers entry must be an absolute 'https' issuer identifier without query, fragment, or user info.");
+                    $"Each {ConfigurationSectionName}:AuthorizationServers entry must be an absolute 'https' issuer identifier without query, fragment, or user info.");
             }
         }
 
@@ -114,12 +96,8 @@ internal static class OAuthProtectedResourceMetadataHelper
     public static bool ValidateOptions(McpHttpEndpointOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        _ = NormalizeEndpointPath(options.EndpointPath);
-
-        ProtectedResourceOptions protectedResource = options.ProtectedResource
-            ?? throw new InvalidOperationException($"{ConfigurationSectionName}:{ProtectedResourceSectionName} must be an object.");
-        _ = ValidateResource(protectedResource.Resource);
-        _ = ValidateAuthorizationServers(protectedResource.AuthorizationServers ?? []);
+        _ = ValidateResource(options.Resource);
+        _ = ValidateAuthorizationServers(options.AuthorizationServers ?? []);
         return true;
     }
 
@@ -134,10 +112,9 @@ internal static class OAuthProtectedResourceMetadataHelper
         McpHttpEndpointOptions endpointOptions,
         MicrosoftIdentityApplicationOptions azureAdOptions)
     {
-        ProtectedResourceOptions protectedResource = endpointOptions.ProtectedResource;
         authenticationOptions.ResourceMetadata = CreateMetadata(
-            protectedResource.AuthorizationServers ?? [],
-            protectedResource.Resource,
+            endpointOptions.AuthorizationServers ?? [],
+            endpointOptions.Resource,
             azureAdOptions.ClientId,
             azureAdOptions.TenantId,
             azureAdOptions.Instance);
@@ -155,30 +132,29 @@ internal static class OAuthProtectedResourceMetadataHelper
     /// <returns>The configured metadata URL, or <see langword="null"/> when no resource is configured.</returns>
     public static Uri? GetConfiguredMetadataUri(McpHttpEndpointOptions endpointOptions)
     {
-        if (ValidateResource(endpointOptions.ProtectedResource?.Resource) is not string resource)
+        if (ValidateResource(endpointOptions.Resource) is not string resource)
         {
             return null;
         }
 
-        string endpointPath = NormalizeEndpointPath(endpointOptions.EndpointPath);
-        return new Uri(GetConfiguredMetadataUrl(resource, GetResourcePath(resource, endpointPath)));
+        return new Uri(GetConfiguredMetadataUrl(resource, GetResourcePath(resource)));
     }
 
     /// <summary>
     /// Gets the metadata path for a protected resource, removing its terminating slash for discovery.
     /// </summary>
     /// <param name="resource">The protected resource identifier.</param>
-    /// <param name="endpointPath">The configured MCP endpoint path.</param>
     /// <returns>The path appended to the well-known metadata path.</returns>
-    public static string GetResourcePath(string? resource, string endpointPath)
+    public static string GetResourcePath(string? resource)
     {
-        if (resource is null)
+        if (ValidateResource(resource) is not string validatedResource)
         {
-            return endpointPath;
+            return string.Empty;
         }
 
-        string path = new Uri(resource, UriKind.Absolute).AbsolutePath;
-        return path == "/" ? string.Empty : path.TrimEnd('/');
+        return GetEndpointPathFromValidatedResource(
+            validatedResource,
+            new Uri(validatedResource, UriKind.Absolute));
     }
 
     /// <summary>
@@ -219,6 +195,41 @@ internal static class OAuthProtectedResourceMetadataHelper
 
     private static bool IsAllowedScheme(Uri uri) =>
         uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback);
+
+    private static string GetEndpointPathFromValidatedResource(string resource, Uri resourceUri)
+    {
+        int schemeSeparator = resource.IndexOf("://", StringComparison.Ordinal);
+        int pathStart = resource.IndexOf('/', schemeSeparator + 3);
+        string configuredPath = pathStart < 0 ? string.Empty : resource[pathStart..];
+        string path = configuredPath.TrimEnd('/');
+        if (path.Length > 0
+            && (!path.StartsWith('/')
+                || path.IndexOfAny(['?', '#', '{', '}', '*', '\\']) >= 0
+                || path.Contains("//", StringComparison.Ordinal)
+                || path.Split('/').Any(segment => segment is "." or "..")))
+        {
+            throw new InvalidOperationException(
+                $"{ConfigurationSectionName}:Resource path must be a valid absolute URL path without query, fragment, route parameters, or dot segments.");
+        }
+
+        path = resourceUri.AbsolutePath;
+        if (path == "/")
+        {
+            return string.Empty;
+        }
+
+        path = path.TrimEnd('/');
+        foreach (string reserved in s_reservedPathPrefixes)
+        {
+            if (path.Equals(reserved, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(reserved + "/", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"{ConfigurationSectionName}:Resource path must not use the reserved path '{reserved}'.");
+            }
+        }
+
+        return path;
+    }
 
     private static string GetConfiguredMetadataUrl(string resource, string resourcePath)
     {

@@ -33,13 +33,13 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
     {
         McpHttpEndpointOptions options = CreateOptions();
         ProtectedResourceMetadata metadata = OAuthProtectedResourceMetadataHelper.CreateMetadata(
-            options.ProtectedResource.AuthorizationServers,
-            options.ProtectedResource.Resource,
+            options.AuthorizationServers,
+            options.Resource,
             "client-id",
             "tenant-id",
             "https://login.microsoftonline.com/");
 
-        Assert.Equal(string.Empty, OAuthProtectedResourceMetadataHelper.NormalizeEndpointPath(options.EndpointPath));
+        Assert.Equal(string.Empty, OAuthProtectedResourceMetadataHelper.GetEndpointPath(options.Resource));
         Assert.Null(metadata.Resource);
         Assert.Equal(["https://login.microsoftonline.com/tenant-id/v2.0"], metadata.AuthorizationServers);
         Assert.Equal(["client-id/Mcp.Tools.ReadWrite"], metadata.ScopesSupported);
@@ -60,24 +60,11 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
     }
 
     [Fact]
-    public void EndpointPath_IsNormalizedAndUsedBySdkDefaultDiscovery()
+    public void ResourcePath_DeterminesEndpointPath()
     {
-        McpHttpEndpointOptions options = CreateOptions(("McpServer:EndpointPath", "/mcp/"));
-        McpAuthenticationOptions authenticationOptions = new();
-
-        OAuthProtectedResourceMetadataHelper.ConfigureAuthenticationOptions(
-            authenticationOptions,
-            options,
-            new MicrosoftIdentityApplicationOptions
-            {
-                ClientId = "client-id",
-                TenantId = "tenant-id",
-                Instance = "https://login.microsoftonline.com"
-            });
-
-        Assert.Equal("/mcp", OAuthProtectedResourceMetadataHelper.NormalizeEndpointPath(options.EndpointPath));
-        Assert.Null(authenticationOptions.ResourceMetadataUri);
-        Assert.Null(authenticationOptions.ResourceMetadata?.Resource);
+        Assert.Equal("/mcp", OAuthProtectedResourceMetadataHelper.GetEndpointPath("https://mcp.contoso.com/mcp/"));
+        Assert.Equal(string.Empty, OAuthProtectedResourceMetadataHelper.GetEndpointPath("https://mcp.contoso.com/"));
+        Assert.Equal(string.Empty, OAuthProtectedResourceMetadataHelper.GetEndpointPath(null));
     }
 
     [Theory]
@@ -89,9 +76,8 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
         string expectedResourcePath)
     {
         McpHttpEndpointOptions options = CreateOptions(
-            ("McpServer:EndpointPath", "/mcp"),
-            ("McpServer:ProtectedResource:Resource", resource),
-            ("McpServer:ProtectedResource:AuthorizationServers:0", "https://login.contoso.com/tenant/v2.0"));
+            ("McpServer:Resource", resource),
+            ("McpServer:AuthorizationServers:0", "https://login.contoso.com/tenant/v2.0"));
         McpAuthenticationOptions authenticationOptions = new();
 
         OAuthProtectedResourceMetadataHelper.ConfigureAuthenticationOptions(
@@ -104,7 +90,8 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
                 Instance = "https://login.microsoftonline.com"
             });
 
-        Assert.Equal(expectedResourcePath, OAuthProtectedResourceMetadataHelper.GetResourcePath(resource, "/mcp"));
+        Assert.Equal(expectedResourcePath, OAuthProtectedResourceMetadataHelper.GetResourcePath(resource));
+        Assert.Equal(expectedResourcePath, OAuthProtectedResourceMetadataHelper.GetEndpointPath(resource));
         Assert.Equal(
             new Uri($"https://mcp.contoso.com/.well-known/oauth-protected-resource{expectedResourcePath}"),
             authenticationOptions.ResourceMetadataUri);
@@ -119,9 +106,8 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
     public async Task SdkHandler_ServesConfiguredMetadataAndAdvertisesItInChallenge()
     {
         McpHttpEndpointOptions endpointOptions = CreateOptions(
-            ("McpServer:EndpointPath", "/mcp"),
-            ("McpServer:ProtectedResource:Resource", "https://mcp.contoso.com/mcp/"),
-            ("McpServer:ProtectedResource:AuthorizationServers:0", "https://login.contoso.com/tenant/v2.0"));
+            ("McpServer:Resource", "https://mcp.contoso.com/mcp/"),
+            ("McpServer:AuthorizationServers:0", "https://login.contoso.com/tenant/v2.0"));
         McpAuthenticationOptions configuredOptions = new();
         OAuthProtectedResourceMetadataHelper.ConfigureAuthenticationOptions(
             configuredOptions,
@@ -172,9 +158,9 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
     }
 
     [Fact]
-    public async Task SdkHandler_DerivesDefaultResourceAndPathSpecificChallenge()
+    public async Task SdkHandler_DerivesDefaultResourceAndRootChallenge()
     {
-        McpHttpEndpointOptions endpointOptions = CreateOptions(("McpServer:EndpointPath", "/mcp"));
+        McpHttpEndpointOptions endpointOptions = CreateOptions();
         McpAuthenticationOptions configuredOptions = new();
         OAuthProtectedResourceMetadataHelper.ConfigureAuthenticationOptions(
             configuredOptions,
@@ -189,7 +175,7 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
 
         try
         {
-            DefaultHttpContext metadataContext = CreateContext(services, HttpMethods.Get, "/.well-known/oauth-protected-resource/mcp");
+            DefaultHttpContext metadataContext = CreateContext(services, HttpMethods.Get, "/.well-known/oauth-protected-resource");
             IAuthenticationRequestHandler metadataHandler = await GetMcpHandlerAsync(services, metadataContext);
             Assert.True(await metadataHandler.HandleRequestAsync());
 
@@ -197,7 +183,7 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
             using JsonDocument metadata = await JsonDocument.ParseAsync(
                 metadataContext.Response.Body,
                 cancellationToken: TestContext.Current.CancellationToken);
-            Assert.Equal("https://mcp.contoso.com/mcp", metadata.RootElement.GetProperty("resource").GetString());
+            Assert.Equal("https://mcp.contoso.com", metadata.RootElement.GetProperty("resource").GetString());
             Assert.Equal(
                 "https://login.microsoftonline.com/tenant-id/v2.0",
                 metadata.RootElement.GetProperty("authorization_servers")[0].GetString());
@@ -205,12 +191,12 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
                 "client-id/Mcp.Tools.ReadWrite",
                 metadata.RootElement.GetProperty("scopes_supported")[0].GetString());
 
-            DefaultHttpContext challengeContext = CreateContext(services, HttpMethods.Post, "/mcp");
+            DefaultHttpContext challengeContext = CreateContext(services, HttpMethods.Post, "/");
             IAuthenticationHandler challengeHandler = await GetMcpHandlerAsync(services, challengeContext);
             await challengeHandler.ChallengeAsync(new AuthenticationProperties());
 
             Assert.Contains(
-                "https://mcp.contoso.com/.well-known/oauth-protected-resource/mcp",
+                "https://mcp.contoso.com/.well-known/oauth-protected-resource",
                 challengeContext.Response.Headers.WWWAuthenticate.ToString(),
                 StringComparison.Ordinal);
         }
@@ -221,17 +207,14 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
     }
 
     [Theory]
-    [InlineData("McpServer:EndpointPath", "mcp")]
-    [InlineData("McpServer:EndpointPath", "/mcp?x=1")]
-    [InlineData("McpServer:EndpointPath", "/{tenant}/mcp")]
-    [InlineData("McpServer:EndpointPath", "/../mcp")]
-    [InlineData("McpServer:EndpointPath", "/.well-known/mcp")]
-    [InlineData("McpServer:EndpointPath", "/health")]
-    [InlineData("McpServer:ProtectedResource:Resource", "/mcp")]
-    [InlineData("McpServer:ProtectedResource:Resource", "http://mcp.contoso.com/mcp")]
-    [InlineData("McpServer:ProtectedResource:Resource", "https://mcp.contoso.com/mcp#fragment")]
-    [InlineData("McpServer:ProtectedResource:Resource", "https://mcp.contoso.com/mcp?x=1")]
-    [InlineData("McpServer:ProtectedResource:AuthorizationServers:0", "http://login.contoso.com/tenant/v2.0")]
+    [InlineData("McpServer:Resource", "/mcp")]
+    [InlineData("McpServer:Resource", "http://mcp.contoso.com/mcp")]
+    [InlineData("McpServer:Resource", "https://mcp.contoso.com/mcp#fragment")]
+    [InlineData("McpServer:Resource", "https://mcp.contoso.com/mcp?x=1")]
+    [InlineData("McpServer:Resource", "https://mcp.contoso.com/.well-known/mcp")]
+    [InlineData("McpServer:Resource", "https://mcp.contoso.com/health")]
+    [InlineData("McpServer:Resource", "https://mcp.contoso.com/a/../mcp")]
+    [InlineData("McpServer:AuthorizationServers:0", "http://login.contoso.com/tenant/v2.0")]
     public void InvalidSettings_Throw(string key, string value)
     {
         Assert.Throws<InvalidOperationException>(() => CreateOptions((key, value)));
@@ -242,9 +225,9 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
     [InlineData("http://127.0.0.1:5001/mcp")]
     public void LoopbackHttpResource_IsAllowed(string resource)
     {
-        McpHttpEndpointOptions options = CreateOptions(("McpServer:ProtectedResource:Resource", resource));
+        McpHttpEndpointOptions options = CreateOptions(("McpServer:Resource", resource));
 
-        Assert.Equal(resource, options.ProtectedResource.Resource);
+        Assert.Equal(resource, options.Resource);
     }
 
     private static DefaultHttpContext CreateContext(IServiceProvider services, string method, string path)
