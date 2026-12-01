@@ -1019,6 +1019,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | iotoperations_instance_get | Show the Azure IoT Operations instance <instance_name> in resource group <resource_group_name> |
 | iotoperations_instance_list | List all Azure IoT Operations instances in my subscription |
 | iotoperations_instance_list | What Azure IoT Operations instances do I have in resource group <resource_group_name>? |
+| iotoperations_instance_list | List Azure IoT Operations instances in resource group <resource_group_name> and show the JSON result. Verify camelCase property names, omitted null fields, and an explicit areResultsTruncated value even when false. |
 
 ## Azure Key Vault
 

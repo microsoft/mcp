@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.IoTOperations.Commands;
@@ -96,6 +97,33 @@ public class InstanceListCommandTests : SubscriptionCommandUnitTestsBase<Instanc
         var result = ValidateAndDeserializeResponse(response, IoTOperationsJsonContext.Default.InstanceListCommandResult);
 
         Assert.Empty(result.Instances);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_WritesTruncationFlagAndOmitsNullFields(bool areResultsTruncated)
+    {
+        Service.ListInstancesAsync(
+            Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(new ResourceQueryResults<IoTOperationsInstanceInfo>(
+                [CreateInstance("aio-01")], areResultsTruncated));
+
+        var response = await ExecuteCommandAsync("--subscription", "sub123");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            response.Results.Write(writer);
+        }
+        using var document = JsonDocument.Parse(stream.ToArray());
+        var result = document.RootElement;
+        Assert.Equal(areResultsTruncated, result.GetProperty("areResultsTruncated").GetBoolean());
+        var instance = Assert.Single(result.GetProperty("instances").EnumerateArray());
+        Assert.Equal("rg1", instance.GetProperty("resourceGroup").GetString());
+        Assert.False(instance.TryGetProperty("schemaRegistryResourceId", out _));
     }
 
     [Theory]
