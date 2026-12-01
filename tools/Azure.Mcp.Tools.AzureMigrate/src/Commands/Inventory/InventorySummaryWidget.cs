@@ -14,7 +14,9 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 /// </summary>
 internal static class InventorySummaryWidget
 {
-    internal const string ResourceUri = "ui://azurecatalyst/inventory-summary-v5.html";
+    internal const string ResourceUri = "ui://azurecatalyst/inventory-summary-v6.html";
+
+    internal const string Title = "Azure Catalyst · Inventory summary";
 
     internal static bool IsEnabled => BusinessCaseReportWidget.IsEnabled;
 
@@ -23,13 +25,14 @@ internal static class InventorySummaryWidget
     {
         if (IsEnabled)
         {
-            McpAppRegistry.Register(commandId, new McpAppWidget(ResourceUri, "Azure Catalyst inventory summary", Html, []));
+            McpAppRegistry.Register(commandId, new McpAppWidget(ResourceUri, "Azure Catalyst inventory summary", Html, [], Title));
         }
     }
 
     internal static readonly string Html = BusinessCaseReportWidget.Html
         .Replace("var MODE = 'businesscase';", "var MODE = 'inventory';", StringComparison.Ordinal)
-        .Replace("<title>Business case report</title>", "<title>Inventory summary</title>", StringComparison.Ordinal)
+        .Replace($"<title>{BusinessCaseReportWidget.Title}</title>", $"<title>{Title}</title>", StringComparison.Ordinal)
+        .Replace($"name: '{BusinessCaseReportWidget.Title}'", $"name: '{Title}'", StringComparison.Ordinal)
         .Replace("id=\"title\">Business case<", "id=\"title\">Inventory<", StringComparison.Ordinal)
         .Replace("Waiting for the business case...", "Waiting for the inventory...", StringComparison.Ordinal)
         .Replace("Show full report</button>", "Show full summary</button>", StringComparison.Ordinal);

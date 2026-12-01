@@ -14,7 +14,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 /// </summary>
 internal static class InventoryUploadWidget
 {
-    internal const string ResourceUri = "ui://azuremigrate/inventory-upload-v3.html";
+    internal const string ResourceUri = "ui://azuremigrate/inventory-upload-v4.html";
 
     /// <summary>Comma-separated origins (e.g. https://acct.blob.core.windows.net) the widget may connect to.</summary>
     internal const string DomainsSetting = "AZMIGRATE_INVENTORY_WIDGET_DOMAINS";
@@ -30,14 +30,14 @@ internal static class InventoryUploadWidget
     {
         if (IsEnabled)
         {
-            McpAppRegistry.Register(commandId, new McpAppWidget(ResourceUri, "Azure Catalyst inventory upload", Html, ConnectDomains));
+            McpAppRegistry.Register(commandId, new McpAppWidget(ResourceUri, "Azure Catalyst inventory upload", Html, ConnectDomains, "Azure Catalyst · Upload inventory"));
         }
     }
 
     private const string Html = """
         <!doctype html>
         <html>
-        <head><meta charset="utf-8"><title>Inventory upload</title>
+        <head><meta charset="utf-8"><title>Azure Catalyst · Upload inventory</title>
         <style>
         body{font:13px Segoe UI,sans-serif;margin:8px;color:#222}
         .row{margin:8px 0}
@@ -220,7 +220,7 @@ internal static class InventoryUploadWidget
           }
 
           show('status', '');
-          send('ui/initialize', { appInfo: { name: 'azmigrate-inventory-upload', version: '0.2.0' }, appCapabilities: {}, protocolVersion: '2025-06-18' }, 8000)
+          send('ui/initialize', { appInfo: { name: 'Azure Catalyst · Upload inventory', version: '0.2.0' }, appCapabilities: {}, protocolVersion: '2025-06-18' }, 8000)
             .then(function () { diag.init = 'ok'; window.parent.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} }, '*'); },
                   function (err) { diag.init = 'failed: ' + err.message; })
             .then(function () { show('status', ''); });

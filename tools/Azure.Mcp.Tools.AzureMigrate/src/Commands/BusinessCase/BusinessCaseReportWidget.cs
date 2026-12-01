@@ -17,7 +17,9 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
 /// </summary>
 internal static class BusinessCaseReportWidget
 {
-    internal const string ResourceUri = "ui://azurecatalyst/business-case-report-v9.html";
+    internal const string ResourceUri = "ui://azurecatalyst/business-case-report-v10.html";
+
+    internal const string Title = "Azure Catalyst · Business case";
 
     /// <summary>Set to 'false' to turn the card off.</summary>
     internal const string EnabledSetting = "AZMIGRATE_REPORT_WIDGET_ENABLED";
@@ -49,14 +51,14 @@ internal static class BusinessCaseReportWidget
     {
         if (IsEnabled)
         {
-            McpAppRegistry.Register(commandId, new McpAppWidget(ResourceUri, "Azure Catalyst business case report", Html, FetchesReport ? ConnectDomains : []));
+            McpAppRegistry.Register(commandId, new McpAppWidget(ResourceUri, "Azure Catalyst business case report", Html, FetchesReport ? ConnectDomains : [], Title));
         }
     }
 
     internal const string Html = """
         <!doctype html>
         <html>
-        <head><meta charset="utf-8"><title>Business case report</title>
+        <head><meta charset="utf-8"><title>Azure Catalyst · Business case</title>
         <style>
         :root{color-scheme:light dark;--fg:#1f2328;--muted:#59636e;--border:#d1d9e0;--bg:#fff;--alt:#f6f8fa;--code:#eff1f3;--link:#0969da;--ok:#1a7f37;--err:#d1242f}
         @media (prefers-color-scheme: dark){:root{--fg:#e6edf3;--muted:#9198a1;--border:#3d444d;--bg:#0d1117;--alt:#151b23;--code:#262c36;--link:#4493f8;--ok:#3fb950;--err:#f85149}}
@@ -355,7 +357,7 @@ internal static class BusinessCaseReportWidget
             }, function () { if (want === 'fullscreen') { expandInline(); } });
           });
           send('ui/initialize', {
-            appInfo: { name: 'azurecatalyst-business-case-report', version: '0.4.0' },
+            appInfo: { name: 'Azure Catalyst · Business case', version: '0.4.0' },
             appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] }, protocolVersion: '2025-06-18'
           }, 8000)
             .then(function (res) {

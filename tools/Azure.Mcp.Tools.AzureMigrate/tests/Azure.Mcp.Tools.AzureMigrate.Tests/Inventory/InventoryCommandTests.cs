@@ -251,6 +251,14 @@ public class InventoryCommandTests
     }
 
     [Fact]
+    public void InventorySummaryWidget_UsesItsOwnProfessionalTitle()
+    {
+        Assert.Contains("<title>Azure Catalyst · Inventory summary</title>", InventorySummaryWidget.Html);
+        Assert.Contains("appInfo: { name: 'Azure Catalyst · Inventory summary'", InventorySummaryWidget.Html);
+        Assert.DoesNotContain("Business case</title>", InventorySummaryWidget.Html);
+    }
+
+    [Fact]
     public void ParseStatus_SucceededWithWarnings_AsksToFixOrContinueBeforeTheBusinessCase()
     {
         const string Body =

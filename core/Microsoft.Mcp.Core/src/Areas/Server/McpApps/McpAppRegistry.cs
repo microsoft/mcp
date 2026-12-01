@@ -15,7 +15,8 @@ namespace Microsoft.Mcp.Core.Areas.Server.McpApps;
 /// <param name="Name">The resource name.</param>
 /// <param name="Html">The widget HTML.</param>
 /// <param name="ConnectDomains">Origins the widget may call with fetch.</param>
-public sealed record McpAppWidget(string ResourceUri, string Name, string Html, IReadOnlyList<string> ConnectDomains);
+/// <param name="Title">The display title hosts show for the widget.</param>
+public sealed record McpAppWidget(string ResourceUri, string Name, string Html, IReadOnlyList<string> ConnectDomains, string? Title = null);
 
 /// <summary>
 /// POC: registry of MCP Apps widgets keyed by command ID. Tools whose command has a widget get
@@ -48,7 +49,7 @@ public static class McpAppRegistry
     {
         Resources = s_byCommandId.Values
             .DistinctBy(w => w.ResourceUri)
-            .Select(w => new Resource { Uri = w.ResourceUri, Name = w.Name, MimeType = WidgetMimeType })
+            .Select(w => new Resource { Uri = w.ResourceUri, Name = w.Name, Title = w.Title, MimeType = WidgetMimeType })
             .ToList(),
     };
 
