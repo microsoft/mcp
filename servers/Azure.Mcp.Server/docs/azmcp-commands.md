@@ -3933,6 +3933,10 @@ azmcp grafana list --subscription <subscription> \
                   [--resource-group <resource-group>]
 ```
 
+Results use camel-case property names and omit null properties. The `areResultsTruncated`
+flag is always included, including when `false`; nested boolean values such as
+`identity.systemAssignedIdentity.enabled` also retain `false`.
+
 ### Azure Marketplace Operations
 
 ```bash
