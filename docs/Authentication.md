@@ -139,7 +139,8 @@ To use a CIMD-capable client with the remote server:
 
 1. **Configure the client.** Follow Microsoft's [client configuration guide](https://learn.microsoft.com/entra/agent-id/configure-client-id-metadata-document) and verify that the chosen authorization server supports CIMD.
 2. **Configure the server and its app registration.** Follow [Configure an MCP endpoint at `/mcp`](#configure-an-mcp-endpoint-at-mcp) below. Use the same canonical MCP endpoint URI for `McpServer:Resource` and the Entra Application ID URI, and expose `Mcp.Tools.ReadWrite`. The server advertises `<Application ID URI>/Mcp.Tools.ReadWrite` automatically. Configure `AzureAd` with the tenant and client ID of the server app registration; see Microsoft's [Entra MCP guide](https://learn.microsoft.com/entra/agent-id/secure-mcp-server-with-entra-id) for the current CIMD authorization server identifier.
-3. **Approve access.** The client requests the advertised resource and delegated scope. Follow Microsoft's [CIMD client management guide](https://learn.microsoft.com/entra/agent-id/manage-client-id-metadata-document-clients) for current tenant approval and consent requirements. The signed-in user also needs appropriate Azure RBAC permissions for the requested operations.
+3. **Configure the authorization server.** Set `McpServer:AuthorizationServers` to the `https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08` identifier, which supports CIMD. Without it, the server advertises the standard v2.0 identifier, which may not support CIMD.
+4. **Approve access.** The client requests the advertised resource and delegated scope. Follow Microsoft's [CIMD client management guide](https://learn.microsoft.com/entra/agent-id/manage-client-id-metadata-document-clients) for current tenant approval and consent requirements. The signed-in user also needs appropriate Azure RBAC permissions for the requested operations.
 
 ### Protected Resource Metadata and Endpoint Configuration
 
