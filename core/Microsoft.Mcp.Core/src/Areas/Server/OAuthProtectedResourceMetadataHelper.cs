@@ -102,7 +102,11 @@ internal static class OAuthProtectedResourceMetadataHelper
     }
 
     /// <summary>
-    /// Configures the MCP SDK authentication handler with protected resource metadata.
+    /// Configures MCPAuthenticationOptions from the server's endpoint and Azure AD settings rather
+    /// than a offering user a separate configuration in order to avoid values that can drift apart/limit configuration to simplify setup.
+    /// When configured, McpHttpEndpointOptions resource URI determines the advertised resource and scope base
+    /// as well as the MCP route, and AuthortizationServers overrides the value returned during discovery. Otherwise, request- and Azure AD-derived defaults are
+    /// preserved.
     /// </summary>
     /// <param name="authenticationOptions">The MCP SDK authentication options to configure.</param>
     /// <param name="endpointOptions">The HTTP endpoint configuration.</param>
