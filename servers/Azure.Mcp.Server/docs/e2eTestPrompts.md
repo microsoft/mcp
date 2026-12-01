@@ -1101,6 +1101,11 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 
 ## Azure Load Testing
 
+For each command below, inspect the raw tool result: wrapper names are `test`, `loadTest`,
+`testRun`, or `testRuns` as appropriate, resource metadata uses camelCase, and null properties
+are absent even in nested models. Non-null defaults such as `0`, `false`, and empty collections
+are retained.
+
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
 | loadtesting_test_create | Create a basic URL test using the following endpoint URL \<test-url> that runs for 30 minutes with 45 virtual users. The test name is \<sample-name> with the test id \<test-id> and the load testing resource is \<load-test-resource> in the resource group \<resource-group> in my subscription | none |

@@ -1,0 +1,3 @@
+changes:
+  - section: Breaking Changes
+    description: "Azure Load Testing command results now use camelCase property names and omit null properties, including nested models. Result wrappers change from Test, LoadTest, TestRun, and TestRuns to test, loadTest, testRun, and testRuns; resource metadata fields also use camelCase. Azure Load Testing service request payloads are unchanged."

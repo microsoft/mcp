@@ -3847,6 +3847,14 @@ azmcp aks nodepool get --subscription <subscription> \
 
 ### Azure Load Testing Operations
 
+Command result property names use camelCase and null properties are omitted, including in nested models.
+The result wrappers are `test` for test create/get, `loadTest` for testresource create/list,
+`testRun` for testrun createorupdate, and `testRuns` for testrun get.
+Resource metadata uses `id`, `name`, `location`, `dataPlaneUri`, and `provisioningState`.
+Explicit JSON property names such as `publicIPDisabled` and `splitAllCSVs` are preserved.
+Non-null default values (including `false`, `0`, empty strings, and empty collections) remain in results.
+This output format does not change requests sent to Azure Load Testing.
+
 ```bash
 # Create load test
 # ✅ Destructive | ❌ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
