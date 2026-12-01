@@ -30,6 +30,18 @@ public sealed class ConnectorsCreateKustoCommand(ILogger<ConnectorsCreateKustoCo
     private readonly ILogger<ConnectorsCreateKustoCommand> _logger = logger;
     private readonly ISreAgentService _sreAgentService = sreAgentService;
 
+    public override void ValidateOptions(ConnectorsCreateKustoOptions options, ValidationResult validationResult)
+    {
+        base.ValidateOptions(options, validationResult);
+
+        // The database is appended to the cluster URL path, so a query or fragment would corrupt the data source.
+        if (!string.IsNullOrWhiteSpace(options.ClusterUrl) &&
+            !SreAgentCommandHelpers.IsValidHttpsUri(options.ClusterUrl, allowQueryAndFragment: false))
+        {
+            validationResult.Errors.Add("The --cluster-url option must be an absolute https:// URL without embedded credentials, query string, or fragment.");
+        }
+    }
+
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, ConnectorsCreateKustoOptions options, CancellationToken cancellationToken)
     {
         try
