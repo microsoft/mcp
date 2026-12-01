@@ -138,7 +138,7 @@ The `McpServer` settings below were added to support CIMD discovery and resource
 To use a CIMD-capable client with the remote server:
 
 1. **Prepare the client and tenant.** Use a client that supports CIMD and the authorization code flow with PKCE, and a tenant where CIMD is available. The client must provide a stable, publicly accessible HTTPS metadata document URL with a path. Its document's `client_id` must exactly match that URL, and its redirect URIs must match those used by the client. A public client uses `token_endpoint_auth_method: none`. The client owner normally provides this document; see [Configure a client to use CIMD](https://learn.microsoft.com/entra/agent-id/configure-client-id-metadata-document). CIMD does not support the client credentials flow.
-2. **Configure the server and its app registration.** Follow [Configure an MCP endpoint at `/mcp`](#configure-an-mcp-endpoint-at-mcp) below. Use the same canonical MCP endpoint URI for `McpServer:Resource` and the Entra Application ID URI, and expose `Mcp.Tools.ReadWrite`. The server advertises `<Application ID URI>/Mcp.Tools.ReadWrite` automatically. Configure `AzureAd` for the server's tenant and expected token audience.
+2. **Configure the server and its app registration.** Follow [Configure an MCP endpoint at `/mcp`](#configure-an-mcp-endpoint-at-mcp) below. Use the same canonical MCP endpoint URI for `McpServer:Resource` and the Entra Application ID URI, and expose `Mcp.Tools.ReadWrite`. The server advertises `<Application ID URI>/Mcp.Tools.ReadWrite` automatically. Configure `AzureAd` with the tenant and client ID of the server app registration.
 3. **Verify CIMD discovery.** The configuration below advertises the tenant-specific preview identifier `https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08`. Check `https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08/.well-known/openid-configuration` and confirm `client_id_metadata_document_supported` is `true`. If it is absent or false, do not use a CIMD client ID; use another supported client registration method.
 4. **Approve access.** The client requests the advertised resource and delegated scope. Tenant policy governs whether users can consent or an administrator must add the client and grant consent. During the preview, plan for administrator approval rather than relying on user consent; see [Manage CIMD clients in your tenant](#manage-cimd-clients-in-your-tenant). The signed-in user also needs appropriate Azure RBAC permissions for the requested operations.
 
@@ -175,11 +175,16 @@ These settings use the standard .NET configuration system. Set them in `appsetti
 
 1. For this CIMD setup, choose a non-root URL that clients will use for the MCP endpoint, for example `https://mcp.contoso.com/mcp`.
 2. In the MCP server's Entra ID app registration, add the same URL as an Application ID URI. Make sure the app exposes the `Mcp.Tools.ReadWrite` delegated scope. Depending on your tenant's app management policies, Entra ID may require an `https` Application ID URI to use a verified domain of the tenant.
-3. Configure the server's `AzureAd` settings. If tokens are issued with the Application ID URI as their audience, set `AzureAd:Audience` to the value in the token's `aud` claim.
-4. Add the two `McpServer` settings to `appsettings.json`, replacing `<tenant-id>` with the same tenant configured in `AzureAd`:
+3. Configure the server app registration to issue v2 access tokens by setting `requestedAccessTokenVersion` to `2` in its manifest. The server's Microsoft.Identity.Web AOT integration validates the audience against `AzureAd:ClientId` for v2 tokens (or `api://<ClientId>` for v1 tokens); it does not apply `AzureAd:Audience`.
+4. Add the `AzureAd` and `McpServer` settings to `appsettings.json`, replacing the placeholders. Use the same tenant in both sections:
 
    ```json
    {
+     "AzureAd": {
+       "Instance": "https://login.microsoftonline.com/",
+       "TenantId": "<tenant-id>",
+       "ClientId": "<server-app-client-id>"
+     },
      "McpServer": {
        "Resource": "https://mcp.contoso.com/mcp",
        "AuthorizationServers": [
@@ -192,6 +197,9 @@ These settings use the standard .NET configuration system. Set them in `appsetti
    Or set the equivalent environment variables:
 
    ```bash
+   export AzureAd__Instance=https://login.microsoftonline.com/
+   export AzureAd__TenantId=<tenant-id>
+   export AzureAd__ClientId=<server-app-client-id>
    export McpServer__Resource=https://mcp.contoso.com/mcp
    export McpServer__AuthorizationServers__0="https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08"
    ```
@@ -216,7 +224,7 @@ The equivalent environment variable is `McpServer__AuthorizationServers__0`. Adv
 Keep the following in mind when configuring these settings:
 
 - **Align the resource, Application ID URI, endpoint, and scope.** Clients may request a token with the PRM `resource` as the RFC 8707 `resource` parameter together with the advertised scope. Use the same endpoint URI in `McpServer:Resource` and Entra ID; its path determines the server route, and the server advertises the fixed `Mcp.Tools.ReadWrite` scope by appending it to the resource URI (removing trailing slashes before appending).
-- **Token validation is unchanged.** These settings only change what is advertised to clients and where the endpoint is mapped. Incoming tokens are still validated by Microsoft.Identity.Web using the `AzureAd` configuration section, including the issuer for `AzureAd__TenantId`, the audience, and the `Mcp.Tools.ReadWrite` scope or `Mcp.Tools.ReadWrite.All` app role. Advertised scopes must resolve to the `Mcp.Tools.ReadWrite` delegated permission on the server's app registration. If tokens are issued with an audience other than the client ID or `api://<client ID>`, configure the expected audience in the `AzureAd` section (for example, `AzureAd__Audience`).
+- **Keep discovery and validation aligned.** `AzureAd` configures the issuer and token validation; `McpServer:AuthorizationServers` only changes the authorization server identifiers advertised to clients. Use the same tenant in both. The Microsoft.Identity.Web AOT integration validates v2 token audiences against `AzureAd:ClientId` and v1 token audiences against `api://<AzureAd:ClientId>`; it does not apply `AzureAd:Audience`. For this custom Application ID URI setup, configure the server app registration to issue v2 access tokens. Advertised scopes must resolve to the `Mcp.Tools.ReadWrite` delegated permission on the server's app registration, and incoming tokens must contain the `Mcp.Tools.ReadWrite` scope or `Mcp.Tools.ReadWrite.All` app role.
 - **Advertised authorization servers must issue tokens the server accepts.** Overriding `AuthorizationServers`, for example to point clients to a different or preview Entra ID discovery endpoint, does not change the issuer the server validates. Only advertise authorization servers whose tokens are issued by the tenant configured in `AzureAd__TenantId`.
 - **Consent.** Users, or an administrator on their behalf, must consent to the client requesting the `Mcp.Tools.ReadWrite` delegated permission. If the client is not pre-registered in your tenant, review your tenant's user consent settings and grant admin consent where required.
 - **Single-tenant only.** Issuer validation is bound to `AzureAd__TenantId`. Multi-tenant configurations (such as `organizations` or `common` authorities) have not been validated with these settings.
