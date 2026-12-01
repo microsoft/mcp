@@ -13,7 +13,6 @@ namespace Microsoft.Mcp.Core.Areas.Server;
 /// </summary>
 internal static class OAuthProtectedResourceMetadataHelper
 {
-    public const string WellKnownPath = "/.well-known/oauth-protected-resource";
     public const string DelegatedScope = "Mcp.Tools.ReadWrite";
     public const string DefaultInstance = "https://login.microsoftonline.com";
     public const string ResourceDocumentation = "https://github.com/Microsoft/mcp";
@@ -122,43 +121,6 @@ internal static class OAuthProtectedResourceMetadataHelper
             azureAdOptions.ClientId,
             azureAdOptions.TenantId,
             azureAdOptions.Instance);
-
-        if (GetConfiguredMetadataUri(endpointOptions) is Uri metadataUri)
-        {
-            authenticationOptions.ResourceMetadataUri = metadataUri;
-        }
-    }
-
-    /// <summary>
-    /// Gets the absolute metadata URL for an explicitly configured protected resource.
-    /// </summary>
-    /// <param name="endpointOptions">The HTTP endpoint configuration.</param>
-    /// <returns>The configured metadata URL, or <see langword="null"/> when no resource is configured.</returns>
-    public static Uri? GetConfiguredMetadataUri(McpHttpEndpointOptions endpointOptions)
-    {
-        if (ValidateResource(endpointOptions.Resource) is not string resource)
-        {
-            return null;
-        }
-
-        return new Uri(GetConfiguredMetadataUrl(resource, GetResourcePath(resource)));
-    }
-
-    /// <summary>
-    /// Gets the metadata path for a protected resource, removing its terminating slash for discovery.
-    /// </summary>
-    /// <param name="resource">The protected resource identifier.</param>
-    /// <returns>The path appended to the well-known metadata path.</returns>
-    public static string GetResourcePath(string? resource)
-    {
-        if (ValidateResource(resource) is not string validatedResource)
-        {
-            return string.Empty;
-        }
-
-        return GetEndpointPathFromValidatedResource(
-            validatedResource,
-            new Uri(validatedResource, UriKind.Absolute));
     }
 
     /// <summary>
@@ -233,11 +195,5 @@ internal static class OAuthProtectedResourceMetadataHelper
         }
 
         return path;
-    }
-
-    private static string GetConfiguredMetadataUrl(string resource, string resourcePath)
-    {
-        Uri resourceUri = new(resource, UriKind.Absolute);
-        return $"{resourceUri.GetLeftPart(UriPartial.Authority)}{WellKnownPath}{resourcePath}";
     }
 }

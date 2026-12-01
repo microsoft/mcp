@@ -55,7 +55,6 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
                 Instance = "https://login.microsoftonline.com/"
             });
 
-        Assert.Null(authenticationOptions.ResourceMetadataUri);
         Assert.Null(authenticationOptions.ResourceMetadata?.Resource);
     }
 
@@ -71,7 +70,7 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
     [InlineData("https://mcp.contoso.com/mcp", "/mcp")]
     [InlineData("https://mcp.contoso.com/mcp/", "/mcp")]
     [InlineData("https://mcp.contoso.com/", "")]
-    public void ConfiguredResource_UsesRfcMetadataPathAndPreservesResource(
+    public void ConfiguredResource_PreservesResourceAndEndpointPath(
         string resource,
         string expectedResourcePath)
     {
@@ -90,11 +89,7 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
                 Instance = "https://login.microsoftonline.com"
             });
 
-        Assert.Equal(expectedResourcePath, OAuthProtectedResourceMetadataHelper.GetResourcePath(resource));
         Assert.Equal(expectedResourcePath, OAuthProtectedResourceMetadataHelper.GetEndpointPath(resource));
-        Assert.Equal(
-            new Uri($"https://mcp.contoso.com/.well-known/oauth-protected-resource{expectedResourcePath}"),
-            authenticationOptions.ResourceMetadataUri);
         Assert.Equal(resource, authenticationOptions.ResourceMetadata?.Resource);
         Assert.Equal(["https://login.contoso.com/tenant/v2.0"], authenticationOptions.ResourceMetadata?.AuthorizationServers);
         Assert.Equal(
@@ -255,7 +250,6 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
             .AddMcp(authenticationOptions =>
             {
                 authenticationOptions.ResourceMetadata = options.ResourceMetadata;
-                authenticationOptions.ResourceMetadataUri = options.ResourceMetadataUri;
             })
             .Services
             .BuildServiceProvider();
