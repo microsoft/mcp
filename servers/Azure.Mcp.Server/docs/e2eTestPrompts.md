@@ -1163,6 +1163,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
 | get_azure_bestpractices_get | Get the latest Azure code generation best practices | none |
+| get_azure_bestpractices_get | Get Azure code generation best practices and verify that the tool result contains a camel-case bestPractices array of guidance strings, without null properties | none |
 | get_azure_bestpractices_get | Get the latest Azure deployment best practices | none |
 | get_azure_bestpractices_get | Get the latest Azure best practices | none |
 | get_azure_bestpractices_get | Get the latest Azure Functions code generation best practices | none |
@@ -1172,6 +1173,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | get_azure_bestpractices_get | What are azure function best practices? | none |
 | get_azure_bestpractices_get | Use the Azure MCP best-practices guidance tool to get instructions for configuring Azure MCP in a coding-agent repository; do not create files or invoke cloud-agent customization | none |
 | get_azure_bestpractices_ai_app | Get best practices for building AI applications in Azure | none |
+| get_azure_bestpractices_ai_app | Get Azure AI application best practices and verify that the tool result contains a camel-case bestPractices array of guidance strings, without null properties | none |
 | get_azure_bestpractices_ai_app | Show me the best practices for Microsoft Foundry agents code generation | none |
 | get_azure_bestpractices_ai_app | Get guidance for building agents with Microsoft Foundry | none |
 | get_azure_bestpractices_ai_app | Use the Azure MCP AI application best-practices tool to return guidance for building an app that manages travel queries; do not create files, install packages, or build the app | none |
