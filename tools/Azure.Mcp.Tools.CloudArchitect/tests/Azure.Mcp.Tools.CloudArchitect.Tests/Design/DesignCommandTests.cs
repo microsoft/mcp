@@ -3,7 +3,10 @@
 
 using System.Net;
 using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Schema;
 using Azure.Mcp.Tools.CloudArchitect.Commands.Design;
+using Azure.Mcp.Tools.CloudArchitect.Options;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Tests.Client;
 using Xunit;
@@ -438,6 +441,98 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
         Assert.Empty(responseObject.ResponseObject.State.ArchitectureComponents);
         Assert.NotNull(responseObject.ResponseObject.State.Requirements);
         Assert.Empty(responseObject.ResponseObject.State.Requirements.Explicit);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SerializesCamelCaseAndOmitsOnlyNulls()
+    {
+        var stateJson = """
+                        {
+                            "thought": null,
+                            "suggestedHint": null,
+                            "requirements": {
+                                "explicit": [
+                                    { "category": "scale", "description": "d", "source": "s", "importance": "low", "confidence": 0 }
+                                ]
+                            }
+                        }
+                        """;
+
+        var response = await ExecuteCommandAsync("--state", stateJson);
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            response.Results.Write(writer);
+        }
+        using var document = JsonDocument.Parse(stream.ToArray());
+        var root = document.RootElement;
+        Assert.True(root.TryGetProperty("designArchitecture", out _));
+        var responseObject = root.GetProperty("responseObject");
+
+        Assert.Equal(string.Empty, responseObject.GetProperty("displayText").GetString());
+        Assert.False(responseObject.TryGetProperty("displayThought", out _));
+        Assert.False(responseObject.TryGetProperty("displayHint", out _));
+        Assert.Equal(0, responseObject.GetProperty("questionNumber").GetInt32());
+        Assert.Equal(0, responseObject.GetProperty("totalQuestions").GetInt32());
+        Assert.False(responseObject.GetProperty("nextQuestionNeeded").GetBoolean());
+
+        var state = responseObject.GetProperty("state");
+        Assert.False(state.TryGetProperty("thought", out _));
+        Assert.False(state.TryGetProperty("suggestedHint", out _));
+        Assert.Equal(0, state.GetProperty("confidenceFactors").GetProperty("assumptionRisk").GetDouble());
+
+        var requirement = state.GetProperty("requirements").GetProperty("explicit")[0];
+        Assert.Equal("Low", requirement.GetProperty("importance").GetString());
+        Assert.Equal(0, requirement.GetProperty("confidence").GetDouble());
+        Assert.False(state.TryGetProperty("Requirements", out _));
+    }
+
+    [Fact]
+    public void DeserializeState_IsCaseInsensitiveForPropertiesAndImportance()
+    {
+        var state = DesignCommand.DeserializeState("""
+            {
+                "Thought": "t",
+                "SUGGESTEDHINT": "h",
+                "ArchitectureTiers": { "Data": ["Cosmos DB"] },
+                "Requirements": {
+                    "Explicit": [ { "Category": "c", "Importance": "CRITICAL", "Confidence": 0.5 } ],
+                    "Assumed": [ { "importance": "Medium" } ]
+                },
+                "ConfidenceFactors": { "AssumptionRisk": 0.25 }
+            }
+            """);
+
+        Assert.Equal("t", state.Thought);
+        Assert.Equal("h", state.SuggestedHint);
+        Assert.Equal(["Cosmos DB"], state.ArchitectureTiers.Data);
+        var requirement = Assert.Single(state.Requirements.Explicit);
+        Assert.Equal("c", requirement.Category);
+        Assert.Equal(RequirementImportance.High, requirement.Importance);
+        Assert.Equal(0.5, requirement.Confidence);
+        Assert.Equal(RequirementImportance.Medium, Assert.Single(state.Requirements.Assumed).Importance);
+        Assert.Equal(0.25, state.ConfidenceFactors.AssumptionRisk);
+    }
+
+    [Fact]
+    public void OutputSchema_UsesCamelCaseAndKeepsRequiredRootProperties()
+    {
+        var schema = JsonSchemaExporter.GetJsonSchemaAsNode(
+            CloudArchitectJsonContext.Default.CloudArchitectDesignResponse,
+            new JsonSchemaExporterOptions { TreatNullObliviousAsNonNullable = true });
+
+        var required = schema["required"]!.AsArray().Select(node => node!.GetValue<string>()).Order();
+        Assert.Equal(["designArchitecture", "responseObject"], required);
+
+        var responseProperties = schema["properties"]!["responseObject"]!["properties"]!.AsObject();
+        Assert.Contains("displayThought", responseProperties.Select(property => property.Key));
+        Assert.Contains("nextQuestionNeeded", responseProperties.Select(property => property.Key));
+        var stateProperties = responseProperties["state"]!["properties"]!.AsObject();
+        Assert.Contains("suggestedHint", stateProperties.Select(property => property.Key));
+        Assert.Contains("confidenceFactors", stateProperties.Select(property => property.Key));
     }
 
     [Fact]

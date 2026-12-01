@@ -1,0 +1,3 @@
+changes:
+  - section: "Other Changes"
+    description: "Standardized Cloud Architect `design` result serialization to camel-case JSON that omits null-valued properties (such as a null `displayThought`, `displayHint`, `thought`, or `suggestedHint`), while preserving `false` and zero values and case-insensitive `--state` input parsing."
