@@ -3601,6 +3601,11 @@ azmcp foundryextensions resource get \
 
 ### Azure Function App Operations
 
+Results use camel-case JSON property names. Optional Function App properties whose values are null
+are omitted rather than returned as `null`; empty strings, empty tag objects, and the empty
+`functionApps` array are retained. Existing names such as `resourceGroupName`, `appServicePlanName`,
+and `defaultHostName` are unchanged.
+
 ```bash
 # Get detailed properties of function apps
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired

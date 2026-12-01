@@ -1,0 +1,3 @@
+changes:
+  - section: Breaking Changes
+    description: "Function App get results now omit properties with null values instead of returning explicit nulls. Existing camel-case property names, empty strings, empty tag objects, and empty functionApps arrays are preserved."
