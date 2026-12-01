@@ -6541,6 +6541,11 @@ azmcp workbooks update --workbook-id <workbook-resource-id> \
 azmcp bicepschema get --resource-type <resource-type> \
 ```
 
+The result payload contains a `bicepSchemaResult` array (formerly `BicepSchemaResult`).
+Null properties, including a resource function's `inputType`, are omitted. Explicit
+entity property names and `$type` discriminators are unchanged, and non-null
+values such as `sensitive: false` are retained.
+
 ### Cloud Architect
 
 > [!NOTE]
