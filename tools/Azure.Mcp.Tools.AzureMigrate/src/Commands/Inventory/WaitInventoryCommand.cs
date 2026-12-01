@@ -63,7 +63,7 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
         if (result.Success && options.TextOnly == true)
         {
             // A text change or question: keep 'result' so the agent answers in plain chat, and never hand off to the status card.
-            result = result with { Instructions = TextOnlyInstructions(result.Status, result.IsCompleted, result.ErrorCode) };
+            result = result with { Instructions = TextOnlyInstructions(result.Status, result.IsCompleted, result.ErrorCode, result.HasWarnings) };
         }
         else if (result.Success && result.IsCompleted && InventorySummaryWidget.IsEnabled)
         {
@@ -78,7 +78,7 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
     }
 
     /// <summary>Returns the instructions for a text-only change or question: keep waiting quietly, or answer from its result.</summary>
-    internal static string TextOnlyInstructions(string? status, bool isCompleted, string? errorCode)
+    internal static string TextOnlyInstructions(string? status, bool isCompleted, string? errorCode, bool hasWarnings = false)
     {
         if (!isCompleted)
         {
@@ -93,9 +93,11 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
                 "Use at most 3 short lines: a bold headline with the answer, one short sentence of key facts (when the answer is a " +
                 "few servers, name up to 5 of them inline and give the count of the rest), and a '**Next step:**' line in bold on its " +
                 "own new line, each separated by a blank line. No tables, headings or pasted 'result'. Do not call the inventory " +
-                "status or export tools for it, and do not say which tool you used. If 'result' still reports warnings or servers " +
-                "with missing or invalid data, the '**Next step:**' is to give the missing values in the chat; never offer, suggest " +
-                "or create a business case from this reply.";
+                "status or export tools for it, and do not say which tool you used." +
+                (hasWarnings
+                    ? " The inventory still has warnings, so the '**Next step:**' is to give the missing or invalid values in the " +
+                        "chat; never offer, suggest or create a business case from this reply."
+                    : string.Empty);
         }
 
         return ReplyFormat.Failure(

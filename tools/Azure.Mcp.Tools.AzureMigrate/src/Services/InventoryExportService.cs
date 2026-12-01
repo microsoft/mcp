@@ -20,12 +20,12 @@ public interface IInventoryExportService
 }
 
 /// <summary>
-/// Status, 'result' and 'outputResult' of an inventory operation. <see cref="HttpStatus"/> is null on a network error or timeout.
+/// Status and 'result' of an inventory operation. <see cref="HttpStatus"/> is null on a network error or timeout.
 /// </summary>
-public sealed record InventoryOperationResult(int? HttpStatus, string? Status, string? Result, string? OutputResult = null)
+public sealed record InventoryOperationResult(int? HttpStatus, string? Status, string? Result)
 {
-    /// <summary>True when the outcome is CompletedWithWarnings or the result text reports data-quality warnings.</summary>
-    public bool HasWarnings => InventoryIssues.IsWarningOutcome(OutputResult) || InventoryIssues.HasWarnings(Result);
+    /// <summary>True when the result text reports data-quality warnings.</summary>
+    public bool HasWarnings => InventoryIssues.HasWarnings(Result);
 }
 
 /// <summary>
@@ -72,7 +72,6 @@ public sealed class InventoryExportService(ILogger<InventoryExportService> logge
         return response.Status is not (>= 200 and < 300)
             ? new(response.Status, null, null)
             : new(response.Status, DiscoveryServiceApi.ReadValue(response.Body, "status"),
-                DiscoveryServiceApi.ReadValue(response.Body, "properties", "result"),
-                DiscoveryServiceApi.ReadValue(response.Body, "properties", "outputResult"));
+                DiscoveryServiceApi.ReadValue(response.Body, "properties", "result"));
     }
 }

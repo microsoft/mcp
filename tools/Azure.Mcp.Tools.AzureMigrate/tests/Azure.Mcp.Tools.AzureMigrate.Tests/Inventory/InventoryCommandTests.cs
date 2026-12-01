@@ -81,6 +81,10 @@ public class InventoryCommandTests
         Assert.Contains("plain chat with no card", done);
         Assert.Contains("Do not call the inventory status or export tools", done);
         Assert.Contains("name up to 5 of them", done);
+        Assert.DoesNotContain("business case", done);
+
+        string warned = WaitInventoryCommand.TextOnlyInstructions("Succeeded", isCompleted: true, errorCode: null, hasWarnings: true);
+        Assert.Contains("never offer, suggest or create a business case", warned);
     }
 
     [Theory]
@@ -246,18 +250,19 @@ public class InventoryCommandTests
     }
 
     [Fact]
-    public void ParseStatus_OutputResultCompletedWithWarnings_AsksToFixOrContinueEvenWhenTheTextIsClean()
+    public void ParseStatus_IgnoresOutputResult_AndFollowsTheResultText()
     {
-        var warned = GetInventoryStatusCommand.Parse("s1", "op", new(200,
+        var clean = GetInventoryStatusCommand.Parse("s1", "op", new(200,
             "{\"status\":\"Succeeded\",\"properties\":{\"result\":\"Inventory ready.\",\"outputResult\":\"CompletedWithWarnings\"}}", null, null));
-        var completed = GetInventoryStatusCommand.Parse("s1", "op", new(200,
-            "{\"status\":\"Succeeded\",\"properties\":{\"result\":\"Inventory ready.\",\"outputResult\":\"Completed\"}}", null, null));
+        var warned = GetInventoryStatusCommand.Parse("s1", "op", new(200,
+            "{\"status\":\"Succeeded\",\"properties\":{\"result\":\"One remaining warning affects 3 servers.\",\"outputResult\":\"Completed\"}}", null, null));
 
+        Assert.False(clean.HasWarnings);
+        Assert.DoesNotContain("Continue anyway", clean.Instructions);
+        Assert.True(warned.HasWarnings);
         Assert.Contains("'Fix first' and 'Continue anyway'", warned.Instructions);
-        Assert.Contains("Do not offer, suggest or create a business case", warned.Instructions);
-        Assert.DoesNotContain("Continue anyway", completed.Instructions);
-        Assert.True(new InventoryOperationResult(200, "Succeeded", "Inventory ready.", "CompletedWithWarnings").HasWarnings);
-        Assert.False(new InventoryOperationResult(200, "Succeeded", "Inventory ready.", "Completed").HasWarnings);
+        Assert.True(new InventoryOperationResult(200, "Succeeded", "One remaining warning affects 3 servers.").HasWarnings);
+        Assert.False(new InventoryOperationResult(200, "Succeeded", "Inventory ready.").HasWarnings);
     }
 
     [Theory]

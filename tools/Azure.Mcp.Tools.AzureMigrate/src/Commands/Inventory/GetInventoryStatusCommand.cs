@@ -184,8 +184,7 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
         bool isCompleted = s_terminalStatuses.Contains(status, StringComparer.OrdinalIgnoreCase);
         string? errorCode = DiscoveryServiceApi.ReadValue(response.Body, "error", "code");
         string? result = DiscoveryServiceApi.ReadValue(response.Body, "properties", "result");
-        bool hasWarnings = InventoryIssues.IsWarningOutcome(DiscoveryServiceApi.ReadValue(response.Body, "properties", "outputResult"))
-            || InventoryIssues.HasWarnings(result);
+        bool hasWarnings = InventoryIssues.HasWarnings(result);
         return new(
             Success: true,
             Error: null,
@@ -198,7 +197,8 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
             ErrorCode: errorCode,
             ErrorMessage: DiscoveryServiceApi.ReadValue(response.Body, "error", "message"),
             RetryAfterSeconds: isCompleted ? null : response.RetryAfterSeconds ?? 30,
-            Instructions: GetInstructions(status, isCompleted, errorCode, subject, hasWarnings));
+            Instructions: GetInstructions(status, isCompleted, errorCode, subject, hasWarnings),
+            HasWarnings: hasWarnings);
     }
 
     /// <summary>The one-line status the agent writes once while an inventory is processed.</summary>
@@ -303,5 +303,6 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
         string? ErrorCode,
         string? ErrorMessage,
         int? RetryAfterSeconds,
-        string? Instructions);
+        string? Instructions,
+        bool HasWarnings = false);
 }

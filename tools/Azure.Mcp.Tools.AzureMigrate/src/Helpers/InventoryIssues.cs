@@ -23,14 +23,7 @@ internal static class InventoryIssues
         new(@"\b(?:[1-9]\d*|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:(?:remaining|outstanding|open)\s+)?warnings?\b",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    /// <summary>The operation outcome the Discovery Service reports, in 'properties.outputResult', for a run with warnings.</summary>
-    internal const string WarningOutcome = "CompletedWithWarnings";
-
     private const int MaxSummaryLength = 600;
-
-    /// <summary>Returns true when the operation outcome is <see cref="WarningOutcome"/>.</summary>
-    internal static bool IsWarningOutcome(string? outputResult) =>
-        string.Equals(outputResult?.Trim(), WarningOutcome, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Returns true when the inventory result reports data-quality warnings.</summary>
     internal static bool HasWarnings(string? result) =>
