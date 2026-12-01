@@ -1,0 +1,3 @@
+changes:
+  - section: Breaking Changes
+    description: "Workbooks tools now return camelCase JSON property names and omit null properties in command results and MCP structured content. Output schemas use the same camelCase names."

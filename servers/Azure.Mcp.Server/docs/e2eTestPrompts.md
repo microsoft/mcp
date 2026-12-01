@@ -1862,6 +1862,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | workbooks_create | Create a new workbook named <workbook_name> | none |
 | workbooks_delete | Delete the workbook with resource ID <workbook_resource_id> | none |
 | workbooks_list | List all workbooks in my resource group <resource_group_name> | none |
+| workbooks_list | List workbooks in resource group <resource_group_name> with summary output and no total count. Verify the result uses camelCase names, omits null fields and totalCount, and retains returned even when zero. | none |
 | workbooks_list | What workbooks do I have in resource group <resource_group_name>? | none |
 | workbooks_show | Get information about the workbook with resource ID <workbook_resource_id> | none |
 | workbooks_show | Show me the workbook with resource ID <workbook_resource_id> | none |

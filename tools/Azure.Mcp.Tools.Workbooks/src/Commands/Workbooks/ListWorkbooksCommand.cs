@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Workbooks.Models;
@@ -43,6 +44,8 @@ public sealed class ListWorkbooksCommand(ILogger<ListWorkbooksCommand> logger, I
     private readonly ILogger<ListWorkbooksCommand> _logger = logger;
     private readonly IWorkbooksService _workbooksService = workbooksService;
 
+    public override JsonTypeInfo<ListWorkbooksCommandResult> ResultTypeInfo => WorkbooksJsonContext.Default.ListWorkbooksCommandResult;
+
     public override void PostBindOptions(ListWorkbooksOptions options)
     {
         base.PostBindOptions(options);
@@ -68,9 +71,7 @@ public sealed class ListWorkbooksCommand(ILogger<ListWorkbooksCommand> logger, I
                 options.Tenant,
                 cancellationToken);
 
-            context.Response.Results = ResponseResult.Create(
-                new(result.Workbooks.ToList(), result.TotalCount, result.Workbooks.Count),
-                WorkbooksJsonContext.Default.ListWorkbooksCommandResult);
+            SetResult(context, new(result.Workbooks.ToList(), result.TotalCount, result.Workbooks.Count));
         }
         catch (Exception ex)
         {

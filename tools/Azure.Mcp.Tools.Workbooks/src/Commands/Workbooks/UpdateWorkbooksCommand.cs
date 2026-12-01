@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.Workbooks.Models;
 using Azure.Mcp.Tools.Workbooks.Options.Workbook;
 using Azure.Mcp.Tools.Workbooks.Services;
@@ -28,6 +29,8 @@ public sealed class UpdateWorkbooksCommand(ILogger<UpdateWorkbooksCommand> logge
     private readonly ILogger<UpdateWorkbooksCommand> _logger = logger;
     private readonly IWorkbooksService _workbooksService = workbooksService;
 
+    public override JsonTypeInfo<UpdateWorkbooksCommandResult> ResultTypeInfo => WorkbooksJsonContext.Default.UpdateWorkbooksCommandResult;
+
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, UpdateWorkbooksOptions options, CancellationToken cancellationToken)
     {
         try
@@ -39,7 +42,7 @@ public sealed class UpdateWorkbooksCommand(ILogger<UpdateWorkbooksCommand> logge
                 options.Tenant,
                 cancellationToken) ?? throw new InvalidOperationException("Failed to update workbook");
 
-            context.Response.Results = ResponseResult.Create(new(updatedWorkbook), WorkbooksJsonContext.Default.UpdateWorkbooksCommandResult);
+            SetResult(context, new(updatedWorkbook));
         }
         catch (Exception ex)
         {

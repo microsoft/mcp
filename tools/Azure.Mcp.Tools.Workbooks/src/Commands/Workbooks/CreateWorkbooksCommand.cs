@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Workbooks.Models;
@@ -34,6 +35,8 @@ public sealed class CreateWorkbooksCommand(ILogger<CreateWorkbooksCommand> logge
     private readonly ILogger<CreateWorkbooksCommand> _logger = logger;
     private readonly IWorkbooksService _workbooksService = workbooksService;
 
+    public override JsonTypeInfo<CreateWorkbooksCommandResult> ResultTypeInfo => WorkbooksJsonContext.Default.CreateWorkbooksCommandResult;
+
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, CreateWorkbookOptions options, CancellationToken cancellationToken)
     {
         try
@@ -52,7 +55,7 @@ public sealed class CreateWorkbooksCommand(ILogger<CreateWorkbooksCommand> logge
                 options.Tenant,
                 cancellationToken) ?? throw new InvalidOperationException("Failed to create workbook");
 
-            context.Response.Results = ResponseResult.Create(new(createdWorkbook), WorkbooksJsonContext.Default.CreateWorkbooksCommandResult);
+            SetResult(context, new(createdWorkbook));
         }
         catch (Exception ex)
         {
