@@ -1547,9 +1547,11 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | resourcehealth_availability-status_get | What is the Azure Resource Health availability status of the storage account <storage_account_name>? | none |
 | resourcehealth_availability-status_get | What is the availability status of virtual machine <vm_name> in resource group <resource_group_name>? | none |
 | resourcehealth_availability-status_get | Get Azure Resource Health availability status for all resources in my subscription | none |
+| resourcehealth_availability-status_get | Get availability statuses for subscription <subscription_id> as JSON and verify camelCase property names with null fields omitted. | none |
 | resourcehealth_availability-status_get | Show me the health status of all my Azure resources | none |
 | resourcehealth_availability-status_get | What resources in resource group <resource_group_name> have health issues? | none |
 | resourcehealth_health-events_list | List all service health events in my subscription | none |
+| resourcehealth_health-events_list | List service health events for subscription <subscription_id> as JSON and verify camelCase property names with null fields omitted. | none |
 | resourcehealth_health-events_list | Show me Azure service health events for subscription <subscription_id> | none |
 | resourcehealth_health-events_list | What service issues have occurred in the last 30 days? | none |
 | resourcehealth_health-events_list | List active service health events in my subscription | none |

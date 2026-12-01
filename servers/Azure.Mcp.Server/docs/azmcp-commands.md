@@ -5420,6 +5420,8 @@ azmcp group resource list --subscription <subscription> --resource-group <resour
 
 ### Azure Resource Health Operations
 
+Results use camelCase property names and omit null properties, including fields within `statuses` and `events`. Empty collections and non-null values are preserved.
+
 ```bash
 # Get availability status for a specific resource or list all resources (dual-mode)
 # With --resourceId: Get availability status for a specific resource

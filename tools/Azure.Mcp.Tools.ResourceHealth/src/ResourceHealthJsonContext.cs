@@ -11,6 +11,7 @@ namespace Azure.Mcp.Tools.ResourceHealth;
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     GenerationMode = JsonSourceGenerationMode.Default)]
 [JsonSerializable(typeof(AvailabilityStatus))]
 [JsonSerializable(typeof(ServiceHealthEvent))]
