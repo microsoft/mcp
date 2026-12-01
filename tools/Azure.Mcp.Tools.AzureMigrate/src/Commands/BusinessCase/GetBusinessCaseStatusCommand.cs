@@ -138,7 +138,7 @@ public sealed class GetBusinessCaseStatusCommand(
             return BusinessCaseStages.Invalid(authError, name, asOperationIdText);
         }
 
-        Context ctx = new(name, asOperationId, inventorySasUri!, settings!);
+        Context ctx = new(name, asOperationId, inventorySasUri!, settings!, BusinessCaseStages.Normalize(options.Stage));
         return dsSessionId is not null
             ? await CheckHaSkillAsync(ctx, token, dsSessionId, dsOperationId, cancellationToken)
             : await AdvanceAssessmentAsync(ctx, token, cancellationToken);
@@ -264,6 +264,13 @@ public sealed class GetBusinessCaseStatusCommand(
                 ReplyFormat.Failure("Business case stopped: its assessment returned no output.", RecreateNextStep));
         }
 
+        // Report the finished assessment on its own before running the heterogeneous assessment, so that the user sees each stage
+        // complete and the next one start; the next check (with the stage from 'nextStatusParameters') runs it.
+        if (ctx.Stage is null or BusinessCaseStages.Assessment)
+        {
+            return Running(ctx, BusinessCaseStages.HeterogeneousAssessment, null, null, operation.HttpStatus, 1, HeterogeneousRunningText);
+        }
+
         EvaluationResult tco = await _evaluationService.GetOnPremTcoAsync(token, operation.OutputUrl!, ctx.InventorySasUri, cancellationToken);
         if (CheckEvaluation(ctx, tco, "onPremTco") is { } tcoResult)
         {
@@ -343,7 +350,7 @@ public sealed class GetBusinessCaseStatusCommand(
         {
             RememberStart(ctx.AsOperationId, start.SessionId, start.OperationId);
             return Running(ctx, BusinessCaseStages.RoiSummary, start.SessionId, start.OperationId, start.HttpStatus, null,
-                "Tell the user exactly: '" + BusinessCaseStages.StatusLine(BusinessCaseStages.HeterogeneousAssessment, BusinessCaseStages.RoiSummary) + "'");
+                $"Write exactly {BusinessCaseStages.QuoteLines(BusinessCaseStages.StatusLine(BusinessCaseStages.HeterogeneousAssessment, BusinessCaseStages.RoiSummary))} to the user.");
         }
 
         // The caller's active session still runs an earlier business case: wait for it to finish, then run in it.
@@ -381,7 +388,7 @@ public sealed class GetBusinessCaseStatusCommand(
         "If you have not already said so, tell the user once that the business case is creating its assessment (stage 1 of 3); do not repeat it.";
 
     private const string HeterogeneousRunningText =
-        "If you have not already said so, tell the user once that the assessment has finished and the business case is creating its " +
+        "If you have not already said so, tell the user once that the assessment has completed and the business case is starting its " +
         "heterogeneous assessment (stage 2 of 3); do not repeat it.";
 
     /// <summary>
@@ -448,5 +455,5 @@ public sealed class GetBusinessCaseStatusCommand(
             instructions);
     }
 
-    private sealed record Context(string? AssessmentName, Guid AsOperationId, string InventorySasUri, BusinessCaseHaSettings Settings);
+    private sealed record Context(string? AssessmentName, Guid AsOperationId, string InventorySasUri, BusinessCaseHaSettings Settings, string? Stage);
 }

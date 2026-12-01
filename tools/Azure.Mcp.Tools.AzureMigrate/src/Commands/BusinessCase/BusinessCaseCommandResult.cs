@@ -82,7 +82,8 @@ internal static class BusinessCaseStages
     internal const int Total = 3;
 
     private static readonly string[] s_order = [Assessment, HeterogeneousAssessment, RoiSummary];
-    private static readonly string[] s_names = ["assessment", "heterogeneous assessment", "ROI summary"];
+    private static readonly string[] s_startedTexts = ["Creating assessment", "Starting heterogeneous assessment", "Creating ROI summary"];
+    private static readonly string[] s_finishedTexts = ["Assessment completed.", "Heterogeneous assessment completed.", "ROI summary created."];
 
     internal const string Running = "Running";
     internal const string Succeeded = "Succeeded";
@@ -100,7 +101,7 @@ internal static class BusinessCaseStages
     internal const string WaitInstructions =
         "Right away, without waiting for the user, call the business case wait tool with exactly the values in " +
         "'nextStatusParameters', and keep calling it with the latest 'nextStatusParameters' it returns, one call at a time, until " +
-        "'isCompleted' is true. Between these calls, write to the user only the exact one-line status a wait result's " +
+        "'isCompleted' is true. Between these calls, write to the user only the exact status lines a wait result's " +
         "'instructions' give, and nothing else; do not call the business case status tool for this. Once 'isCompleted' is true, " +
         "follow the 'instructions' of that last result.";
 
@@ -112,13 +113,13 @@ internal static class BusinessCaseStages
 
     /// <summary>Instructions of a wait tool result whose business case moved to a later stage but still runs.</summary>
     internal static string StageChangedInstructions(string statusLine) =>
-        $"Write exactly this one line to the user, and nothing else: '{statusLine}' Then right away call the business case wait " +
+        $"Write exactly {QuoteLines(statusLine)} to the user, and nothing else. Then right away call the business case wait " +
         "tool again with exactly the values in 'nextStatusParameters', without changing or inventing any value. Call it directly " +
         "yourself; never write or run a script or code to call it.";
 
     /// <summary>Instructions of a wait tool result once the business case succeeded and the report card is enabled.</summary>
     internal static string ShowReportInstructions(string statusLine) =>
-        $"The business case has finished. Write exactly this one line to the user, and nothing else: '{statusLine}' Then right " +
+        $"The business case has finished. Write exactly {QuoteLines(statusLine)} to the user, and nothing else. Then right " +
         "away call the business case status tool once with exactly the same values you passed to this last wait call; it shows the " +
         "ROI report card to the user. Then reply once by following the 'instructions' of that status result.";
 
@@ -140,21 +141,38 @@ internal static class BusinessCaseStages
         return Array.Find(s_order, s => string.Equals(s, trimmed, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>Returns the line that tells the user a stage started; for example "Creating assessment (1 of 3)…".</summary>
+    internal static string StartedLine(string? stage)
+    {
+        int number = StageNumber(stage);
+        return $"{s_startedTexts[number - 1]} ({number} of {Total})…";
+    }
+
     /// <summary>
-    /// Returns the one-line status for the user once a business case moved from stage <paramref name="from"/> to stage
-    /// <paramref name="to"/>, or finished when <paramref name="to"/> is null; for example "Assessment finished. Creating
-    /// heterogeneous assessment (2 of 3)…". Stages finished within one check are named together.
+    /// Returns the status lines for the user, separated by line breaks, once a business case moved from stage
+    /// <paramref name="from"/> to stage <paramref name="to"/>, or finished when <paramref name="to"/> is null: one completed line
+    /// per finished stage, then the started line of the next stage; for example "Assessment completed." and "Starting
+    /// heterogeneous assessment (2 of 3)…".
     /// </summary>
     internal static string StatusLine(string? from, string? to)
     {
         int first = StageNumber(from) - 1;
         int next = to is null ? Total : StageNumber(to) - 1;
-        string[] finished = s_names[first..Math.Max(next, first + 1)];
-        string names = finished.Length == 1
-            ? finished[0]
-            : string.Join(", ", finished[..^1]) + " and " + finished[^1];
-        string line = char.ToUpperInvariant(names[0]) + names[1..] + " finished.";
-        return next >= Total ? line : $"{line} Creating {s_names[next]} ({next + 1} of {Total})…";
+        List<string> lines = [.. s_finishedTexts[first..Math.Max(next, first + 1)]];
+        if (next < Total)
+        {
+            lines.Add(StartedLine(s_order[next]));
+        }
+
+        return string.Join("\n", lines);
+    }
+
+    internal static string QuoteLines(string statusLine)
+    {
+        string[] lines = statusLine.Split('\n');
+        return lines.Length == 1
+            ? $"this one line: '{lines[0]}'"
+            : $"these {lines.Length} lines, each on its own line: " + string.Join(" ", lines.Select(l => $"'{l}'"));
     }
 
 

@@ -228,7 +228,7 @@ public class BusinessCaseCommandTests
         _ha.StartInSessionAsync(default!, default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
             new HaSessionResult(null, 202, sessionId, false, dsOperationId, "req", null));
 
-        var result = await StatusCommand().RunAsync(StatusOptions(o => o.NetworkCostPercentage = 7), TestContext.Current.CancellationToken);
+        var result = await StatusCommand().RunAsync(HaStageOptions(o => o.NetworkCostPercentage = 7), TestContext.Current.CancellationToken);
 
         Assert.Equal("Running", result.Status);
         Assert.Equal("RoiSummary", result.Stage);
@@ -253,7 +253,7 @@ public class BusinessCaseCommandTests
         AssessmentSucceeded();
         Evaluations(new EvaluationResult(httpStatus, null, null, "InvalidInventory", "bad", null), null);
 
-        var result = await StatusCommand().RunAsync(StatusOptions(), TestContext.Current.CancellationToken);
+        var result = await StatusCommand().RunAsync(HaStageOptions(), TestContext.Current.CancellationToken);
 
         Assert.Equal(expectedStatus, result.Status);
         Assert.Equal(expectedFailedStep, result.FailedStep);
@@ -269,7 +269,7 @@ public class BusinessCaseCommandTests
         _ha.StartInSessionAsync(default!, default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
             new HaSessionResult("createSession", 409, "bc-x", false, null, "req", "ActiveSessionAlreadyExists"));
 
-        var result = await StatusCommand().RunAsync(StatusOptions(), TestContext.Current.CancellationToken);
+        var result = await StatusCommand().RunAsync(HaStageOptions(), TestContext.Current.CancellationToken);
 
         Assert.Equal("Failed", result.Status);
         Assert.Equal("createSession", result.FailedStep);
@@ -286,7 +286,7 @@ public class BusinessCaseCommandTests
         _ha.StartInSessionAsync(default!, default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
             new HaSessionResult(failedStep, httpStatus, "bc-earlier", true, null, "req", error));
 
-        var result = await StatusCommand().RunAsync(StatusOptions(), TestContext.Current.CancellationToken);
+        var result = await StatusCommand().RunAsync(HaStageOptions(), TestContext.Current.CancellationToken);
 
         Assert.Equal("Running", result.Status);
         Assert.Null(result.FailedStep);
@@ -303,8 +303,8 @@ public class BusinessCaseCommandTests
         _ha.StartInSessionAsync(default!, default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
             new HaSessionResult(null, 202, "bc-x", false, dsOperationId, "req", null));
 
-        var first = await StatusCommand().RunAsync(StatusOptions(), TestContext.Current.CancellationToken);
-        var second = await StatusCommand().RunAsync(StatusOptions(), TestContext.Current.CancellationToken);
+        var first = await StatusCommand().RunAsync(HaStageOptions(), TestContext.Current.CancellationToken);
+        var second = await StatusCommand().RunAsync(HaStageOptions(), TestContext.Current.CancellationToken);
 
         Assert.Equal(dsOperationId, first.NextStatusParameters!.DsOperationId);
         Assert.Equal(("bc-x", dsOperationId), (second.NextStatusParameters!.DsSessionId, second.NextStatusParameters.DsOperationId));
@@ -352,17 +352,31 @@ public class BusinessCaseCommandTests
         var result = await new WaitBusinessCaseCommand(StatusCommand()).RunAsync(
             StatusOptions(), TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        Assert.Equal("RoiSummary", result.Stage);
+        Assert.Equal("HeterogeneousAssessment", result.Stage);
         Assert.False(result.IsCompleted);
-        Assert.Contains("'Assessment and heterogeneous assessment finished. Creating ROI summary (3 of 3)…'", result.Instructions);
+        Assert.Contains("'Assessment completed.' 'Starting heterogeneous assessment (2 of 3)…'", result.Instructions);
+        await _evaluation.DidNotReceiveWithAnyArgs().GetOnPremTcoAsync(default!, default!, default!, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Status_AssessmentSucceeded_ReturnsHeterogeneousStageBeforeRunningIt()
+    {
+        AssessmentSucceeded();
+
+        var result = await StatusCommand().RunAsync(StatusOptions(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(("Running", "HeterogeneousAssessment", 2), (result.Status, result.Stage, result.StageNumber));
+        Assert.Equal("HeterogeneousAssessment", result.NextStatusParameters!.Stage);
+        Assert.Null(result.NextStatusParameters.DsSessionId);
+        await _evaluation.DidNotReceiveWithAnyArgs().GetOnPremTcoAsync(default!, default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Theory]
-    [InlineData("Assessment", "HeterogeneousAssessment", "Assessment finished. Creating heterogeneous assessment (2 of 3)…")]
-    [InlineData("HeterogeneousAssessment", "RoiSummary", "Heterogeneous assessment finished. Creating ROI summary (3 of 3)…")]
-    [InlineData("Assessment", "RoiSummary", "Assessment and heterogeneous assessment finished. Creating ROI summary (3 of 3)…")]
-    [InlineData("HaSkill", null, "ROI summary finished.")]
-    [InlineData("Assessment", null, "Assessment, heterogeneous assessment and ROI summary finished.")]
+    [InlineData("Assessment", "HeterogeneousAssessment", "Assessment completed.\nStarting heterogeneous assessment (2 of 3)…")]
+    [InlineData("HeterogeneousAssessment", "RoiSummary", "Heterogeneous assessment completed.\nCreating ROI summary (3 of 3)…")]
+    [InlineData("Assessment", "RoiSummary", "Assessment completed.\nHeterogeneous assessment completed.\nCreating ROI summary (3 of 3)…")]
+    [InlineData("HaSkill", null, "ROI summary created.")]
+    [InlineData("Assessment", null, "Assessment completed.\nHeterogeneous assessment completed.\nROI summary created.")]
     public void StatusLine_NamesTheFinishedStagesAndTheNextOne(string from, string? to, string expected) =>
         Assert.Equal(expected, BusinessCaseStages.StatusLine(from, to));
 
@@ -407,7 +421,7 @@ public class BusinessCaseCommandTests
 
         Assert.True(result.IsCompleted);
         Assert.Null(result.Report);
-        Assert.Equal(BusinessCaseStages.ShowReportInstructions("ROI summary finished."), result.Instructions);
+        Assert.Equal(BusinessCaseStages.ShowReportInstructions("ROI summary created."), result.Instructions);
     }
 
     [Fact]
@@ -524,7 +538,7 @@ public class BusinessCaseCommandTests
         var command = new GetBusinessCaseStatusCommand(
             _asStatus, _evaluation, new MockHaSessionService(NullLogger<MockHaSessionService>.Instance), Accessor());
 
-        var result = await command.RunAsync(StatusOptions(), TestContext.Current.CancellationToken);
+        var result = await command.RunAsync(HaStageOptions(), TestContext.Current.CancellationToken);
 
         Assert.Equal(expectedStatus, result.Status);
         Assert.Equal(expectedFailedStep, result.FailedStep);
@@ -587,6 +601,9 @@ public class BusinessCaseCommandTests
             _evaluation.EvaluateHaAsync(default!, default!, default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(ha);
         }
     }
+
+    private GetBusinessCaseStatusOptions HaStageOptions(Action<GetBusinessCaseStatusOptions>? configure = null) =>
+        StatusOptions(o => { o.Stage = "HeterogeneousAssessment"; configure?.Invoke(o); });
 
     private GetBusinessCaseStatusOptions StatusOptions(Action<GetBusinessCaseStatusOptions>? configure = null)
     {
