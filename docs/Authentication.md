@@ -229,6 +229,16 @@ Without an override, the server derives the advertised authorization server from
 }
 ```
 
+With the `AzureAd` settings above, the protected resource metadata includes:
+
+```json
+{
+  "authorization_servers": [
+    "https://login.microsoftonline.com/<tenant-id>/v2.0"
+  ]
+}
+```
+
 With an override, the server advertises the configured authorization server identifier instead. For the CIMD preview, use the tenant-specific identifier:
 
 ```json
@@ -242,7 +252,17 @@ With an override, the server advertises the configured authorization server iden
 }
 ```
 
-The override changes discovery metadata only; it does not change `AzureAd` token validation. The advertised authorization server must issue tokens accepted by the server's `AzureAd` configuration. Without an override, the standard `<AzureAd:Instance>/<AzureAd:TenantId>/v2.0` authorization server is advertised; it may not support CIMD discovery.
+The protected resource metadata then includes:
+
+```json
+{
+  "authorization_servers": [
+    "https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08"
+  ]
+}
+```
+
+The override changes discovery metadata only; it does not change `AzureAd` token validation. The advertised authorization server must issue tokens accepted by the server's `AzureAd` configuration. The default authorization server may not support CIMD discovery.
 
 The equivalent environment variable is `McpServer__AuthorizationServers__0`. Advertise the authorization server identifier, not the full `/.well-known/openid-configuration` metadata URL.
 
