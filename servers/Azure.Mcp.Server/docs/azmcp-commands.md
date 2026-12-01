@@ -6499,6 +6499,8 @@ azmcp virtualdesktop hostpool host list --subscription <subscription> \
 azmcp wellarchitectedframework serviceguide get [--service <service-name>]
 ```
 
+Results use camelCase JSON property names (`guidance`) and omit null properties. Non-null guidance arrays, including empty arrays, are retained.
+
 ### Azure Workbooks Operations
 
 ```bash

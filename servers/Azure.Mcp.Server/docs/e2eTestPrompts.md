@@ -1851,6 +1851,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 |:----------|:------------|:------------|
 | wellarchitectedframework_serviceguide_get | List all services with Well-Architected Framework guidance | none |
 | wellarchitectedframework_serviceguide_get | List the Azure services available in the Well-Architected Framework service-guide catalog | none |
+| wellarchitectedframework_serviceguide_get | Get Well-Architected Framework guidance for App Service and verify the JSON result uses a camelCase guidance array with no null properties | none |
 | wellarchitectedframework_serviceguide_get | Get Well-Architected Framework guidance for App Service | none |
 | wellarchitectedframework_serviceguide_get | What's the waf guidance for a VM? | none |
 | wellarchitectedframework_serviceguide_get | What's the architectural guidance for Azure Cosmos DB | investigation-required |
