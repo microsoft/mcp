@@ -3014,6 +3014,11 @@ azmcp kusto query [--cluster-uri <cluster-uri> | --subscription <subscription> -
 
 ```
 
+Kusto result properties use camel-case names and omit null model properties,
+including unavailable cluster details. Boolean `false` values and empty strings
+or collections are retained. Query and sample rows preserve their original column
+names and JSON values, including nulls and numeric zero.
+
 Access tokens are reused for the lifetime of a cached Kusto client and refreshed
 five minutes before expiration or at the credential's earlier refresh time.
 With the current cache implementations, cross-call reuse occurs in stdio mode
