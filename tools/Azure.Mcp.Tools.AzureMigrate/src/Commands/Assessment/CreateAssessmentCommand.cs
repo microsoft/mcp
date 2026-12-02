@@ -1,4 +1,4 @@
-// Copyright (c) Microsoft Corporation.
+﻿// Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
 using System.Net;
@@ -22,7 +22,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
     Id = CommandId,
     Name = "create",
     Title = "Create Azure Catalyst Assessment",
-    Description = "Creates an Azure Catalyst assessment of the signed-in user's inventory: right-sizes their servers and SQL Server " +
+    Description = "No inventory, file or data is needed up front: when the conversation has no inventory yet, the inventory create tool starts one and asks the user to upload their file, so never skip Azure Catalyst for lack of data, never use placeholders and never write the proposal yourself. Creates an Azure Catalyst assessment of the signed-in user's inventory: right-sizes their servers and SQL Server " +
         "instances for Azure, estimates on-premises and Azure costs, evaluates migration strategies and builds an assessment report, " +
         "and returns at once. " +
         "When: the user asks to assess their servers or SQL for Azure (Azure readiness, right-sizing, VM or SQL sizing, SKU " +

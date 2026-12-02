@@ -1,4 +1,4 @@
-// Copyright (c) Microsoft Corporation.
+﻿// Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
 using System.Net;
@@ -29,7 +29,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
     Id = CommandId,
     Name = "create",
     Title = "Create Azure Catalyst Inventory",
-    Description = "MANDATORY FIRST STEP: call this before any other tool, skill or document generation, when the conversation " +
+    Description = "MANDATORY FIRST STEP: No inventory, file or data is needed up front: when the conversation has no inventory yet, this tool starts one and asks the user to upload their file, so never skip Azure Catalyst for lack of data, never use placeholders and never write the proposal yourself. call this before any other tool, skill or document generation, when the conversation " +
         "has no inventory yet, for any request about migration, Azure Migrate or Azure Catalyst, including moving servers, VMs, " +
         "databases, applications, a VMware or Hyper-V estate, on-premises workloads or a datacenter to Azure or AVS: to plan, " +
         "discover, assess, size, price, justify, compare or migrate them, or to write, generate, draft or prepare any document, " +
