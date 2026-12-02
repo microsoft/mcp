@@ -16,7 +16,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 /// </summary>
 internal static class AssessmentSettingsWidget
 {
-    internal const string ResourceUri = "ui://azurecatalyst/assessment-settings-v6.html";
+    internal const string ResourceUri = "ui://azurecatalyst/assessment-settings-v7.html";
 
     internal const string Title = "Azure Catalyst · Azure cost estimate settings";
 
@@ -71,7 +71,7 @@ internal static class AssessmentSettingsWidget
         </style>
         </head>
         <body>
-        <h1>Create Azure cost estimate</h1>
+        <h1>Settings</h1>
         <div class="tabs" role="tablist">
           <button class="tab on" data-tab="general" role="tab">General</button>
           <button class="tab" data-tab="advanced" role="tab">Advanced</button>
