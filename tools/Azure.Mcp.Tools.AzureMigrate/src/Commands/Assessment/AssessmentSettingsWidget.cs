@@ -16,7 +16,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 /// </summary>
 internal static class AssessmentSettingsWidget
 {
-    internal const string ResourceUri = "ui://azurecatalyst/assessment-settings-v5.html";
+    internal const string ResourceUri = "ui://azurecatalyst/assessment-settings-v6.html";
 
     internal const string Title = "Azure Catalyst · Azure cost estimate settings";
 
@@ -284,7 +284,7 @@ internal static class AssessmentSettingsWidget
               var r = result(res, 0);
               if (!r) { throw new Error('no result'); }
               sent(r.status === 'NeedsConfirmation' ? 'Copilot will ask you about some inventory data issues in the chat.'
-                : r.success ? 'Started. Copilot is tracking your Azure cost estimate and will show the report when it is ready.'
+                : r.success ? ''
                 : 'Your Azure cost estimate could not start. Copilot will tell you what to do next.');
             }).catch(function () {
               chat(message()).then(function () { sent('Sent. Copilot is creating your Azure cost estimate and will show the report when it is ready.'); });
