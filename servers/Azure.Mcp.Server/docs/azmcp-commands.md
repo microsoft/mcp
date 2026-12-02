@@ -5462,10 +5462,6 @@ azmcp servicebus topic subscription details --namespace <service-bus-namespace> 
 
 ### Azure Service Fabric Operations
 
-Tool results use camel-case wrapper properties: `nodes` for node queries and `response` for restarts.
-Null properties are omitted. Node details retain the Service Fabric REST API's explicit property names
-(for example, `properties.Name` and `properties.NodeStatus`); upstream request and response casing is unchanged.
-
 #### Managed Cluster Node
 
 ```bash
