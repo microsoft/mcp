@@ -50,7 +50,13 @@ public sealed partial class GetAssessmentStatusCommand(
 
     internal const string ReportFileName = "assessment-report.md";
 
-    internal const string NextStepBusinessCase = "Want me to build the business case with ROI?";
+    internal const string NextStepBusinessCase =
+        "Review the recommendations above. Do they look right? If yes, I'll build the ROI summary.";
+
+    /// <summary>Reply body line that shows the recommendations from the report for the user to review.</summary>
+    internal const string RecommendationsLine =
+        "the recommendations from 'report' in one sentence, in the form 'Recommendations: <recommended path>, <percent> ready to " +
+        "migrate, estimated Azure cost <cost>.', using the recommended path, its readiness and its estimated Azure cost";
 
     private const string RestartNextStep = "offer to start the Azure cost estimate again.";
 
@@ -299,21 +305,22 @@ public sealed partial class GetAssessmentStatusCommand(
                 "'Azure cost estimate ready'.",
                 "that the report preview could not be loaded, then the download links in 'documentsUri' (documents) and 'excelUri' " +
                 "(Excel), noting they expire soon." + sqlLine,
-                NextStepBusinessCase)
+                "exactly 'Review the recommendations in the downloaded report. Do they look right? If yes, I'll build the ROI summary.'")
             : AssessmentReportWidget.IsEnabled
             ? ReplyFormat.Reply(
                 "'Azure cost estimate ready:' with the number of servers and SQL instances sized, taken from 'report'.",
-                "the main readiness and cost figures from 'report' in one sentence; the full report and its downloads are in the " +
+                RecommendationsLine + "; the full report and its downloads are in the " +
                 "card above, so do not paste 'report', any table or the download links, and do not create a file." + sqlLine,
                 $"exactly '{NextStepBusinessCase}'")
             : $"First create a file named {ReportFileName} whose content is 'report' exactly as given, byte for byte, and open it in " +
               "your file preview (side panel); do not rewrite, summarise or reformat its content. Then " +
               ReplyFormat.Reply(
                 "'Azure cost estimate ready:' with the number of servers and SQL instances sized, taken from 'report'.",
-                "the main readiness and cost figures from 'report' in one sentence, then the download links in 'documentsUri' " +
+                RecommendationsLine + ", then the download links in 'documentsUri' " +
                 "(documents) and 'excelUri' (Excel), noting they expire soon." + sqlLine,
                 $"exactly '{NextStepBusinessCase}'");
-        instructions += " If the user accepts, build the business case with 'assessment-operation-id' set to " +
+        instructions += " Do not build the ROI summary or business case until the user confirms the recommendations, even if they " +
+            "asked for one earlier. If the user confirms, build the business case with 'assessment-operation-id' set to " +
             "'assessmentOperationId' from this result, the same region and inventory; never build one without it.";
 
         return new AssessmentCommandResult(true, null, AssessmentStages.Succeeded, true, AssessmentStages.Report, AssessmentStages.Total,
