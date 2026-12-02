@@ -11,7 +11,8 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 
 /// <summary>
 /// POC: shows the Azure cost estimate settings card (<see cref="AssessmentSettingsWidget"/>) before an assessment is created. It calls
-/// no service: it hands the card the inventory session and operation, and the card creates and tracks the assessment itself. When the
+/// no service: it hands the card the inventory session and operation; Create puts the create arguments in the agent's context and asks
+/// the agent to create the assessment, wait for it and show the report. When the
 /// card is turned off, the result asks the agent to ask for the target region and the main settings with its question tool instead.
 /// </summary>
 [CommandMetadata(
@@ -24,7 +25,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
         "one, and the inventory is ready, but the settings card has not been shown for it yet. Call it instead of asking for the " +
         "target region or settings in text. " +
         "How: pass 'session-id' (the 'sessionId' of the user's inventory) and 'inventory-operation-id' (the 'operationId' of its " +
-        "latest inventory operation), so the card can start the assessment; pass 'target-region' only if the user already gave one. " +
+        "latest inventory operation), so the card can pass them back with the picked settings; pass 'target-region' only if the user already gave one. " +
         "Returns: 'targetRegion', 'sessionId', 'inventoryOperationId' and 'instructions'. " +
         "Next: follow 'instructions'. Do not mention tool or parameter names to the user. " + ReplyFormat.ToolRule,
     OperationPlane = ToolOperationPlane.NotApplicable,
@@ -60,12 +61,12 @@ public sealed class ShowAssessmentSettingsCommand : BaseCommand<ShowAssessmentSe
                 "that the defaults are filled in and they can change the target location and settings in the card above; do not " +
                 "list the settings.",
                 "exactly 'Pick your settings in the card above and select Create.'") +
-              " Then stop and wait: when the user selects Create, the card starts the assessment itself, tracks it and adds its " +
-              "settings and 'nextStatusParameters' to your context. When the user then asks to show the Azure cost estimate report, " +
-              "call the assessment status tool with exactly those 'nextStatusParameters' and follow its 'instructions'. If the user " +
-              "asks what is going on while it runs, say the card shows the progress. Create the assessment yourself only when the " +
-              "user's message starts with '" + AssessmentSettingsWidget.MessagePrefix + "' (the card could not start it), or the " +
-              "user says to go ahead with the defaults and has given a target region; then create it with exactly those settings."
+              " Then stop and wait for the user. When the user selects Create, the card adds the exact create arguments to your " +
+              "context and sends '" + AssessmentSettingsWidget.StartMessage + "': then call the assessment create tool with " +
+              "exactly those arguments, and follow its 'instructions' to wait for the assessment and show the report. If the " +
+              "message starts with '" + AssessmentSettingsWidget.MessagePrefix + "' instead, create it with exactly those settings " +
+              "and this inventory. If the user says to go ahead with the defaults and has given a target region, create it with " +
+              "the defaults."
             : "Do not reply with the settings. " + ReplyFormat.AskRegion +
               "Then create the assessment with the answers.";
         return new AssessmentSettingsResult(region, Blank(options.SessionId), Blank(options.InventoryOperationId), instructions);

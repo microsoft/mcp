@@ -64,10 +64,10 @@ public class AssessmentFlowTests
         Assert.DoesNotContain("data-tab=\"basics\"", html);
         Assert.DoesNotContain("MESSAGE_PREFIX", html);
         Assert.Contains("'" + AssessmentSettingsWidget.MessagePrefix + " '", html);
-        Assert.DoesNotContain("SHOW_REPORT_MESSAGE", html);
-        Assert.Contains("'azure_catalyst_assessment_create'", html);
-        Assert.Contains("'azure_catalyst_assessment_status'", html);
-        Assert.Contains("'continue-with-issues'", html);
+        Assert.DoesNotContain("START_MESSAGE", html);
+        Assert.Contains("'" + AssessmentSettingsWidget.StartMessage + "'", html);
+        Assert.Contains("'ui/update-model-context'", html);
+        Assert.DoesNotContain("'tools/call'", html);
     }
 
     [Fact]

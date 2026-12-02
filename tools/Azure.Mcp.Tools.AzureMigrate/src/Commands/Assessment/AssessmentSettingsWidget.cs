@@ -8,19 +8,18 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 
 /// <summary>
 /// POC: MCP Apps card for the assessment settings tool, laid out like the portal's Create assessment blade with General (target
-/// location, pricing and licensing) and Advanced (Server and SQL Server) tabs, prefilled with the defaults. Create calls the
-/// assessment create tool from the card (MCP Apps 'tools/call') with the inventory the settings tool was given, then calls the
-/// status tool until the assessment finishes, showing the progress, and adds the result to the agent's context
-/// ('ui/update-model-context'); a Show report button then asks the agent for the report card. Only when the card cannot call the
-/// tools does it post the chosen settings to the chat as the user's message ('ui/message'), or show the text to paste.
+/// location, pricing and licensing) and Advanced (Server and SQL Server) tabs, prefilled with the defaults. Create adds the exact
+/// create arguments to the agent's context ('ui/update-model-context') and posts a short message to the chat ('ui/message'), so
+/// the agent creates the assessment, waits for it and shows the report. When the host does not take the context, the message
+/// carries the chosen settings instead; when it takes no message either, the card shows the text to paste.
 /// Shown only when the report cards are enabled.
 /// </summary>
 internal static class AssessmentSettingsWidget
 {
-    internal const string ResourceUri = "ui://azurecatalyst/assessment-settings-v3.html";
+    internal const string ResourceUri = "ui://azurecatalyst/assessment-settings-v4.html";
 
-    /// <summary>The message the Show report button posts once the assessment the card started has finished.</summary>
-    internal const string ShowReportMessage = "Show my Azure cost estimate report.";
+    /// <summary>The short message Create posts once the create arguments are in the agent's context.</summary>
+    internal const string StartMessage = "Create my Azure cost estimate with the settings from the card.";
 
     internal const string Title = "Azure Catalyst · Azure cost estimate settings";
 
@@ -127,7 +126,6 @@ internal static class AssessmentSettingsWidget
           <button class="btn primary" id="create">Create</button>
         </div>
         <div class="err" id="createErr"></div>
-        <div class="note" id="progress" style="display:none"><div id="progressText"></div><div class="bar" id="actions"></div></div>
         <div id="fallback" style="display:none"><p>Copy this into the chat to start:</p><textarea id="fallbackText" readonly></textarea></div>
         <div class="muted" id="sent"></div>
         <script>
@@ -170,19 +168,6 @@ internal static class AssessmentSettingsWidget
             if (typeof node !== 'object') { return null; }
             if (typeof node[key] === 'string' && node[key]) { return node[key]; }
             for (var k in node) { var r = find(node[k], key, depth + 1); if (r) { return r; } }
-            return null;
-          }
-          // The assessment result object inside a tools/call result (the JSON text content or structuredContent).
-          function findResult(node, depth) {
-            if (depth > 8 || node === null || node === undefined) { return null; }
-            if (typeof node === 'string') {
-              var s = node.trim();
-              if (s.charAt(0) === '{') { try { return findResult(JSON.parse(s), depth + 1); } catch (e) { return null; } }
-              return null;
-            }
-            if (typeof node !== 'object') { return null; }
-            if (typeof node.isCompleted === 'boolean' && 'status' in node) { return node; }
-            for (var k in node) { var r = findResult(node[k], depth + 1); if (r) { return r; } }
             return null;
           }
           var ids = { session: null, inventory: null };
@@ -271,41 +256,6 @@ internal static class AssessmentSettingsWidget
             if (list('mgmt').length) { a['management-services'] = list('mgmt'); }
             return a;
           }
-          function summary() {
-            return settings().filter(function (x) { return x.dflt === null || x.value !== x.dflt; })
-              .map(function (x) { return x.label + ': ' + x.shown; }).join('; ');
-          }
-          var STAGES = { Assessment: 'Sizing your servers and SQL Server instances', Evaluation: 'Comparing migration options', Report: 'Building the report' };
-          function progress(textValue, buttons) {
-            el('progress').style.display = '';
-            el('progressText').textContent = textValue;
-            var bar = el('actions');
-            bar.innerHTML = '';
-            (buttons || []).forEach(function (b, i) {
-              var btn = document.createElement('button');
-              btn.className = 'btn' + (i === 0 ? ' primary' : '');
-              btn.textContent = b[0];
-              btn.addEventListener('click', function () { bar.querySelectorAll('button').forEach(function (x) { x.disabled = true; }); b[1](); });
-              bar.appendChild(btn);
-            });
-            size();
-          }
-          function call(name, a, timeoutMs) {
-            return send('tools/call', { name: name, arguments: a }, timeoutMs).then(function (res) {
-              var r = findResult(res, 0);
-              if (!r || (res && res.isError)) { throw new Error('no result'); }
-              return r;
-            });
-          }
-          function context(r) {
-            var p = r.nextStatusParameters || null;
-            var t = 'The user started an Azure cost estimate (assessment) from the settings card with these settings: ' + summary() +
-              '. Defaults for the rest. Its status is ' + r.status + (r.stage ? ', stage ' + r.stage : '') + '.' +
-              (p ? ' Its nextStatusParameters for the assessment status tool are ' + JSON.stringify(p) + '.' : '') +
-              (r.errorMessage ? ' Details: ' + r.errorMessage : '');
-            return send('ui/update-model-context', { content: [{ type: 'text', text: t }], structuredContent: { assessment: r.nextStatusParameters || null, status: r.status, stage: r.stage || null } }, 8000)
-              .catch(function () { });
-          }
           function chat(textValue) {
             return send('ui/message', { role: 'user', content: [{ type: 'text', text: textValue }] }, 10000).then(function (res) {
               if (res && res.isError) { throw new Error('rejected'); }
@@ -315,54 +265,19 @@ internal static class AssessmentSettingsWidget
               size();
             });
           }
-          function viaChat() {
-            el('progress').style.display = 'none';
-            chat(message()).then(function () { el('sent').textContent = 'Sent. Copilot is starting your Azure cost estimate.'; size(); });
+          function sent() { el('sent').textContent = 'Sent. Copilot is creating your Azure cost estimate and will show the report when it is ready.'; size(); }
+          // Copilot creates the estimate and waits for it, so it needs the exact settings. They go to its context, not the chat,
+          // and the chat only gets a short message. A host that cannot take context gets the settings in the message instead.
+          function start() {
+            var a = args(), t = 'The user picked these Azure cost estimate settings in the settings card. Call the assessment create tool ' +
+              'with exactly these arguments: ' + JSON.stringify(a);
+            send('ui/update-model-context', { content: [{ type: 'text', text: t }], structuredContent: { assessmentCreateArguments: a } }, 8000)
+              .then(function (res) {
+                if (res && res.isError) { throw new Error('rejected'); }
+                return chat('START_MESSAGE');
+              }, function () { return chat(message()); })
+              .then(sent);
           }
-          function poll(params, misses) {
-            var a = {};
-            for (var k in params) { if (params[k] !== null && params[k] !== undefined) { a[k] = params[k]; } }
-            call('azure_catalyst_assessment_status', a, 120000).then(function (r) {
-              track(r);
-            }, function () {
-              if (misses < 3) { setTimeout(function () { poll(params, misses + 1); }, 20000); return; }
-              progress('Lost track of the progress of your Azure cost estimate.', [['Check progress', function () { chat('Check my Azure cost estimate progress.'); }]]);
-            });
-          }
-          function track(r) {
-            if (r.status === 'NeedsConfirmation') {
-              progress('Some inventory data is missing or not valid: ' + (r.errorMessage || '') + ' Continue anyway?',
-                [['Continue anyway', function () { start(true); }], ['Fix the data first', function () { chat('I want to fix my inventory data before the Azure cost estimate.'); }]]);
-              return;
-            }
-            if (!r.success) {
-              progress('Your Azure cost estimate could not start: ' + (r.error || 'unknown error.'), [['Ask Copilot', function () { chat('My Azure cost estimate could not start. What can I do?'); }]]);
-              return;
-            }
-            context(r);
-            if (r.isCompleted) {
-              if (r.status === 'Succeeded') {
-                progress('Your Azure cost estimate is ready.', [['Show report', function () { chat('SHOW_REPORT_MESSAGE'); }]]);
-              } else {
-                progress('Your Azure cost estimate could not finish' + (r.errorMessage ? ': ' + r.errorMessage : '.'),
-                  [['Ask Copilot', function () { chat('My Azure cost estimate failed. What can I do?'); }]]);
-              }
-              return;
-            }
-            var n = r.stageNumber || 1, total = r.totalStages || 3;
-            progress('Step ' + n + ' of ' + total + ': ' + (STAGES[r.stage] || 'Working') + (typeof r.percentComplete === 'number' ? ' (' + r.percentComplete + '%)' : '') +
-              '. This usually takes a few minutes; you can keep chatting.');
-            if (!r.nextStatusParameters) { return; }
-            var wait = Math.min(Math.max(r.retryAfterSeconds || 20, 10), 60) * 1000;
-            setTimeout(function () { poll(r.nextStatusParameters, 0); }, wait);
-          }
-          function start(continueWithIssues) {
-            var a = args();
-            if (continueWithIssues) { a['continue-with-issues'] = true; }
-            progress('Starting your Azure cost estimate…');
-            call('azure_catalyst_assessment_create', a, 180000).then(track, viaChat);
-          }
-
           document.querySelectorAll('.tab').forEach(function (t, i) { t.addEventListener('click', function () { current = i; render(); }); });
           document.querySelectorAll('[data-edit]').forEach(function (b) {
             b.addEventListener('click', function () { var p = el(b.getAttribute('data-edit')); p.className = 'edit' + (/ on/.test(p.className) ? '' : ' on'); size(); });
@@ -375,7 +290,7 @@ internal static class AssessmentSettingsWidget
             done = true;
             document.querySelectorAll('input,select').forEach(function (i) { i.disabled = true; });
             render();
-            if (ids.session && ids.inventory) { start(false); } else { viaChat(); }
+            start();
           });
 
           render();
@@ -387,5 +302,5 @@ internal static class AssessmentSettingsWidget
         </body>
         </html>
         """.Replace("MESSAGE_PREFIX", MessagePrefix, StringComparison.Ordinal)
-        .Replace("SHOW_REPORT_MESSAGE", ShowReportMessage, StringComparison.Ordinal);
+        .Replace("START_MESSAGE", StartMessage, StringComparison.Ordinal);
 }

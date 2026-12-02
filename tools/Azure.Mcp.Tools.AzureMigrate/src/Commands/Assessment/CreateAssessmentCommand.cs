@@ -36,10 +36,11 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
         "How: needs 'target-region' (an Azure region name such as 'eastus'), 'session-id' (the 'sessionId' of the user's inventory) " +
         "        and 'inventory-operation-id' (the 'operationId' of its latest inventory operation). Before calling, if the user has not " +
                 "picked settings yet, call the assessment settings tool to show the settings card and wait; do not ask for the target " +
-                "region in text or invent it. When the user's message starts with '" + AssessmentSettingsWidget.MessagePrefix + "', " +
-                "call this tool right away with exactly those settings (use the value in brackets when given; 'Program/offer' is the " +
-                "licensing program, 'Comfort factor' the scaling factor) and the defaults for the rest. If the settings card already " +
-                "started the assessment (its 'nextStatusParameters' are in your context), do not call this tool again. " +
+                "                region in text or invent it. When the user's message is '" + AssessmentSettingsWidget.StartMessage + "', call this " +
+                                "tool right away with exactly the arguments the settings card added to your context, unchanged. When the user's " +
+                                "message starts with '" + AssessmentSettingsWidget.MessagePrefix + "', call this tool right away with exactly those " +
+                                "settings (use the value in brackets when given; 'Program/offer' is the licensing program, 'Comfort factor' the " +
+                                "scaling factor), the inventory's 'session-id' and 'inventory-operation-id', and the defaults for the rest. " +
         "Never ask for an assessment name: pass 'assessment-name' only when the user gives one. Only USD is supported. Optional " +
         "settings use their defaults when left out; pass them only when the user asks for them: scaling factor (1.3), storage " +
         "scaling factor (1), savings option (RI3Year), Azure Hybrid Benefit for Windows and Linux (Yes), discount (0%), environment " +
@@ -48,9 +49,9 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
         "hours), VM security types (none) and management services (none). " +
         "Returns: 'status', 'stage', 'nextStatusParameters' and 'instructions'. 'status' NeedsConfirmation means the assessment was " +
         "not started because the inventory has missing or invalid data: follow 'instructions'. " +
-        "Next: success means the assessment has started, not finished: right away, in the same reply, track it with the assessment " +
-        "status tool using 'nextStatusParameters' unchanged until it completes, calling the status tool directly yourself, never " +
-        "from a script or code. Do not mention tool or parameter names to the user. " + ReplyFormat.ToolRule,
+        "Next: success means the assessment has started, not finished: right away, in the same reply, follow 'instructions', which " +
+                "wait for it with the assessment wait tool until it completes and then show the report, calling the tools directly " +
+                "yourself, never from a script or code. Do not mention tool or parameter names to the user. " + ReplyFormat.ToolRule,
     OperationPlane = ToolOperationPlane.NotApplicable,
     Destructive = false,
     Idempotent = false,
