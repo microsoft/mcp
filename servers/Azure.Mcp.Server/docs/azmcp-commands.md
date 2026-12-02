@@ -6313,7 +6313,6 @@ azmcp storagesync serverendpoint update --subscription <subscription> \
 ```bash
 # List available Azure subscriptions with default subscription indicator
 # Returns subscriptionId, displayName, state, tenantId, and isDefault for each subscription
-# Result properties use camel case; state and tenantId are omitted when null, while isDefault: false is retained
 # The isDefault field is true for the default subscription set via 'az account set' or AZURE_SUBSCRIPTION_ID env var
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp subscription list [--tenant-id <tenant-id>]
