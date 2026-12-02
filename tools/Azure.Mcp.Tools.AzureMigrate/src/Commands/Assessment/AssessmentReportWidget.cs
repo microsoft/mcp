@@ -14,7 +14,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 /// </summary>
 internal static class AssessmentReportWidget
 {
-    internal const string ResourceUri = "ui://azurecatalyst/assessment-report-v2.html";
+    internal const string ResourceUri = "ui://azurecatalyst/assessment-report-v3.html";
 
     internal const string Title = "Azure Catalyst · Azure cost estimate";
 

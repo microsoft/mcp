@@ -17,7 +17,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
 /// </summary>
 internal static class BusinessCaseReportWidget
 {
-    internal const string ResourceUri = "ui://azurecatalyst/business-case-report-v12.html";
+    internal const string ResourceUri = "ui://azurecatalyst/business-case-report-v13.html";
 
     internal const string Title = "Azure Catalyst · Business case";
 
@@ -211,9 +211,23 @@ internal static class BusinessCaseReportWidget
               }
               if (isAnchor(l)) { i++; continue; }
               if (isHtmlStart(l)) {
-                var tag = /^\s*<(\w+)/.exec(l)[1].toLowerCase(), close = new RegExp('<\\/' + tag + '\\s*>', 'i'), h = [];
-                while (i < L.length) { h.push(L[i]); if (close.test(L[i++])) { break; } }
-                out += '<div class="tw html">' + cleanHtml(h.join('\n')) + '</div>'; continue;
+                // The block ends where its first tag closes; tags of the same name nest (an SVG inside an SVG), so depth is counted.
+                var tag = /^\s*<(\w+)/.exec(l)[1].toLowerCase(), tok = new RegExp('<(\\/?)' + tag + '\\b[^>]*?(\\/?)>', 'gi'), h = [], depth = 0, rest = '';
+                while (i < L.length) {
+                  var line = L[i++], t, end = -1;
+                  tok.lastIndex = 0;
+                  while ((t = tok.exec(line))) {
+                    if (t[1]) { depth--; } else if (!t[2]) { depth++; }
+                    if (depth <= 0) { end = tok.lastIndex; break; }
+                  }
+                  if (end >= 0) { h.push(line.slice(0, end)); rest = line.slice(end).trim(); break; }
+                  h.push(line);
+                }
+                // Text after the block on its closing line (an icon followed by a label) is Markdown, shown beside the icon.
+                out += rest
+                  ? '<p><span class="html">' + cleanHtml(h.join('\n')) + '</span> ' + inline(rest) + '</p>'
+                  : '<div class="tw html">' + cleanHtml(h.join('\n')) + '</div>';
+                continue;
               }
               if (/^\s*```/.test(l)) {
                 var code = []; i++;
