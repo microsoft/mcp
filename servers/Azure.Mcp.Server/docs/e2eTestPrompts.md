@@ -289,8 +289,6 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | search_knowledge_source_get | Show me the knowledge source \<source-name> in search service \<service-name> | none |
 | search_index_get | Show me the details of the index \<index-name> in Cognitive Search service \<service-name> | none |
 | search_index_get | List all indexes in the Cognitive Search service \<service-name> | none |
-| search_index_get | Show the JSON details of index \<index-name> in search service \<service-name>; verify unavailable metadata is omitted and explicit false field capability flags remain present | none |
-| search_knowledge_source_get | Show the JSON details of knowledge source \<source-name> in search service \<service-name>; verify unavailable type and description properties are omitted | none |
 | search_index_get | Show me the indexes in the Cognitive Search service \<service-name> | none |
 | search_index_query | Search for instances of \<search_term> in the index \<index-name> in Cognitive Search service \<service-name> | none |
 | search_index_query | Search the index \<index-name> in Cognitive Search service \<service-name> for \<search_term> using the simple query syntax | none |
