@@ -35,9 +35,8 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
         "after the user accepts. " +
         "How: needs 'target-region' (an Azure region name such as 'eastus'), 'session-id' (the 'sessionId' of the user's inventory) " +
         "        and 'inventory-operation-id' (the 'operationId' of its latest inventory operation). Before calling, if the user has not " +
-                "picked settings yet, call the assessment settings tool to show the settings card and wait; do not ask for the target " +
-                "                region in text or invent it. When the user's message is '" + AssessmentSettingsWidget.StartMessage + "', call this " +
-                                "tool right away with exactly the arguments the settings card added to your context, unchanged. When the user's " +
+                "picked settings yet, call the assessment settings tool to show the settings card and follow its 'instructions'; do " +
+                "not ask for the target region in text or invent it. The card's Create starts the assessment itself. When the user's " +
                                 "message starts with '" + AssessmentSettingsWidget.MessagePrefix + "', call this tool right away with exactly those " +
                                 "settings (use the value in brackets when given; 'Program/offer' is the licensing program, 'Comfort factor' the " +
                                 "scaling factor), the inventory's 'session-id' and 'inventory-operation-id', and the defaults for the rest. " +
@@ -73,6 +72,7 @@ public sealed class CreateAssessmentCommand(
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, CreateAssessmentOptions options, CancellationToken cancellationToken)
     {
         AssessmentCommandResult result = await RunAsync(options, cancellationToken);
+        AssessmentStartRegistry.Record(options.SessionId, result);
 
         context.Response.Status = HttpStatusCode.OK;
         context.Response.Results = ResponseResult.Create(result, AzureMigrateJsonContext.Default.AssessmentCommandResult);

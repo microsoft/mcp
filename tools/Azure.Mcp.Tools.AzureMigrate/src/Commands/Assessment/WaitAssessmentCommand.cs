@@ -23,9 +23,10 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
     Title = "Wait For Azure Catalyst Assessment",
     Description = "Waits quietly, for up to a few minutes per call, for an Azure Catalyst assessment started by the assessment " +
         "create tool, moving it to its next stage. " +
-        "When: only when the 'instructions' of the latest assessment result say to call the assessment wait tool. " +
+        "When: only when the 'instructions' of the latest assessment or settings result say to call the assessment wait tool. " +
         "How: pass exactly the values in 'nextStatusParameters' of the latest assessment result, unchanged and without inventing " +
-        "any. Call it directly yourself, one call at a time; never write or run a script or code to call it. " +
+        "any; right after the settings card is shown, pass only 'session-id', and it waits for the user to select Create in the " +
+        "card and then tracks that assessment. Call it directly yourself, one call at a time; never write or run a script or code to call it. " +
         "Returns: the same fields as the assessment status tool, without the report. " +
         "Next: follow 'instructions'. Do not mention tool or parameter names to the user. " + ReplyFormat.ToolRule,
     OperationPlane = ToolOperationPlane.NotApplicable,
@@ -40,6 +41,9 @@ public sealed class WaitAssessmentCommand(GetAssessmentStatusCommand statusComma
 {
     /// <summary>Time between two checks within one call.</summary>
     internal static TimeSpan CheckInterval { get; set; } = TimeSpan.FromSeconds(8);
+
+    /// <summary>Time between two checks for the settings card's Create.</summary>
+    internal static TimeSpan CardCheckInterval { get; set; } = TimeSpan.FromSeconds(2);
 
     private readonly GetAssessmentStatusCommand _statusCommand = statusCommand;
 
@@ -80,6 +84,27 @@ public sealed class WaitAssessmentCommand(GetAssessmentStatusCommand statusComma
         Func<string, CancellationToken, Task>? notifyProgress = null)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
+        bool fromCard = false;
+        if (string.IsNullOrWhiteSpace(options.MachineOperationId) && !string.IsNullOrWhiteSpace(options.SessionId))
+        {
+            AssessmentCommandResult? started = await WaitForCardAsync(options.SessionId, maxWait, elapsed, cancellationToken, notifyProgress);
+            if (started is null)
+            {
+                return AssessmentStages.WaitingForCard(options.SessionId);
+            }
+
+            if (!started.Success || started.IsCompleted || started.NextStatusParameters is null)
+            {
+                return started;
+            }
+
+            fromCard = true;
+            options.AssessmentName = started.NextStatusParameters.AssessmentName;
+            options.MachineOperationId = started.NextStatusParameters.MachineOperationId;
+            options.SqlOperationId = started.NextStatusParameters.SqlOperationId;
+            options.HaOperationId = started.NextStatusParameters.HaOperationId;
+        }
+
         string previousStage = string.IsNullOrWhiteSpace(options.HaOperationId) ? AssessmentStages.Assessment : AssessmentStages.Report;
         while (true)
         {
@@ -97,6 +122,8 @@ public sealed class WaitAssessmentCommand(GetAssessmentStatusCommand statusComma
                     Report = null,
                     DocumentsUri = null,
                     ExcelUri = null,
+                    NextStatusParameters = new AssessmentNextStatusParameters(
+                        options.SessionId, options.AssessmentName, options.MachineOperationId!, options.SqlOperationId, options.HaOperationId),
                     Instructions = AssessmentStages.ShowReportInstructions,
                 };
             }
@@ -114,12 +141,41 @@ public sealed class WaitAssessmentCommand(GetAssessmentStatusCommand statusComma
 
             if (maxWait - elapsed.Elapsed <= CheckInterval)
             {
-                return result with { Instructions = AssessmentStages.WaitAgainInstructions };
+                // The user has seen nothing since selecting Create, so the first return of a card-started estimate shows its stage.
+                return result with
+                {
+                    Instructions = fromCard ? AssessmentStages.StageChangedInstructions(result.Stage ?? previousStage) : AssessmentStages.WaitAgainInstructions,
+                };
             }
 
             options.SqlOperationId = result.NextStatusParameters.SqlOperationId;
             options.HaOperationId = result.NextStatusParameters.HaOperationId;
             await Task.Delay(CheckInterval, cancellationToken);
+        }
+    }
+
+    /// <summary>Waits for the settings card to start an assessment for the session; returns null when the time is up first.</summary>
+    private static async Task<AssessmentCommandResult?> WaitForCardAsync(
+        string sessionId, TimeSpan maxWait, Stopwatch elapsed, CancellationToken cancellationToken, Func<string, CancellationToken, Task>? notifyProgress)
+    {
+        while (true)
+        {
+            if (AssessmentStartRegistry.TryTake(sessionId, out AssessmentCommandResult? started))
+            {
+                return started;
+            }
+
+            if (maxWait - elapsed.Elapsed <= CardCheckInterval)
+            {
+                return null;
+            }
+
+            if (notifyProgress is not null)
+            {
+                await notifyProgress(AssessmentStages.WaitingForCardLine, cancellationToken);
+            }
+
+            await Task.Delay(CardCheckInterval, cancellationToken);
         }
     }
 }

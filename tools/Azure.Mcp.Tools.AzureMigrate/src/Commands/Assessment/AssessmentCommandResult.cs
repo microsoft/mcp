@@ -133,8 +133,32 @@ internal static class AssessmentStages
     /// <summary>Instructions of a wait result once the assessment succeeded and the report card is enabled.</summary>
     internal const string ShowReportInstructions =
         "The Azure cost estimate has finished. Write nothing to the user yet. Right away call the assessment status tool once with " +
-        "exactly the same values you passed to this last wait call; it shows the report card to the user. Then reply once by " +
+        "exactly the values in 'nextStatusParameters' of this result; it shows the report card to the user. Then reply once by " +
         "following the 'instructions' of that status result.";
+
+    /// <summary>The progress line while the wait tool waits for the user to select Create in the settings card.</summary>
+    internal const string WaitingForCardLine = "Waiting for you to select Create in the settings card…";
+
+    /// <summary>How long the agent keeps waiting for the settings card's Create before it stops and lets the user say when.</summary>
+    internal static TimeSpan MaxCardWait { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>Instructions right after the settings card is shown: wait for its Create in the same reply, then track the estimate.</summary>
+    internal const string WaitForCardInstructions =
+        "Then, right away in this same reply and without waiting for the user to write, call the assessment wait tool with only " +
+        "'session-id' set to this result's 'sessionId'; it waits for the user to select Create in the card and then tracks that " +
+        "Azure cost estimate. Keep calling it as its 'instructions' say, one call at a time, until 'isCompleted' is true, then follow " +
+        "the 'instructions' of that last result. Call it directly yourself; never write or run a script or code to call it.";
+
+    /// <summary>Returns the wait result when the settings card has not started an estimate yet.</summary>
+    internal static AssessmentCommandResult WaitingForCard(string sessionId) =>
+        new(true, null, "WaitingForCreate", false, null, null, Total, null, null, null, null, null, null, null, null, null,
+            AssessmentStartRegistry.WaitingFor(sessionId) < MaxCardWait
+                ? "The user has not selected Create in the settings card yet. Call the assessment wait tool again right away with only " +
+                  "the same 'session-id', without writing anything to the user. Call it directly yourself; never write or run a script " +
+                  "or code to call it."
+                : "Stop waiting. Write exactly this one line to the user: 'Select Create in the settings card above when you are " +
+                  "ready, then tell me.', and nothing else. When the user says they selected it, call the assessment wait tool with " +
+                  "only the same 'session-id'; if they ask for the estimate in text instead, create it with the settings they give.");
 
     /// <summary>Instructions while the assessment runs: post the stage's progress line once, then keep checking.</summary>
     internal static string RunningInstructions(string stage) =>

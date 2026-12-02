@@ -8,18 +8,15 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 
 /// <summary>
 /// POC: MCP Apps card for the assessment settings tool, laid out like the portal's Create assessment blade with General (target
-/// location, pricing and licensing) and Advanced (Server and SQL Server) tabs, prefilled with the defaults. Create adds the exact
-/// create arguments to the agent's context ('ui/update-model-context') and posts a short message to the chat ('ui/message'), so
-/// the agent creates the assessment, waits for it and shows the report. When the host does not take the context, the message
-/// carries the chosen settings instead; when it takes no message either, the card shows the text to paste.
+/// location, pricing and licensing) and Advanced (Server and SQL Server) tabs, prefilled with the defaults. Create calls the
+/// assessment create tool itself ('tools/call'); the agent is already waiting for it with the wait tool, which picks up the started
+/// assessment for the session and tracks it to the report. When the host cannot call the tool, the card posts the chosen settings
+/// to the chat ('ui/message'); when it takes no message either, the card shows the text to paste.
 /// Shown only when the report cards are enabled.
 /// </summary>
 internal static class AssessmentSettingsWidget
 {
-    internal const string ResourceUri = "ui://azurecatalyst/assessment-settings-v4.html";
-
-    /// <summary>The short message Create posts once the create arguments are in the agent's context.</summary>
-    internal const string StartMessage = "Create my Azure cost estimate with the settings from the card.";
+    internal const string ResourceUri = "ui://azurecatalyst/assessment-settings-v5.html";
 
     internal const string Title = "Azure Catalyst · Azure cost estimate settings";
 
@@ -265,18 +262,33 @@ internal static class AssessmentSettingsWidget
               size();
             });
           }
-          function sent() { el('sent').textContent = 'Sent. Copilot is creating your Azure cost estimate and will show the report when it is ready.'; size(); }
-          // Copilot creates the estimate and waits for it, so it needs the exact settings. They go to its context, not the chat,
-          // and the chat only gets a short message. A host that cannot take context gets the settings in the message instead.
+          function sent(textValue) { el('sent').textContent = textValue; size(); }
+          function result(node, depth) {
+            if (depth > 8 || node === null || node === undefined) { return null; }
+            if (typeof node === 'string') {
+              var s = node.trim();
+              if (s.charAt(0) === '{') { try { return result(JSON.parse(s), depth + 1); } catch (e) { return null; } }
+              return null;
+            }
+            if (typeof node !== 'object') { return null; }
+            if (typeof node.success === 'boolean' && 'status' in node) { return node; }
+            for (var k in node) { var r = result(node[k], depth + 1); if (r) { return r; } }
+            return null;
+          }
+          // The card starts the estimate itself; Copilot is already waiting for it (since the card was shown) and tracks it to the
+          // report. If the host cannot call the tool, the chosen settings go to the chat instead.
           function start() {
-            var a = args(), t = 'The user picked these Azure cost estimate settings in the settings card. Call the assessment create tool ' +
-              'with exactly these arguments: ' + JSON.stringify(a);
-            send('ui/update-model-context', { content: [{ type: 'text', text: t }], structuredContent: { assessmentCreateArguments: a } }, 8000)
-              .then(function (res) {
-                if (res && res.isError) { throw new Error('rejected'); }
-                return chat('START_MESSAGE');
-              }, function () { return chat(message()); })
-              .then(sent);
+            sent('Starting your Azure cost estimate…');
+            if (!ids.session || !ids.inventory) { chat(message()); return; }
+            send('tools/call', { name: 'azure_catalyst_assessment_create', arguments: args() }, 180000).then(function (res) {
+              var r = result(res, 0);
+              if (!r) { throw new Error('no result'); }
+              sent(r.status === 'NeedsConfirmation' ? 'Copilot will ask you about some inventory data issues in the chat.'
+                : r.success ? 'Started. Copilot is tracking your Azure cost estimate and will show the report when it is ready.'
+                : 'Your Azure cost estimate could not start. Copilot will tell you what to do next.');
+            }).catch(function () {
+              chat(message()).then(function () { sent('Sent. Copilot is creating your Azure cost estimate and will show the report when it is ready.'); });
+            });
           }
           document.querySelectorAll('.tab').forEach(function (t, i) { t.addEventListener('click', function () { current = i; render(); }); });
           document.querySelectorAll('[data-edit]').forEach(function (b) {
@@ -301,6 +313,5 @@ internal static class AssessmentSettingsWidget
         </script>
         </body>
         </html>
-        """.Replace("MESSAGE_PREFIX", MessagePrefix, StringComparison.Ordinal)
-        .Replace("START_MESSAGE", StartMessage, StringComparison.Ordinal);
+        """.Replace("MESSAGE_PREFIX", MessagePrefix, StringComparison.Ordinal);
 }

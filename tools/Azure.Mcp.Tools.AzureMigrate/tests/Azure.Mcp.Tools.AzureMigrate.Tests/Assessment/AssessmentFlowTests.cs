@@ -51,6 +51,7 @@ public class AssessmentFlowTests
         if (AssessmentSettingsWidget.IsEnabled)
         {
             Assert.Contains("Pick your settings in the card above and select Create.", result.Instructions);
+            Assert.Contains(AssessmentStages.WaitForCardInstructions, result.Instructions);
             Assert.Contains(AssessmentSettingsWidget.MessagePrefix, result.Instructions);
         }
         else
@@ -64,10 +65,45 @@ public class AssessmentFlowTests
         Assert.DoesNotContain("data-tab=\"basics\"", html);
         Assert.DoesNotContain("MESSAGE_PREFIX", html);
         Assert.Contains("'" + AssessmentSettingsWidget.MessagePrefix + " '", html);
-        Assert.DoesNotContain("START_MESSAGE", html);
-        Assert.Contains("'" + AssessmentSettingsWidget.StartMessage + "'", html);
-        Assert.Contains("'ui/update-model-context'", html);
-        Assert.DoesNotContain("'tools/call'", html);
+        Assert.Contains("'tools/call', { name: 'azure_catalyst_assessment_create'", html);
+        Assert.DoesNotContain("'ui/update-model-context'", html);
+    }
+
+    [Fact]
+    public async Task Wait_WithOnlySession_PicksUpTheCardStartAndTracksIt()
+    {
+        string session = "c" + Guid.NewGuid().ToString("N")[..12];
+        AssessmentStartRegistry.Reset(session);
+        StartCreates(new AssessmentOperation(202, _machineId, "Running", null, 15, null, null),
+            new AssessmentOperation(202, _sqlId, "Running", null, 15, null, null));
+        CreateAssessmentOptions create = CreateOptions();
+        create.SessionId = session;
+        AssessmentStartRegistry.Record(session, await CreateCommand().RunAsync(create, TestContext.Current.CancellationToken));
+        Machine(new AssessmentOperation(200, _machineId, "Running", null, 15, null, null));
+        Sql(new AssessmentOperation(200, _sqlId, "Running", null, 15, null, null));
+
+        AssessmentCommandResult result = await WaitCommand().RunAsync(
+            new GetAssessmentStatusOptions { SessionId = session }, TimeSpan.Zero, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Equal(_machineId.ToString("D"), result.NextStatusParameters?.MachineOperationId);
+        Assert.Equal(AssessmentStages.StageChangedInstructions(AssessmentStages.Assessment), result.Instructions);
+        Assert.False(AssessmentStartRegistry.TryTake(session, out _));
+    }
+
+    [Fact]
+    public async Task Wait_WithOnlySession_WaitsAgainUntilTheCardStartsIt()
+    {
+        string session = "c" + Guid.NewGuid().ToString("N")[..12];
+        AssessmentStartRegistry.Reset(session);
+
+        AssessmentCommandResult result = await WaitCommand().RunAsync(
+            new GetAssessmentStatusOptions { SessionId = session }, TimeSpan.Zero, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.False(result.IsCompleted);
+        Assert.Null(result.NextStatusParameters);
+        Assert.Contains("has not selected Create", result.Instructions);
     }
 
     [Fact]
@@ -402,4 +438,6 @@ public class AssessmentFlowTests
     private CreateAssessmentCommand CreateCommand() => new(_assessments, _export, Accessor());
 
     private GetAssessmentStatusCommand StatusCommand() => new(_assessments, _evaluation, _export, Accessor());
+
+    private WaitAssessmentCommand WaitCommand() => new(StatusCommand());
 }

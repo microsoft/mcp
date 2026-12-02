@@ -11,8 +11,9 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 
 /// <summary>
 /// POC: shows the Azure cost estimate settings card (<see cref="AssessmentSettingsWidget"/>) before an assessment is created. It calls
-/// no service: it hands the card the inventory session and operation; Create puts the create arguments in the agent's context and asks
-/// the agent to create the assessment, wait for it and show the report. When the
+/// no service: it hands the card the inventory session and operation. The agent then waits with the wait tool (session only) while
+/// the card's Create starts the assessment itself, and the wait tool picks it up from <see cref="AssessmentStartRegistry"/> and tracks
+/// it to the report. When the
 /// card is turned off, the result asks the agent to ask for the target region and the main settings with its question tool instead.
 /// </summary>
 [CommandMetadata(
@@ -61,14 +62,17 @@ public sealed class ShowAssessmentSettingsCommand : BaseCommand<ShowAssessmentSe
                 "that the defaults are filled in and they can change the target location and settings in the card above; do not " +
                 "list the settings.",
                 "exactly 'Pick your settings in the card above and select Create.'") +
-              " Then stop and wait for the user. When the user selects Create, the card adds the exact create arguments to your " +
-              "context and sends '" + AssessmentSettingsWidget.StartMessage + "': then call the assessment create tool with " +
-              "exactly those arguments, and follow its 'instructions' to wait for the assessment and show the report. If the " +
-              "message starts with '" + AssessmentSettingsWidget.MessagePrefix + "' instead, create it with exactly those settings " +
-              "and this inventory. If the user says to go ahead with the defaults and has given a target region, create it with " +
-              "the defaults."
+              " " + AssessmentStages.WaitForCardInstructions +
+              " If a later user message starts with '" + AssessmentSettingsWidget.MessagePrefix + "' instead, create the " +
+              "assessment with exactly those settings and this inventory. If the user says to go ahead with the defaults and has " +
+              "given a target region, create it with the defaults."
             : "Do not reply with the settings. " + ReplyFormat.AskRegion +
               "Then create the assessment with the answers.";
+        if (AssessmentSettingsWidget.IsEnabled)
+        {
+            AssessmentStartRegistry.Reset(options.SessionId);
+        }
+
         return new AssessmentSettingsResult(region, Blank(options.SessionId), Blank(options.InventoryOperationId), instructions);
     }
 
