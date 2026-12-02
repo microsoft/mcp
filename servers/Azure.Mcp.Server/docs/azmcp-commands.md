@@ -1975,8 +1975,6 @@ azmcp communication sms send --endpoint "https://mycomms.communication.azure.com
 
 ### Azure Compute Operations
 
-Compute result properties use camelCase, including wrappers such as `vm`, `vms`, `instanceView`, `vmss`, `vmInstance`, `vmssList`, `disk`, `disks`, and `powerState`. Null properties are omitted at every level; `false`, zero, and empty collections are retained. For example, managed disk results use `diskSizeGB`, `osType`, and `skuName` rather than `DiskSizeGB`, `OSType`, and `SkuName`. User-defined tag keys are unchanged.
-
 #### Virtual Machines
 
 ```bash
