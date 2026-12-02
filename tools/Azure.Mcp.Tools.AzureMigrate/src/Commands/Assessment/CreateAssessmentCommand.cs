@@ -34,8 +34,12 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
         "inventory finishes: first reply with the inventory summary and offer the assessment as the next step, and call it only " +
         "after the user accepts. " +
         "How: needs 'target-region' (an Azure region name such as 'eastus'), 'session-id' (the 'sessionId' of the user's inventory) " +
-        "and 'inventory-operation-id' (the 'operationId' of its latest inventory operation). Before calling, ask the user for the " +
-        "target region if they have not given it and wait for the answer; do not invent it. " + ReplyFormat.AskRegion +
+        "        and 'inventory-operation-id' (the 'operationId' of its latest inventory operation). Before calling, if the user has not " +
+                "picked settings yet, call the assessment settings tool to show the settings card and wait; do not ask for the target " +
+                "region in text or invent it. When the user's message starts with '" + AssessmentSettingsWidget.MessagePrefix + "', " +
+                "call this tool right away with exactly those settings (use the value in brackets when given; 'Program/offer' is the " +
+                "licensing program, 'Subscription' the billing subscription ID, 'Offer' the Azure offer code, 'Comfort factor' the " +
+                "scaling factor) and the defaults for the rest. " +
         "Never ask for an assessment name: pass 'assessment-name' only when the user gives one. Only USD is supported. Optional " +
         "settings use their defaults when left out; pass them only when the user asks for them: scaling factor (1.3), storage " +
         "scaling factor (1), savings option (RI3Year), Azure Hybrid Benefit for Windows and Linux (Yes), discount (0%), environment " +

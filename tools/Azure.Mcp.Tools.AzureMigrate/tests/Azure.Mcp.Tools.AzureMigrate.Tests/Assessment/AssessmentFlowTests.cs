@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using Azure.Mcp.Tools.AzureMigrate.Commands;
 using Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 using Azure.Mcp.Tools.AzureMigrate.Models;
 using Azure.Mcp.Tools.AzureMigrate.Options.Assessment;
@@ -32,6 +33,30 @@ public class AssessmentFlowTests
         _export.GetOperationAsync(default!, default, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
             new InventoryOperationResult(200, "Succeeded", "Inventory ready: 12 servers. No issues were found."));
         _export.ExportOfflineAsync(default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(new InventoryExportResult(200, SasUri, null));
+    }
+
+    [Fact]
+    public void Settings_ShowsCardWithGeneralAndAdvancedTabsAndWaitsForCreate()
+    {
+        var result = ShowAssessmentSettingsCommand.Run(new ShowAssessmentSettingsOptions { TargetRegion = "East US" });
+
+        Assert.Equal("eastus", result.TargetRegion);
+        if (AssessmentSettingsWidget.IsEnabled)
+        {
+            Assert.Contains("Pick your settings in the card above and select Create.", result.Instructions);
+            Assert.Contains(AssessmentSettingsWidget.MessagePrefix, result.Instructions);
+        }
+        else
+        {
+            Assert.Contains(ReplyFormat.AskRegion, result.Instructions);
+        }
+
+        string html = AssessmentSettingsWidget.Html;
+        Assert.Contains("data-tab=\"general\"", html);
+        Assert.Contains("data-tab=\"advanced\"", html);
+        Assert.DoesNotContain("data-tab=\"basics\"", html);
+        Assert.DoesNotContain("MESSAGE_PREFIX", html);
+        Assert.Contains("'" + AssessmentSettingsWidget.MessagePrefix + " '", html);
     }
 
     [Fact]
