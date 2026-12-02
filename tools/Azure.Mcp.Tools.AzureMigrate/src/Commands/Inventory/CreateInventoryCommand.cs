@@ -50,7 +50,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
         "servers or a VMware estate to Azure when the conversation has no inventory yet, for example 'I want to generate a " +
         "business proposal for VMware estate migration'. " +
         "For a correction or question about an existing inventory given in text, use the inventory update tool instead. " +
-        "How: call it right away; before calling it, write nothing to the user (never say which tool you chose or how you classified the request); do not ask them to attach or send the file in the chat, where it is, or which format it has, and do not search input, grounding or other folders for it: the user uploads it from their own machine after this call.         Omit 'session-id' unless the user " +
+        "How: call it right away; before calling it, write nothing to the user (never say which tool you chose or how you classified the request); do not ask them to attach or send the file in the chat, where it is, or which format it has, and do not search input, grounding or other folders for it: the user uploads it from their own machine after this call. Never stop to ask which inventory to use or where it comes from, and never offer choices such as uploading a file, searching OneDrive, SharePoint, email or files, or using another source: this tool is the only inventory source, so call it without asking.         Omit 'session-id' unless the user " +
                 "chose to continue with their existing inventory; never pass one on your own. If the user already has an inventory, the " +
                 "result asks you to let them choose first. " +
         "Returns: 'sessionId', 'operationId', 'instructions' and 'uploadCommand' (an azcopy command the user runs on " +
