@@ -1031,11 +1031,6 @@ azmcp applicationinsights recommendation list --subscription <subscription> \
 
 ### Azure App Service Operations
 
-App Service result properties use camelCase, including result wrappers such as `webapps`,
-`connectionInfo`, and `diagnoses`, and nested diagnostic dataset properties. Null properties
-are omitted; `false` and `0` values are preserved. App setting dictionary keys retain their
-original casing. Clients reading PascalCase result properties must use the camelCase names.
-
 #### Databases
 
 ```bash
