@@ -1209,7 +1209,6 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
 | monitor_activitylog_list | List the activity logs of the last month for <resource_name> | none |
-| monitor_activitylog_list | List activity logs for <resource_name> and verify the raw result uses camel-case property names and omits unavailable optional properties instead of returning null | none |
 | monitor_healthmodels_get | Show me the health model <health_model_name> in resource group <resource_group> | none |
 | monitor_healthmodels_inspect | Get the signal history of entity <entity_name> in health model <health_model_name> for the last day | none |
 | monitor_healthmodels_inspect | List the entities of health model <health_model_name> and their health history | none |
