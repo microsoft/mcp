@@ -253,7 +253,7 @@ public sealed class CreateBusinessCaseCommand(
             ReplyFormat.Reply(
                 "Business case needs an Azure cost estimate first.",
                 "the business case is built from it.",
-                "exactly 'Want me to create an assessment to estimate your Azure cost and savings?', and wait for their " +
+                "exactly 'Want me to create an assessment to estimate Azure cost for this inventory?', and wait for their " +
                 "reply; do not start the assessment or ask for its region in this turn."));
 
     /// <summary>Status of a create that stopped because the inventory has data-quality warnings and the user has not chosen yet.</summary>

@@ -82,7 +82,7 @@ public class BusinessCaseCommandTests
             new() { AssessmentOperationId = assessmentId, TargetRegion = "eastus", InventorySasUri = SasUri }, TestContext.Current.CancellationToken);
 
         Assert.Equal("NeedsAssessment", result.Status);
-        Assert.Contains("Want me to create an assessment to estimate your Azure cost and savings?", result.Instructions);
+        Assert.Contains("Want me to create an assessment to estimate Azure cost for this inventory?", result.Instructions);
         await _create.DidNotReceiveWithAnyArgs().CreateAssessmentAsync(default!, default!, TestContext.Current.CancellationToken);
     }
 

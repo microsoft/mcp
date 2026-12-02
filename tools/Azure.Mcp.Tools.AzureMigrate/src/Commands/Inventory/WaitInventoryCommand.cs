@@ -112,7 +112,7 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
                         "chat; never offer, suggest or start a cost estimate or business case from this reply."
                     : " Do not start a cost estimate, business case or ROI summary, or ask for its region or any other input, in " +
                         "this turn, even if the user asked for one earlier: reply first. If the user changed or corrected data, the " +
-                        "'**Next step:**' is exactly 'Want me to create an assessment to estimate your Azure cost and savings?', and you " +
+                        "'**Next step:**' is exactly 'Want me to create an assessment to estimate Azure cost for this inventory?', and you " +
                         "wait for their reply.");
         }
 

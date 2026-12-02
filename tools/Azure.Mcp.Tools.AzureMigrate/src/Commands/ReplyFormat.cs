@@ -33,7 +33,7 @@ internal static class ReplyFormat
 
     /// <summary>Journey step after an inventory is ready.</summary>
     internal const string AfterInventory =
-        "use exactly '**Next step:** Want me to create an assessment to estimate your Azure cost and savings?' and stop. " +
+        "use exactly '**Next step:** Want me to create an assessment to estimate Azure cost for this inventory?' and stop. " +
         "Do not start an assessment or business case, or ask for the target region or any other setting, in this turn, even if " +
         "the user asked earlier for an assessment, business case, business proposal or ROI summary: wait for them to accept. " +
         "A business case is only offered after the assessment report is ready.";
