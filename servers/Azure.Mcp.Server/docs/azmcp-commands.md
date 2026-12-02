@@ -6501,8 +6501,6 @@ azmcp wellarchitectedframework serviceguide get [--service <service-name>]
 
 ### Azure Workbooks Operations
 
-Workbook command results use camelCase property names and omit null properties. List results contain `workbooks`, `returned`, and `totalCount` (when available); create and update results contain `workbook`; show results contain `workbooks` and `errors`; delete results contain `succeeded` and `errors`. Nested workbook and error properties also use camelCase, such as `workbookId`, `displayName`, and `statusCode`. Empty arrays, empty strings, and zero counts are retained. MCP structured content and output schemas use these same property names. Workbook JSON passed through `serialized-content` or returned in `serializedData` is not rewritten.
-
 ```bash
 # Create a new workbook
 # ✅ Destructive | ❌ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
