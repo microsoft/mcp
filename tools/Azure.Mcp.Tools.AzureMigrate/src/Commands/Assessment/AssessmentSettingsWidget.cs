@@ -15,7 +15,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 /// </summary>
 internal static class AssessmentSettingsWidget
 {
-    internal const string ResourceUri = "ui://azurecatalyst/assessment-settings-v1.html";
+    internal const string ResourceUri = "ui://azurecatalyst/assessment-settings-v2.html";
 
     internal const string Title = "Azure Catalyst · Azure cost estimate settings";
 
@@ -78,26 +78,15 @@ internal static class AssessmentSettingsWidget
 
         <div class="pane on" id="general">
           <div class="row"><label for="region">Default target location *</label><select id="region"></select></div>
-          <div class="row"><label for="currency">Currency</label><select id="currency" disabled><option value="USD">US Dollar ($)</option></select></div>
           <div class="row"><label for="program">Program/offer</label><select id="program">
             <option value="Retail">Pay-As-You-Go</option><option value="EA">Enterprise Agreement Support</option><option value="MCA">Microsoft Customer Agreement</option></select></div>
-          <div class="row"><label for="offer">Offer</label><select id="offer">
-            <option value="MSAZR0003P">Pay-As-You-Go</option><option value="MSAZR0023P">Pay-As-You-Go Dev/Test</option></select></div>
-          <div class="row"><label for="savings">Default savings option</label><select id="savings">
+          <div class="row"><label for="savings">Savings option</label><select id="savings">
             <option value="None">None</option><option value="RI1Year">1 year reserved as applicable</option>
             <option value="RI3Year" selected>3 years reserved as applicable</option>
             <option value="SavingsPlan1Year">1 year savings plan or 1 year reservation (as applicable)</option>
             <option value="SavingsPlan3Year">3 year savings plan or 3 year reservation (as applicable)</option></select></div>
           <div class="row"><label for="discount">Discount (%)</label><input type="number" id="discount" min="0" max="100" step="any" value="0"></div>
-          <div class="row"><label for="subscription">Subscription</label><input type="text" id="subscription" disabled placeholder="Not applicable"></div>
-          <div class="row"><label for="environment">Default environment</label><select id="environment">
-            <option value="Production">Production</option><option value="DevTest">Dev/Test</option></select></div>
-          <div class="row"><label>Uptime</label><div><input type="number" id="days" min="1" max="31" value="31" style="width:70px"> days per month,
-            <input type="number" id="hours" min="1" max="24" value="24" style="width:70px"> hours per day</div></div>
           <div class="row"><label for="ahb">Azure Hybrid Benefit (Windows)</label><select id="ahb"><option>Yes</option><option>No</option></select></div>
-          <div class="row"><label for="ahbLinux">Azure Hybrid Benefit (Linux)</label><select id="ahbLinux"><option>Yes</option><option>No</option></select></div>
-          <div class="row"><label for="defender">Microsoft Defender for Cloud</label><select id="defender">
-            <option value="NO">No</option><option value="MDC">Yes</option></select></div>
           <div class="err" id="generalErr"></div>
         </div>
 
@@ -202,18 +191,10 @@ internal static class AssessmentSettingsWidget
             var s = [];
             function add(label, shown, value, dflt) { s.push({ label: label, shown: shown, value: value, dflt: dflt }); }
             add('Target location', text('region'), regionEl.value, null);
-            add('Currency', 'US Dollar ($)', 'USD', 'USD');
             add('Program/offer', text('program'), el('program').value, 'Retail');
-            if (el('program').value !== 'Retail') { add('Subscription', el('subscription').value.trim(), el('subscription').value.trim(), null); }
-            add('Offer', text('offer'), el('offer').value, 'MSAZR0003P');
-            add('Default savings option', text('savings'), el('savings').value, 'RI3Year');
+            add('Savings option', text('savings'), el('savings').value, 'RI3Year');
             add('Discount (%)', el('discount').value, String(num('discount')), '0');
-            add('Default environment', text('environment'), el('environment').value, 'Production');
-            add('Uptime days per month', el('days').value, String(num('days')), '31');
-            add('Uptime hours per day', el('hours').value, String(num('hours')), '24');
             add('Azure Hybrid Benefit (Windows)', text('ahb'), el('ahb').value, 'Yes');
-            add('Azure Hybrid Benefit (Linux)', text('ahbLinux'), el('ahbLinux').value, 'Yes');
-            add('Microsoft Defender for Cloud', text('defender'), el('defender').value, 'NO');
             add('Comfort factor', el('scaling').value, String(num('scaling')), '1.3');
             add('Storage comfort factor', el('storageScaling').value, String(num('storageScaling')), '1');
             var disks = checked('disks');
@@ -228,14 +209,9 @@ internal static class AssessmentSettingsWidget
           }
           function errors() {
             var e = { general: '', advanced: '' };
-            var d = num('discount'), days = num('days'), hours = num('hours');
+            var d = num('discount');
             if (!regionEl.value) { e.general = 'Select a target location.'; }
             else if (!(d >= 0 && d <= 100)) { e.general = 'Discount must be between 0 and 100.'; }
-            else if (!(days >= 1 && days <= 31 && days % 1 === 0)) { e.general = 'Uptime days must be a whole number from 1 to 31.'; }
-            else if (!(hours >= 1 && hours <= 24 && hours % 1 === 0)) { e.general = 'Uptime hours must be a whole number from 1 to 24.'; }
-            else if (el('program').value !== 'Retail' && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(el('subscription').value.trim())) {
-              e.general = 'Enter the subscription ID for your negotiated pricing.';
-            }
             var sc = num('scaling'), ss = num('storageScaling');
             if (!(sc >= 1 && sc <= 2) || !(ss >= 1 && ss <= 2)) { e.advanced = 'Comfort factors must be between 1 and 2.'; }
             else if (!checked('disks').length) { e.advanced = 'Select at least one disk type.'; }
@@ -263,12 +239,6 @@ internal static class AssessmentSettingsWidget
           document.querySelectorAll('.tab').forEach(function (t, i) { t.addEventListener('click', function () { current = i; render(); }); });
           document.querySelectorAll('[data-edit]').forEach(function (b) {
             b.addEventListener('click', function () { var p = el(b.getAttribute('data-edit')); p.className = 'edit' + (/ on/.test(p.className) ? '' : ' on'); size(); });
-          });
-          el('program').addEventListener('change', function () {
-            var sub = el('subscription'), on = el('program').value !== 'Retail';
-            sub.disabled = !on; sub.placeholder = on ? 'Subscription ID for negotiated pricing' : 'Not applicable';
-            if (!on) { sub.value = ''; }
-            render();
           });
           document.querySelectorAll('input,select').forEach(function (i) { i.addEventListener('input', render); i.addEventListener('change', render); });
           el('create').addEventListener('click', function () {
