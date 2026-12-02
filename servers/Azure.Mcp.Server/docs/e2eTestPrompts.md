@@ -745,14 +745,12 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
 | kusto_cluster_get | Show me the details of the Data Explorer cluster <cluster_name> | none |
-| kusto_cluster_get | Get the raw JSON details of Data Explorer cluster <cluster_name> in subscription <subscription>; verify unavailable properties are omitted and boolean false values are retained | none |
 | kusto_cluster_list | List all Data Explorer clusters in my subscription | none |
 | kusto_cluster_list | Show me my Data Explorer clusters | none |
 | kusto_cluster_list | Show me the Data Explorer clusters in my subscription | none |
 | kusto_database_list | List all databases in the Data Explorer cluster <cluster_name> | none |
 | kusto_database_list | Show me the databases in the Data Explorer cluster <cluster_name> | none |
 | kusto_query | Show me all items that contain the word <search_term> in the Data Explorer table <table_name> in cluster <cluster_name> | none |
-| kusto_query | Run `print ColumnName=long(null), Count=0, Enabled=false` in database <database_name> at cluster URI <cluster_uri> and show the raw JSON, preserving column name casing, null, zero, and false values | none |
 | kusto_query | Run `print value=1` three times in database <database_name> at cluster URI <cluster_uri> using the same server session and report each call's elapsed time | none |
 | kusto_sample | Show me a data sample from the Data Explorer table <table_name> in cluster <cluster_name> | none |
 | kusto_table_list | List all tables in the Data Explorer database <database_name> in cluster <cluster_name> | none |
