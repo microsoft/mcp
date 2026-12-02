@@ -1878,13 +1878,6 @@ azmcp extension cli install --cli-type <cli-type>
 
 ### Azure Communication Services Operations
 
-Results use camel-case property names and omit null-valued properties. Email send returns
-`{"result":{"messageId":"...","status":"Succeeded"}}`. SMS send returns
-`{"results":[{"messageId":"...","to":"+1234567891","successful":true,"httpStatusCode":202}]}`.
-SMS fields such as `messageId`, `to`, and `errorMessage` are absent when null; non-null
-errors, `successful: false`, and numeric status codes are retained. Request parameters
-and Azure Communication Services request payloads are unchanged.
-
 #### Email
 
 ```bash
