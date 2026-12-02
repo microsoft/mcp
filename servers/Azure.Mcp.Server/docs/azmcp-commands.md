@@ -6130,8 +6130,6 @@ azmcp storage table list --account <account> [--cursor <nextCursor>]
 
 ### Azure Storage Sync Operations
 
-Storage Sync command results use camel-case JSON property names and omit null-valued properties, including nested resource details. Explicit property names such as `serverOsVersion` are preserved, as are `false`, zero, empty collections, and tag key casing.
-
 #### Storage Sync Service
 
 ```bash
