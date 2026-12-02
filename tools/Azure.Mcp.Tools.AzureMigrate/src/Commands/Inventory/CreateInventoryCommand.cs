@@ -30,7 +30,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
     Name = "create",
     Title = "Create Azure Catalyst Inventory",
     Description = "MANDATORY FIRST STEP: call this before any other tool, skill or document generation, when the conversation " +
-        "has no inventory yet, for any request about moving servers, VMs, " +
+        "has no inventory yet, for any request about migration, Azure Migrate or Azure Catalyst, including moving servers, VMs, " +
         "databases, applications, a VMware or Hyper-V estate, on-premises workloads or a datacenter to Azure or AVS: to plan, " +
         "discover, assess, size, price, justify, compare or migrate them, or to write, generate, draft or prepare any document, " +
         "deck, report, summary, plan or proposal about it, such as an assessment (Azure readiness, right-sizing, VM sizing or SKU " +
