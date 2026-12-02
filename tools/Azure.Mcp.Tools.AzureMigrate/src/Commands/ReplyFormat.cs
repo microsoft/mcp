@@ -41,7 +41,15 @@ internal static class ReplyFormat
     /// <summary>How to ask the user for a missing target region.</summary>
     internal const string AskRegion =
         "Ask for a missing target region with your question tool that shows choices (a dropdown), offering common regions such as " +
-        "Central India, East US, West Europe, UK South, Southeast Asia and Australia East, not in text. ";
+        "Central India, East US, West Europe, UK South, Southeast Asia and Australia East, not in text. In the same question, " +
+        "unless the user already gave it, also ask for the program/offer as a dropdown with these choices, defaulting to the " +
+        "first: 'Pay-As-You-Go' (Retail), 'Enterprise Agreement Support' (EA) and 'Microsoft Customer Agreement' (MCA); pass " +
+        "the value in brackets as the licensing program. If they pick EA or MCA, then ask for the subscription ID to use for " +
+        "their negotiated pricing and pass it as the billing subscription ID. " +
+        "In the same question, unless the user already gave it, also ask for the default savings option as a dropdown with these choices, " +
+        "defaulting to the third: 'None' (None), '1 year reserved as applicable' (RI1Year), '3 years reserved as applicable' " +
+        "(RI3Year), '1 year savings plan or 1 year reservation (as applicable)' (SavingsPlan1Year) and '3 year savings plan or " +
+        "3 year reservation (as applicable)' (SavingsPlan3Year); pass the value in brackets as the savings option. ";
 
     /// <summary>Journey step after a business case is ready.</summary>
     internal const string AfterBusinessCase =
