@@ -384,7 +384,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
-| applicationinsights_recommendation_list | List code optimization recommendations across my Application Insights components and show the recommendations array with the original provider fields, including any null, false, or zero values | none |
+| applicationinsights_recommendation_list | List code optimization recommendations across my Application Insights components | none |
 | applicationinsights_recommendation_list | Show me code optimization recommendations for all Application Insights resources in my subscription | none |
 | applicationinsights_recommendation_list | List profiler recommendations for Application Insights in resource group <resource_group_name> | none |
 | applicationinsights_recommendation_list | List Application Insights code optimization recommendations for improving application performance | none |

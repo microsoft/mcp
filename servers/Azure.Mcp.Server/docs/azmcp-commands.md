@@ -1018,8 +1018,6 @@ azmcp applens resource diagnose --resource <resource> \
 
 #### Code Optimization Recommendations
 
-Results use a camel-case `recommendations` array and omit null properties on the result wrapper. Recommendation objects retain the Profiler API's original property names, explicit nulls, false/zero values, and empty arrays.
-
 ```bash
 # List code optimization recommendations across all Application Insights components in a subscription
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
