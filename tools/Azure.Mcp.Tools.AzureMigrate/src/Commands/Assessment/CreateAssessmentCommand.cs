@@ -38,8 +38,8 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
                 "picked settings yet, call the assessment settings tool to show the settings card and wait; do not ask for the target " +
                 "region in text or invent it. When the user's message starts with '" + AssessmentSettingsWidget.MessagePrefix + "', " +
                 "call this tool right away with exactly those settings (use the value in brackets when given; 'Program/offer' is the " +
-                "licensing program, 'Subscription' the billing subscription ID, 'Offer' the Azure offer code, 'Comfort factor' the " +
-                "scaling factor) and the defaults for the rest. " +
+                "licensing program, 'Comfort factor' the scaling factor) and the defaults for the rest. If the settings card already " +
+                "started the assessment (its 'nextStatusParameters' are in your context), do not call this tool again. " +
         "Never ask for an assessment name: pass 'assessment-name' only when the user gives one. Only USD is supported. Optional " +
         "settings use their defaults when left out; pass them only when the user asks for them: scaling factor (1.3), storage " +
         "scaling factor (1), savings option (RI3Year), Azure Hybrid Benefit for Windows and Linux (Yes), discount (0%), environment " +

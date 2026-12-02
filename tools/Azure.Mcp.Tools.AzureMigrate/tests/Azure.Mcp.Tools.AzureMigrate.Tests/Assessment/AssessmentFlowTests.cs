@@ -38,9 +38,16 @@ public class AssessmentFlowTests
     [Fact]
     public void Settings_ShowsCardWithGeneralAndAdvancedTabsAndWaitsForCreate()
     {
-        var result = ShowAssessmentSettingsCommand.Run(new ShowAssessmentSettingsOptions { TargetRegion = "East US" });
+        var result = ShowAssessmentSettingsCommand.Run(new ShowAssessmentSettingsOptions
+        {
+            TargetRegion = "East US",
+            SessionId = " session-1 ",
+            InventoryOperationId = "op-1"
+        });
 
         Assert.Equal("eastus", result.TargetRegion);
+        Assert.Equal("session-1", result.SessionId);
+        Assert.Equal("op-1", result.InventoryOperationId);
         if (AssessmentSettingsWidget.IsEnabled)
         {
             Assert.Contains("Pick your settings in the card above and select Create.", result.Instructions);
@@ -57,6 +64,10 @@ public class AssessmentFlowTests
         Assert.DoesNotContain("data-tab=\"basics\"", html);
         Assert.DoesNotContain("MESSAGE_PREFIX", html);
         Assert.Contains("'" + AssessmentSettingsWidget.MessagePrefix + " '", html);
+        Assert.DoesNotContain("SHOW_REPORT_MESSAGE", html);
+        Assert.Contains("'azure_catalyst_assessment_create'", html);
+        Assert.Contains("'azure_catalyst_assessment_status'", html);
+        Assert.Contains("'continue-with-issues'", html);
     }
 
     [Fact]
