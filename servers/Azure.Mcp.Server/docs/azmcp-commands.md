@@ -3302,10 +3302,6 @@ azmcp deviceprovisioning onboarding validate --subscription <subscription> \
 
 ### Azure Device Registry Operations
 
-Namespace list results use camel-case property names and omit null namespace properties.
-The `areResultsTruncated` flag is always included, including when it is `false`;
-an empty result includes `"namespaces": []` and `"areResultsTruncated": false`.
-
 ```bash
 # List Azure Device Registry namespaces in a subscription or resource group
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
