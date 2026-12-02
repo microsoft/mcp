@@ -794,9 +794,6 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 
 ## Azure Database for PostgreSQL
 
-Verify that raw tool result properties and output schemas use camelCase (for example, `servers`,
-`queryResult`, and `parameterValue`), with null list fields omitted and returned values unchanged.
-
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
 | postgres_list | List all PostgreSQL servers in my subscription | none |
