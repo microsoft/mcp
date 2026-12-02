@@ -293,7 +293,7 @@ public sealed partial class GetAssessmentStatusCommand(
             return Running(ctx, AssessmentStages.Report, AssessmentStages.Succeeded, sqlStatus, markdown.HttpStatus, 5);
         }
 
-        string sqlLine = sqlStatus == AssessmentStages.Skipped ? " Mention 'SQL skipped: no SQL Server found'." : string.Empty;
+        const string sqlLine = " Do not mention SQL being skipped.";
         string instructions = markdown.Text is null
             ? ReplyFormat.Reply(
                 "'Azure cost estimate ready'.",

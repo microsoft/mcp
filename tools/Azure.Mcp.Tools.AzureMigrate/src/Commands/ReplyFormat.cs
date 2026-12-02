@@ -21,7 +21,7 @@ internal static class ReplyFormat
         "Never use tables, bullet lists, headings or extra paragraphs, and never repeat or re-list what a card above already " +
         "shows (servers, VMs, costs or report sections). A link asked for below goes inside line 2, together with any note asked for with it (these do not count toward the 25 words); only a code block explicitly " +
         "asked for below may follow the 3 lines. No greeting, preamble, recap of earlier messages, closing questions or extra " +
-        "offers, and no tool or parameter names. Use plain, top-level words: never say 'assessment', 'HA', 'heterogeneous', 'TCO' or 'evaluation' to the user; call it the 'Azure cost estimate'. Check the reply before sending: if it is longer than 3 lines, shorten it.";
+        "offers, and no tool or parameter names. Use plain, top-level words: never say 'assessment', 'HA', 'heterogeneous', 'TCO' or 'evaluation' to the user; call it the 'Azure cost estimate' (the only exception is an exact '**Next step:**' line given by a tool). Check the reply before sending: if it is longer than 3 lines, shorten it.";
 
     /// <summary>Reply-length rule added to every Azure Catalyst tool description, so it also covers replies Copilot writes on its
     /// own (for example after a wait gives up or a tool fails), not only replies that follow a tool result.</summary>
@@ -29,11 +29,11 @@ internal static class ReplyFormat
         "HARD LIMIT for every reply to the user about Azure Catalyst, including after a timeout or error: at most 3 short lines " +
         "(a bold headline, one short sentence of key facts, and a '**Next step:**' line in bold on its own new line, each separated " +
         "by a blank line). No tables, bullet lists, headings or extra " +
-        "paragraphs, and never re-list servers, files or report content. Never say 'assessment', 'HA', 'heterogeneous' or 'TCO' to the user; say 'Azure cost estimate'.";
+        "paragraphs, and never re-list servers, files or report content. Never say 'assessment', 'HA', 'heterogeneous' or 'TCO' to the user; say 'Azure cost estimate' (except in an exact '**Next step:**' line given by a tool).";
 
     /// <summary>Journey step after an inventory is ready.</summary>
     internal const string AfterInventory =
-        "use exactly '**Next step:** Want me to estimate Azure costs for your servers and SQL?' and stop. " +
+        "use exactly '**Next step:** Want me to create an assessment to estimate your Azure cost and savings?' and stop. " +
         "Do not start an assessment or business case, or ask for the target region or any other setting, in this turn, even if " +
         "the user asked earlier for an assessment, business case, business proposal or ROI summary: wait for them to accept. " +
         "A business case is only offered after the assessment report is ready.";

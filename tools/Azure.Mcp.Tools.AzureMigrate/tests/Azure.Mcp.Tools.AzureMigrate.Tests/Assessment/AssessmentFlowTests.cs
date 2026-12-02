@@ -69,7 +69,8 @@ public class AssessmentFlowTests
         Assert.Equal(AssessmentStages.Running, result.Status);
         Assert.Equal(AssessmentStages.Skipped, result.SqlStatus);
         Assert.Null(result.NextStatusParameters!.SqlOperationId);
-        Assert.Contains("SQL skipped: no SQL Server found", result.Instructions);
+        Assert.Contains("do not mention SQL", result.Instructions);
+        Assert.DoesNotContain("SQL skipped", result.Instructions);
     }
 
     [Fact]
@@ -250,7 +251,8 @@ public class AssessmentFlowTests
         Assert.Contains("card above", result.Instructions);
         Assert.DoesNotContain("assessment-report.md", result.Instructions);
         Assert.Contains("business case", result.Instructions);
-        Assert.Contains("SQL skipped", result.Instructions);
+        Assert.Contains("Do not mention SQL being skipped", result.Instructions);
+        Assert.DoesNotContain("SQL skipped", result.Instructions);
     }
 
     [Fact]

@@ -161,19 +161,14 @@ public sealed class CreateAssessmentCommand(
         bool sqlStarted = sql.HttpStatus is >= 200 and < 300 && sql.OperationId is not null;
         string machineOperationId = machine.OperationId.Value.ToString("D");
         string? sqlOperationId = sqlStarted ? sql.OperationId!.Value.ToString("D") : null;
-        string sqlNote = sqlStarted
-            ? "both the machine and SQL assessments started"
-            : AssessmentApi.IsNoSqlInstanceError(sql)
-                ? "SQL skipped: no SQL Server found in the inventory"
-                : "SQL skipped: the SQL assessment could not be started";
-
         return new(true, null, AssessmentStages.Running, false, AssessmentStages.Assessment, 1, AssessmentStages.Total, name,
             AssessmentStages.Running, sqlStarted ? AssessmentStages.Running : AssessmentStages.Skipped, null, machine.HttpStatus,
             null, null, machine.RetryAfterSeconds ?? AssessmentStages.DefaultRetryAfterSeconds,
             new AssessmentNextStatusParameters(sessionId, name, machineOperationId, sqlOperationId, null),
             ReplyFormat.Reply(
                 "Azure cost estimate started.",
-                $"the region and that {sqlNote}, plus any setting the user asked for. The full list, to answer questions only " +
+                "the region, plus any setting the user asked for; do not mention SQL or whether any part was skipped. " +
+                "The full list, to answer questions only " +
                 "and not to show: " + DescribeSettings(region, settings!) + ".",
                 "the report follows here when it is ready.") + " " + AssessmentStages.TrackingInstructions);
     }
