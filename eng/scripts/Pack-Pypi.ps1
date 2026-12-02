@@ -458,7 +458,9 @@ Embedded SHA-256 and size checks still apply to every download and cached file.
 Valid cached releases do not need the mirror. No automatic fallback occurs.
 
 Mirror URLs must use HTTPS without embedded credentials, query strings, or
-fragments. Redirects must stay on the same HTTPS host and port. Python's normal
+fragments. Mirrors may redirect to other HTTPS hosts and ports, including
+storage/CDN services with signed URLs. Redirects to HTTP or URLs with embedded
+credentials are rejected; embedded integrity checks still apply. Python's normal
 proxy and trusted-certificate settings apply; do not disable TLS verification.
 For certificate failures, configure Python's trusted CA certificates, including
 your organization's CA if required. With the python.org macOS installer, run

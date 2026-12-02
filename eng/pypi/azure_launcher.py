@@ -135,8 +135,8 @@ def _https_origin(url):
 def _download_url(official_url):
     base = os.environ.get("AZURE_MCP_DOWNLOAD_BASE_URL")
     if base is None:
-        return official_url, None
-    origin = _https_origin(base)
+        return official_url, False
+    _https_origin(base)
     parsed = urllib.parse.urlsplit(base)
     if "?" in base or "#" in base:
         raise RuntimeError("AZURE_MCP_DOWNLOAD_BASE_URL must not contain a query string or fragment.")
@@ -144,20 +144,17 @@ def _download_url(official_url):
     release_path = urllib.parse.urlsplit(official_url).path.rsplit("/", 2)[-2:]
     return urllib.parse.urlunsplit((
         "https", parsed.netloc, parsed.path.rstrip("/") + "/" + "/".join(release_path), "", ""
-    )), origin
+    )), True
 
 
 class _ReleaseRedirectHandler(urllib.request.HTTPRedirectHandler):
-    def __init__(self, mirror_origin=None):
+    def __init__(self, is_mirror=False):
         super().__init__()
-        self.mirror_origin = mirror_origin
+        self.is_mirror = is_mirror
 
     def redirect_request(self, request, response, code, message, headers, new_url):
         origin = _https_origin(new_url)
-        if self.mirror_origin is not None:
-            if origin != self.mirror_origin:
-                raise RuntimeError("Mirror download redirected outside its configured HTTPS origin.")
-        elif origin not in (
+        if not self.is_mirror and origin not in (
             ("github.com", 443), ("release-assets.githubusercontent.com", 443), ("objects.githubusercontent.com", 443)
         ):
             raise RuntimeError("Release download redirected outside the official HTTPS release hosts.")
@@ -165,9 +162,9 @@ class _ReleaseRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 
 def _download(artifact, destination):
-    url, mirror_origin = _download_url(artifact["url"])
+    url, is_mirror = _download_url(artifact["url"])
     request = urllib.request.Request(url, headers={"User-Agent": f"{PACKAGE_NAME}/{__version__}"})
-    opener = urllib.request.build_opener(_ReleaseRedirectHandler(mirror_origin))
+    opener = urllib.request.build_opener(_ReleaseRedirectHandler(is_mirror))
     digest = hashlib.sha256()
     size = 0
     try:
@@ -179,13 +176,13 @@ def _download(artifact, destination):
                 digest.update(chunk)
                 output.write(chunk)
     except (urllib.error.URLError, TimeoutError, ConnectionError, ssl.SSLError) as error:
-        source = "the configured mirror (AZURE_MCP_DOWNLOAD_BASE_URL)" if mirror_origin else "GitHub Releases"
+        source = "the configured mirror (AZURE_MCP_DOWNLOAD_BASE_URL)" if is_mirror else "GitHub Releases"
         reason = error.reason if isinstance(error, urllib.error.URLError) else error
         if isinstance(reason, ssl.SSLCertVerificationError):
             hint = "Certificate verification failed. Configure Python's trusted CA certificates; do not disable TLS verification."
         elif isinstance(reason, ssl.SSLError):
             hint = "TLS negotiation failed. Check your proxy and Python TLS configuration."
-        elif mirror_origin:
+        elif is_mirror:
             hint = "Check the mirror's availability, pinned release path, and your network/proxy configuration."
         else:
             hint = (

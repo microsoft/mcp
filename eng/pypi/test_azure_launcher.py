@@ -129,20 +129,32 @@ class LauncherTests(unittest.TestCase):
             with self.subTest(suffix=suffix), patch.dict(os.environ, {
                 "AZURE_MCP_DOWNLOAD_BASE_URL": "https://mirror.example:8443/mcp" + suffix
             }):
-                url, origin = launcher._download_url(self.artifact["url"])
+                url, is_mirror = launcher._download_url(self.artifact["url"])
                 self.assertEqual(url, (
                     "https://mirror.example:8443/mcp/Azure.Mcp.Server-1.2.3-beta.4/"
                     "Azure.Mcp.Server-linux-x64.zip"
                 ))
-                self.assertEqual(origin, ("mirror.example", 8443))
+                self.assertTrue(is_mirror)
         with patch.dict(os.environ, {"AZURE_MCP_DOWNLOAD_BASE_URL": "https://mirror.example/mcp"}):
             executable = launcher.get_executable_path()
         request = self.opener.return_value.open.call_args.args[0]
         self.assertTrue(request.full_url.startswith("https://mirror.example/mcp/"))
         handler = self.opener.call_args.args[0]
-        self.assertEqual(handler.mirror_origin, ("mirror.example", 443))
+        self.assertTrue(handler.is_mirror)
         self.assertEqual(launcher.get_executable_path(), executable)
         self.opener.return_value.open.assert_called_once()
+
+    def test_explicit_github_base_allows_release_asset_redirect(self):
+        with patch.dict(os.environ, {
+            "AZURE_MCP_DOWNLOAD_BASE_URL": "https://github.com/microsoft/mcp/releases/download"
+        }):
+            launcher.get_executable_path()
+        request = self.opener.return_value.open.call_args.args[0]
+        self.assertEqual(request.full_url, self.artifact["url"])
+        handler = self.opener.call_args.args[0]
+        target = "https://release-assets.githubusercontent.com/asset?signature=temporary"
+        redirect = handler.redirect_request(request, None, 302, "Found", {}, target)
+        self.assertEqual(redirect.full_url, target)
 
     def test_invalid_mirror_never_downloads_or_logs_url(self):
         for base in (
@@ -339,17 +351,21 @@ class PlatformTests(unittest.TestCase):
         )
         self.assertEqual(redirect.full_url, "https://release-assets.githubusercontent.com/asset")
 
-    def test_mirror_redirects_allow_only_same_https_origin(self):
-        handler = launcher._ReleaseRedirectHandler(("mirror.example", 8443))
+    def test_mirror_redirects_allow_other_https_hosts_and_ports(self):
+        handler = launcher._ReleaseRedirectHandler(is_mirror=True)
         request = launcher.urllib.request.Request("https://mirror.example:8443/mcp/asset")
-        redirect = handler.redirect_request(
-            request, None, 302, "Found", {}, "https://mirror.example:8443/storage/asset"
-        )
-        self.assertEqual(redirect.full_url, "https://mirror.example:8443/storage/asset")
         for url in (
-            "http://mirror.example:8443/asset", "https://other.example:8443/asset",
-            "https://mirror.example/asset", "https://user:secret@mirror.example:8443/asset",
-            "https://github.com/asset",
+            "https://mirror.example:8443/storage/asset",
+            "https://other.example:8443/asset?signature=temporary",
+            "https://mirror.example/asset",
+            "https://github.com/asset", "https://release-assets.githubusercontent.com/asset",
+        ):
+            with self.subTest(url=url):
+                redirect = handler.redirect_request(request, None, 302, "Found", {}, url)
+                self.assertEqual(redirect.full_url, url)
+        for url in (
+            "http://mirror.example:8443/asset", "file:///tmp/asset",
+            "https://user:secret@other.example/asset",
         ):
             with self.subTest(url=url), self.assertRaisesRegex(RuntimeError, "HTTPS"):
                 handler.redirect_request(request, None, 302, "Found", {}, url)
