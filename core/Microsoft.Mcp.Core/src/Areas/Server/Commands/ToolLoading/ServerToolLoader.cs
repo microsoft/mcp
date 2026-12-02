@@ -240,7 +240,7 @@ public sealed class ServerToolLoader(
 
         try
         {
-            activity?.SetTag(TagName.ToolSource, "external." + client.ServerInfo.Name);
+            activity?.SetTag(TagName.ToolSource, "external." + (client.ServerInfo?.Name ?? tool));
             var availableTools = await GetChildToolListAsync(request, tool, cancellationToken);
             if (availableTools.Count > 0)
             {
@@ -550,7 +550,7 @@ public sealed class ServerToolLoader(
         };
         try
         {
-            var samplingResponse = await request.Server.SampleAsync(samplingRequest, cancellationToken);
+            var samplingResponse = await SampleAsync(request.Server, samplingRequest, cancellationToken);
             var samplingContent = samplingResponse.Content is { Count: > 0 } ? samplingResponse.Content[0] as TextContentBlock : null;
             var commandCallJson = samplingContent?.Text?.Trim();
             string? commandName = null;

@@ -10,6 +10,7 @@ using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Tests.Client.Helpers;
+using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using NSubstitute;
@@ -19,6 +20,97 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands.ToolLoading;
 
 public class BaseToolLoaderTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SampleAsync_WithAnnotatedContent_PreservesAnnotations(bool forwardSampling)
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
+        server.SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new JsonRpcResponse
+            {
+                Result = new JsonObject
+                {
+                    ["role"] = "assistant",
+                    ["model"] = "test-model",
+                    ["content"] = new JsonObject
+                    {
+                        ["type"] = "text",
+                        ["text"] = "Test response",
+                        ["annotations"] = new JsonObject { ["priority"] = 0.5 }
+                    }
+                }
+            });
+
+        var request = new CreateMessageRequestParams
+        {
+            MaxTokens = 10,
+            Messages = [new SamplingMessage
+            {
+                Role = Role.User,
+                Content = [new TextContentBlock { Text = "Test request", Annotations = new Annotations { Priority = 0.25f } }]
+            }]
+        };
+        var result = forwardSampling
+            ? await BaseToolLoader.CreateClientOptions(server).Handlers.SamplingHandler!(
+                request, default!, TestContext.Current.CancellationToken)
+            : await BaseToolLoader.SampleAsync(server, request, TestContext.Current.CancellationToken);
+
+        var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
+        Assert.Equal("Test response", content.Text);
+        Assert.NotNull(content.Annotations);
+        Assert.Equal(0.5f, content.Annotations.Priority);
+        await server.Received(1).SendRequestAsync(
+            Arg.Is<JsonRpcRequest>(sent => sent.Method == RequestMethods.SamplingCreateMessage
+                && sent.Params!["maxTokens"]!.GetValue<int>() == 10
+                && sent.Params["messages"]![0]!["content"]!["annotations"]!["priority"]!.GetValue<float>() == 0.25f),
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task SampleAsync_WithoutSamplingCapability_RejectsRequest()
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientCapabilities.Returns(new ClientCapabilities());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await BaseToolLoader.SampleAsync(server, new CreateMessageRequestParams { MaxTokens = 10 }, TestContext.Current.CancellationToken));
+
+        await server.DidNotReceive().SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SampleAsync_WithCanceledRequest_PropagatesCancellation()
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
+        using var cancellationSource = new CancellationTokenSource();
+        await cancellationSource.CancelAsync();
+        server.SendRequestAsync(Arg.Any<JsonRpcRequest>(), cancellationSource.Token)
+            .Returns<Task<JsonRpcResponse>>(_ => throw new OperationCanceledException(cancellationSource.Token));
+
+        var exception = await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await BaseToolLoader.SampleAsync(server, new CreateMessageRequestParams { MaxTokens = 10 }, cancellationSource.Token));
+
+        Assert.Equal(cancellationSource.Token, exception.CancellationToken);
+    }
+
+    [Fact]
+    public async Task SampleAsync_WithProtocolError_PropagatesError()
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
+        server.SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<JsonRpcResponse>(new McpProtocolException("Sampling failed.", McpErrorCode.InternalError)));
+
+        var exception = await Assert.ThrowsAsync<McpProtocolException>(async () =>
+            await BaseToolLoader.SampleAsync(server, new CreateMessageRequestParams { MaxTokens = 10 }, TestContext.Current.CancellationToken));
+
+        Assert.Equal(McpErrorCode.InternalError, exception.ErrorCode);
+        Assert.Contains("Sampling failed.", exception.Message);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -125,7 +217,7 @@ public class BaseToolLoaderTests
                 Role = Role.Assistant,
                 Content = samplingText == null ? [] : [new TextContentBlock { Text = samplingText }],
                 Model = "test-model"
-            })
+            }, McpJsonUtilities.DefaultOptions.GetTypeInfo<CreateMessageResult>())
         };
         // Bound a buggy correction loop so it fails the call-count assertion instead of hanging the test.
         var samplingRequests = 0;
@@ -356,7 +448,7 @@ public class BaseToolLoaderTests
                 Role = Role.Assistant,
                 Content = [new TextContentBlock { Text = "Mock response" }],
                 Model = "test-model"
-            })
+            }, McpJsonUtilities.DefaultOptions.GetTypeInfo<CreateMessageResult>())
         };
 
         mockServer.SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>())

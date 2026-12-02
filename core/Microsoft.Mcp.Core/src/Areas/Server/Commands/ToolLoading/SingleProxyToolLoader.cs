@@ -888,7 +888,7 @@ public sealed class SingleProxyToolLoader(
         };
         try
         {
-            var samplingResponse = await request.Server.SampleAsync(samplingRequest, cancellationToken);
+            var samplingResponse = await SampleAsync(request.Server, samplingRequest, cancellationToken);
             var samplingContent = samplingResponse.Content is { Count: > 0 } ? samplingResponse.Content[0] as TextContentBlock : null;
             var toolName = samplingContent?.Text?.Trim();
             if (!string.IsNullOrEmpty(toolName) && toolName != "Unknown")
@@ -953,7 +953,7 @@ public sealed class SingleProxyToolLoader(
         };
         try
         {
-            var samplingResponse = await request.Server.SampleAsync(samplingRequest, cancellationToken);
+            var samplingResponse = await SampleAsync(request.Server, samplingRequest, cancellationToken);
             var samplingContent = samplingResponse.Content is { Count: > 0 } ? samplingResponse.Content[0] as TextContentBlock : null;
             var toolCallJson = samplingContent?.Text?.Trim();
             string? commandName = null;

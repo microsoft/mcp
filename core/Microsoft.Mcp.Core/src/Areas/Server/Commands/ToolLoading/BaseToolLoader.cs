@@ -6,11 +6,13 @@ using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Extensions;
 using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Models.Command;
+using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -27,6 +29,11 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
     private const string ElicitationAcceptDecision = "accept";
     private const string ElicitationRejectDecision = "reject";
 
+    private static readonly JsonSerializerOptions s_samplingJsonOptions = new(McpJsonUtilities.ProtocolOptions)
+    {
+        TypeInfoResolver = JsonTypeInfoResolver.Combine(ServerJsonContext.Default, McpJsonUtilities.ProtocolOptions.TypeInfoResolver)
+    };
+
     /// <summary>
     /// Logger instance for this tool loader.
     /// </summary>
@@ -39,6 +46,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
 
     static BaseToolLoader()
     {
+        s_samplingJsonOptions.MakeReadOnly();
         using (var jsonDoc = JsonDocument.Parse("{}"))
         {
             EmptyJsonObject = jsonDoc.RootElement.Clone();
@@ -213,6 +221,25 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
 #pragma warning restore MCP9005
     }
 
+#pragma warning disable MCP9005 // Sampling APIs remain for backward compatibility during migration.
+    internal static ValueTask<CreateMessageResult> SampleAsync(
+        McpServer server, CreateMessageRequestParams request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!SupportsSampling(server))
+        {
+            throw new InvalidOperationException("Client does not support sampling.");
+        }
+
+        // MCP 2.4 needs a distinct JSON context to deserialize annotated content without a resolver cycle.
+        return server.SendRequestAsync<CreateMessageRequestParams, CreateMessageResult>(
+            RequestMethods.SamplingCreateMessage,
+            request,
+            s_samplingJsonOptions,
+            cancellationToken: cancellationToken);
+    }
+#pragma warning restore MCP9005
+
     protected internal static McpClientOptions CreateClientOptions(McpServer server)
     {
         McpClientHandlers handlers = new();
@@ -223,7 +250,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
             handlers.SamplingHandler = (request, progress, token) =>
             {
                 ArgumentNullException.ThrowIfNull(request);
-                return server.SampleAsync(request, token);
+                return SampleAsync(server, request, token);
             };
         }
 #pragma warning restore MCP9005

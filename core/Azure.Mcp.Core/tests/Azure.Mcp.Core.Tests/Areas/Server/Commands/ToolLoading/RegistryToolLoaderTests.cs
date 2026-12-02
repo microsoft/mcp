@@ -296,14 +296,15 @@ public class RegistryToolLoaderTests
     }
 
     [Theory]
-    [InlineData(new[] { "repeat", "repeat" }, true, false)]
-    [InlineData(new[] { "repeat", "repeat" }, false, false)]
-    [InlineData(new[] { "first", "second", "first" }, true, false)]
-    [InlineData(new[] { "first", "second", "first" }, false, false)]
-    [InlineData(new[] { "first", "second", "third", "second" }, true, false)]
-    [InlineData(new[] { "repeat", "repeat" }, true, true)]
-    [InlineData(new[] { "first", "second", "first" }, true, true)]
-    public async Task ListToolsHandler_WithRepeatedCursor_Throws(string[] nextCursors, bool includeTools, bool initializeFirst)
+    [InlineData(new[] { "repeat", "repeat" }, true, false, true)]
+    [InlineData(new[] { "repeat", "repeat" }, false, false, true)]
+    [InlineData(new[] { "first", "second", "first" }, true, false, true)]
+    [InlineData(new[] { "first", "second", "first" }, false, false, true)]
+    [InlineData(new[] { "first", "second", "third", "second" }, true, false, true)]
+    [InlineData(new[] { "repeat", "repeat" }, true, true, true)]
+    [InlineData(new[] { "first", "second", "first" }, true, true, true)]
+    [InlineData(new[] { "repeat", "repeat" }, true, false, false)]
+    public async Task ListToolsHandler_WithRepeatedCursor_Throws(string[] nextCursors, bool includeTools, bool initializeFirst, bool includeServerInfo)
     {
         var requestedCursors = new List<string?>();
         var repeatCursors = !initializeFirst;
@@ -336,7 +337,7 @@ public class RegistryToolLoaderTests
                     ["ttlMs"] = 0
                 }
             };
-        });
+        }, includeServerInfo);
 
         var discoveryStrategy = new MockMcpDiscoveryStrategyBuilder()
             .AddServer("test-server", "test-server", "Test server", client)
@@ -357,13 +358,36 @@ public class RegistryToolLoaderTests
             () => toolLoader.ListToolsHandler(
                 McpTestUtilities.CreateToolListRequest(), TestContext.Current.CancellationToken).AsTask());
 
+        var serverName = includeServerInfo ? "loopback-test-server" : TagConstants.Unknown;
         Assert.Equal(
-            "The remote MCP server loopback-test-server returned a repeated pagination cursor while listing tools.",
+            $"The remote MCP server {serverName} returned a repeated pagination cursor while listing tools.",
             exception.Message);
         Assert.Equal(McpErrorCode.InternalError, exception.ErrorCode);
         Assert.Equal(nextCursors.Length, requestedCursors.Count);
         Assert.Null(requestedCursors[0]);
         Assert.Equal(nextCursors[..^1], requestedCursors.Skip(1));
+    }
+
+    [Theory]
+    [InlineData(true, "loopback-test-server")]
+    [InlineData(false, "test-server")]
+    public async Task CallToolHandler_WithOptionalServerInfo_RecordsToolSource(bool includeServerInfo, string expectedServerName)
+    {
+        var client = new MockMcpClientBuilder()
+            .AddTool("test-tool", "Test tool", "Test result")
+            .Build(includeServerInfo);
+        var discoveryStrategy = new MockMcpDiscoveryStrategyBuilder()
+            .AddServer("test-server", "test-server", "Test server", client)
+            .Build();
+        await using var toolLoader = CreateToolLoader(discoveryStrategy);
+        using var activity = new Activity("test-activity").Start();
+
+        var result = await toolLoader.CallToolHandler(
+            McpTestUtilities.CreateToolCallRequest("test-tool"), TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsError);
+        Assert.Equal("Test result", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+        activity.AssertTagEquals(TagName.ToolSource, "external." + expectedServerName);
     }
 
     [Theory]

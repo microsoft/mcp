@@ -917,6 +917,28 @@ public class ServerToolLoaderTests
 
     #region Telemetry tests
 
+    [Theory]
+    [InlineData(true, "loopback-test-server")]
+    [InlineData(false, "storage")]
+    public async Task CallToolHandler_WithOptionalServerInfo_RecordsToolSource(bool includeServerInfo, string expectedServerName)
+    {
+        var client = new MockMcpClientBuilder()
+            .AddTool("account_get", "Get account", "Test result")
+            .Build(includeServerInfo);
+        var discoveryStrategy = new MockMcpDiscoveryStrategyBuilder()
+            .AddServer("storage", "storage", "Storage server", client)
+            .Build();
+        await using var toolLoader = CreateToolLoader(discoveryStrategy);
+        using var activity = new Activity("test-activity").Start();
+
+        var result = await toolLoader.CallToolHandler(
+            CreateCallToolRequestWithCommand("storage", "account_get"), TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsError);
+        Assert.Equal("Test result", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+        activity.AssertTagEquals(TagName.ToolSource, "external." + expectedServerName);
+    }
+
     [Fact]
     public async Task ServerToolLoader_HasServerToolParameters_WhenToolDoesNotGetCalled()
     {
