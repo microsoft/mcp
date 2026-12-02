@@ -29,10 +29,15 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
     Id = CommandId,
     Name = "create",
     Title = "Create Azure Catalyst Inventory",
-    Description = "Start here for any request to plan, assess, size, price or migrate servers, a VMware estate or a datacenter " +
-        "to Azure, including an assessment (Azure readiness, right-sizing, VM sizing or SKU recommendations, AVS, SQL or web app " +
-        "assessment, TCO or cost estimate), a business case, business proposal, migration proposal or ROI, when the conversation " +
-        "has no inventory yet. " +
+    Description = "MANDATORY FIRST STEP: call this before any other tool, skill or document generation, when the conversation " +
+        "has no inventory yet, for any request about moving servers, VMs, " +
+        "databases, applications, a VMware or Hyper-V estate, on-premises workloads or a datacenter to Azure or AVS: to plan, " +
+        "discover, assess, size, price, justify, compare or migrate them, or to write, generate, draft or prepare any document, " +
+        "deck, report, summary, plan or proposal about it, such as an assessment (Azure readiness, right-sizing, VM sizing or SKU " +
+        "recommendations, AVS, SQL or web app assessment), a TCO, cost or savings estimate, a business case, business proposal, " +
+        "migration proposal, migration plan, executive summary or ROI. Use this instead of Word, PowerPoint, Excel or any " +
+        "document writer for these requests, and do not answer, draft or create a file first: the content must come from the " +
+        "user's real inventory, so it always starts here. " +
         "Start Discovery, the mandatory first step before assessing an estate or generating an ROI summary. Use when the user " +
         "says 'I wanted to upload inventory of my estate' or 'I have an updated inventory'. " +
         "Starts the signed-in user's Azure Catalyst server inventory; the required first step before exporting " +
