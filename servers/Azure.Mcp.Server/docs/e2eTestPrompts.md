@@ -1117,7 +1117,6 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
 | grafana_list | List all Azure Managed Grafana in one subscription | none |
-| grafana_list | List Grafana workspaces in my subscription and report whether the results are truncated, including when false. | none |
 
 ## Azure Managed Lustre
 
