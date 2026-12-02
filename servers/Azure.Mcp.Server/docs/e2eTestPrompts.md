@@ -1083,9 +1083,6 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 
 ## Azure Kubernetes Service (AKS)
 
-For cluster and nodepool results, verify null-valued properties are omitted at all nesting levels,
-while false, zero, empty strings, and empty collections are preserved when returned by the service.
-
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
 | aks_cluster_get | Get the configuration of AKS cluster \<cluster-name> in resource group \<resource-group> | none |
