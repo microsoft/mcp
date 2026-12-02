@@ -702,7 +702,6 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | confidentialledger_entries_append | Write an entry to confidential ledger <ledger_name> | none |
 | confidentialledger_entries_get | Get entry from Confidential Ledger for transaction <transaction_id> on ledger <ledger_name> | none |
 | confidentialledger_entries_get | Get transaction <transaction_id> from ledger <ledger_name> | none |
-| confidentialledger_entries_get | Get transaction <transaction_id> from ledger <ledger_name> and inspect the camel-case result fields; contents should be omitted when null and otherwise returned unchanged | none |
 
 ## Azure Cosmos DB
 
