@@ -17,7 +17,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
 /// </summary>
 internal static class BusinessCaseReportWidget
 {
-    internal const string ResourceUri = "ui://azurecatalyst/business-case-report-v11.html";
+    internal const string ResourceUri = "ui://azurecatalyst/business-case-report-v12.html";
 
     internal const string Title = "Azure Catalyst · Business case";
 
@@ -92,6 +92,7 @@ internal static class BusinessCaseReportWidget
         .markdown th,.markdown td{border:1px solid var(--border);padding:5px 12px;vertical-align:top}
         .markdown th{font-weight:600;background:var(--alt)}
         .markdown tr:nth-child(2n) td{background:var(--alt)}
+        .markdown .html table{border:0}.markdown .html td{border:0;padding:4px;background:none !important}.markdown .html svg{max-width:100%;height:auto}
         .markdown td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
         </style>
         </head>
@@ -168,11 +169,35 @@ internal static class BusinessCaseReportWidget
             while (stack.length) { html += '</li></' + stack.pop().tag + '>'; }
             return html;
           }
+          // Reports embed charts as raw HTML (a table of inline SVG charts). Only table and SVG drawing elements with
+          // presentation attributes are kept; scripts, links, event handlers, foreign content and url() values are dropped.
+          var SAFE_TAGS = { table: 1, thead: 1, tbody: 1, tr: 1, td: 1, th: 1, div: 1, span: 1, br: 1, svg: 1, g: 1, rect: 1, path: 1,
+            text: 1, tspan: 1, circle: 1, ellipse: 1, line: 1, polyline: 1, polygon: 1, title: 1 };
+          var SAFE_ATTRS = { id: 1, width: 1, height: 1, x: 1, y: 1, x1: 1, y1: 1, x2: 1, y2: 1, cx: 1, cy: 1, r: 1, rx: 1, ry: 1, d: 1,
+            points: 1, fill: 1, stroke: 1, 'stroke-width': 1, 'fill-opacity': 1, 'stroke-opacity': 1, opacity: 1, 'text-anchor': 1,
+            'dominant-baseline': 1, 'font-size': 1, 'font-weight': 1, 'font-family': 1, viewbox: 1, xmlns: 1, transform: 1, style: 1,
+            colspan: 1, rowspan: 1, align: 1, valign: 1 };
+          function cleanHtml(html) {
+            var doc = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html');
+            (function walk(n) {
+              Array.prototype.slice.call(n.childNodes).forEach(function (c) {
+                if (c.nodeType === 3) { return; }
+                if (c.nodeType !== 1 || !SAFE_TAGS[c.localName.toLowerCase()]) { n.removeChild(c); return; }
+                Array.prototype.slice.call(c.attributes).forEach(function (a) {
+                  if (!SAFE_ATTRS[a.name.toLowerCase()] || /url\s*\(|expression|javascript:|@import|behavior/i.test(a.value)) { c.removeAttribute(a.name); }
+                });
+                walk(c);
+              });
+            })(doc.body);
+            return doc.body.innerHTML;
+          }
+          var isHtmlStart = function (l) { return /^\s*<(table|svg|div)\b/i.test(l); };
+          var isAnchor = function (l) { return /^\s*<a\s+(id|name)="[^"]*"\s*>\s*<\/a>\s*$/i.test(l); };
           function markdown(text) {
             var L = String(text).replace(/\r\n?/g, '\n').split('\n'), out = '', i = 0;
             var isList = function (l) { return /^\s*([-*+]|\d+[.)])\s+/.test(l); };
             var isBlockStart = function (l, n) {
-              return /^\s*(#{1,6}\s|```|>|(\*\s*){3,}$|(-\s*){3,}$)/.test(l) || isList(l) || (l.indexOf('|') >= 0 && n !== undefined && isSep(n));
+              return /^\s*(#{1,6}\s|```|>|(\*\s*){3,}$|(-\s*){3,}$)/.test(l) || isList(l) || isHtmlStart(l) || isAnchor(l) || (l.indexOf('|') >= 0 && n !== undefined && isSep(n));
             };
             while (i < L.length) {
               var l = L[i];
@@ -183,6 +208,12 @@ internal static class BusinessCaseReportWidget
                 var v = []; i++;
                 while (i < L.length && L[i].trim() !== '<!-- /azure-catalyst:visuals -->') { v.push(L[i++]); }
                 i++; out += v.join('\n'); continue;
+              }
+              if (isAnchor(l)) { i++; continue; }
+              if (isHtmlStart(l)) {
+                var tag = /^\s*<(\w+)/.exec(l)[1].toLowerCase(), close = new RegExp('<\\/' + tag + '\\s*>', 'i'), h = [];
+                while (i < L.length) { h.push(L[i]); if (close.test(L[i++])) { break; } }
+                out += '<div class="tw html">' + cleanHtml(h.join('\n')) + '</div>'; continue;
               }
               if (/^\s*```/.test(l)) {
                 var code = []; i++;
