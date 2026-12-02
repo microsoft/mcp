@@ -30,6 +30,34 @@ To prepare an offline environment, invoke the same package version once on a net
 
 Download messages and errors use stderr, leaving stdout exclusively for the server's MCP traffic. Arguments, standard streams, and exit status are forwarded to the server.
 
+### Download mirrors
+
+If an organization allows PyPI and Azure but blocks GitHub Releases, an administrator can host **unchanged copies of the original release ZIPs** on an HTTPS mirror. Users explicitly select it before running `azmcp`:
+
+```bash
+export AZURE_MCP_DOWNLOAD_BASE_URL="https://artifacts.example.com/azure-mcp"
+azmcp server start
+```
+
+```powershell
+$env:AZURE_MCP_DOWNLOAD_BASE_URL = "https://artifacts.example.com/azure-mcp"
+azmcp server start
+```
+
+The launcher appends the manifest's release tag and archive filename. For example:
+
+```text
+https://artifacts.example.com/azure-mcp/Azure.Mcp.Server-4.0.0-beta.11/Azure.Mcp.Server-linux-x64.zip
+```
+
+The override changes only the download location, not the pinned version, expected sizes, hashes, or cache identity. Recompressed or modified ZIPs fail integrity validation. Valid cache entries work without contacting either source. If the configured mirror fails, the launcher reports the failure and does not fall back to GitHub.
+
+Base URLs must use HTTPS and cannot include credentials, query strings, fragments, or whitespace. Mirror redirects are limited to the same HTTPS host and port; cross-origin storage/CDN redirects are not supported. Use a mirror that serves the ZIP directly or redirects within that origin. Default GitHub downloads retain their GitHub release-host allow-list.
+
+Network errors identify whether GitHub or the configured mirror failed. Certificate failures recommend configuring trusted CA certificates, not changing mirrors or disabling verification. Python's normal proxy and certificate settings apply. For the python.org macOS installer, run its bundled `Install Certificates.command` if the standard CA bundle is missing. For corporate TLS interception, obtain your organization's approved CA configuration from IT.
+
+When configuring an MCP client, set the variable in the environment inherited by its launcher process (for example, the client's supported server environment settings). Setting it in an unrelated terminal does not affect an already-running client.
+
 ## Installation Methods
 
 ### Using pip

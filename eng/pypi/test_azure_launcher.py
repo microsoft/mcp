@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 import os
+import ssl
 import stat
 import sys
 import tempfile
@@ -46,6 +47,9 @@ class LauncherTests(unittest.TestCase):
         self.package.mkdir()
         self.write_manifest()
         self.addCleanup(patch.stopall)
+        patch.dict(os.environ, {
+            key: value for key, value in os.environ.items() if key != "AZURE_MCP_DOWNLOAD_BASE_URL"
+        }, clear=True).start()
         patch.object(launcher, "__file__", str(self.package / "__init__.py")).start()
         patch.object(launcher, "_platform_key", return_value="linux-x64").start()
         patch.object(launcher, "_cache_root", return_value=self.root / "cache").start()
@@ -105,7 +109,8 @@ class LauncherTests(unittest.TestCase):
         self.opener.return_value.open.side_effect = urllib.error.URLError("offline")
         with patch("sys.stderr", new_callable=io.StringIO) as stderr:
             self.assertEqual(launcher.run_executable([]), 1)
-            self.assertIn("offline", stderr.getvalue())
+            self.assertIn("GitHub Releases", stderr.getvalue())
+            self.assertIn("AZURE_MCP_DOWNLOAD_BASE_URL", stderr.getvalue())
         self.opener.return_value.open.side_effect = lambda *args, **kwargs: io.BytesIO(self.payload)
         self.assertTrue(launcher.get_executable_path().is_file())
 
@@ -115,9 +120,77 @@ class LauncherTests(unittest.TestCase):
         response.__enter__.return_value.read.side_effect = [self.payload[:10], ConnectionResetError("interrupted")]
         with patch("sys.stderr", new_callable=io.StringIO) as stderr, patch("subprocess.run") as run:
             self.assertEqual(launcher.run_executable([]), 1)
-            self.assertIn("interrupted", stderr.getvalue())
+            self.assertIn("Unable to download", stderr.getvalue())
             run.assert_not_called()
         self.assertEqual(list((self.root / "cache").rglob(".download-*")), [])
+
+    def test_mirror_preserves_pinned_release_and_cache(self):
+        for suffix in ("", "/"):
+            with self.subTest(suffix=suffix), patch.dict(os.environ, {
+                "AZURE_MCP_DOWNLOAD_BASE_URL": "https://mirror.example:8443/mcp" + suffix
+            }):
+                url, origin = launcher._download_url(self.artifact["url"])
+                self.assertEqual(url, (
+                    "https://mirror.example:8443/mcp/Azure.Mcp.Server-1.2.3-beta.4/"
+                    "Azure.Mcp.Server-linux-x64.zip"
+                ))
+                self.assertEqual(origin, ("mirror.example", 8443))
+        with patch.dict(os.environ, {"AZURE_MCP_DOWNLOAD_BASE_URL": "https://mirror.example/mcp"}):
+            executable = launcher.get_executable_path()
+        request = self.opener.return_value.open.call_args.args[0]
+        self.assertTrue(request.full_url.startswith("https://mirror.example/mcp/"))
+        handler = self.opener.call_args.args[0]
+        self.assertEqual(handler.mirror_origin, ("mirror.example", 443))
+        self.assertEqual(launcher.get_executable_path(), executable)
+        self.opener.return_value.open.assert_called_once()
+
+    def test_invalid_mirror_never_downloads_or_logs_url(self):
+        for base in (
+            "", "http://mirror.example", "file:///tmp", "https://", "https://user:secret@mirror.example",
+            "https://mirror.example?token=secret", "https://mirror.example/#secret",
+            "https://mirror.example:invalid", "https://mirror.example\\secret", " https://mirror.example",
+            "https://mirror.example/\nsecret",
+        ):
+            with self.subTest(base=base), patch.dict(os.environ, {"AZURE_MCP_DOWNLOAD_BASE_URL": base}), patch(
+                "sys.stderr", new_callable=io.StringIO
+            ) as stderr, patch("subprocess.run") as run:
+                self.assertEqual(launcher.run_executable([]), 1)
+                self.assertNotIn("secret", stderr.getvalue())
+                run.assert_not_called()
+        self.opener.assert_not_called()
+
+    def test_mirror_cannot_bypass_checksum_validation(self):
+        with patch.dict(os.environ, {"AZURE_MCP_DOWNLOAD_BASE_URL": "https://mirror.example/mcp"}):
+            self.opener.return_value.open.side_effect = lambda *args, **kwargs: io.BytesIO(b"x" * len(self.payload))
+            with patch("sys.stderr", new_callable=io.StringIO) as stderr, patch("subprocess.run") as run:
+                self.assertEqual(launcher.run_executable([]), 1)
+                self.assertIn("SHA-256", stderr.getvalue())
+                self.assertNotIn("organization-approved", stderr.getvalue())
+                run.assert_not_called()
+
+    def test_mirror_network_failure_does_not_fall_back_to_github(self):
+        self.opener.return_value.open.side_effect = urllib.error.HTTPError(
+            "https://mirror.example/?secret=value", 404, "sensitive remote text", {}, None
+        )
+        with patch.dict(os.environ, {"AZURE_MCP_DOWNLOAD_BASE_URL": "https://mirror.example/mcp"}), patch(
+            "sys.stderr", new_callable=io.StringIO
+        ) as stderr:
+            self.assertEqual(launcher.run_executable([]), 1)
+            self.assertIn("configured mirror", stderr.getvalue())
+            self.assertIn("HTTP 404", stderr.getvalue())
+            self.assertNotIn("secret", stderr.getvalue())
+            self.assertNotIn("sensitive remote text", stderr.getvalue())
+        self.opener.return_value.open.assert_called_once()
+
+    def test_certificate_failure_recommends_trust_configuration_not_a_mirror(self):
+        self.opener.return_value.open.side_effect = urllib.error.URLError(
+            ssl.SSLCertVerificationError(1, "untrusted certificate")
+        )
+        with patch("sys.stderr", new_callable=io.StringIO) as stderr:
+            self.assertEqual(launcher.run_executable([]), 1)
+            self.assertIn("trusted CA certificates", stderr.getvalue())
+            self.assertNotIn("organization-approved", stderr.getvalue())
+            self.assertNotIn("set AZURE_MCP_DOWNLOAD_BASE_URL", stderr.getvalue())
 
     def test_corrupt_missing_or_extra_cached_files_are_replaced(self):
         executable = launcher.get_executable_path()
@@ -258,13 +331,28 @@ class PlatformTests(unittest.TestCase):
     def test_rejects_insecure_or_unofficial_redirects(self):
         handler = launcher._ReleaseRedirectHandler()
         request = launcher.urllib.request.Request("https://github.com/microsoft/mcp")
-        for url in ("http://github.com/asset", "https://example.com/asset"):
-            with self.subTest(url=url), self.assertRaisesRegex(RuntimeError, "official HTTPS"):
+        for url in ("http://github.com/asset", "https://example.com/asset", "https://github.com:8443/asset"):
+            with self.subTest(url=url), self.assertRaisesRegex(RuntimeError, "HTTPS"):
                 handler.redirect_request(request, None, 302, "Found", {}, url)
         redirect = handler.redirect_request(
             request, None, 302, "Found", {}, "https://release-assets.githubusercontent.com/asset"
         )
         self.assertEqual(redirect.full_url, "https://release-assets.githubusercontent.com/asset")
+
+    def test_mirror_redirects_allow_only_same_https_origin(self):
+        handler = launcher._ReleaseRedirectHandler(("mirror.example", 8443))
+        request = launcher.urllib.request.Request("https://mirror.example:8443/mcp/asset")
+        redirect = handler.redirect_request(
+            request, None, 302, "Found", {}, "https://mirror.example:8443/storage/asset"
+        )
+        self.assertEqual(redirect.full_url, "https://mirror.example:8443/storage/asset")
+        for url in (
+            "http://mirror.example:8443/asset", "https://other.example:8443/asset",
+            "https://mirror.example/asset", "https://user:secret@mirror.example:8443/asset",
+            "https://github.com/asset",
+        ):
+            with self.subTest(url=url), self.assertRaisesRegex(RuntimeError, "HTTPS"):
+                handler.redirect_request(request, None, 302, "Found", {}, url)
 
     def test_unix_signal_exit_code(self):
         with patch.object(launcher, "run_executable", return_value=-15), self.assertRaises(SystemExit) as exit_context:

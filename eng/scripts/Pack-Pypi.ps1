@@ -433,6 +433,39 @@ same package version and platform once with network access, then copy that
 cache to the offline host. An empty or corrupt cache requires network access.
 Downloads require access to `github.com` and GitHub's release asset hosts.
 Download diagnostics go to stderr; MCP stdout remains unchanged.
+
+### Restricted networks and download mirrors
+
+If GitHub downloads are blocked, your organization can host unchanged copies
+of the official release ZIPs on an HTTPS mirror. Configure its base URL before
+starting the launcher:
+
+```bash
+export AZURE_MCP_DOWNLOAD_BASE_URL="https://artifacts.example.com/azure-mcp"
+azmcp server start
+```
+
+```powershell
+$env:AZURE_MCP_DOWNLOAD_BASE_URL = "https://artifacts.example.com/azure-mcp"
+azmcp server start
+```
+
+The launcher appends `<release-tag>/<platform-archive>.zip` to that base URL.
+For example, version `4.0.0-beta.11` on Linux x64 requests:
+`https://artifacts.example.com/azure-mcp/Azure.Mcp.Server-4.0.0-beta.11/Azure.Mcp.Server-linux-x64.zip`.
+The mirror must serve the original ZIPs without modifying or recompressing them.
+Embedded SHA-256 and size checks still apply to every download and cached file.
+Valid cached releases do not need the mirror. No automatic fallback occurs.
+
+Mirror URLs must use HTTPS without embedded credentials, query strings, or
+fragments. Redirects must stay on the same HTTPS host and port. Python's normal
+proxy and trusted-certificate settings apply; do not disable TLS verification.
+For certificate failures, configure Python's trusted CA certificates, including
+your organization's CA if required. With the python.org macOS installer, run
+its bundled `Install Certificates.command` when the standard CA bundle is missing.
+
+See https://github.com/microsoft/mcp/tree/main/eng/pypi#download-mirrors
+for additional troubleshooting.
 '@ | Add-Content -LiteralPath "$tempFolder/README.md"
         }
 
