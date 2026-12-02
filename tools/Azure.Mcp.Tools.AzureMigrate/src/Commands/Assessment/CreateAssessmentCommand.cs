@@ -116,7 +116,8 @@ public sealed class CreateAssessmentCommand(
                 "'inventory-operation-id' is required: the 'operationId' (a GUID) of the latest inventory operation of that session.", name);
         }
 
-        (AssessmentSettings? settings, string? settingsError) = AssessmentValidation.BuildSettings(WithDefaults(options));
+        CreateAssessmentOptions effective = WithDefaults(options);
+        (AssessmentSettings? settings, string? settingsError) = AssessmentValidation.BuildSettings(effective);
         if (settingsError is not null)
         {
             return AssessmentStages.Invalid(settingsError, name);
@@ -163,6 +164,7 @@ public sealed class CreateAssessmentCommand(
         }
 
         // A SQL assessment that cannot start (most often because the inventory has no SQL Server) is skipped, not failed.
+        EstimateSettingsRegistry.Record(machine.OperationId.Value, region, effective);
         bool sqlStarted = sql.HttpStatus is >= 200 and < 300 && sql.OperationId is not null;
         string machineOperationId = machine.OperationId.Value.ToString("D");
         string? sqlOperationId = sqlStarted ? sql.OperationId!.Value.ToString("D") : null;

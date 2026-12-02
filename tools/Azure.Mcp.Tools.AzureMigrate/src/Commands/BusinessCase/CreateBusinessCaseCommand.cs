@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 using Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 using Azure.Mcp.Tools.AzureMigrate.Options.Assessment;
 using Azure.Mcp.Tools.AzureMigrate.Options.BusinessCase;
@@ -30,14 +31,15 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
         "proposal or ROI request: if the conversation has no inventory yet, start with the inventory create tool (it shows the " +
         "upload panel); if the inventory is ready but has no completed assessment, offer the assessment first and wait for the " +
         "user to accept. " +
-        "How: needs 'assessment-operation-id' (the 'machine-operation-id' of the completed assessment), 'target-region' (an Azure " +
-        "region name such as 'eastus') and the inventory: pass 'session-id' " +
+        "How: needs 'assessment-operation-id' (the 'machine-operation-id' of the completed assessment) and the inventory; " +
+        "'target-region' (an Azure region name such as 'eastus') only if the user asks for a different one: pass 'session-id' " +
         "(the 'sessionId' of the user's inventory, from the inventory tools) with 'inventory-operation-id' (the 'operationId' of " +
         "its latest inventory operation) to use a fresh link to that inventory's offline zip, or " +
         "'inventory-sas-uri' only when the user gives a read-only https SAS URL of a collector ZIP; when you take it from the chat, " +
-        "        tell the user you are using the inventory SAS URL from the chat. Before calling, ask the user for any of these " +
-                "they have not given (target region, which inventory) and wait for the answer; do not invent or assume them. " +
-                ReplyFormat.AskRegion + "Never ask " +
+        "        tell the user you are using the inventory SAS URL from the chat. Never ask the user for the region, pricing " +
+                "program, savings option or any other setting: the business case reuses the region and settings of the completed " +
+                "Azure cost estimate, so leave 'target-region' and all settings out unless the user states them in this request; " +
+                "ask only which inventory to use if that is unclear. Never ask " +
                 "for a business case name: pass 'assessment-name' only when the user gives one, otherwise leave it out and a name is " +
                 "generated. Only USD is supported. Optional settings use their defaults when left out; pass them only when the " +
         "user asks for them and do not ask for them otherwise: scaling factor (1.3), storage scaling factor (1), savings option " +
@@ -95,7 +97,9 @@ public sealed class CreateBusinessCaseCommand(
                 "'assessment-name' must be 1-64 characters, starting with a letter or digit, using only letters, digits, '-' or '_'.", name);
         }
 
-        string? region = AssessmentValidation.NormalizeRegion(options.TargetRegion);
+        Guid.TryParse(options.AssessmentOperationId?.Trim(), out Guid assessmentOperationId);
+        EstimateSettingsRegistry.TryGet(assessmentOperationId, out string? estimateRegion, out CreateAssessmentOptions? estimate);
+        string? region = AssessmentValidation.NormalizeRegion(string.IsNullOrWhiteSpace(options.TargetRegion) ? estimateRegion : options.TargetRegion);
         if (region is null)
         {
             return BusinessCaseStages.Invalid("'target-region' is required and must be an Azure region name such as 'eastus'.", name);
@@ -103,7 +107,7 @@ public sealed class CreateBusinessCaseCommand(
 
         name ??= GenerateName(region, DateTime.UtcNow);
 
-        if (!Guid.TryParse(options.AssessmentOperationId?.Trim(), out Guid assessmentOperationId))
+        if (assessmentOperationId == Guid.Empty)
         {
             return NeedsAssessment(name);
         }
@@ -143,25 +147,25 @@ public sealed class CreateBusinessCaseCommand(
 
         (AssessmentSettings? assessmentSettings, string? assessmentError) = AssessmentValidation.BuildSettings(new CreateAssessmentOptions
         {
-            ScalingFactor = options.ScalingFactor ?? DefaultScalingFactor,
-            SavingsOption = string.IsNullOrWhiteSpace(options.SavingsOption) ? DefaultSavingsOption : options.SavingsOption,
-            AzureHybridBenefit = string.IsNullOrWhiteSpace(options.AzureHybridBenefit) ? DefaultAzureHybridBenefit : options.AzureHybridBenefit,
-            LinuxAzureHybridBenefit = string.IsNullOrWhiteSpace(options.LinuxAzureHybridBenefit) ? DefaultAzureHybridBenefit : options.LinuxAzureHybridBenefit,
-            StorageScalingFactor = options.StorageScalingFactor,
-            DiscountPercentage = options.DiscountPercentage,
-            EnvironmentType = options.EnvironmentType,
-            LicensingProgram = options.LicensingProgram,
-            BillingSubscriptionId = options.BillingSubscriptionId,
-            AzureOfferCode = options.AzureOfferCode,
-            SecurityOfferingType = options.SecurityOfferingType,
-            DiskTypes = options.DiskTypes,
-            PricingTier = options.PricingTier,
-            StorageRedundancy = options.StorageRedundancy,
-            VmFamilies = options.VmFamilies,
-            UptimeDaysPerMonth = options.UptimeDaysPerMonth,
-            UptimeHoursPerDay = options.UptimeHoursPerDay,
-            VmSecurityOptions = options.VmSecurityOptions,
-            ManagementServices = options.ManagementServices,
+            ScalingFactor = options.ScalingFactor ?? estimate?.ScalingFactor ?? DefaultScalingFactor,
+            SavingsOption = Pick(options.SavingsOption, estimate?.SavingsOption) ?? DefaultSavingsOption,
+            AzureHybridBenefit = Pick(options.AzureHybridBenefit, estimate?.AzureHybridBenefit) ?? DefaultAzureHybridBenefit,
+            LinuxAzureHybridBenefit = Pick(options.LinuxAzureHybridBenefit, estimate?.LinuxAzureHybridBenefit) ?? DefaultAzureHybridBenefit,
+            StorageScalingFactor = options.StorageScalingFactor ?? estimate?.StorageScalingFactor,
+            DiscountPercentage = options.DiscountPercentage ?? estimate?.DiscountPercentage,
+            EnvironmentType = Pick(options.EnvironmentType, estimate?.EnvironmentType),
+            LicensingProgram = Pick(options.LicensingProgram, estimate?.LicensingProgram),
+            BillingSubscriptionId = Pick(options.BillingSubscriptionId, estimate?.BillingSubscriptionId),
+            AzureOfferCode = Pick(options.AzureOfferCode, estimate?.AzureOfferCode),
+            SecurityOfferingType = Pick(options.SecurityOfferingType, estimate?.SecurityOfferingType),
+            DiskTypes = Pick(options.DiskTypes, estimate?.DiskTypes),
+            PricingTier = Pick(options.PricingTier, estimate?.PricingTier),
+            StorageRedundancy = Pick(options.StorageRedundancy, estimate?.StorageRedundancy),
+            VmFamilies = Pick(options.VmFamilies, estimate?.VmFamilies),
+            UptimeDaysPerMonth = options.UptimeDaysPerMonth ?? estimate?.UptimeDaysPerMonth,
+            UptimeHoursPerDay = options.UptimeHoursPerDay ?? estimate?.UptimeHoursPerDay,
+            VmSecurityOptions = Pick(options.VmSecurityOptions, estimate?.VmSecurityOptions),
+            ManagementServices = Pick(options.ManagementServices, estimate?.ManagementServices),
         });
         (BusinessCaseHaSettings? haSettings, string? haError) = BusinessCaseHaSettings.Build(options);
         if (assessmentError is not null || haError is not null)
@@ -246,6 +250,9 @@ public sealed class CreateBusinessCaseCommand(
     /// <summary>Status of a create that stopped because the user has no completed assessment to build the business case from.</summary>
     internal const string NeedsAssessmentStatus = "NeedsAssessment";
 
+    private static string? Pick(string? given, string? fromEstimate) => string.IsNullOrWhiteSpace(given) ? fromEstimate : given;
+
+        private static string[]? Pick(string[]? given, string[]? fromEstimate) => given is { Length: > 0 } ? given : fromEstimate;
     /// <summary>Result of a create that did not start because no completed assessment was given: the assessment comes first.</summary>
     internal static BusinessCaseCommandResult NeedsAssessment(string? name) =>
         new(true, null, NeedsAssessmentStatus, true, BusinessCaseStages.Assessment, 1, BusinessCaseStages.Total, name,

@@ -4,6 +4,7 @@
 using System.IO.Compression;
 using System.Text.Json;
 using Azure.Mcp.Tools.AzureMigrate.Commands;
+using Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 using Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
 using Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 using Azure.Mcp.Tools.AzureMigrate.Options.BusinessCase;
@@ -118,6 +119,25 @@ public class BusinessCaseCommandTests
             Arg.Is<AssessmentRequest>(r => r.Settings!.DiscountPercentage == 10 && r.Settings.EnvironmentType == "DevTest"
                 && r.Settings.DiskTypes!.SequenceEqual(new[] { "Premium" }) && r.Settings.UptimeHoursPerDay == 12
                 && r.Settings.ScalingFactor == 1.3 && r.Settings.SavingsOption == "RI3Year"),
+            "token", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Create_WithoutRegionOrSettings_ReusesThoseOfTheCostEstimate()
+    {
+        Guid estimateId = Guid.NewGuid();
+        EstimateSettingsRegistry.Record(estimateId, "southeastasia",
+            CreateAssessmentCommand.WithDefaults(new() { SavingsOption = "RI1Year", DiscountPercentage = 15 }));
+        _create.CreateAssessmentAsync(default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
+            new AssessmentOperation(202, _asOperationId, "Running", null, 10, null, null));
+
+        var result = await CreateCommand().RunAsync(
+            new() { AssessmentOperationId = estimateId.ToString("D"), InventorySasUri = SasUri }, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        await _create.Received(1).CreateAssessmentAsync(
+            Arg.Is<AssessmentRequest>(r => r.TargetRegion == "southeastasia" && r.Settings!.SavingsOption == "RI1Year"
+                && r.Settings.DiscountPercentage == 15 && r.Settings.ScalingFactor == 1.3),
             "token", Arg.Any<CancellationToken>());
     }
 
