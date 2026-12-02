@@ -10,6 +10,12 @@ namespace Azure.Mcp.Tools.AzureMigrate.Options.BusinessCase;
 /// </summary>
 public sealed class CreateBusinessCaseOptions : BusinessCaseHaSettingsOptions
 {
+    /// <summary>Gets or sets the completed assessment the business case is built from.</summary>
+    [Option(Description = "Required. The 'machine-operation-id' (a GUID) of the user's completed assessment, from the assessment status " +
+        "tool's 'nextStatusParameters' once it succeeded. A business case is only built from a completed assessment; when there is " +
+        "none, offer the assessment first and never invent this value.")]
+    public string? AssessmentOperationId { get; set; }
+
     /// <summary>Gets or sets the name of the assessment the business case creates.</summary>
     [Option(Description = "Optional. Name of the business case assessment: 1-64 characters, starting with a letter or digit, using only " +
         "letters, digits, '-' or '_'. Pass it only when the user gives one; never ask for it. Left out, a name such as " +

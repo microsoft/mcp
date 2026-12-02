@@ -247,9 +247,49 @@ public class AssessmentFlowTests
         Assert.Equal("https://d?sig=1", result.DocumentsUri);
         Assert.Equal("https://x?sig=2", result.ExcelUri);
         Assert.Equal(AssessmentStages.Skipped, result.SqlStatus);
-        Assert.Contains("assessment-report.md", result.Instructions);
+        Assert.Contains("card above", result.Instructions);
+        Assert.DoesNotContain("assessment-report.md", result.Instructions);
         Assert.Contains("business case", result.Instructions);
         Assert.Contains("SQL skipped", result.Instructions);
+    }
+
+    [Fact]
+    public async Task Wait_ReportSucceeded_LeavesTheReportForTheStatusCard()
+    {
+        _evaluation.GetHaReportAsync("token", "report-4", Arg.Any<CancellationToken>()).Returns(
+            new HaReportResult(200, "Succeeded", 100, ReportUri, "https://d?sig=1", "https://x?sig=2", "Complete", null, null, null));
+        _evaluation.DownloadTextAsync(ReportUri, Arg.Any<CancellationToken>()).Returns(new TextDownloadResult(200, "# Assessment report", null));
+
+        AssessmentCommandResult result = await new WaitAssessmentCommand(StatusCommand()).RunAsync(
+            StatusOptions(o => o.HaOperationId = "report-4"), TimeSpan.Zero, TestContext.Current.CancellationToken);
+
+        Assert.Equal(AssessmentStages.Succeeded, result.Status);
+        Assert.Null(result.Report);
+        Assert.Null(result.DocumentsUri);
+        Assert.Null(result.ExcelUri);
+        Assert.Contains("call the assessment status tool once", result.Instructions);
+    }
+
+    [Fact]
+    public async Task Wait_ReportStillRunning_WaitsAgainQuietly()
+    {
+        _evaluation.GetHaReportAsync("token", "report-6", Arg.Any<CancellationToken>()).Returns(
+            new HaReportResult(200, "Running", 40, null, null, null, null, null, null, null));
+
+        AssessmentCommandResult result = await new WaitAssessmentCommand(StatusCommand()).RunAsync(
+            StatusOptions(o => o.HaOperationId = "report-6"), TimeSpan.Zero, TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsCompleted);
+        Assert.Equal(AssessmentStages.WaitAgainInstructions, result.Instructions);
+    }
+
+    [Fact]
+    public void AssessmentReportWidget_UsesAssessmentModeAndLabels()
+    {
+        Assert.Contains("var MODE = 'assessment';", AssessmentReportWidget.Html);
+        Assert.Contains("<title>Azure Catalyst · Azure cost estimate</title>", AssessmentReportWidget.Html);
+        Assert.Contains("Excel workbooks</button>", AssessmentReportWidget.Html);
+        Assert.DoesNotContain("ROI.md</button>", AssessmentReportWidget.Html);
     }
 
     [Fact]

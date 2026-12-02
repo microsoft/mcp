@@ -254,14 +254,14 @@ public sealed class GetBusinessCaseStatusCommand(
         if (!string.Equals(operation.Status, BusinessCaseStages.Succeeded, StringComparison.OrdinalIgnoreCase))
         {
             return Finished(ctx, BusinessCaseStages.Failed, null, null, "assessment", operation.HttpStatus, operation.ErrorCode,
-                operation.ErrorMessage, null, ReplyFormat.Failure("Business case assessment did not complete.", RecreateNextStep));
+                operation.ErrorMessage, null, ReplyFormat.Failure("Business case stopped: Azure sizing did not complete.", RecreateNextStep));
         }
 
         if (!AssessmentValidation.IsValidInventorySasUri(operation.OutputUrl))
         {
             return Finished(ctx, BusinessCaseStages.Failed, null, null, "assessmentOutput", operation.HttpStatus, null,
                 "The assessment did not return a valid output URL.", null,
-                ReplyFormat.Failure("Business case stopped: its assessment returned no output.", RecreateNextStep));
+                ReplyFormat.Failure("Business case stopped: Azure sizing returned no output.", RecreateNextStep));
         }
 
         // Report the finished assessment on its own before running the heterogeneous assessment, so that the user sees each stage
@@ -385,11 +385,11 @@ public sealed class GetBusinessCaseStatusCommand(
         : ReplyFormat.Failure("You are not allowed to read this business case.", "sign in with the account that created it, then ask again.");
 
     private const string AssessmentRunningText =
-        "If you have not already said so, tell the user once that the business case is creating its assessment; do not repeat it.";
+        "If you have not already said so, tell the user once that the business case is sizing the servers for Azure; do not repeat it.";
 
     private const string HeterogeneousRunningText =
-        "If you have not already said so, tell the user once that the assessment has completed and the business case is starting its " +
-        "heterogeneous assessment; do not repeat it.";
+        "If you have not already said so, tell the user once that sizing is done and costs are being " +
+        "estimated; do not repeat it.";
 
     /// <summary>
     /// While the HA skill is not deployed on the Discovery Service (HA mocked), the business case finishes with the HA evaluation's
@@ -434,7 +434,7 @@ public sealed class GetBusinessCaseStatusCommand(
 
         return Finished(ctx, BusinessCaseStages.Failed, null, null, step, evaluation.HttpStatus, evaluation.ErrorCode,
             evaluation.ErrorMessage ?? (succeeded ? "The response did not include a valid manifest URL." : null), null,
-            ReplyFormat.Failure("Business case heterogeneous assessment failed.", RecreateNextStep), BusinessCaseStages.HeterogeneousAssessment);
+            ReplyFormat.Failure("Business case stopped: cost estimate failed.", RecreateNextStep), BusinessCaseStages.HeterogeneousAssessment);
     }
 
     private static BusinessCaseCommandResult Running(

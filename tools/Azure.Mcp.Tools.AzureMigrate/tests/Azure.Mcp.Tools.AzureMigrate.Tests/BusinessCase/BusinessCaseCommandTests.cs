@@ -32,6 +32,7 @@ public class BusinessCaseCommandTests
     private readonly IInventoryExportService _export = Substitute.For<IInventoryExportService>();
 
     private const string InventoryOperationId = "bfc64d32-959a-4fb0-ade0-a49f7580e496";
+    private const string AssessedId = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
 
     private const string WarningsResult =
         "**Import completed with warnings.** 12 servers imported.\n\nData-quality items:\n" +
@@ -43,6 +44,8 @@ public class BusinessCaseCommandTests
         _ha.ExportArtifactsAsync(default!, default!, default).ReturnsForAnyArgs(new InventoryExportResult(404, null, "none"));
         _export.GetOperationAsync(default!, default, default!, default).ReturnsForAnyArgs(
             new InventoryOperationResult(200, "Succeeded", "Inventory ready: 12 servers. No issues were found."));
+        _create.GetOperationAsync(default, default, default!, default).ReturnsForAnyArgs(
+            new AssessmentOperation(200, Guid.Parse(AssessedId), "Succeeded", null, null, null, null));
     }
 
     [Fact]
@@ -52,7 +55,7 @@ public class BusinessCaseCommandTests
             new AssessmentOperation(202, _asOperationId, "Running", null, 10, null, null));
 
         var result = await CreateCommand().RunAsync(
-            new() { AssessmentName = "bc-1", TargetRegion = "East US", InventorySasUri = SasUri }, TestContext.Current.CancellationToken);
+            new() { AssessmentName = "bc-1", AssessmentOperationId = AssessedId, TargetRegion = "East US", InventorySasUri = SasUri }, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("Running", result.Status);
@@ -70,6 +73,32 @@ public class BusinessCaseCommandTests
             "token", Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not-a-guid")]
+    public async Task Create_WithoutAssessment_OffersTheCostEstimateFirst(string? assessmentId)
+    {
+        var result = await CreateCommand().RunAsync(
+            new() { AssessmentOperationId = assessmentId, TargetRegion = "eastus", InventorySasUri = SasUri }, TestContext.Current.CancellationToken);
+
+        Assert.Equal("NeedsAssessment", result.Status);
+        Assert.Contains("Want me to estimate Azure costs for your servers and SQL?", result.Instructions);
+        await _create.DidNotReceiveWithAnyArgs().CreateAssessmentAsync(default!, default!, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Create_AssessmentNotSucceeded_OffersTheCostEstimateFirst()
+    {
+        _create.GetOperationAsync(default, default, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
+            new AssessmentOperation(200, Guid.Parse(AssessedId), "Running", null, null, null, null));
+
+        var result = await CreateCommand().RunAsync(
+            new() { AssessmentOperationId = AssessedId, TargetRegion = "eastus", InventorySasUri = SasUri }, TestContext.Current.CancellationToken);
+
+        Assert.Equal("NeedsAssessment", result.Status);
+        await _create.DidNotReceiveWithAnyArgs().CreateAssessmentAsync(default!, default!, TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task Create_PassesUserSettingsToTheAssessment()
     {
@@ -79,7 +108,7 @@ public class BusinessCaseCommandTests
         var result = await CreateCommand().RunAsync(
             new()
             {
-                AssessmentName = "bc-1", TargetRegion = "eastus", InventorySasUri = SasUri, DiscountPercentage = 10,
+                AssessmentName = "bc-1", AssessmentOperationId = AssessedId, TargetRegion = "eastus", InventorySasUri = SasUri, DiscountPercentage = 10,
                 EnvironmentType = "devtest", DiskTypes = ["Premium"], UptimeHoursPerDay = 12,
             },
             TestContext.Current.CancellationToken);
@@ -99,7 +128,7 @@ public class BusinessCaseCommandTests
             new AssessmentOperation(202, _asOperationId, "Running", null, 10, null, null));
 
         var result = await CreateCommand().RunAsync(
-            new() { TargetRegion = "Central India", InventorySasUri = SasUri }, TestContext.Current.CancellationToken);
+            new() { AssessmentOperationId = AssessedId, TargetRegion = "Central India", InventorySasUri = SasUri }, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Matches(@"^bc-centralindia-\d{8}-\d{6}$", result.AssessmentName);
@@ -117,7 +146,7 @@ public class BusinessCaseCommandTests
             new AssessmentOperation(202, _asOperationId, "Running", null, 10, null, null));
 
         var result = await CreateCommand().RunAsync(
-            new() { AssessmentName = "bc-1", TargetRegion = "eastus", SessionId = "inv-1", InventoryOperationId = InventoryOperationId }, TestContext.Current.CancellationToken);
+            new() { AssessmentName = "bc-1", AssessmentOperationId = AssessedId, TargetRegion = "eastus", SessionId = "inv-1", InventoryOperationId = InventoryOperationId }, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
         Assert.Equal("Running", result.Status);
@@ -132,7 +161,7 @@ public class BusinessCaseCommandTests
         _export.ExportOfflineAsync("inv-1", "token", Arg.Any<CancellationToken>()).Returns(new InventoryExportResult(400, null, "SessionState"));
 
         var result = await CreateCommand().RunAsync(
-            new() { AssessmentName = "bc-1", TargetRegion = "eastus", SessionId = "inv-1", InventoryOperationId = InventoryOperationId }, TestContext.Current.CancellationToken);
+            new() { AssessmentName = "bc-1", AssessmentOperationId = AssessedId, TargetRegion = "eastus", SessionId = "inv-1", InventoryOperationId = InventoryOperationId }, TestContext.Current.CancellationToken);
 
         Assert.Equal("Failed", result.Status);
         Assert.Contains("SessionState", result.ErrorMessage);
@@ -147,7 +176,7 @@ public class BusinessCaseCommandTests
             .Returns(new InventoryOperationResult(200, "Succeeded", WarningsResult));
 
         var result = await CreateCommand().RunAsync(
-            new() { AssessmentName = "bc-1", TargetRegion = "eastus", SessionId = "inv-1", InventoryOperationId = InventoryOperationId },
+            new() { AssessmentName = "bc-1", AssessmentOperationId = AssessedId, TargetRegion = "eastus", SessionId = "inv-1", InventoryOperationId = InventoryOperationId },
             TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
@@ -171,7 +200,7 @@ public class BusinessCaseCommandTests
             new AssessmentOperation(202, _asOperationId, "Running", null, 10, null, null));
 
         var result = await CreateCommand().RunAsync(
-            new() { AssessmentName = "bc-1", TargetRegion = "eastus", SessionId = "inv-1", InventoryOperationId = InventoryOperationId, ContinueWithIssues = true },
+            new() { AssessmentName = "bc-1", AssessmentOperationId = AssessedId, TargetRegion = "eastus", SessionId = "inv-1", InventoryOperationId = InventoryOperationId, ContinueWithIssues = true },
             TestContext.Current.CancellationToken);
 
         Assert.Equal("Running", result.Status);
@@ -184,7 +213,7 @@ public class BusinessCaseCommandTests
     public async Task Create_SessionIdWithoutValidOperationId_IsInvalid(string? operationId)
     {
         var result = await CreateCommand().RunAsync(
-            new() { AssessmentName = "bc-1", TargetRegion = "eastus", SessionId = "inv-1", InventoryOperationId = operationId },
+            new() { AssessmentName = "bc-1", AssessmentOperationId = AssessedId, TargetRegion = "eastus", SessionId = "inv-1", InventoryOperationId = operationId },
             TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
@@ -199,7 +228,7 @@ public class BusinessCaseCommandTests
     public async Task Create_RejectsInvalidInputWithoutCallingTheAssessment(string? currency, double[]? ramp, string expectedError)
     {
         var result = await CreateCommand().RunAsync(
-            new() { AssessmentName = "bc-1", TargetRegion = "eastus", InventorySasUri = SasUri, Currency = currency, MigrationCompletionByYear = ramp },
+            new() { AssessmentName = "bc-1", AssessmentOperationId = AssessedId, TargetRegion = "eastus", InventorySasUri = SasUri, Currency = currency, MigrationCompletionByYear = ramp },
             TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
@@ -281,7 +310,7 @@ public class BusinessCaseCommandTests
 
     [Theory]
     [InlineData("sessionBusy", 200, "Session 'bc-earlier' is Invoking.", "earlier ROI summary")]
-    [InlineData("invokeSession", 400, "HTTP 400: InvalidSessionState", "heterogeneous assessment")]
+    [InlineData("invokeSession", 400, "HTTP 400: InvalidSessionState", "costs are being")]
     public async Task Status_HaSkillReusedSessionStillBusy_WaitsForIt(string failedStep, int httpStatus, string error, string instructions)
     {
         AssessmentSucceeded();
@@ -359,7 +388,7 @@ public class BusinessCaseCommandTests
 
         Assert.Equal("HeterogeneousAssessment", result.Stage);
         Assert.False(result.IsCompleted);
-        Assert.Contains("'Assessment completed.' 'Starting heterogeneous assessment…'", result.Instructions);
+        Assert.Contains("'Sizing done.' 'Estimating costs…'", result.Instructions);
         await _evaluation.DidNotReceiveWithAnyArgs().GetOnPremTcoAsync(default!, default!, default!, TestContext.Current.CancellationToken);
     }
 
@@ -377,11 +406,11 @@ public class BusinessCaseCommandTests
     }
 
     [Theory]
-    [InlineData("Assessment", "HeterogeneousAssessment", "Assessment completed.\nStarting heterogeneous assessment…")]
-    [InlineData("HeterogeneousAssessment", "RoiSummary", "Heterogeneous assessment completed.\nCreating ROI summary…")]
-    [InlineData("Assessment", "RoiSummary", "Assessment completed.\nHeterogeneous assessment completed.\nCreating ROI summary…")]
+    [InlineData("Assessment", "HeterogeneousAssessment", "Sizing done.\nEstimating costs…")]
+    [InlineData("HeterogeneousAssessment", "RoiSummary", "Costs estimated.\nCreating ROI summary…")]
+    [InlineData("Assessment", "RoiSummary", "Sizing done.\nCosts estimated.\nCreating ROI summary…")]
     [InlineData("HaSkill", null, "ROI summary created.")]
-    [InlineData("Assessment", null, "Assessment completed.\nHeterogeneous assessment completed.\nROI summary created.")]
+    [InlineData("Assessment", null, "Sizing done.\nCosts estimated.\nROI summary created.")]
     public void StatusLine_NamesTheFinishedStagesAndTheNextOne(string from, string? to, string expected) =>
         Assert.Equal(expected, BusinessCaseStages.StatusLine(from, to));
 

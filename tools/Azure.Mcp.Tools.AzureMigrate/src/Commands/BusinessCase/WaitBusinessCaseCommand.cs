@@ -80,7 +80,7 @@ public sealed class WaitBusinessCaseCommand(GetBusinessCaseStatusCommand statusC
     /// <summary>The progress message sent while a stage runs, for example 'ROI summary in progress…'.</summary>
     internal static string ProgressMessage(string? stage) => BusinessCaseStages.Normalize(stage) switch
     {
-        BusinessCaseStages.HeterogeneousAssessment => "Heterogeneous assessment in progress…",
+        BusinessCaseStages.HeterogeneousAssessment => "Estimating costs…",
         BusinessCaseStages.RoiSummary => "ROI summary in progress…",
         _ => "Assessment in progress…",
     };

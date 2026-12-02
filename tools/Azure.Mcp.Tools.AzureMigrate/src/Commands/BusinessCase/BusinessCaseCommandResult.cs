@@ -82,8 +82,8 @@ internal static class BusinessCaseStages
     internal const int Total = 3;
 
     private static readonly string[] s_order = [Assessment, HeterogeneousAssessment, RoiSummary];
-    private static readonly string[] s_startedTexts = ["Creating assessment", "Starting heterogeneous assessment", "Creating ROI summary"];
-    private static readonly string[] s_finishedTexts = ["Assessment completed.", "Heterogeneous assessment completed.", "ROI summary created."];
+    private static readonly string[] s_startedTexts = ["Sizing for Azure", "Estimating costs", "Creating ROI summary"];
+    private static readonly string[] s_finishedTexts = ["Sizing done.", "Costs estimated.", "ROI summary created."];
 
     internal const string Running = "Running";
     internal const string Succeeded = "Succeeded";

@@ -17,7 +17,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
 /// </summary>
 internal static class BusinessCaseReportWidget
 {
-    internal const string ResourceUri = "ui://azurecatalyst/business-case-report-v10.html";
+    internal const string ResourceUri = "ui://azurecatalyst/business-case-report-v11.html";
 
     internal const string Title = "Azure Catalyst · Business case";
 
@@ -228,7 +228,7 @@ internal static class BusinessCaseReportWidget
             return null;
           }
           function state(text, cls) { var s = el('state'); s.textContent = text; s.className = 'state ' + (cls || ''); s.style.display = text ? '' : 'none'; }
-          var stageText = { Assessment: 'creating the assessment', HeterogeneousAssessment: 'creating the heterogeneous assessment', RoiSummary: 'creating the ROI summary', HaSkill: 'creating the ROI summary' };
+          var stageText = { Assessment: 'sizing for Azure', HeterogeneousAssessment: 'estimating costs', RoiSummary: 'creating the ROI summary', HaSkill: 'creating the ROI summary' };
           function renderInventory(r) {
             el('title').firstChild.textContent = 'Inventory summary';
             if (r.success === false) { state(r.error || 'The inventory status could not be read.', 'err'); size(); return; }
@@ -274,8 +274,34 @@ internal static class BusinessCaseReportWidget
               if (ctx.link === url) { showReport(text); }
             }).catch(failed);
           }
+          var assessText = { Assessment: 'sizing servers and SQL for Azure', Evaluation: 'estimating costs', Report: 'building the report' };
+          function renderAssessment(r) {
+            el('title').firstChild.textContent = 'Azure cost estimate';
+            if (r.success === false) { state(r.error || 'The Azure cost estimate request was not valid.', 'err'); size(); return; }
+            if (r.status === 'Succeeded') {
+              ctx.link = /^https:\/\//.test(r.documentsUri || '') ? r.documentsUri : null;
+              ctx.zip = /^https:\/\//.test(r.excelUri || '') ? r.excelUri : null;
+              el('open').style.display = ctx.link ? '' : 'none';
+              el('zip').style.display = ctx.zip ? '' : 'none';
+            }
+            if (r.status === 'Succeeded' && r.report) {
+              ctx.report = r.report;
+              state('');
+              el('doc').innerHTML = markdown(r.report);
+              el('full').style.display = '';
+              el('more').style.display = el('doc').scrollHeight > el('doc').clientHeight + 4 ? 'block' : 'none';
+            } else if (r.status === 'Succeeded') {
+              state('The Azure cost estimate is ready. Use the downloads above.', 'ok');
+            } else if (r.status === 'Failed') {
+              state('The Azure cost estimate failed' + (r.errorMessage ? ': ' + r.errorMessage : '.'), 'err');
+            } else {
+              state('Stage ' + (r.stageNumber || 1) + ' of ' + (r.totalStages || 3) + ': ' + (assessText[r.stage] || 'running') + '... Copilot posts the result in the chat when it is ready.', '');
+            }
+            size();
+          }
           function render(r) {
             if (MODE === 'inventory') { renderInventory(r); return; }
+            if (MODE === 'assessment') { renderAssessment(r); return; }
             if (r.success === false) { state(r.error || 'The business case request was not valid.', 'err'); size(); return; }
             if (r.status === 'Succeeded') {
               ctx.zip = /^https:\/\//.test(r.artifacts || '') ? r.artifacts : null;
@@ -339,7 +365,7 @@ internal static class BusinessCaseReportWidget
           function setMode(mode) {
             displayMode = mode === 'fullscreen' ? 'fullscreen' : 'inline';
             document.body.classList.toggle('fullscreen', displayMode === 'fullscreen');
-            el('full').textContent = displayMode === 'fullscreen' ? 'Exit full view' : '\u2922 View full ROI report';
+            el('full').textContent = displayMode === 'fullscreen' ? 'Exit full view' : (MODE === 'businesscase' ? '\u2922 View full ROI report' : '\u2922 View full report');
             size();
           }
           function applyHostContext(hc) {

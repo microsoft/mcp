@@ -43,6 +43,9 @@ public sealed record AssessmentCommandResult(
     /// <summary>Gets the short-lived read SAS URL of excel.zip (one workbook per strategy) once the assessment succeeded.</summary>
     public string? ExcelUri { get; init; }
 
+    /// <summary>Gets the ID the business case create tool takes as 'assessment-operation-id', once the assessment succeeded.</summary>
+    public string? AssessmentOperationId { get; init; }
+
     /// <summary>Gets the HA business case status in the report, for example Withheld.</summary>
     public string? BusinessCaseStatus { get; init; }
 
@@ -84,9 +87,9 @@ internal static class AssessmentStages
 
     private static readonly string[] s_lines =
     [
-        "Assessing machines and SQL…",
-        "Machine and SQL assessments completed. Estimating on-premises cost and evaluating migration strategies…",
-        "Migration strategies evaluated. Building the assessment report…",
+        "Sizing servers and SQL for Azure…",
+        "Sizing done. Estimating costs…",
+        "Costs estimated. Building the report…",
     ];
 
     internal const string CheckAgainInstructions =
@@ -101,14 +104,46 @@ internal static class AssessmentStages
     /// <summary>Returns the one-line progress message of a stage.</summary>
     internal static string ProgressLine(string stage) => s_lines[StageNumber(stage) - 1];
 
+    /// <summary>
+    /// Used instead of <see cref="CheckAgainInstructions"/> when the report card is enabled: the agent waits quietly with the wait
+    /// tool, which has no card, and calls the status tool only once at the end so that a single report card is shown.
+    /// </summary>
+    internal const string WaitInstructions =
+        "Then, right away in this same reply and without waiting for the user, call the assessment wait tool with exactly the values " +
+        "in 'nextStatusParameters', and keep calling it with the latest 'nextStatusParameters' it returns, one call at a time, until " +
+        "'isCompleted' is true. Between these calls, write to the user only the exact one-line status a wait result's " +
+        "'instructions' give, and nothing else; do not call the assessment status tool for this. Once 'isCompleted' is true, follow " +
+        "the 'instructions' of that last result. Call the tools directly yourself; never write or run a script or code to call them.";
+
+    /// <summary>Instructions of a wait result when the time is up and the assessment still runs in the same stage.</summary>
+    internal const string WaitAgainInstructions =
+        "The Azure cost estimate is still running. Call the assessment wait tool again right away with exactly the values in " +
+        "'nextStatusParameters', without writing anything to the user and without changing or inventing any value. Call it directly " +
+        "yourself; never write or run a script or code to call it.";
+
+    /// <summary>Returns what the agent should do next while the assessment runs, depending on whether the card is enabled.</summary>
+    internal static string TrackingInstructions => AssessmentReportWidget.IsEnabled ? WaitInstructions : CheckAgainInstructions;
+
+    /// <summary>Instructions of a wait result whose assessment moved to a later stage but still runs.</summary>
+    internal static string StageChangedInstructions(string stage) =>
+        $"Write exactly this one line to the user: '{ProgressLine(stage)}', and nothing else. Then right away call the assessment " +
+        "wait tool again with exactly the values in 'nextStatusParameters', without changing or inventing any value. Call it " +
+        "directly yourself; never write or run a script or code to call it.";
+
+    /// <summary>Instructions of a wait result once the assessment succeeded and the report card is enabled.</summary>
+    internal const string ShowReportInstructions =
+        "The Azure cost estimate has finished. Write nothing to the user yet. Right away call the assessment status tool once with " +
+        "exactly the same values you passed to this last wait call; it shows the report card to the user. Then reply once by " +
+        "following the 'instructions' of that status result.";
+
     /// <summary>Instructions while the assessment runs: post the stage's progress line once, then keep checking.</summary>
     internal static string RunningInstructions(string stage) =>
         $"If you have not already written it, write exactly this one line to the user: '{ProgressLine(stage)}', and nothing else. " +
-        CheckAgainInstructions;
+        TrackingInstructions;
 
     internal static AssessmentCommandResult Invalid(string? error, string? assessmentName = null) =>
         new(false, error ?? "Unknown error.", null, false, null, null, Total, assessmentName, null, null, null, null, null, null, null,
-            null, ReplyFormat.Failure("Assessment request not valid.", "ask for the correct value of that input; do not guess it."));
+            null, ReplyFormat.Failure("Azure cost estimate request not valid.", "ask for the correct value of that input; do not guess it."));
 
     internal static AssessmentCommandResult Fail(
         string stage, string? assessmentName, string? machineStatus, string? sqlStatus, string failedStep, int? httpStatus,

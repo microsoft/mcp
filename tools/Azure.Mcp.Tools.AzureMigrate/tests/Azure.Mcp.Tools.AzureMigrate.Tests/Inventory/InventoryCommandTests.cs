@@ -84,12 +84,12 @@ public class InventoryCommandTests
         Assert.Contains("Here is your updated refined inventory: **[Download the refined inventory]", done);
         Assert.Contains("For a question, do not call the export tool", done);
         Assert.Contains("name up to 5 of them", done);
-        Assert.Contains("Do not start a business case or ROI summary, or ask for its region", done);
-        Assert.Contains("offers to create the ROI summary now", done);
+        Assert.Contains("Do not start a cost estimate, business case or ROI summary, or ask for its region", done);
+        Assert.Contains("Want me to estimate Azure costs for your servers and SQL?", done);
 
         string warned = WaitInventoryCommand.TextOnlyInstructions("Succeeded", isCompleted: true, errorCode: null, hasWarnings: true);
-        Assert.Contains("never offer, suggest or create a business case", warned);
-        Assert.DoesNotContain("offers to create the ROI summary", warned);
+        Assert.Contains("never offer, suggest or start a cost estimate or business case", warned);
+        Assert.DoesNotContain("Want me to estimate Azure costs", warned);
     }
 
     [Theory]
@@ -242,7 +242,7 @@ public class InventoryCommandTests
     public void GetInstructions_Succeeded_InventoryOffersNextSteps_HaUnchanged()
     {
         string clean = GetInventoryStatusCommand.GetInstructions("Succeeded", true, null);
-        Assert.Contains("Want me to build a business case and ROI summary from this inventory?", clean);
+        Assert.Contains("Want me to estimate Azure costs for your servers and SQL?", clean);
         Assert.Contains("were validated successfully with no missing or invalid data.", clean);
         Assert.Contains("ask me anytime for a fresh one.", clean);
         Assert.Contains("**[Download the imported inventory](<downloadUrl>)**", clean);
@@ -262,7 +262,7 @@ public class InventoryCommandTests
     }
 
     [Fact]
-    public void ParseStatus_SucceededWithWarnings_AsksToFixOrContinueBeforeTheBusinessCase()
+    public void ParseStatus_SucceededWithWarnings_AsksToFixBeforeTheCostEstimate()
     {
         const string Body =
             "{\"status\":\"Succeeded\",\"properties\":{\"result\":\"**Import completed with warnings.**\\n\\nData-quality items:\\n" +
@@ -271,8 +271,9 @@ public class InventoryCommandTests
         var warned = GetInventoryStatusCommand.Parse("s1", "op", new(200, Body, null, null));
         var clean = GetInventoryStatusCommand.Parse("s1", "op", new(200, "{\"status\":\"Succeeded\",\"properties\":{\"result\":\"Inventory ready.\"}}", null, null));
 
-        Assert.Contains("'Fix first' and 'Continue anyway'", warned.Instructions);
-        Assert.Contains("do not create it yet", warned.Instructions);
+        Assert.Contains("the '**Next step:**' is to fix the data", warned.Instructions);
+        Assert.Contains("Do not offer, suggest or start a cost estimate", warned.Instructions);
+        Assert.DoesNotContain("Want me to estimate Azure costs", warned.Instructions);
         Assert.DoesNotContain("upload it again", warned.Instructions);
         Assert.DoesNotContain("upload it again", clean.Instructions);
         Assert.DoesNotContain("Continue anyway", clean.Instructions);
@@ -289,7 +290,7 @@ public class InventoryCommandTests
         Assert.False(clean.HasWarnings);
         Assert.DoesNotContain("Continue anyway", clean.Instructions);
         Assert.True(warned.HasWarnings);
-        Assert.Contains("'Fix first' and 'Continue anyway'", warned.Instructions);
+        Assert.Contains("the '**Next step:**' is to fix the data", warned.Instructions);
         Assert.True(new InventoryOperationResult(200, "Succeeded", "One remaining warning affects 3 servers.").HasWarnings);
         Assert.False(new InventoryOperationResult(200, "Succeeded", "Inventory ready.").HasWarnings);
     }

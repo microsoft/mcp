@@ -72,6 +72,7 @@ public class AzureMigrateSetup : IAreaSetup
         // Assessment: machine and SQL assessments, then on-premises TCO and HA evaluate with reports, statelessly.
         services.AddSingleton<CreateAssessmentCommand>();
         services.AddSingleton<GetAssessmentStatusCommand>();
+        services.AddSingleton<WaitAssessmentCommand>();
 
         // MCP Apps upload widget for the create tool only; the update tool is text-only and shows no panel. Registered only when
         // AZMIGRATE_INVENTORY_WIDGET_DOMAINS is set.
@@ -84,6 +85,8 @@ public class AzureMigrateSetup : IAreaSetup
         // The same card in inventory mode, shown with inventory status results: the agent waits with the inventory wait tool and
         // then calls the status tool once, so the summary card appears together with the agent's reply.
         InventorySummaryWidget.Register(GetInventoryStatusCommand.CommandId);
+        // The same card in assessment mode, shown with assessment status results after the agent waits with the assessment wait tool.
+        AssessmentReportWidget.Register(GetAssessmentStatusCommand.CommandId);
     }
 
     /// <inheritdoc/>
@@ -140,6 +143,8 @@ public class AzureMigrateSetup : IAreaSetup
         azureMigrate.AddSubGroup(assessment);
         assessment.AddCommand<CreateAssessmentCommand>(serviceProvider);
         assessment.AddCommand<GetAssessmentStatusCommand>(serviceProvider);
+        // No card: the agent calls it repeatedly to wait quietly until the assessment finishes.
+        assessment.AddCommand<WaitAssessmentCommand>(serviceProvider);
 
         var session = new CommandGroup(
             "session",

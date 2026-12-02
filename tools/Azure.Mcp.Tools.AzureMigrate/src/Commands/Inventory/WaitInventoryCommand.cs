@@ -109,10 +109,11 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
                 "status tool for it, and do not say which tool you used. " + ChangeLinkInstructions +
                 (hasWarnings
                     ? " The inventory still has warnings, so the '**Next step:**' is to give the missing or invalid values in the " +
-                        "chat; never offer, suggest or create a business case from this reply."
-                    : " Do not start a business case or ROI summary, or ask for its region or any other input, in this turn, " +
-                        "even if the user asked for one earlier: reply first. If the user changed or corrected data, the " +
-                        "'**Next step:**' offers to create the ROI summary now with this refined inventory, and you wait for their reply.");
+                        "chat; never offer, suggest or start a cost estimate or business case from this reply."
+                    : " Do not start a cost estimate, business case or ROI summary, or ask for its region or any other input, in " +
+                        "this turn, even if the user asked for one earlier: reply first. If the user changed or corrected data, the " +
+                        "'**Next step:**' is exactly 'Want me to estimate Azure costs for your servers and SQL?', and you " +
+                        "wait for their reply.");
         }
 
         return ReplyFormat.Failure(

@@ -50,9 +50,9 @@ public sealed partial class GetAssessmentStatusCommand(
 
     internal const string ReportFileName = "assessment-report.md";
 
-    internal const string NextStepBusinessCase = "Want me to build the business case and ROI summary from this assessment?";
+    internal const string NextStepBusinessCase = "Want me to build the business case with ROI?";
 
-    private const string RestartNextStep = "offer to start the assessment again.";
+    private const string RestartNextStep = "offer to start the Azure cost estimate again.";
 
     // The evaluation starts the HA report job, so concurrent or repeated status calls for the same assessment reuse the first one.
     private static readonly ConcurrentDictionary<string, string> s_reportIds = new(StringComparer.OrdinalIgnoreCase);
@@ -136,7 +136,7 @@ public sealed partial class GetAssessmentStatusCommand(
         {
             return AssessmentStages.Fail(AssessmentStages.Assessment, ctx.AssessmentName, AssessmentStages.Failed, null, "machineAssessmentStatus",
                 machine.HttpStatus, machine.ErrorCode, machine.ErrorMessage ?? $"The machine assessment could not be read (HTTP {machine.HttpStatus}).",
-                "Assessment failed: its machine assessment could not be read.", RestartNextStep);
+                "Azure cost estimate failed.", RestartNextStep);
         }
 
         bool machineDone = machine.HttpStatus is >= 200 and < 300 && AssessmentValidation.IsTerminal(machine.Status);
@@ -144,7 +144,7 @@ public sealed partial class GetAssessmentStatusCommand(
         {
             return AssessmentStages.Fail(AssessmentStages.Assessment, ctx.AssessmentName, machine.Status, SqlStatusOf(sql), "machineAssessment",
                 machine.HttpStatus, machine.ErrorCode, machine.ErrorMessage ?? "The machine assessment failed.",
-                "Assessment failed: the machine assessment did not complete.",
+                "Azure cost estimate failed.",
                 "fix the input named in the cause if there is one and start the assessment again; otherwise offer to try again.");
         }
 
@@ -152,7 +152,7 @@ public sealed partial class GetAssessmentStatusCommand(
         {
             return AssessmentStages.Fail(AssessmentStages.Assessment, ctx.AssessmentName, machine.Status, SqlStatusOf(sql), "machineAssessment",
                 machine.HttpStatus, null, "The machine assessment did not return a valid output link.",
-                "Assessment failed: the machine assessment output could not be read.", RestartNextStep);
+                "Azure cost estimate failed.", RestartNextStep);
         }
 
         // A SQL assessment that cannot be read (other than a transient error) or that failed is skipped, not failed.
@@ -201,12 +201,12 @@ public sealed partial class GetAssessmentStatusCommand(
                     ? Running(ctx, AssessmentStages.Evaluation, AssessmentStages.Succeeded, sqlStatus, export.HttpStatus, null)
                     : AssessmentStages.Fail(AssessmentStages.Evaluation, ctx.AssessmentName, AssessmentStages.Succeeded, sqlStatus,
                         "inventoryExport", export.HttpStatus, null, export.Error ?? "The inventory export did not return a valid link.",
-                        "Assessment stopped: the inventory's offline zip could not be exported.",
+                        "Azure cost estimate stopped: the inventory could not be read.",
                         "check the inventory (it may have been archived) and start the assessment again.");
             }
 
             EvaluationResult tco = await _evaluationService.GetAssessmentOnPremTcoAsync(token, machinesUri, sqlUri, export.Uri!, cancellationToken);
-            AssessmentCommandResult? tcoProblem = CheckEvaluation(ctx, tco, sqlStatus, "onPremTco", "Assessment stopped: on-premises cost estimate failed.");
+            AssessmentCommandResult? tcoProblem = CheckEvaluation(ctx, tco, sqlStatus, "onPremTco", "Azure cost estimate failed.");
             if (tcoProblem is not null)
             {
                 return tcoProblem;
@@ -214,7 +214,7 @@ public sealed partial class GetAssessmentStatusCommand(
 
             EvaluationResult ha = await _evaluationService.EvaluateHaWithReportsAsync(
                 token, new HaEvaluateInputs(machinesUri, sqlUri, tco.ManifestUri!, export.Uri!), BusinessCaseHaSettings.Default, cancellationToken);
-            AssessmentCommandResult? haProblem = CheckEvaluation(ctx, ha, sqlStatus, "haEvaluate", "Assessment stopped: migration strategy evaluation failed.");
+            AssessmentCommandResult? haProblem = CheckEvaluation(ctx, ha, sqlStatus, "haEvaluate", "Azure cost estimate failed.");
             if (haProblem is not null)
             {
                 return haProblem;
@@ -224,7 +224,7 @@ public sealed partial class GetAssessmentStatusCommand(
             {
                 return AssessmentStages.Fail(AssessmentStages.Evaluation, ctx.AssessmentName, AssessmentStages.Succeeded, sqlStatus,
                     "haReportStart", ha.HttpStatus, null, ha.ReportError ?? "The evaluation did not start the assessment report.",
-                    "Assessment stopped: the assessment report could not be started.", RestartNextStep);
+                    "Azure cost estimate report could not be started.", RestartNextStep);
             }
 
             s_reportIds[ctx.MachineOperationId] = ha.ReportId;
@@ -269,7 +269,7 @@ public sealed partial class GetAssessmentStatusCommand(
         {
             return AssessmentStages.Fail(AssessmentStages.Report, ctx.AssessmentName, AssessmentStages.Succeeded, sqlStatus, "haReportStatus",
                 report.HttpStatus, report.ErrorCode, report.ErrorMessage ?? $"The assessment report could not be read (HTTP {report.HttpStatus}).",
-                "Assessment report could not be read.", RestartNextStep);
+                "Azure cost estimate report could not be read.", RestartNextStep);
         }
 
         if (!AssessmentValidation.IsTerminal(report.Status))
@@ -284,7 +284,7 @@ public sealed partial class GetAssessmentStatusCommand(
         {
             return AssessmentStages.Fail(AssessmentStages.Report, ctx.AssessmentName, AssessmentStages.Succeeded, sqlStatus, "haReport",
                 report.HttpStatus, report.ErrorCode, report.ErrorMessage ?? "The assessment report job did not return a report.",
-                "Assessment report failed.", RestartNextStep);
+                "Azure cost estimate report failed.", RestartNextStep);
         }
 
         TextDownloadResult markdown = await _evaluationService.DownloadTextAsync(report.ReportUri!, cancellationToken);
@@ -296,17 +296,25 @@ public sealed partial class GetAssessmentStatusCommand(
         string sqlLine = sqlStatus == AssessmentStages.Skipped ? " Mention 'SQL skipped: no SQL Server found'." : string.Empty;
         string instructions = markdown.Text is null
             ? ReplyFormat.Reply(
-                "'Assessment ready' and the assessment name.",
+                "'Azure cost estimate ready'.",
                 "that the report preview could not be loaded, then the download links in 'documentsUri' (documents) and 'excelUri' " +
                 "(Excel), noting they expire soon." + sqlLine,
                 NextStepBusinessCase)
+            : AssessmentReportWidget.IsEnabled
+            ? ReplyFormat.Reply(
+                "'Azure cost estimate ready:' with the number of servers and SQL instances sized, taken from 'report'.",
+                "the main readiness and cost figures from 'report' in one sentence; the full report and its downloads are in the " +
+                "card above, so do not paste 'report', any table or the download links, and do not create a file." + sqlLine,
+                $"exactly '{NextStepBusinessCase}'")
             : $"First create a file named {ReportFileName} whose content is 'report' exactly as given, byte for byte, and open it in " +
               "your file preview (side panel); do not rewrite, summarise or reformat its content. Then " +
               ReplyFormat.Reply(
-                "'Assessment ready:' with the number of machines right-sized and SQL instances assessed, taken from 'report'.",
+                "'Azure cost estimate ready:' with the number of servers and SQL instances sized, taken from 'report'.",
                 "the main readiness and cost figures from 'report' in one sentence, then the download links in 'documentsUri' " +
                 "(documents) and 'excelUri' (Excel), noting they expire soon." + sqlLine,
                 $"exactly '{NextStepBusinessCase}'");
+        instructions += " If the user accepts, build the business case with 'assessment-operation-id' set to " +
+            "'assessmentOperationId' from this result, the same region and inventory; never build one without it.";
 
         return new AssessmentCommandResult(true, null, AssessmentStages.Succeeded, true, AssessmentStages.Report, AssessmentStages.Total,
             AssessmentStages.Total, ctx.AssessmentName, AssessmentStages.Succeeded, sqlStatus, null, report.HttpStatus, null,
@@ -314,6 +322,7 @@ public sealed partial class GetAssessmentStatusCommand(
         {
             PercentComplete = 100,
             Report = markdown.Text,
+            AssessmentOperationId = ctx.MachineOperationId,
             DocumentsUri = report.DocumentsUri,
             ExcelUri = report.ExcelUri,
             BusinessCaseStatus = report.BusinessCaseStatus,

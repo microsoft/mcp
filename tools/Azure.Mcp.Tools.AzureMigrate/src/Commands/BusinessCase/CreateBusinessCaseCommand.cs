@@ -24,14 +24,14 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
     Title = "Create Azure Catalyst Business Case",
     Description = "Creates an Azure Catalyst business case for the signed-in user from their inventory: an assessment of their servers " +
         "for Azure, then cost savings, payback, ROI and Azure versus on-premises cost per migration strategy, and returns at once. " +
-        "When: the user asks to create, build or run an assessment (Azure readiness, right-sizing, VM sizing or SKU " +
-        "recommendations, AVS, SQL or web app assessment, TCO or Azure cost estimate), a business case, an ROI or cost savings " +
-        "analysis, an ROI summary, " +
-        "or executive artifacts (an executive summary of the migration), or a business proposal, migration proposal or cost case " +
-        "for moving servers or a VMware estate or datacenter to Azure, for example 'I want to generate a business proposal for " +
-        "VMware estate migration'. Use this tool for all of these, not a document, slides or file search. If the conversation " +
-        "has no inventory yet, start with the inventory create tool instead (it shows the upload panel), then come back here. " +
-        "How: needs 'target-region' (an Azure region name such as 'eastus') and the inventory: pass 'session-id' " +
+        "When: only after an assessment of the user's inventory has completed and its report was shown, and the user then asks " +
+        "for a business case, an ROI or cost savings summary or executive artifacts, or accepts the offer of one. Never use it " +
+        "for an assessment, sizing or TCO request, and never as the first step of a business case, business proposal, migration " +
+        "proposal or ROI request: if the conversation has no inventory yet, start with the inventory create tool (it shows the " +
+        "upload panel); if the inventory is ready but has no completed assessment, offer the assessment first and wait for the " +
+        "user to accept. " +
+        "How: needs 'assessment-operation-id' (the 'machine-operation-id' of the completed assessment), 'target-region' (an Azure " +
+        "region name such as 'eastus') and the inventory: pass 'session-id' " +
         "(the 'sessionId' of the user's inventory, from the inventory tools) with 'inventory-operation-id' (the 'operationId' of " +
         "its latest inventory operation) to use a fresh link to that inventory's offline zip, or " +
         "'inventory-sas-uri' only when the user gives a read-only https SAS URL of a collector ZIP; when you take it from the chat, " +
@@ -103,6 +103,11 @@ public sealed class CreateBusinessCaseCommand(
 
         name ??= GenerateName(region, DateTime.UtcNow);
 
+        if (!Guid.TryParse(options.AssessmentOperationId?.Trim(), out Guid assessmentOperationId))
+        {
+            return NeedsAssessment(name);
+        }
+
         if (!string.IsNullOrWhiteSpace(options.Currency) && !string.Equals(options.Currency.Trim(), Currency, StringComparison.OrdinalIgnoreCase))
         {
             return BusinessCaseStages.Invalid("'currency' must be 'USD': the business case supports only USD for now.", name);
@@ -170,6 +175,12 @@ public sealed class CreateBusinessCaseCommand(
             return BusinessCaseStages.Invalid(authError, name);
         }
 
+        AssessmentOperation assessment = await _assessmentService.GetOperationAsync(assessmentOperationId, null, token, cancellationToken);
+        if (!string.Equals(assessment.Status, BusinessCaseStages.Succeeded, StringComparison.OrdinalIgnoreCase))
+        {
+            return NeedsAssessment(name);
+        }
+
         string inventorySource = string.IsNullOrEmpty(inventorySasUri)
             ? $"a fresh export of the user's inventory session '{sessionId}'"
             : "the inventory SAS URL the user gave in the chat";
@@ -208,7 +219,7 @@ public sealed class CreateBusinessCaseCommand(
             return new(true, null, BusinessCaseStages.Failed, true, BusinessCaseStages.Assessment, 1, BusinessCaseStages.Total, name,
                 operation.OperationId?.ToString("D"), null, null, "assessmentCreate", operation.HttpStatus, operation.ErrorCode,
                 operation.ErrorMessage ?? $"Assessment create failed (HTTP {operation.HttpStatus}).", null, null, null,
-                ReplyFormat.Failure("Business case not started: its assessment could not be created.",
+                ReplyFormat.Failure("Business case not started: Azure sizing could not start.",
                     "fix the input named in the cause if there is one and try again; otherwise offer to try again."));
         }
 
@@ -231,6 +242,19 @@ public sealed class CreateBusinessCaseCommand(
     /// <summary>Builds a valid business case name from the region and UTC time, for when the user gives none.</summary>
     internal static string GenerateName(string region, DateTime utcNow) =>
         $"bc-{region}-{utcNow.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture)}";
+
+    /// <summary>Status of a create that stopped because the user has no completed assessment to build the business case from.</summary>
+    internal const string NeedsAssessmentStatus = "NeedsAssessment";
+
+    /// <summary>Result of a create that did not start because no completed assessment was given: the assessment comes first.</summary>
+    internal static BusinessCaseCommandResult NeedsAssessment(string? name) =>
+        new(true, null, NeedsAssessmentStatus, true, BusinessCaseStages.Assessment, 1, BusinessCaseStages.Total, name,
+            null, null, null, null, null, null, null, null, null, null,
+            ReplyFormat.Reply(
+                "Business case needs an Azure cost estimate first.",
+                "the business case is built from it.",
+                "exactly 'Want me to estimate Azure costs for your servers and SQL?', and wait for their " +
+                "reply; do not start the assessment or ask for its region in this turn."));
 
     /// <summary>Status of a create that stopped because the inventory has data-quality warnings and the user has not chosen yet.</summary>
     internal const string NeedsConfirmationStatus = "NeedsConfirmation";

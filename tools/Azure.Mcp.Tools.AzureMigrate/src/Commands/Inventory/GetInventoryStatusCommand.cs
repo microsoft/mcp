@@ -250,18 +250,16 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
                 "question, the headline confirms the change or answers the question instead.";
             string reply = hasWarnings
                 ? ReplyFormat.Reply(Headline,
-                    "the count of servers with missing or invalid data from 'result' in a few words, and that a business case would " +
-                    "estimate those values. Never list the servers or VMs; they are in the card.",
-                    "if the user has already asked in this conversation for a business case or an ROI summary, do not create it yet: " +
-                    "ask whether to fix the data first or continue with the business case. " +
-                    BusinessCase.CreateBusinessCaseCommand.FixOrContinue + " Otherwise the '**Next step:**' is to fix the data: " +
-                    "review and refine it in the chat, asking them to " + BusinessCase.CreateBusinessCaseCommand.FixInText + " Do " +
-                    "not offer, suggest or create a business case or ROI summary while these warnings remain.")
+                    "the count of servers with missing or invalid data from 'result' in a few words, and that the cost estimate would " +
+                    "fill in those values. Never list the servers or VMs; they are in the card.",
+                    "the '**Next step:**' is to fix the data: review and refine it in the chat, asking them to " +
+                    BusinessCase.CreateBusinessCaseCommand.FixInText + " Do not offer, suggest or start a cost estimate, business " +
+                    "case or ROI summary while these warnings remain, even if the user asked for one earlier.")
                 : ReplyFormat.Reply(Headline,
                     "the total storage only if the headline does not already give it, and the count of any issues found, such as " +
-                    "                    missing or invalid data. When there are no issues, use exactly 'All <count> servers were validated successfully with no " +
-                                        "missing or invalid data.' with the server count; never say 'No data issues were found' or use internal " +
-                                        "terms. Never list the servers or VMs; they are in the card.",
+                    "missing or invalid data. When there are no issues, use exactly 'All <count> servers were validated successfully with no " +
+                    "missing or invalid data.' with the server count; never say 'No data issues were found' or use internal " +
+                    "terms. Never list the servers or VMs; they are in the card.",
                     "when there are issues the user can fix, say in a few words to review and refine them in the chat, asking them to " +
                     BusinessCase.CreateBusinessCaseCommand.FixInText + " Then " + ReplyFormat.AfterInventory);
             return ExportLinkInstructions + reply +

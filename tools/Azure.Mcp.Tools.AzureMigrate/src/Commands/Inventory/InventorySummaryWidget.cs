@@ -14,7 +14,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 /// </summary>
 internal static class InventorySummaryWidget
 {
-    internal const string ResourceUri = "ui://azurecatalyst/inventory-summary-v6.html";
+    internal const string ResourceUri = "ui://azurecatalyst/inventory-summary-v7.html";
 
     internal const string Title = "Azure Catalyst · Inventory summary";
 

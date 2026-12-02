@@ -21,7 +21,7 @@ internal static class ReplyFormat
         "Never use tables, bullet lists, headings or extra paragraphs, and never repeat or re-list what a card above already " +
         "shows (servers, VMs, costs or report sections). A link asked for below goes inside line 2, together with any note asked for with it (these do not count toward the 25 words); only a code block explicitly " +
         "asked for below may follow the 3 lines. No greeting, preamble, recap of earlier messages, closing questions or extra " +
-        "offers, and no tool or parameter names. Check the reply before sending: if it is longer than 3 lines, shorten it.";
+        "offers, and no tool or parameter names. Use plain, top-level words: never say 'assessment', 'HA', 'heterogeneous', 'TCO' or 'evaluation' to the user; call it the 'Azure cost estimate'. Check the reply before sending: if it is longer than 3 lines, shorten it.";
 
     /// <summary>Reply-length rule added to every Azure Catalyst tool description, so it also covers replies Copilot writes on its
     /// own (for example after a wait gives up or a tool fails), not only replies that follow a tool result.</summary>
@@ -29,16 +29,14 @@ internal static class ReplyFormat
         "HARD LIMIT for every reply to the user about Azure Catalyst, including after a timeout or error: at most 3 short lines " +
         "(a bold headline, one short sentence of key facts, and a '**Next step:**' line in bold on its own new line, each separated " +
         "by a blank line). No tables, bullet lists, headings or extra " +
-        "paragraphs, and never re-list servers, files or report content.";
+        "paragraphs, and never re-list servers, files or report content. Never say 'assessment', 'HA', 'heterogeneous' or 'TCO' to the user; say 'Azure cost estimate'.";
 
     /// <summary>Journey step after an inventory is ready.</summary>
     internal const string AfterInventory =
-        "if the user has already asked in this conversation for a business case or an ROI summary, create it from this inventory " +
-        "without asking them to confirm: if they have not given a target Azure region, after the reply ask for it with your " +
-        "question tool that shows choices (a dropdown), offering common regions such as Central India, East US, West Europe, " +
-        "UK South, Southeast Asia and Australia East, not in text. Otherwise only offer it with exactly '**Next step:** Want me to " +
-                "build a business case and ROI summary from this inventory?', and do not ask for the region or create the business case " +
-                "until they ask for it.";
+        "use exactly '**Next step:** Want me to estimate Azure costs for your servers and SQL?' and stop. " +
+        "Do not start an assessment or business case, or ask for the target region or any other setting, in this turn, even if " +
+        "the user asked earlier for an assessment, business case, business proposal or ROI summary: wait for them to accept. " +
+        "A business case is only offered after the assessment report is ready.";
 
     /// <summary>How to ask the user for a missing target region.</summary>
     internal const string AskRegion =

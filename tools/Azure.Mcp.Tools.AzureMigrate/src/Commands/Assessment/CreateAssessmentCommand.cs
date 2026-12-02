@@ -26,9 +26,13 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
         "instances for Azure, estimates on-premises and Azure costs, evaluates migration strategies and builds an assessment report, " +
         "and returns at once. " +
         "When: the user asks to assess their servers or SQL for Azure (Azure readiness, right-sizing, VM or SQL sizing, SKU " +
-        "recommendations, Azure cost estimate or TCO), or accepts the offer to assess after their inventory is ready. Only once " +
-        "the inventory and any refinement of it has finished; if the conversation has no inventory yet, start with the inventory " +
-        "create tool instead. " +
+        "recommendations, Azure cost estimate or TCO), or accepts the offer to assess after their inventory is ready. This is " +
+        "also the first step of a business case, business proposal, migration proposal or ROI request (for example 'I want to " +
+        "generate a business proposal for VMware estate migration'): the assessment comes before the business case. Only once " +
+        "the inventory and any refinement of it has finished and has no warnings the user has not chosen to continue with; if the " +
+        "conversation has no inventory yet, start with the inventory create tool instead. Never call it in the same turn an " +
+        "inventory finishes: first reply with the inventory summary and offer the assessment as the next step, and call it only " +
+        "after the user accepts. " +
         "How: needs 'target-region' (an Azure region name such as 'eastus'), 'session-id' (the 'sessionId' of the user's inventory) " +
         "and 'inventory-operation-id' (the 'operationId' of its latest inventory operation). Before calling, ask the user for the " +
         "target region if they have not given it and wait for the answer; do not invent it. " + ReplyFormat.AskRegion +
@@ -134,7 +138,7 @@ public sealed class CreateAssessmentCommand(
         {
             return AssessmentStages.Fail(AssessmentStages.Assessment, name, null, null, "inventoryExport", export.HttpStatus, null,
                 export.Error ?? "The inventory export did not return a valid link.",
-                "Assessment not started: the inventory's offline zip could not be exported.",
+                "Azure cost estimate not started: the inventory could not be read.",
                 "check the inventory status (it may still be running, have failed or been archived) and try again once it is ready.");
         }
 
@@ -149,7 +153,7 @@ public sealed class CreateAssessmentCommand(
         {
             return AssessmentStages.Fail(AssessmentStages.Assessment, name, AssessmentStages.Failed, null, "machineAssessmentCreate",
                 machine.HttpStatus, machine.ErrorCode, machine.ErrorMessage ?? $"Machine assessment create failed (HTTP {machine.HttpStatus}).",
-                "Assessment not started: the machine assessment could not be created.",
+                "Azure cost estimate not started.",
                 "fix the input named in the cause if there is one and try again; otherwise offer to try again.");
         }
 
@@ -168,10 +172,10 @@ public sealed class CreateAssessmentCommand(
             null, null, machine.RetryAfterSeconds ?? AssessmentStages.DefaultRetryAfterSeconds,
             new AssessmentNextStatusParameters(sessionId, name, machineOperationId, sqlOperationId, null),
             ReplyFormat.Reply(
-                $"Assessment '{name}' started: machine and SQL.",
+                "Azure cost estimate started.",
                 $"the region and that {sqlNote}, plus any setting the user asked for. The full list, to answer questions only " +
                 "and not to show: " + DescribeSettings(region, settings!) + ".",
-                "the assessment report follows here when it is ready.") + " " + AssessmentStages.CheckAgainInstructions);
+                "the report follows here when it is ready.") + " " + AssessmentStages.TrackingInstructions);
     }
 
     /// <summary>Builds a valid assessment name from the region and UTC time, for when the user gives none.</summary>
@@ -211,8 +215,8 @@ public sealed class CreateAssessmentCommand(
         new(true, null, CreateBusinessCaseCommand.NeedsConfirmationStatus, true, AssessmentStages.Assessment, 1, AssessmentStages.Total,
             name, null, null, null, null, null, issues, null, null,
             ReplyFormat.Reply(
-                "Assessment not started: the inventory has missing or invalid data.",
-                "the data-quality items in 'errorMessage' in a few words, and that the assessment would estimate those values, so " +
+                "Azure cost estimate not started: the inventory has missing or invalid data.",
+                "the data-quality items in 'errorMessage' in a few words, and that the cost estimate would fill in those values, so " +
                 "sizing and costs may be less accurate. Never list the servers.",
                 "ask whether to fix the data first or continue with the assessment.") + " " +
             CreateBusinessCaseCommand.FixOrContinue.Replace("business case", "assessment", StringComparison.Ordinal));
