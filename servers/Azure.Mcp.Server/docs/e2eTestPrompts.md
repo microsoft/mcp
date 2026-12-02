@@ -1497,11 +1497,9 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | group_list | List all resource groups in my subscription | none |
 | group_list | Show me my resource groups | none |
 | group_list | Show me the resource groups in my subscription | none |
-| group_list | List resource groups with the raw JSON results; verify camel-case property names and that unavailable fields are omitted rather than null | none |
 | group_resource_list | List all resources in my resource group | none |
 | group_resource_list | Show me what resources are in the resource group myRG | none |
 | group_resource_list | What resources exist in resource group myRG? | none |
-| group_resource_list | List resources in resource group myRG with the raw JSON results; verify camel-case property names and that unavailable fields are omitted rather than null | none |
 
 ## Azure Resiliency Agent
 

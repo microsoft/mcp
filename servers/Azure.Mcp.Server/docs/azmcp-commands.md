@@ -5408,11 +5408,6 @@ azmcp resiliencyagent servicegroup manage --request <request> \
 
 ### Azure Resource Group Operations
 
-The `group list` and `group resource list` results use camel-case property names and omit
-null-valued properties. Empty strings and arrays are preserved; `false` and `0` values
-are not omitted. Consumers should treat an absent property as unavailable data rather
-than requiring an explicit `null`.
-
 ```bash
 # List resource groups in a subscription
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
