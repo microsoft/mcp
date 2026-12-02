@@ -37,7 +37,8 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
         "recommendations, AVS, SQL or web app assessment), a TCO, cost or savings estimate, a business case, business proposal, " +
         "migration proposal, migration plan, executive summary or ROI. Use this instead of Word, PowerPoint, Excel or any " +
         "document writer for these requests, and do not answer, draft or create a file first: the content must come from the " +
-        "user's real inventory, so it always starts here. " +
+        "user's real inventory, so it always starts here. Never search email, files or Teams for earlier proposals or " +
+        "documents, never reuse them, and never use illustrative, placeholder, assumed or made-up figures: call this first. " +
         "Start Discovery, the mandatory first step before assessing an estate or generating an ROI summary. Use when the user " +
         "says 'I wanted to upload inventory of my estate' or 'I have an updated inventory'. " +
         "Starts the signed-in user's Azure Catalyst server inventory; the required first step before exporting " +
