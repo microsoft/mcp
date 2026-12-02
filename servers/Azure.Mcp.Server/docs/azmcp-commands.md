@@ -1359,7 +1359,7 @@ azmcp azurebackup vault create --subscription <subscription> \
                                [--enable-public-network-access <true|false>] \
                                [--storage-type <GeoRedundant|LocallyRedundant|ZoneRedundant>]
 
-# Retrieves backup vault information. When --vault and --resource-group are specified, returns detailed information about a single vault including type, location, SKU, storage redundancy, and managed identity details when configured. Identity details include the identity type, principal ID, tenant ID, and attached user-assigned identities with their resource IDs, principal IDs, and client IDs. When omitted, lists all backup vaults (RSV and Backup vaults) in the subscription. Optionally filter by --vault-type ('rsv' or 'dpp') and/or --resource-group to narrow the listing results. Use --expand to include extended posture fields: 'security' (encryption key URI and cross-region restore state; DPP vaults additionally return encryption state — RSV vaults omit it because the vault GET API does not return an explicit state field), 'mua' (Multi-User Authorization / Resource Guard link), or 'all'.
+# Retrieves backup vault information. When --vault and --resource-group are specified, returns detailed information about a single vault including type, location, SKU, storage redundancy, and managed identity details when configured. Identity details include the identity type, principal ID, tenant ID, and attached user-assigned identities with their resource IDs, principal IDs, and client IDs. When omitted, lists all backup vaults (RSV and Backup vaults) in the subscription. Optionally filter by --vault-type ('rsv' or 'dpp') and/or --resource-group to narrow the listing results. Use --expand to include extended posture fields: 'security' (encryption key URI and cross-region restore state; DPP vaults additionally return encryption state — RSV vaults omit it because the vault GET API does not return an explicit state field; for RSV vaults the cross-region restore state is reconciled with the backup storage configuration, reported as enabled when either source reports it enabled, and any disagreement is explained in 'crossRegionRestoreNote'), 'mua' (Multi-User Authorization / Resource Guard link), or 'all'.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp azurebackup vault get --subscription <subscription> \
                             [--resource-group <resource-group>] \
@@ -1685,6 +1685,7 @@ azmcp azurebackup backup status --subscription <subscription> \
 
 ```bash
 # Retrieves backup job information. When --job is specified, returns detailed information about a single job. When omitted, lists all backup jobs in the vault.
+# For a single failed or partially failed job, the response also includes 'errorDetails' (error code, title, message, and recommendations), 'dynamicErrorMessage' (RSV), and 'failedTasks' (failed or warning tasks).
 # --job accepts a job ID (GUID) or the full backup job resource ID returned by job listings; a resource ID must match --subscription, --resource-group, --vault and, if specified, --vault-type.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp azurebackup job get --subscription <subscription> \
@@ -3421,8 +3422,6 @@ azmcp eventhubs namespace update --subscription <subscription> \
 
 ### Azure File Shares Operations
 
-File Shares results use camelCase property names and omit properties whose values are `null`; `false` and `0` values are still returned.
-
 ```bash
 # Get a specific Azure File Share or list Azure File Shares in a subscription or resource group
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
@@ -5142,6 +5141,7 @@ azmcp resiliency recoveryplan validateforoperation --service-group <service-grou
 # Configure recoveryplan resource inclusions, exclusions, removals, recovery groups, identities, and protection settings. At least one JSON array is required.
 # First inclusion requires matching protection type and settings. CustomRunbook requires failover and reprotect runbook resource IDs.
 # AzureSiteRecovery is supported for virtual machines and requires disk reprotect details. Existing configuration is preserved on sparse updates.
+# ASR test-failover parameters are not required for inclusion or re-inclusion; when supplied, testFailoverParams.networkResourceId must identify a Microsoft.Network/virtualNetworks resource.
 # ✅ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp resiliency recoveryplan resource update --service-group <service-group> \
                                                 --recoveryplan <recoveryplan> \
