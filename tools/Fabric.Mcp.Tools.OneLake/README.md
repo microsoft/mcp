@@ -25,10 +25,6 @@ OneLake is Microsoft Fabric's built-in data lake that provides unified storage f
 
 > **Note:** Item creation has moved to the [Fabric.Mcp.Tools.Core](https://github.com/microsoft/mcp/tree/main/tools/Fabric.Mcp.Tools.Core) toolset as `core_create_item`. See [Core tools](https://github.com/microsoft/mcp/tree/main/tools/Fabric.Mcp.Tools.Core) for item creation operations.
 
-## Result serialization
-
-OneLake command results use camel-case JSON names and omit null properties, including nested metadata and unused result variants. Values such as `false`, `0`, empty strings, and empty collections are retained. Explicit JSON property names (for example, `etag`) are preserved. Raw JSON/XML response strings are returned unchanged. Fabric API request and response serialization uses a separate context to preserve its existing wire contract.
-
 ## Prerequisites
 
 - Microsoft Fabric workspace with OneLake enabled
