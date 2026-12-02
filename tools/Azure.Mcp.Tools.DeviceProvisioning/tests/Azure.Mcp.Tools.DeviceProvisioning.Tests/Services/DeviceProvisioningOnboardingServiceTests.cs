@@ -162,6 +162,84 @@ public sealed class DeviceProvisioningOnboardingServiceTests
     }
 
     [Fact]
+    public async Task GetOnboardingStatus_PreservesOtherResultsWhenReadsFail()
+    {
+        var service = CreateService(request =>
+        {
+            var registrationId = request.RequestUri!.Segments[^1].Trim('/');
+            return registrationId switch
+            {
+                "device1" => throw new HttpRequestException("DNS lookup failed."),
+                "device2" => JsonResponse(
+                    HttpStatusCode.ServiceUnavailable,
+                    """{"error":"unavailable"}"""),
+                _ => JsonResponse(
+                    HttpStatusCode.OK,
+                    CreateRegistrationStateJson(
+                        registrationId,
+                        "assigned",
+                        "hub1.azure-devices.net"))
+            };
+        });
+
+        var result = await service.GetOnboardingStatus(
+            CreateStatusRequest(["device1", "device2", "device3"]),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("indeterminate", result.OverallStatus);
+        Assert.Equal("partial", result.StatusCompleteness);
+        Assert.Equal(1, result.AssignedCount);
+        Assert.Equal(2, result.IndeterminateCount);
+        Assert.Contains(result.DeviceResults!, device =>
+            device.RegistrationId == "device1" &&
+            device.LimitationReason == "httpError" &&
+            device.Limitation!.Contains(
+                "before a complete response",
+                StringComparison.Ordinal));
+        Assert.Contains(result.DeviceResults!, device =>
+            device.RegistrationId == "device2" &&
+            device.LimitationReason == "httpError" &&
+            device.Limitation!.Contains(
+                "HTTP status 503",
+                StringComparison.Ordinal));
+        Assert.Contains(result.DeviceResults!, device =>
+            device.RegistrationId == "device3" &&
+            device.Status == "assigned");
+    }
+
+    [Fact]
+    public async Task GetOnboardingStatus_ReportsInvalidRegistrationResponse()
+    {
+        var service = CreateService(_ =>
+            JsonResponse(HttpStatusCode.OK, """{"status":"""));
+
+        var result = await service.GetOnboardingStatus(
+            CreateStatusRequest(["device1"]),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("indeterminate", result.OverallStatus);
+        var device = Assert.Single(result.DeviceResults!);
+        Assert.Equal("invalidResponse", device.LimitationReason);
+        Assert.Equal(
+            "The registration-state response could not be parsed.",
+            device.Limitation);
+    }
+
+    [Fact]
+    public async Task GetOnboardingStatus_PropagatesCallerCancellation()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+        var service = CreateService(_ =>
+            throw new TaskCanceledException("The request was canceled."));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.GetOnboardingStatus(
+                CreateStatusRequest(["device1"]),
+                cancellationTokenSource.Token));
+    }
+
+    [Fact]
     public async Task ValidateOnboarding_ReturnsPassedForConsistentEnrollment()
     {
         var service = CreateService(request =>

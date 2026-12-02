@@ -51,12 +51,9 @@ public sealed class DeviceProvisioningOnboardingStatusCommand(
         ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
-
-        if (!IsValidServiceName(options.Service))
-        {
-            validationResult.Errors.Add(
-                "--service must be 3-64 characters long, contain only letters, numbers, or hyphens, and start and end with a letter or number.");
-        }
+        DeviceProvisioningInputValidator.ValidateServiceName(
+            options.Service,
+            validationResult);
 
         if (options.RegistrationIds is not { Length: >= 1 })
         {
@@ -76,7 +73,10 @@ public sealed class DeviceProvisioningOnboardingStatusCommand(
         var registrationIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var registrationId in options.RegistrationIds)
         {
-            ValidateIdentifier("--registration-ids", registrationId, validationResult);
+            DeviceProvisioningInputValidator.ValidateRequiredIdentifier(
+                "--registration-ids",
+                registrationId,
+                validationResult);
             if (!string.IsNullOrWhiteSpace(registrationId) &&
                 !registrationIds.Add(registrationId))
             {
@@ -87,7 +87,6 @@ public sealed class DeviceProvisioningOnboardingStatusCommand(
 
         if (!string.IsNullOrWhiteSpace(options.ExpectedHub) &&
             (options.ExpectedHub.Length > 253 ||
-             options.ExpectedHub.IndexOfAny(['/', '\\', '\r', '\n', ':']) >= 0 ||
              Uri.CheckHostName(options.ExpectedHub) != UriHostNameType.Dns))
         {
             validationResult.Errors.Add(
@@ -163,33 +162,4 @@ public sealed class DeviceProvisioningOnboardingStatusCommand(
         };
     }
 
-    private static void ValidateIdentifier(
-        string optionName,
-        string? value,
-        ValidationResult validationResult)
-    {
-        if (string.IsNullOrWhiteSpace(value) ||
-            value.Length > 128 ||
-            !char.IsAsciiLetterOrDigit(value[0]) ||
-            !char.IsAsciiLetterOrDigit(value[^1]) ||
-            value.Any(ch =>
-                !char.IsAsciiLetterOrDigit(ch) &&
-                ch is not '.' and not '_' and not '-' and not ':'))
-        {
-            validationResult.Errors.Add(
-                $"{optionName} values must be 1-128 characters long, use letters, numbers, '.', '_', '-', or ':', and start and end with a letter or number.");
-        }
-    }
-
-    private static bool IsValidServiceName(string value)
-    {
-        if (value.Length is < 3 or > 64 ||
-            value[0] == '-' ||
-            value[^1] == '-')
-        {
-            return false;
-        }
-
-        return value.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '-');
-    }
 }

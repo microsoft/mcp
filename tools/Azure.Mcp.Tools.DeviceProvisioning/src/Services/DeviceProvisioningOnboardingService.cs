@@ -250,8 +250,11 @@ public sealed class DeviceProvisioningOnboardingService(
                 expectedHubMatch,
                 GetRecommendedAction(normalizedStatus, expectedHubMatch));
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (
+            !cancellationToken.IsCancellationRequested &&
+            IsRegistrationReadFailure(ex))
         {
+            var statusCode = GetHttpStatusCode(ex);
             return new OnboardingDeviceStatusResult(
                 registrationId,
                 "indeterminate",
@@ -264,8 +267,8 @@ public sealed class DeviceProvisioningOnboardingService(
                 null,
                 null,
                 "Retry the status read or use device diagnosis if the failure persists.",
-                ex.StatusCode.HasValue
-                    ? $"The registration-state read failed with HTTP status {(int)ex.StatusCode.Value}."
+                statusCode.HasValue
+                    ? $"The registration-state read failed with HTTP status {statusCode.Value}."
                     : "The registration-state read failed before a complete response was received.",
                 "httpError");
         }
@@ -286,6 +289,45 @@ public sealed class DeviceProvisioningOnboardingService(
                 "The registration-state response could not be parsed.",
                 "invalidResponse");
         }
+    }
+
+    private static bool IsRegistrationReadFailure(Exception exception) =>
+        exception switch
+        {
+            HttpRequestException => true,
+            RequestFailedException => true,
+            TaskCanceledException => true,
+            AggregateException aggregateException =>
+                aggregateException.InnerExceptions.Count > 0 &&
+                aggregateException
+                    .Flatten()
+                    .InnerExceptions
+                    .All(IsRegistrationReadFailure),
+            _ => false
+        };
+
+    private static int? GetHttpStatusCode(Exception exception)
+    {
+        switch (exception)
+        {
+            case HttpRequestException { StatusCode: not null } httpRequestException:
+                return (int)httpRequestException.StatusCode.Value;
+            case RequestFailedException { Status: > 0 } requestFailedException:
+                return requestFailedException.Status;
+            case AggregateException aggregateException:
+                foreach (var innerException in aggregateException.Flatten().InnerExceptions)
+                {
+                    var statusCode = GetHttpStatusCode(innerException);
+                    if (statusCode.HasValue)
+                    {
+                        return statusCode;
+                    }
+                }
+
+                break;
+        }
+
+        return null;
     }
 
     private static string NormalizeRegistrationStatus(string status) =>
