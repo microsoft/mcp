@@ -18,6 +18,17 @@ public interface IAssessmentService
     /// Reads the current state of an assessment operation.
     /// </summary>
     Task<AssessmentOperation> GetOperationAsync(Guid operationId, string? workspaceId, string token, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Starts the SQL assessment of the same collector ZIP and returns its operation. The operation fails with InvalidParameter when
+    /// the ZIP has no SQL Server instance (see <see cref="AssessmentApi.IsNoSqlInstanceError"/>).
+    /// </summary>
+    Task<AssessmentOperation> CreateSqlAssessmentAsync(AssessmentRequest request, string token, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads the current state of a SQL assessment operation.
+    /// </summary>
+    Task<AssessmentOperation> GetSqlOperationAsync(Guid operationId, string? workspaceId, string token, CancellationToken cancellationToken);
 }
 
 /// <summary>

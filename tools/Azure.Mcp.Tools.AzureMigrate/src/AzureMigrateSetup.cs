@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 using Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
 using Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 using Azure.Mcp.Tools.AzureMigrate.Commands.Session;
@@ -68,6 +69,10 @@ public class AzureMigrateSetup : IAreaSetup
         services.AddSingleton<WaitBusinessCaseCommand>();
         services.AddSingleton<ArchiveSessionCommand>();
 
+        // Assessment: machine and SQL assessments, then on-premises TCO and HA evaluate with reports, statelessly.
+        services.AddSingleton<CreateAssessmentCommand>();
+        services.AddSingleton<GetAssessmentStatusCommand>();
+
         // MCP Apps upload widget for the create tool only; the update tool is text-only and shows no panel. Registered only when
         // AZMIGRATE_INVENTORY_WIDGET_DOMAINS is set.
         InventoryUploadWidget.Register(CreateInventoryCommand.CommandId);
@@ -128,6 +133,14 @@ public class AzureMigrateSetup : IAreaSetup
         businessCase.AddCommand<GetBusinessCaseStatusCommand>(serviceProvider);
         // No card: the agent calls it repeatedly to wait quietly until the business case finishes.
         businessCase.AddCommand<WaitBusinessCaseCommand>(serviceProvider);
+        var assessment = new CommandGroup(
+            "assessment",
+            "Azure Catalyst assessment operations - Assess the signed-in user's inventory (machines and SQL) for Azure, estimate " +
+            "on-premises and Azure costs, evaluate migration strategies, and show the assessment report once it finishes.");
+        azureMigrate.AddSubGroup(assessment);
+        assessment.AddCommand<CreateAssessmentCommand>(serviceProvider);
+        assessment.AddCommand<GetAssessmentStatusCommand>(serviceProvider);
+
         var session = new CommandGroup(
             "session",
             "Azure Catalyst session operations - Close the signed-in user's current inventory and business case sessions together " +

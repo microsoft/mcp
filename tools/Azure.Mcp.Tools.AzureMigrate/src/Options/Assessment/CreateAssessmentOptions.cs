@@ -7,16 +7,17 @@ using Azure.Mcp.Tools.AzureMigrate.Helpers;
 namespace Azure.Mcp.Tools.AzureMigrate.Options.Assessment;
 
 /// <summary>
-/// Assessment settings validated by <c>AssessmentValidation.BuildSettings</c> for the business case. Optional settings left out are
-/// not sent, so the assessment uses its defaults.
+/// Options for the assessment create command, also validated by <c>AssessmentValidation.BuildSettings</c> for the business case.
+/// Optional settings left out are not sent, so the assessment uses its defaults.
 /// </summary>
 public sealed class CreateAssessmentOptions
 {
     /// <summary>
     /// Gets or sets the assessment name.
     /// </summary>
-    [Option(Description = "Required. Name of the assessment to create: 1-64 characters, starting with a letter or digit, using only " +
-        "letters, digits, '-' or '_'.")]
+    [Option(Description = "Optional. Name of the assessment: 1-64 characters, starting with a letter or digit, using only letters, " +
+        "digits, '-' or '_'. Pass it only when the user gives one; never ask for it. Left out, a name such as " +
+        "'as-eastus-20261120-113000' is generated.")]
     public string? AssessmentName { get; set; }
 
     /// <summary>
@@ -28,21 +29,27 @@ public sealed class CreateAssessmentOptions
     /// <summary>
     /// Gets or sets the currency for cost estimates.
     /// </summary>
-    [Option(Description = "Required. Currency for cost estimates, as a three-letter ISO 4217 code such as 'USD' or 'EUR'.")]
+    [Option(Description = "Optional. Currency for cost estimates. Only 'USD' is supported for now. Default 'USD'.")]
     public string? Currency { get; set; }
 
-    /// <summary>
-    /// Gets or sets the read SAS URL of the collector ZIP to assess.
-    /// </summary>
-    /// <remarks>
-    /// TODO: Get this from the Discovery Service (a read SAS for the session's collector ZIP) instead of asking the user for it.
-    /// </remarks>
-    [Option(Description = "Required. Read-only SAS URL (https) of the offline collector ZIP to assess, as given by the user. Ask the user " +
-        "for it if it is missing and do not invent it.")]
-    public string? InventorySasUri { get; set; }
+    /// <summary>Gets or sets the inventory session whose offline ZIP is exported and assessed.</summary>
+    [Option(Description = "Required. ID of the user's inventory session ('sessionId' from the inventory tools). A fresh link to this " +
+        "inventory's offline zip is exported and assessed on the server; no link is passed in the chat. Pass the latest 'sessionId' " +
+        "in the conversation.")]
+    public string? SessionId { get; set; }
+
+    /// <summary>Gets or sets the latest inventory operation of <see cref="SessionId"/>, checked for data-quality warnings.</summary>
+    [Option(Description = "Required. The 'operationId' (a GUID) of the latest inventory operation of that session, from the inventory " +
+        "tools. The inventory is checked for data-quality warnings before the assessment is created.")]
+    public string? InventoryOperationId { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether to create the assessment although the inventory has warnings.</summary>
+    [Option(Description = "Optional. Set true only after the user chose to continue anyway with an inventory that has data-quality " +
+        "warnings (missing or invalid data). Never set it on your own. Default false.")]
+    public bool? ContinueWithIssues { get; set; }
 
     /// <summary>Gets or sets the optional scaling factor.</summary>
-    [Option(Description = "Optional. Compute scaling (comfort) factor between 1 and 2. Default 1.")]
+    [Option(Description = "Optional. Compute scaling (comfort) factor between 1 and 2. Default 1.3.")]
     public double? ScalingFactor { get; set; }
 
     /// <summary>Gets or sets the optional storage scaling factor.</summary>
@@ -66,7 +73,7 @@ public sealed class CreateAssessmentOptions
     public string? BillingSubscriptionId { get; set; }
 
     /// <summary>Gets or sets the optional savings option.</summary>
-    [Option(Description = "Optional. Savings option: 'None', 'RI1Year', 'RI3Year', 'SavingsPlan1Year' or 'SavingsPlan3Year'. Default 'None'.")]
+    [Option(Description = "Optional. Savings option: 'None', 'RI1Year', 'RI3Year', 'SavingsPlan1Year' or 'SavingsPlan3Year'. Default 'RI3Year'.")]
     public string? SavingsOption { get; set; }
 
     /// <summary>Gets or sets the optional azure offer code.</summary>
@@ -92,11 +99,11 @@ public sealed class CreateAssessmentOptions
     public string? StorageRedundancy { get; set; }
 
     /// <summary>Gets or sets the optional azure hybrid benefit.</summary>
-    [Option(Description = "Optional. Azure Hybrid Benefit for Windows: 'Yes' or 'No'. Default 'No'.")]
+    [Option(Description = "Optional. Azure Hybrid Benefit for Windows: 'Yes' or 'No'. Default 'Yes'.")]
     public string? AzureHybridBenefit { get; set; }
 
     /// <summary>Gets or sets the optional linux azure hybrid benefit.</summary>
-    [Option(Description = "Optional. Azure Hybrid Benefit for Linux: 'Yes' or 'No'. Default 'No'.")]
+    [Option(Description = "Optional. Azure Hybrid Benefit for Linux: 'Yes' or 'No'. Default 'Yes'.")]
     public string? LinuxAzureHybridBenefit { get; set; }
 
     /// <summary>Gets or sets the optional vm families.</summary>

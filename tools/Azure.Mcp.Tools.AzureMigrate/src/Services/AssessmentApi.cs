@@ -35,12 +35,25 @@ internal static class AssessmentApi
             ? workspaceId.Trim()
             : Environment.GetEnvironmentVariable(WorkspaceIdSettingName) is { Length: > 0 } s ? s.Trim() : DefaultWorkspaceId;
 
-    internal static string CreateUrl(string baseUrl, string assessmentName) =>
-        $"{baseUrl}/businessCaseRestApi/machineAssessmentsFromZip/{Uri.EscapeDataString(assessmentName)}?api-version={ApiVersion}";
+    /// <summary>Resource path of the machine assessment API.</summary>
+    internal const string MachineResource = "machineAssessmentsFromZip";
 
-    internal static string OperationUrl(string baseUrl, Guid operationId, string workspaceId) =>
-        $"{baseUrl}/businessCaseRestApi/machineAssessmentsFromZip/operations/{operationId:D}?api-version={ApiVersion}" +
+    /// <summary>Resource path of the SQL assessment API.</summary>
+    internal const string SqlResource = "sqlAssessmentsFromZip";
+
+    internal static string CreateUrl(string baseUrl, string assessmentName, string resource = MachineResource) =>
+        $"{baseUrl}/businessCaseRestApi/{resource}/{Uri.EscapeDataString(assessmentName)}?api-version={ApiVersion}";
+
+    internal static string OperationUrl(string baseUrl, Guid operationId, string workspaceId, string resource = MachineResource) =>
+        $"{baseUrl}/businessCaseRestApi/{resource}/operations/{operationId:D}?api-version={ApiVersion}" +
         $"&workspaceId={Uri.EscapeDataString(workspaceId)}";
+
+    /// <summary>
+    /// Returns true when a SQL assessment failed only because the collector ZIP has no SQL Server instance
+    /// (InvalidParameter "inventoryZip must contain at least one SQL Server instance"), so the SQL part is skipped rather than failed.
+    /// </summary>
+    internal static bool IsNoSqlInstanceError(AssessmentOperation operation) =>
+        operation.ErrorMessage?.Contains("at least one SQL Server instance", StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>
     /// Sends the request and maps the response ({ id, status, output?, error? } or an error body) to an <see cref="AssessmentOperation"/>.

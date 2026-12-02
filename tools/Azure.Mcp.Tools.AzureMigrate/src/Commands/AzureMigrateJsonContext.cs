@@ -14,6 +14,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands;
 [JsonSerializable(typeof(Inventory.ExportInventoryCommand.ExportInventoryCommandResult))]
 [JsonSerializable(typeof(Session.ArchiveSessionCommand.ArchiveSessionCommandResult))]
 [JsonSerializable(typeof(BusinessCase.BusinessCaseCommandResult))]
+[JsonSerializable(typeof(Assessment.AssessmentCommandResult))]
 [JsonSerializable(typeof(PlatformLandingZoneParameters))]
 [JsonSerializable(typeof(PlatformLandingZoneGenerationPayload))]
 [JsonSourceGenerationOptions(

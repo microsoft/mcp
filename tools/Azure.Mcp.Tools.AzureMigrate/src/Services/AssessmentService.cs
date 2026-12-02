@@ -7,10 +7,10 @@ using Microsoft.Extensions.Logging;
 namespace Azure.Mcp.Tools.AzureMigrate.Services;
 
 /// <summary>
-/// Runs a machine assessment from a collector ZIP on the Assessment Service. Create is
-/// PUT /businessCaseRestApi/machineAssessmentsFromZip/{assessmentName}, which returns 202 with the operation. Status is
-/// GET /businessCaseRestApi/machineAssessmentsFromZip/operations/{operationId}?workspaceId=..., which returns the status and, once
-/// succeeded, a fresh read-only SAS URL of the recommendations JSON.
+/// Runs machine and SQL assessments from a collector ZIP on the Assessment Service. Create is
+/// PUT /businessCaseRestApi/{machineAssessmentsFromZip|sqlAssessmentsFromZip}/{assessmentName}, which returns 202 with the operation.
+/// Status is GET /businessCaseRestApi/{resource}/operations/{operationId}?workspaceId=..., which returns the status and, once
+/// succeeded, a fresh read-only SAS URL of the output JSON.
 /// </summary>
 public sealed class AssessmentService(ILogger<AssessmentService> logger) : IAssessmentService
 {
@@ -18,17 +18,31 @@ public sealed class AssessmentService(ILogger<AssessmentService> logger) : IAsse
 
     /// <inheritdoc/>
     public Task<AssessmentOperation> GetOperationAsync(Guid operationId, string? workspaceId, string token, CancellationToken cancellationToken) =>
+        GetAsync(AssessmentApi.MachineResource, operationId, workspaceId, token, cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<AssessmentOperation> GetSqlOperationAsync(Guid operationId, string? workspaceId, string token, CancellationToken cancellationToken) =>
+        GetAsync(AssessmentApi.SqlResource, operationId, workspaceId, token, cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<AssessmentOperation> CreateAssessmentAsync(AssessmentRequest request, string token, CancellationToken cancellationToken) =>
+        CreateAsync(AssessmentApi.MachineResource, request, token, cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<AssessmentOperation> CreateSqlAssessmentAsync(AssessmentRequest request, string token, CancellationToken cancellationToken) =>
+        CreateAsync(AssessmentApi.SqlResource, request, token, cancellationToken);
+
+    private Task<AssessmentOperation> GetAsync(string resource, Guid operationId, string? workspaceId, string token, CancellationToken cancellationToken) =>
         AssessmentApi.SendAsync(
             _logger,
             HttpMethod.Get,
-            AssessmentApi.OperationUrl(AssessmentApi.BaseUrl, operationId, AssessmentApi.ResolveWorkspaceId(workspaceId)),
+            AssessmentApi.OperationUrl(AssessmentApi.BaseUrl, operationId, AssessmentApi.ResolveWorkspaceId(workspaceId), resource),
             token,
             null,
-            "operation status",
+            $"{resource} operation status",
             cancellationToken);
 
-    /// <inheritdoc/>
-    public Task<AssessmentOperation> CreateAssessmentAsync(AssessmentRequest request, string token, CancellationToken cancellationToken)
+    private Task<AssessmentOperation> CreateAsync(string resource, AssessmentRequest request, string token, CancellationToken cancellationToken)
     {
         string body = DiscoveryServiceApi.WriteJson(w =>
         {
@@ -46,7 +60,8 @@ public sealed class AssessmentService(ILogger<AssessmentService> logger) : IAsse
         });
 
         return AssessmentApi.SendAsync(
-            _logger, HttpMethod.Put, AssessmentApi.CreateUrl(AssessmentApi.BaseUrl, request.AssessmentName), token, body, "create", cancellationToken);
+            _logger, HttpMethod.Put, AssessmentApi.CreateUrl(AssessmentApi.BaseUrl, request.AssessmentName, resource), token, body,
+            $"{resource} create", cancellationToken);
     }
 
     /// <summary>Writes only the optional settings the user supplied; anything left out uses the assessment's default.</summary>
