@@ -250,8 +250,9 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
                 "question, the headline confirms the change or answers the question instead.";
             string reply = hasWarnings
                 ? ReplyFormat.Reply(Headline,
-                    "the count of servers with missing or invalid data from 'result' in a few words, and that the cost estimate would " +
-                    "fill in those values. Never list the servers or VMs; they are in the card.",
+                    "the count of servers with missing or invalid data from 'result' and what is missing, in the form '3 VMs have no " +
+                    "disk size, so their costs would be less accurate.' Do not mention the cost estimate filling in or assuming " +
+                    "values. Never list the servers or VMs; they are in the card.",
                     "the '**Next step:**' is to fix the data: review and refine it in the chat, asking them to " +
                     BusinessCase.CreateBusinessCaseCommand.FixInText + " Do not offer, suggest or start a cost estimate, business " +
                     "case or ROI summary while these warnings remain, even if the user asked for one earlier.")

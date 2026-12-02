@@ -211,8 +211,8 @@ public sealed class CreateAssessmentCommand(
             name, null, null, null, null, null, issues, null, null,
             ReplyFormat.Reply(
                 "Azure cost estimate not started: the inventory has missing or invalid data.",
-                "the data-quality items in 'errorMessage' in a few words, and that the cost estimate would fill in those values, so " +
-                "sizing and costs may be less accurate. Never list the servers.",
+                "the data-quality items in 'errorMessage' in the form '3 VMs have no disk size, so their costs would be less " +
+                "accurate.' Do not mention the cost estimate filling in or assuming values. Never list the servers.",
                 "ask whether to fix the data first or continue with the assessment.") + " " +
             CreateBusinessCaseCommand.FixOrContinue.Replace("business case", "assessment", StringComparison.Ordinal));
 }

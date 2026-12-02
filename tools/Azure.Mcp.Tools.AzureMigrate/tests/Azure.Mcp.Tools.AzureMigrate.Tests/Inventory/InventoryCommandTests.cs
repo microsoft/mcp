@@ -274,6 +274,8 @@ public class InventoryCommandTests
         Assert.Contains("the '**Next step:**' is to fix the data", warned.Instructions);
         Assert.Contains("Do not offer, suggest or start a cost estimate", warned.Instructions);
         Assert.DoesNotContain("Want me to create an assessment", warned.Instructions);
+        Assert.Contains("so their costs would be less accurate", warned.Instructions);
+        Assert.DoesNotContain("would fill in those values", warned.Instructions);
         Assert.DoesNotContain("upload it again", warned.Instructions);
         Assert.DoesNotContain("upload it again", clean.Instructions);
         Assert.DoesNotContain("Continue anyway", clean.Instructions);

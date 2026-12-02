@@ -268,8 +268,8 @@ public sealed class CreateBusinessCaseCommand(
             null, null, null, null, null, null, null, issues, null, null,
             ReplyFormat.Reply(
                 "Business case not started: the inventory has missing or invalid data.",
-                "the data-quality items in 'result' in a few words, and that the business case would estimate those values, so " +
-                "costs may be less accurate. Never list the servers.",
+                "the data-quality items in 'result' in the form '3 VMs have no disk size, so their costs would be less accurate.' " +
+                "Do not mention the business case estimating, filling in or assuming values. Never list the servers.",
                 "ask whether to fix the data first or continue with the business case.") + " " + FixOrContinue);
 
     /// <summary>How the agent asks for a data-quality fix: in the chat only, never by uploading a corrected file.</summary>
