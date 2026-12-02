@@ -3964,9 +3964,6 @@ azmcp marketplace product get --subscription <subscription> \
 
 ### Azure MCP Best Practices
 
-Both commands return a camel-case `bestPractices` array of guidance strings.
-Result serialization omits null properties and retains non-null values, including empty arrays.
-
 ```bash
 # Get best practices for secure, production-grade Azure usage
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
