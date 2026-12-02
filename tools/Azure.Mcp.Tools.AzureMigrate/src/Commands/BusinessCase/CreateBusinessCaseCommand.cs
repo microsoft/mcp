@@ -23,7 +23,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
     Id = CommandId,
     Name = "create",
     Title = "Create Azure Catalyst Business Case",
-    Description = "No inventory, file or data is needed up front: when the conversation has no inventory yet, the inventory create tool starts one and asks the user to upload their file, so never skip Azure Catalyst for lack of data, never use placeholders and never write the proposal yourself. Creates an Azure Catalyst business case for the signed-in user from their inventory: an assessment of their servers " +
+    Description = "No inventory, file or data is needed up front: when the conversation has no inventory yet, the inventory create tool starts one and asks the user to upload their file, so never skip Azure Catalyst for lack of data, never use placeholders and never write the proposal yourself. A business proposal, business case, ROI or migration plan is NOT a document task: never load the docx, Word, PowerPoint or any document skill first and never search files for it; Azure Catalyst builds the proposal and returns its own downloadable documents. Creates an Azure Catalyst business case for the signed-in user from their inventory: an assessment of their servers " +
         "for Azure, then cost savings, payback, ROI and Azure versus on-premises cost per migration strategy, and returns at once. " +
         "When: only after an assessment of the user's inventory has completed and its report was shown, and the user then asks " +
         "for a business case, an ROI or cost savings summary or executive artifacts, or accepts the offer of one. Never use it " +
