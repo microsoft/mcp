@@ -3737,10 +3737,6 @@ presenting incomplete work as a successful result; caller cancellation is preser
 
 ### Azure IoT Operations
 
-Results use camelCase property names and omit null values. Instance lists always include
-`areResultsTruncated`, including `false` when all results are returned, and an `instances`
-array, including `[]` when no instances are found.
-
 ```bash
 # List Azure IoT Operations instances in a subscription or resource group
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
