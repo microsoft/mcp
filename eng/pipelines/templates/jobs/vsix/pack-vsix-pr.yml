@@ -1,10 +1,6 @@
 jobs:
 - job: PackVSIXForPR
   displayName: "Pack VSIX"
-  variables:
-    # Matches the registryUrl default in
-    # eng/common/pipelines/templates/steps/create-authenticated-npmrc.yml.
-    VsixNpmRegistry: "https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-js/npm/registry/"
   steps:
   - checkout: self
     fetchDepth: 0
@@ -21,43 +17,9 @@ jobs:
     inputs:
       version: "24.x"
 
-  # Anonymous reads only succeed for package versions the feed has already
-  # cached; versions it has not yet pulled from its npmjs upstream (common in
-  # dependency bump PRs) return 404/401. Prefetch every lockfile with an
-  # authenticated .npmrc so the feed ingests them, skipping lifecycle scripts so
-  # dependency code never runs with the feed token, then delete the credentials.
+  # Authenticated so the azure-sdk feed can pull versions it has not yet
+  # cached from its npmjs upstream (e.g. in dependency bump PRs).
   - template: /eng/common/pipelines/templates/steps/create-authenticated-npmrc.yml
-    parameters:
-      npmrcPath: $(Agent.TempDirectory)/vsix_prefetch_npmrc/.npmrc
-
-  - pwsh: |
-      $npmrcPath = '$(resolvedNpmrcPath)'
-      try {
-        foreach ($lockFile in Get-ChildItem '$(Build.SourcesDirectory)/servers/*/vscode/package-lock.json') {
-          Push-Location $lockFile.DirectoryName
-          try {
-            Write-Host "Prefetching npm packages for $($lockFile.DirectoryName)"
-            npm ci --omit=optional --ignore-scripts --userconfig $npmrcPath
-            if ($LASTEXITCODE -ne 0) { throw "npm ci failed for $($lockFile.DirectoryName)" }
-            Remove-Item node_modules -Recurse -Force
-          }
-          finally {
-            Pop-Location
-          }
-        }
-      }
-      finally {
-        Remove-Item (Split-Path $npmrcPath -Parent) -Recurse -Force -ErrorAction SilentlyContinue
-      }
-    displayName: "Prefetch npm packages into feed"
-
-  # Packaging runs dependency lifecycle scripts, so it resolves anonymously from
-  # the azure-sdk feed (now populated above) rather than with the feed token.
-  - pwsh: |
-      $npmrcPath = Join-Path $HOME '.npmrc'
-      Write-Host "Configuring npm registry at $npmrcPath"
-      'registry=$(VsixNpmRegistry)' | Out-File -FilePath $npmrcPath -Encoding ascii
-    displayName: "Configure npm registry"
 
   - task: Powershell@2
     displayName: "Prepare binaries for VSIX"
