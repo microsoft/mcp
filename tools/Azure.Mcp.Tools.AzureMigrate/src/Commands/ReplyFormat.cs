@@ -60,6 +60,11 @@ internal static class ReplyFormat
     internal static string Reply(string headline, string details, string nextStep) =>
         $"{Rules} Headline: {headline} Details line (pick only what fits in one short sentence): {details} Next step: {nextStep}";
 
+    /// <summary>Returns the reply instructions when a card already shows the result: only the next step line.</summary>
+    internal static string NextStepOnly(string nextStep) =>
+        "The card above already shows the full result. Reply with ONLY one line in bold, '**Next step:** ' followed by " +
+        $"{nextStep} Do not add a headline, summary, figures, recap, links, tables or any other text before or after it.";
+
     /// <summary>Returns the reply instructions for an error: the cause from the result, then how to fix it and carry on.</summary>
     internal static string Failure(string headline, string nextStep) =>
         Reply(headline, "the cause from 'errorMessage' or 'error' in plain language, quoting any figures or names exactly, and what " +

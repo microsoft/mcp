@@ -497,9 +497,10 @@ public class BusinessCaseCommandTests
         Assert.Equal(uri, result.Result);
         Assert.Equal("# ROI\n| a | b |", result.Report);
         Assert.Equal(zip, result.Artifacts);
-        Assert.Contains("'artifacts'", result.Instructions);
-        Assert.Contains("full report is shown in the card", result.Instructions);
-        Assert.Contains("'**Next step:**'", result.Instructions);
+        Assert.Contains("card above already shows the full result", result.Instructions);
+        Assert.Contains("Reply with ONLY one line in bold, '**Next step:** '", result.Instructions);
+        Assert.DoesNotContain("Business case ready", result.Instructions);
+        Assert.DoesNotContain("'artifacts'", result.Instructions);
     }
 
     [Fact]
@@ -521,7 +522,9 @@ public class BusinessCaseCommandTests
         Assert.Equal(uri, result.Result);
         Assert.Null(result.Report);
         Assert.Equal(zip, result.Artifacts);
-        Assert.Contains("shown in the card above", result.Instructions);
+        Assert.Contains("card above already shows the full result", result.Instructions);
+        Assert.Contains("Reply with ONLY one line in bold, '**Next step:** '", result.Instructions);
+        Assert.DoesNotContain("Business case ready", result.Instructions);
         await _ha.DidNotReceiveWithAnyArgs().DownloadReportAsync(default!, TestContext.Current.CancellationToken);
     }
 

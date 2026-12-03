@@ -183,19 +183,16 @@ public sealed class GetBusinessCaseStatusCommand(
                 if (CardFetchesReport)
                 {
                     return Finished(ctx, BusinessCaseStages.Succeeded, sessionId, operationIdText, null, report.HttpStatus, null, null, report.Uri,
-                        ReplyFormat.Reply("Business case ready.",
-                            "that the ROI report is shown in the card above, then a clickable Markdown link to 'result' (the ROI report, " +
-                            "ROI.md) exactly as given, for example [Download the ROI report (ROI.md)](<result>) (link expires soon); never " +
-                            "retype or shorten the link." + artifactsLink + " You do not have the report's contents, so do not quote, guess " +
-                            "or summarise any figures, strategies or costs from it.",
-                            ReplyFormat.AfterBusinessCase)) with { Artifacts = artifactsUri };
+                        ReplyFormat.NextStepOnly(ReplyFormat.AfterBusinessCase)) with { Artifacts = artifactsUri };
                 }
 
                 string? markdown = await _haService.DownloadReportAsync(report.Uri, cancellationToken);
                 if (markdown is not null)
                 {
                     return Finished(ctx, BusinessCaseStages.Succeeded, sessionId, operationIdText, null, report.HttpStatus, null, null, report.Uri,
-                        ReplyFormat.Reply(
+                        (BusinessCaseReportWidget.IsEnabled
+                            ? ReplyFormat.NextStepOnly(ReplyFormat.AfterBusinessCase) + " Do not paste 'report'."
+                            : ReplyFormat.Reply(
                             "'Business case ready:' followed by the total annual savings and the payback period of the recommended " +
                             "migration strategy from 'report', quoting the figures exactly, for example 'Business case ready: $1.2M " +
                             "annual savings, payback in 1.8 years'.",
@@ -204,7 +201,7 @@ public sealed class GetBusinessCaseStatusCommand(
                             "report](<result>) (link expires soon)'; never retype or shorten the link." + artifactsLink + " Do not paste 'report' or " +
                             "repeat its strategies, costs or issues" +
                             (BusinessCaseReportWidget.IsEnabled ? "; the full report is shown in the card above." : "."),
-                            ReplyFormat.AfterBusinessCase) + " " + OpenReportInstructions) with { Report = markdown, Artifacts = artifactsUri };
+                            ReplyFormat.AfterBusinessCase) + " " + OpenReportInstructions)) with { Report = markdown, Artifacts = artifactsUri };
                 }
 
                 return Finished(ctx, BusinessCaseStages.Succeeded, sessionId, operationIdText, null, report.HttpStatus, null, null, report.Uri,

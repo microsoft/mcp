@@ -307,11 +307,7 @@ public sealed partial class GetAssessmentStatusCommand(
                 "(Excel), noting they expire soon." + sqlLine,
                 "exactly 'Review the recommendations in the downloaded report. Do they look right? If yes, I'll build the ROI summary.'")
             : AssessmentReportWidget.IsEnabled
-            ? ReplyFormat.Reply(
-                "'Azure cost estimate ready:' with the number of servers and SQL instances sized, taken from 'report'.",
-                RecommendationsLine + "; the full report and its downloads are in the " +
-                "card above, so do not paste 'report', any table or the download links, and do not create a file." + sqlLine,
-                $"exactly '{NextStepBusinessCase}'")
+            ? ReplyFormat.NextStepOnly($"exactly '{NextStepBusinessCase}'.") + " Do not paste 'report' and do not create a file."
             : $"First create a file named {ReportFileName} whose content is 'report' exactly as given, byte for byte, and open it in " +
               "your file preview (side panel); do not rewrite, summarise or reformat its content. Then " +
               ReplyFormat.Reply(

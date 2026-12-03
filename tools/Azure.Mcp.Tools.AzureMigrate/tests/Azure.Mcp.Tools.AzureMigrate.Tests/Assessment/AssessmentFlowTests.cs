@@ -323,9 +323,10 @@ public class AssessmentFlowTests
         Assert.Contains("card above", result.Instructions);
         Assert.DoesNotContain("assessment-report.md", result.Instructions);
         Assert.Contains("business case", result.Instructions);
-        Assert.Contains("Do not mention SQL being skipped", result.Instructions);
         Assert.DoesNotContain("SQL skipped", result.Instructions);
-        Assert.Contains("'Recommendations: <recommended path>", result.Instructions);
+        Assert.Contains("Reply with ONLY one line in bold, '**Next step:** '", result.Instructions);
+        Assert.DoesNotContain("Azure cost estimate ready", result.Instructions);
+        Assert.DoesNotContain("'Recommendations: <recommended path>", result.Instructions);
         Assert.Contains("Review the recommendations above. Do they look right? If yes, I'll build the ROI summary.", result.Instructions);
         Assert.Contains("until the user confirms the recommendations", result.Instructions);
     }
