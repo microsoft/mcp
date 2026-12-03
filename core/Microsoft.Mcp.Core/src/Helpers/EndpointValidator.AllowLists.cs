@@ -1,5 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
+// cspell:ignore storageintelligenceweb portalrp
 
 using System.Collections.Frozen;
 using Azure.ResourceManager;
@@ -145,6 +146,12 @@ public sealed partial class EndpointValidator
             UsGov: [".confidential-ledger.azure.us"],
             Germany: [], // Confidential Ledger is not offered in the Germany cloud; leave empty so validation fails rather than implicitly accepting a public-cloud host.
             UseLegacyCheck: false),
+        ["deviceprovisioning"] = new AllowedSuffixManager(
+            Public: [".azure-devices-provisioning.net"],
+            China: [".azure-devices-provisioning.cn"],
+            UsGov: [".azure-devices-provisioning.us"],
+            Germany: [],
+            UseLegacyCheck: false),
         ["eventgrid"] = new AllowedSuffixManager(
             Public: [".eventgrid.azure.net"],
             China: [".eventgrid.azure.cn"],
@@ -179,6 +186,12 @@ public sealed partial class EndpointValidator
             Public: [".managedhsm.azure.net"],
             China: [".managedhsm.azure.cn"],
             UsGov: [".managedhsm.usgovcloudapi.net"],
+            Germany: [],
+            UseLegacyCheck: false),
+        ["monitor-ingestion"] = new AllowedSuffixManager(
+            Public: [".ingest.monitor.azure.com"],
+            China: [".ingest.monitor.azure.cn"],
+            UsGov: [".ingest.monitor.azure.us"],
             Germany: [],
             UseLegacyCheck: false),
         ["monitor-metrics"] = new AllowedSuffixManager(
@@ -253,6 +266,14 @@ public sealed partial class EndpointValidator
             // cloud configuration, so leave it empty to fail closed rather than trust a dead domain.
             Germany: [],
             UseLegacyCheck: false),
+        ["storage-intelligence"] = new AllowedSuffixManager(
+            // StorageIntelligenceService.DefaultEndpoint and its endpoint tests must stay synchronized
+            // with this approved production host. No sovereign Storage Intelligence deployments are configured.
+            Public: ["storageintelligenceweb.production.portalrp.azure.com"],
+            China: [],
+            UsGov: [],
+            Germany: [],
+            UseLegacyCheck: true), // Exact host only; accepting its subdomains would disclose bearer tokens.
         ["storage-table"] = new AllowedSuffixManager(
             Public: [".table.core.windows.net"],
             China: [".table.core.chinacloudapi.cn"],

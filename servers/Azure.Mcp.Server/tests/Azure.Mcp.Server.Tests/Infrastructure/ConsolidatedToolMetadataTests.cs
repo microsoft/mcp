@@ -11,6 +11,79 @@ namespace Azure.Mcp.Server.Tests.Infrastructure;
 public sealed class ConsolidatedToolMetadataTests()
 {
     [Fact]
+    public async Task AdvisorBatchUpdate_UsesTheExistingDestructiveConsolidatedTool()
+    {
+        ServiceCollection serviceCollection = new();
+        Program.ConfigureServices(serviceCollection);
+        await using var services = serviceCollection.BuildServiceProvider();
+
+        var command = services.GetRequiredService<ICommandFactory>().FindCommandByName("advisor_recommendation_update");
+        Assert.NotNull(command);
+        var definition = Assert.Single(
+            services.GetRequiredService<IConsolidatedToolDefinitionProvider>().GetToolDefinitions(),
+            tool => tool.MappedToolList.Contains("advisor_recommendation_update"));
+
+        Assert.Equal("update_azure_advisor_recommendation_state", definition.Name);
+        Assert.Single(definition.MappedToolList);
+        Assert.True(command.Metadata.Destructive);
+        Assert.False(command.Metadata.ReadOnly);
+        Assert.True(MetadataMatches(command.Metadata, definition.ToolMetadata));
+        Assert.Contains(command.GetCommand().Options, option => option.Name == "--recommendation-ids");
+    }
+
+    [Theory]
+    [InlineData("advisor_recommendation_list")]
+    [InlineData("advisor_recommendation_summary")]
+    [InlineData("advisor_recommendation_prevalidate")]
+    public async Task AdvisorReads_ShareOneExistingConsolidatedTool(string commandName)
+    {
+        ServiceCollection serviceCollection = new();
+        Program.ConfigureServices(serviceCollection);
+        await using var services = serviceCollection.BuildServiceProvider();
+
+        var command = services.GetRequiredService<ICommandFactory>().FindCommandByName(commandName);
+        Assert.NotNull(command);
+        var definition = Assert.Single(
+            services.GetRequiredService<IConsolidatedToolDefinitionProvider>().GetToolDefinitions(),
+            tool => tool.MappedToolList.Contains(commandName));
+
+        Assert.Equal("list_azure_advisor_recommendations", definition.Name);
+        Assert.Single(definition.MappedToolList, name => name == commandName);
+        Assert.True(command.Metadata.ReadOnly);
+        Assert.False(command.Metadata.Destructive);
+        Assert.True(MetadataMatches(command.Metadata, definition.ToolMetadata));
+    }
+
+    [Theory]
+    [InlineData("resiliency_goal_assignment_create", "create_azure_resilience_management_resources", true, true)]
+    [InlineData("resiliency_goal_assignment_update", "create_azure_resilience_management_resources", true, true)]
+    [InlineData("resiliency_goal_assignment_delete", "create_azure_resilience_management_resources", true, true)]
+    [InlineData("resiliency_goal_assignment_update-resources", "create_azure_resilience_management_resources", true, true)]
+    [InlineData("resiliency_goal_assignment_recommend-capacity", "assess_azure_resilience_goal_resources", false, false)]
+    [InlineData("resiliency_goal_assignment_refresh-resources", "assess_azure_resilience_goal_resources", false, false)]
+    public async Task GoalAssignmentMutations_AreRegisteredAndMappedExactlyOnce(
+        string commandName, string consolidatedName, bool destructive, bool idempotent)
+    {
+        ServiceCollection serviceCollection = new();
+        Program.ConfigureServices(serviceCollection);
+        await using var services = serviceCollection.BuildServiceProvider();
+
+        var commandFactory = services.GetRequiredService<ICommandFactory>();
+        var definitionProvider = services.GetRequiredService<IConsolidatedToolDefinitionProvider>();
+        var command = commandFactory.FindCommandByName(commandName);
+        Assert.NotNull(command);
+
+        var definition = Assert.Single(definitionProvider.GetToolDefinitions(),
+            tool => tool.MappedToolList.Contains(commandName));
+        Assert.Single(definition.MappedToolList, name => name == commandName);
+        Assert.Equal(consolidatedName, definition.Name);
+        Assert.Equal(destructive, command.Metadata.Destructive);
+        Assert.Equal(idempotent, command.Metadata.Idempotent);
+        Assert.False(command.Metadata.ReadOnly);
+        Assert.True(MetadataMatches(command.Metadata, definition.ToolMetadata));
+    }
+
+    [Fact]
     public async Task ConsolidatedTools_MappedCommands_HaveMatchingMetadata()
     {
         ServiceCollection serviceCollection = new();
@@ -44,6 +117,58 @@ public sealed class ConsolidatedToolMetadataTests()
             mismatches.Count == 0,
             $"Found {mismatches.Count} invalid consolidated tool mapping(s):{Environment.NewLine}" +
             string.Join(Environment.NewLine, mismatches));
+    }
+
+    [Fact]
+    public async Task ResiliencyAgentConsolidatedTools_AreLocalAndNotReadOnly()
+    {
+        ServiceCollection serviceCollection = new();
+        Program.ConfigureServices(serviceCollection);
+        await using var services = serviceCollection.BuildServiceProvider();
+
+        var definitionProvider = services.GetRequiredService<IConsolidatedToolDefinitionProvider>();
+        var definitions = definitionProvider.GetToolDefinitions();
+
+        foreach (string name in new[]
+                 {
+                     "prepare_azure_resiliency_file",
+                     "use_azure_resiliency_agent",
+                     "manage_azure_resiliency_goals",
+                     "manage_azure_resiliency_usage_plans",
+                     "manage_azure_service_groups",
+                 })
+        {
+            var definition = Assert.Single(definitions, candidate => candidate.Name == name);
+            Assert.True(definition.ToolMetadata.LocalRequired);
+            Assert.False(definition.ToolMetadata.ReadOnly);
+        }
+
+        var scenarioTool = Assert.Single(
+            definitions,
+            candidate => candidate.Name == "use_azure_resiliency_agent");
+        Assert.Contains("resiliencyagent_goals_get", scenarioTool.MappedToolList);
+        Assert.Contains("resiliencyagent_usageplan_get", scenarioTool.MappedToolList);
+        Assert.Contains("resiliencyagent_servicegroup_get", scenarioTool.MappedToolList);
+        Assert.DoesNotContain("resiliencyagent_usageplan_manage", scenarioTool.MappedToolList);
+        Assert.DoesNotContain("resiliencyagent_servicegroup_manage", scenarioTool.MappedToolList);
+
+        var goalManagementTool = Assert.Single(
+            definitions,
+            candidate => candidate.Name == "manage_azure_resiliency_goals");
+        Assert.True(goalManagementTool.ToolMetadata.Destructive);
+        Assert.Equal(["resiliencyagent_goals_manage"], goalManagementTool.MappedToolList);
+
+        var usagePlanManagementTool = Assert.Single(
+            definitions,
+            candidate => candidate.Name == "manage_azure_resiliency_usage_plans");
+        Assert.True(usagePlanManagementTool.ToolMetadata.Destructive);
+        Assert.Equal(["resiliencyagent_usageplan_manage"], usagePlanManagementTool.MappedToolList);
+
+        var serviceGroupManagementTool = Assert.Single(
+            definitions,
+            candidate => candidate.Name == "manage_azure_service_groups");
+        Assert.True(serviceGroupManagementTool.ToolMetadata.Destructive);
+        Assert.Equal(["resiliencyagent_servicegroup_manage"], serviceGroupManagementTool.MappedToolList);
     }
 
     private static bool MetadataMatches(ToolMetadata actual, ToolMetadata expected) =>
