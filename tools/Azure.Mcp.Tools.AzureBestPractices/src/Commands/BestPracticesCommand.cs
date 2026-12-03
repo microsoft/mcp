@@ -18,13 +18,14 @@ namespace Azure.Mcp.Tools.AzureBestPractices.Commands;
     Name = "get",
     Title = "Get Azure Best Practices",
     Description = """
-        This tool returns a list of best practices for code generation, operations and deployment
-        when working with Azure services. It should be called for any code generation, deployment or
-        operations involving Azure, Azure Functions, Azure Kubernetes Service (AKS), Azure Container
-        Apps (ACA), Bicep, Terraform, Azure Cache, Redis, CosmosDB, Entra, Azure Active Directory,
-        Azure App Services, or any other Azure technology or programming language. Only call this function
-        when you are confident the user is discussing Azure. If this tool needs to be categorized,
-        it belongs to the Azure Best Practices category.
+        This tool returns best practices for Azure code generation and deployment; it does not provide
+        operational troubleshooting guidance. For the general and Azure Functions resources, the "all"
+        action returns both code-generation and deployment guidance. Use it for code generation or
+        deployment involving Azure services, Azure Functions, Azure Kubernetes Service (AKS), Azure
+        Container Apps (ACA), Bicep, Terraform, Azure Cache, Redis, CosmosDB, Entra, Azure Active
+        Directory, Azure App Services, or other Azure technologies. Only call this function when you
+        are confident the user is discussing Azure. If this tool needs to be categorized, it belongs
+        to the Azure Best Practices category.
         """,
     OperationPlane = ToolOperationPlane.NotApplicable,
     Destructive = false,
