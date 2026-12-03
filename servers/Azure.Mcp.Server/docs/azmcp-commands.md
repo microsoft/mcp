@@ -1269,6 +1269,7 @@ azmcp appservice webapp diagnostic list --subscription "my-subscription" \
 
 ```bash
 # Diagnose an App Service Web App with detector
+# Results include the detector's table columns, rows, and rendering settings when available.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp appservice webapp diagnostic diagnose --subscription <subscription> \
                                             --resource-group <resource-group> \
