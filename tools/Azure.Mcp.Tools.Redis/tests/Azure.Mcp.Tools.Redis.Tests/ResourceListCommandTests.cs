@@ -24,6 +24,7 @@ public class ResourceListCommandTests : SubscriptionCommandUnitTestsBase<Resourc
         Assert.Equal("list", command.Name);
         Assert.NotNull(command.Description);
         Assert.NotEmpty(command.Description);
+        Assert.Null(Command.ResultTypeInfo);
     }
 
     [Theory]
@@ -64,11 +65,13 @@ public class ResourceListCommandTests : SubscriptionCommandUnitTestsBase<Resourc
             item => Assert.Equal("cache2", item.Name));
     }
 
-    [Fact]
-    public async Task ExecuteAsync_SerializesNestedDefaultValues()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_PreservesIdentityEnabledSerialization(bool enabled)
     {
         Service.ListResourcesAsync("sub123", Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns([new CacheModel { Identity = new() { SystemAssignedIdentity = new() { Enabled = false } } }]);
+            .Returns([new CacheModel { Identity = new() { SystemAssignedIdentity = new() { Enabled = enabled } } }]);
 
         var response = await ExecuteCommandAsync("--subscription", "sub123");
         Assert.NotNull(response.Results);
@@ -79,7 +82,11 @@ public class ResourceListCommandTests : SubscriptionCommandUnitTestsBase<Resourc
         }
         using var json = JsonDocument.Parse(stream.ToArray());
         var identity = json.RootElement.GetProperty("resources")[0].GetProperty("identity").GetProperty("systemAssignedIdentity");
-        Assert.False(identity.GetProperty("enabled").GetBoolean());
+        Assert.Equal(enabled, identity.TryGetProperty("enabled", out var enabledValue));
+        if (enabled)
+        {
+            Assert.True(enabledValue.GetBoolean());
+        }
         Assert.False(identity.TryGetProperty("tenantId", out _));
     }
 

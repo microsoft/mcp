@@ -42,7 +42,7 @@ public sealed class ResourceListCommand(IRedisService redisService, ILogger<Reso
                 options.Tenant,
                 cancellationToken);
 
-            context.Response.Results = ResponseResult.Create(new(resources ?? []), RedisJsonContext.Default.ResourceListCommandResult);
+            context.Response.Results = ResponseResult.Create(new(resources ?? []), RedisResultJsonTypeInfo.ListResult);
         }
         catch (Exception ex)
         {

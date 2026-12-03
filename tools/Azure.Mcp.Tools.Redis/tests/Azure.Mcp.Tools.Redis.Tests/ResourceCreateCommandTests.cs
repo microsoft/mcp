@@ -22,6 +22,7 @@ public class ResourceCreateCommandTests : SubscriptionCommandUnitTestsBase<Resou
         Assert.Equal("create", command.Name);
         Assert.NotNull(command.Description);
         Assert.NotEmpty(command.Description);
+        Assert.Null(Command.ResultTypeInfo);
     }
 
     [Theory]
@@ -113,13 +114,15 @@ public class ResourceCreateCommandTests : SubscriptionCommandUnitTestsBase<Resou
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task ExecuteAsync_SerializesNestedDefaultValues()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_PreservesIdentityEnabledSerialization(bool enabled)
     {
         Service.CreateResourceAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
             Arg.Any<bool?>(), Arg.Any<bool?>(), Arg.Any<string[]?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(new Resource { Identity = new() { SystemAssignedIdentity = new() { Enabled = false } } });
+            .Returns(new Resource { Identity = new() { SystemAssignedIdentity = new() { Enabled = enabled } } });
 
         var response = await ExecuteCommandAsync("--subscription", "sub123", "--resource-group", "test-rg",
             "--resource", "test-redis", "--location", "eastus");
@@ -131,7 +134,11 @@ public class ResourceCreateCommandTests : SubscriptionCommandUnitTestsBase<Resou
         }
         using var json = JsonDocument.Parse(stream.ToArray());
         var identity = json.RootElement.GetProperty("resource").GetProperty("identity").GetProperty("systemAssignedIdentity");
-        Assert.False(identity.GetProperty("enabled").GetBoolean());
+        Assert.Equal(enabled, identity.TryGetProperty("enabled", out var enabledValue));
+        if (enabled)
+        {
+            Assert.True(enabledValue.GetBoolean());
+        }
         Assert.False(identity.TryGetProperty("tenantId", out _));
     }
 
