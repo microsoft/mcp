@@ -18,17 +18,18 @@ namespace Azure.Mcp.Core.Tests.Areas.Subscription;
 public class SubscriptionListCommandTests : SubscriptionCommandUnitTestsBase<SubscriptionListCommand, IAzureService>
 {
     [Theory]
-    [InlineData(false, """{"subscriptions":[{"subscriptionId":"sub1","displayName":"Subscription 1","state":null,"tenantId":null,"isDefault":false}]}""")]
-    [InlineData(true, """{"subscriptions":[{"subscriptionId":"sub1","displayName":"Subscription 1","state":"Enabled","tenantId":"11111111-2222-3333-4444-555555555555","isDefault":false}]}""")]
-    public async Task ExecuteAsync_SerializesResultsWithPreviousWireFormat(bool includeMetadata, string expectedJson)
+    [InlineData(false, false, false, """{"subscriptions":[{"subscriptionId":"sub1","displayName":"Subscription 1","state":null,"tenantId":null,"isDefault":false}]}""")]
+    [InlineData(true, false, true, """{"subscriptions":[{"subscriptionId":"sub1","displayName":"Subscription 1","state":"Enabled","tenantId":"11111111-2222-3333-4444-555555555555","isDefault":true}]}""")]
+    [InlineData(false, true, false, """{"subscriptions":[{"subscriptionId":null,"displayName":null,"state":null,"tenantId":null,"isDefault":false}]}""")]
+    public async Task ExecuteAsync_SerializesResultsWithPreviousWireFormat(bool includeMetadata, bool nullNames, bool isDefault, string expectedJson)
     {
         Service.GetSubscriptions(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns([ResourceManagerModelFactory.SubscriptionData(
-                subscriptionId: "sub1",
-                displayName: "Subscription 1",
+                subscriptionId: nullNames ? null! : "sub1",
+                displayName: nullNames ? null! : "Subscription 1",
                 state: includeMetadata ? SubscriptionState.Enabled : null,
                 tenantId: includeMetadata ? Guid.Parse("11111111-2222-3333-4444-555555555555") : null)]);
-        Service.GetDefaultSubscriptionId().Returns((string?)null);
+        Service.GetDefaultSubscriptionId().Returns(isDefault ? "sub1" : null);
 
         var result = await ExecuteCommandAsync();
 
