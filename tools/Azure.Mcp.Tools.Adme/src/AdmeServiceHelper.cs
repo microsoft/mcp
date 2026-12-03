@@ -10,9 +10,10 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Azure;
 using Azure.Core;
+using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.Adme.Models;
 using Azure.Mcp.Tools.Adme.Models.Search;
-using Microsoft.Mcp.Core.Services.Azure.Authentication;
+using Microsoft.Mcp.Core.Helpers;
 
 namespace Azure.Mcp.Tools.Adme;
 
@@ -79,7 +80,8 @@ internal static class AdmeServiceHelper
             : JsonSerializer.Deserialize(value, AdmeJsonContext.Default.JsonElement);
 
     public static Task<AdmeResponse<T>> SendAsync<T>(
-        IAzureTokenCredentialProvider credentialProvider,
+        IEndpointValidator endpointValidator,
+        IAzureService azureService,
         IHttpClientFactory httpClientFactory,
         string endpoint,
         string dataPartition,
@@ -90,7 +92,8 @@ internal static class AdmeServiceHelper
         bool sendJsonContentTypeHint = false,
         CancellationToken cancellationToken = default) =>
         SendAsync(
-            credentialProvider,
+            endpointValidator,
+            azureService,
             httpClientFactory,
             endpoint,
             dataPartition,
@@ -105,7 +108,8 @@ internal static class AdmeServiceHelper
             cancellationToken);
 
     public static Task<AdmeResponse<T>> SendAsync<T>(
-        IAzureTokenCredentialProvider credentialProvider,
+        IEndpointValidator endpointValidator,
+        IAzureService azureService,
         IHttpClientFactory httpClientFactory,
         string endpoint,
         string dataPartition,
@@ -115,7 +119,8 @@ internal static class AdmeServiceHelper
         string? authAppId,
         CancellationToken cancellationToken) =>
         SendAsync(
-            credentialProvider,
+            endpointValidator,
+            azureService,
             httpClientFactory,
             endpoint,
             dataPartition,
@@ -130,7 +135,8 @@ internal static class AdmeServiceHelper
             cancellationToken);
 
     public static Task<AdmeResponse<TResponse>> PostAsync<TRequest, TResponse>(
-        IAzureTokenCredentialProvider credentialProvider,
+        IEndpointValidator endpointValidator,
+        IAzureService azureService,
         IHttpClientFactory httpClientFactory,
         string endpoint,
         string dataPartition,
@@ -144,7 +150,8 @@ internal static class AdmeServiceHelper
         bool disableRetries = false,
         CancellationToken cancellationToken = default) =>
         SendAsync(
-            credentialProvider,
+            endpointValidator,
+            azureService,
             httpClientFactory,
             endpoint,
             dataPartition,
@@ -160,7 +167,8 @@ internal static class AdmeServiceHelper
             disableRetries);
 
     public static Task<AdmeResponse<TResponse>> PutAsync<TRequest, TResponse>(
-        IAzureTokenCredentialProvider credentialProvider,
+        IEndpointValidator endpointValidator,
+        IAzureService azureService,
         IHttpClientFactory httpClientFactory,
         string endpoint,
         string dataPartition,
@@ -172,7 +180,8 @@ internal static class AdmeServiceHelper
         string? authAppId = null,
         CancellationToken cancellationToken = default) =>
         SendAsync(
-            credentialProvider,
+            endpointValidator,
+            azureService,
             httpClientFactory,
             endpoint,
             dataPartition,
@@ -187,7 +196,8 @@ internal static class AdmeServiceHelper
             cancellationToken);
 
     public static async Task DeleteAsync(
-        IAzureTokenCredentialProvider credentialProvider,
+        IEndpointValidator endpointValidator,
+        IAzureService azureService,
         IHttpClientFactory httpClientFactory,
         string endpoint,
         string dataPartition,
@@ -197,7 +207,8 @@ internal static class AdmeServiceHelper
         CancellationToken cancellationToken = default)
     {
         await SendAsync<object?>(
-            credentialProvider,
+            endpointValidator,
+            azureService,
             httpClientFactory,
             endpoint,
             dataPartition,
@@ -213,7 +224,8 @@ internal static class AdmeServiceHelper
     }
 
     private static async Task<AdmeResponse<T>> SendAsync<T>(
-        IAzureTokenCredentialProvider credentialProvider,
+        IEndpointValidator endpointValidator,
+        IAzureService azureService,
         IHttpClientFactory httpClientFactory,
         string endpoint,
         string dataPartition,
@@ -229,8 +241,9 @@ internal static class AdmeServiceHelper
         bool disableRetries = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(dataPartition);
-        var endpointUri = AdmeServiceValidator.ValidateEndpoint(new Uri(endpoint));
-        var credential = await credentialProvider.GetTokenCredentialAsync(tenant, cancellationToken);
+        var endpointUri = AdmeServiceValidator.ValidateEndpoint(endpointValidator, new Uri(endpoint));
+        var tenantId = string.IsNullOrEmpty(tenant) ? null : await azureService.ResolveTenantIdAsync(tenant, cancellationToken);
+        var credential = await azureService.GetTokenCredentialAsync(tenantId, cancellationToken);
         var accessToken = await credential.GetTokenAsync(
             new TokenRequestContext([GetAuthScope(authAppId)]), cancellationToken);
 

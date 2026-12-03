@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Mcp.Tests;
 using Microsoft.Mcp.Tests.Attributes;
 using Microsoft.Mcp.Tests.Client;
@@ -21,6 +22,28 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
         ExcludedHeaders = "Authorization,Content-Type,x-ms-client-request-id",
         CompareBodies = false
     };
+
+    public override List<UriRegexSanitizer> UriRegexSanitizers =>
+    [
+        .. base.UriRegexSanitizers,
+        new(new()
+        {
+            Regex = "[?&]c=(?<token>[^&]+)",
+            Value = "Sanitized",
+            GroupForReplace = "token"
+        })
+    ];
+
+    public override List<HeaderRegexSanitizer> HeaderRegexSanitizers =>
+    [
+        .. base.HeaderRegexSanitizers,
+        new(new("Azure-AsyncOperation")
+        {
+            Regex = "[?&]c=(?<token>[^&]+)",
+            Value = "Sanitized",
+            GroupForReplace = "token"
+        })
+    ];
 
     // Disable default BodyKeySanitizers that replace the ENTIRE value of JSON fields used in
     // subsequent API URL construction. AZSDK3430 ($..id) is already disabled by the base class.
@@ -68,7 +91,18 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
         // tenant id of the recording subscription. Replace with the well-known zero GUID.
         new GeneralRegexSanitizer(new GeneralRegexSanitizerBody()
         {
-            Regex = "72f988bf-86f1-41af-91ab-2d7cd011db47",
+            Regex = "(72f988bf-86f1-41af-91ab-2d7cd011db47|70a036f6-8e4d-4615-bad6-149c02e7720d)",
+            Value = "00000000-0000-0000-0000-000000000000",
+        }),
+        // ARM operation headers include the tenant and caller object identifiers.
+        new GeneralRegexSanitizer(new GeneralRegexSanitizerBody()
+        {
+            Regex = @"(?i)(?<=tenantId=)[0-9a-f-]{36}",
+            Value = "00000000-0000-0000-0000-000000000000",
+        }),
+        new GeneralRegexSanitizer(new GeneralRegexSanitizerBody()
+        {
+            Regex = @"(?i)(?<=objectId=)[0-9a-f-]{36}",
             Value = "00000000-0000-0000-0000-000000000000",
         }),
         // Container discovery can return storage accounts registered from other resource groups.
@@ -89,6 +123,16 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
             Value = "Sanitized",
         })
     ];
+
+    protected override async ValueTask LoadSettingsAsync()
+    {
+        await base.LoadSettingsAsync();
+        GeneralRegexSanitizers.Add(new(new()
+        {
+            Regex = $"(?i){Regex.Escape(Settings.ResourceGroupName)}",
+            Value = "Sanitized"
+        }));
+    }
 
     #region Vault Tests (RSV)
 
@@ -146,6 +190,26 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
     }
 
     [Fact]
+    public async Task VaultGet_WithBackupVaultResourceId_InfersScopeAndVaultType()
+    {
+        var vaultName = $"{Settings.ResourceBaseName}-dpp";
+        var vaultId = $"/subscriptions/{Settings.SubscriptionId}/resourceGroups/{Settings.ResourceGroupName}/providers/Microsoft.DataProtection/backupVaults/{vaultName}";
+
+        var result = await CallToolAsync(
+            "azurebackup_vault_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "vault", vaultId }
+            });
+
+        var vault = Assert.Single(result.AssertProperty("vaults").EnumerateArray());
+        Assert.Equal(vaultName, vault.AssertProperty("name").GetString());
+        Assert.Equal("dpp", vault.AssertProperty("vaultType").GetString());
+        Assert.Equal(Settings.ResourceGroupName, vault.AssertProperty("resourceGroup").GetString(), ignoreCase: true);
+    }
+
+    [Fact]
     public async Task VaultGet_FiltersByResourceGroup_Successfully()
     {
         // Bug 1.2 fix validation: RG filter should scope results to the specified resource group
@@ -186,6 +250,86 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
 
         var vault = result.AssertProperty("vault");
         Assert.Equal("Succeeded", vault.AssertProperty("provisioningState").GetString());
+        Assert.Equal("Disabled", vault.AssertProperty("publicNetworkAccess").GetString());
+    }
+
+    /// <summary>
+    /// NEW-11: 'vault create --storage-type' and 'vault update --redundancy' must apply the requested storage
+    /// redundancy. The service now rejects the legacy BackupResourceStorageConfig API with
+    /// BMSUserErrorRedundancySettingsUseVaultApi, so the change goes through a vault PATCH.
+    /// </summary>
+    [Fact]
+    public async Task VaultCreate_RsvVault_WithStorageType_ThenUpdateRedundancy_AppliesRedundancy()
+    {
+        var vaultName = RegisterOrRetrieveVariable("createdStorageTypeVaultName", $"test-rsv-{Random.Shared.NextInt64()}");
+
+        var createResult = await CallToolAsync(
+            "azurebackup_vault_create",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "vault-type", "rsv" },
+                { "location", "eastus" },
+                { "storage-type", "LocallyRedundant" }
+            });
+
+        Assert.Equal("Succeeded", createResult.AssertProperty("vault").AssertProperty("provisioningState").GetString());
+        Assert.Equal("LocallyRedundant", createResult.AssertProperty("vault").AssertProperty("storageRedundancy").GetString());
+        Assert.Equal("LocallyRedundant", await GetRsvVaultRedundancyAsync(vaultName));
+
+        var updateResult = await CallToolAsync(
+            "azurebackup_vault_update",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "vault-type", "rsv" },
+                { "redundancy", "ZoneRedundant" }
+            });
+
+        Assert.Equal("Succeeded", updateResult.AssertProperty("result").AssertProperty("status").GetString());
+        Assert.Equal("ZoneRedundant", await GetRsvVaultRedundancyAsync(vaultName));
+    }
+
+    private async Task<string?> GetRsvVaultRedundancyAsync(string vaultName)
+    {
+        var getResult = await CallToolAsync(
+            "azurebackup_vault_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "vault-type", "rsv" }
+            });
+
+        var vault = Assert.Single(getResult.AssertProperty("vaults").EnumerateArray());
+        return vault.AssertProperty("redundancy").GetString();
+    }
+
+    [Fact]
+    public async Task VaultCreate_CreatesPublicRsvVault_WhenExplicitlyEnabled()
+    {
+        var vaultName = RegisterOrRetrieveVariable("createdPublicVaultName", $"test-rsv-{Random.Shared.NextInt64()}");
+
+        var result = await CallToolAsync(
+            "azurebackup_vault_create",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "vault-type", "rsv" },
+                { "location", "eastus" },
+                { "enable-public-network-access", "true" }
+            });
+
+        var vault = result.AssertProperty("vault");
+        Assert.Equal("Succeeded", vault.AssertProperty("provisioningState").GetString());
+        Assert.Equal("Enabled", vault.AssertProperty("publicNetworkAccess").GetString());
     }
 
     [Fact]
@@ -225,6 +369,28 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
         var fetchedVault = vaults.EnumerateArray().First();
         var identityType = fetchedVault.AssertProperty("identityType").GetString();
         Assert.Equal("SystemAssigned", identityType, ignoreCase: true);
+    }
+
+    [Theory]
+    [InlineData("rsv")]
+    [InlineData("dpp")]
+    public async Task VaultCreate_ExistingVault_ReturnsConflict(string vaultType)
+    {
+        var vaultName = $"{Settings.ResourceBaseName}-{vaultType}";
+        var result = await CallToolAsync(
+            "azurebackup_vault_create",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "vault-type", vaultType },
+                { "location", "eastus" }
+            },
+            resultProcessor: static root => root);
+
+        Assert.Equal(409, result.AssertProperty("status").GetInt32());
+        Assert.Contains("azurebackup_vault_update", result.AssertProperty("message").GetString());
     }
 
     [Fact]
@@ -783,7 +949,7 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
         var policyName = RegisterOrRetrieveVariable("updateSqlBothPolicyName", $"test-upd-sqlb-{Random.Shared.NextInt64()}");
 
         // Create a SQL (VmWorkload) policy first
-        await CallToolAsync(
+        var creationResponse = await CallToolAsync(
             "azurebackup_policy_create",
             new()
             {
@@ -791,8 +957,11 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
                 { "resource-group", Settings.ResourceGroupName },
                 { "vault", vaultName },
                 { "policy", policyName },
-                { "workload-type", "SQL" }
+                { "workload-type", "SQL" },
+                { "daily-retention-days", "30" }
             });
+        var creationResult = creationResponse.AssertProperty("result");
+        Assert.Equal("Succeeded", creationResult.AssertProperty("status").GetString());
 
         // Update both schedule time and retention on the Full sub-policy
         var result = await CallToolAsync(
@@ -1426,6 +1595,78 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
     // protecteditem_protect and protecteditem_get (by name) require a real datasource (VM/database).
     // Stage 2: Add tests when test-resources.bicep includes a VM for backup status,
     // friendly-name lookup, container auto-discovery, and recovery point tests.
+
+    /// <summary>
+    /// UX-1: agents pass the VM name as --protected-item and --container where RSV expects
+    /// 'VM;iaasvmcontainerv2;{rg};{vm}' and 'IaasVMContainer;iaasvmcontainerv2;{rg};{vm}'.
+    /// test-resources-post.ps1 protects the dedicated Linux VM in the '-vmrsv' vault. The VM name is read
+    /// from the listing so record and playback use the same (sanitized) value.
+    /// </summary>
+    [Fact]
+    public async Task ProtectedItemGet_RsvVault_VmNameAsItemAndContainer_ResolvesItem()
+    {
+        var vaultName = $"{Settings.ResourceBaseName}-vmrsv";
+        var vm = await FindRsvVmItemAsync(vaultName);
+
+        var result = await CallToolAsync(
+            "azurebackup_protecteditem_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "protected-item", vm.VmName },
+                { "container", vm.VmName }
+            });
+
+        var item = Assert.Single(result.AssertProperty("protectedItems").EnumerateArray());
+        Assert.Equal(vm.Name, item.AssertProperty("name").GetString());
+        Assert.Equal(vm.ContainerName, item.AssertProperty("containerName").GetString());
+    }
+
+    /// <summary>
+    /// UX-1: recovery point listing with the VM name as --container resolves the RSV container and
+    /// item before calling the service, instead of failing with BMSUserErrorContainerNameIncorrectFormat.
+    /// </summary>
+    [Fact]
+    public async Task RecoveryPointGet_RsvVault_VmNameAsItemAndContainer_ListsRecoveryPoints()
+    {
+        var vaultName = $"{Settings.ResourceBaseName}-vmrsv";
+        var vm = await FindRsvVmItemAsync(vaultName);
+
+        var result = await CallToolAsync(
+            "azurebackup_recoverypoint_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "protected-item", vm.VmName },
+                { "container", vm.VmName }
+            });
+
+        var recoveryPoints = result.AssertProperty("recoveryPoints");
+        Assert.Equal(JsonValueKind.Array, recoveryPoints.ValueKind);
+    }
+
+    private async Task<(string Name, string VmName, string ContainerName)> FindRsvVmItemAsync(string vaultName)
+    {
+        var listResult = await CallToolAsync(
+            "azurebackup_protecteditem_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName }
+            });
+
+        var vmItem = listResult.AssertProperty("protectedItems").EnumerateArray().First(item =>
+            item.TryGetProperty("containerName", out var container) &&
+            container.GetString()?.StartsWith("iaasvmcontainer", StringComparison.OrdinalIgnoreCase) == true);
+
+        var name = vmItem.AssertProperty("name").GetString()!;
+        return (name, name.Split(';')[^1], vmItem.AssertProperty("containerName").GetString()!);
+    }
 
     #endregion
 
@@ -2208,6 +2449,45 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
 
         var jobs = result.AssertProperty("jobs");
         Assert.Equal(JsonValueKind.Array, jobs.ValueKind);
+    }
+
+    /// <summary>
+    /// NEW-6: agents pass the full ARM job resource ID returned by job listings as --job.
+    /// </summary>
+    [Fact]
+    public async Task JobGet_RsvVault_ByFullJobResourceId_ReturnsJob()
+    {
+        // test-resources-post.ps1 protects a VM in the '-vmrsv' vault, which runs a ConfigureBackup job.
+        var vaultName = $"{Settings.ResourceBaseName}-vmrsv";
+
+        var listResult = await CallToolAsync(
+            "azurebackup_job_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName }
+            });
+
+        var listedJob = listResult.AssertProperty("jobs").EnumerateArray().FirstOrDefault(job =>
+            job.TryGetProperty("id", out var id) && !string.IsNullOrEmpty(id.GetString()));
+        Assert.NotEqual(JsonValueKind.Undefined, listedJob.ValueKind);
+
+        var jobResourceId = listedJob.AssertProperty("id").GetString()!;
+        Assert.StartsWith("/subscriptions/", jobResourceId, StringComparison.OrdinalIgnoreCase);
+
+        var result = await CallToolAsync(
+            "azurebackup_job_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "job", jobResourceId }
+            });
+
+        var job = Assert.Single(result.AssertProperty("jobs").EnumerateArray());
+        Assert.Equal(listedJob.AssertProperty("name").GetString(), job.AssertProperty("name").GetString());
     }
 
     #endregion

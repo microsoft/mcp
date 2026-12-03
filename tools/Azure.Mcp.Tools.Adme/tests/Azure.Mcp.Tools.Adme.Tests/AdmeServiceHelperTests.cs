@@ -4,9 +4,12 @@
 using System.Net;
 using Azure;
 using Azure.Core;
+using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.Adme.Commands;
 using Azure.Mcp.Tools.Adme.Tests.TestSupport;
-using Microsoft.Mcp.Core.Services.Azure.Authentication;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Helpers;
 using NSubstitute;
 using Xunit;
 
@@ -46,8 +49,8 @@ public sealed class AdmeServiceHelperTests
             Content = new StringContent(responseContent),
         });
 
-        var exception = await Assert.ThrowsAsync<RequestFailedException>(() => AdmeServiceHelper.SendAsync(
-            CreateCredentialProvider(),
+        var exception = await Assert.ThrowsAsync<RequestFailedException>(() => AdmeServiceHelper.SendAsync(new EndpointValidator(new SsrfProtectionPolicy(null), NullLogger<EndpointValidator>.Instance, new CommandContextAccessor()),
+            CreateAzureService(),
             new FakeHttpClientFactory(handler),
             TestConstants.Endpoint,
             TestConstants.DataPartition,
@@ -69,8 +72,8 @@ public sealed class AdmeServiceHelperTests
             Content = new StringContent(responseContent),
         });
 
-        var exception = await Assert.ThrowsAsync<RequestFailedException>(() => AdmeServiceHelper.SendAsync(
-            CreateCredentialProvider(),
+        var exception = await Assert.ThrowsAsync<RequestFailedException>(() => AdmeServiceHelper.SendAsync(new EndpointValidator(new SsrfProtectionPolicy(null), NullLogger<EndpointValidator>.Instance, new CommandContextAccessor()),
+            CreateAzureService(),
             new FakeHttpClientFactory(handler),
             TestConstants.Endpoint,
             TestConstants.DataPartition,
@@ -97,8 +100,8 @@ public sealed class AdmeServiceHelperTests
             Content = new StringContent("  "),
         });
 
-        var exception = await Assert.ThrowsAsync<RequestFailedException>(() => AdmeServiceHelper.SendAsync(
-            CreateCredentialProvider(),
+        var exception = await Assert.ThrowsAsync<RequestFailedException>(() => AdmeServiceHelper.SendAsync(new EndpointValidator(new SsrfProtectionPolicy(null), NullLogger<EndpointValidator>.Instance, new CommandContextAccessor()),
+            CreateAzureService(),
             new FakeHttpClientFactory(handler),
             TestConstants.Endpoint,
             TestConstants.DataPartition,
@@ -119,8 +122,8 @@ public sealed class AdmeServiceHelperTests
             Content = new StringContent(new string('a', 2000)),
         });
 
-        var exception = await Assert.ThrowsAsync<RequestFailedException>(() => AdmeServiceHelper.SendAsync(
-            CreateCredentialProvider(),
+        var exception = await Assert.ThrowsAsync<RequestFailedException>(() => AdmeServiceHelper.SendAsync(new EndpointValidator(new SsrfProtectionPolicy(null), NullLogger<EndpointValidator>.Instance, new CommandContextAccessor()),
+            CreateAzureService(),
             new FakeHttpClientFactory(handler),
             TestConstants.Endpoint,
             TestConstants.DataPartition,
@@ -140,8 +143,8 @@ public sealed class AdmeServiceHelperTests
             Content = new StringContent("null", System.Text.Encoding.UTF8, "application/json"),
         });
 
-        var exception = await Assert.ThrowsAsync<RequestFailedException>(() => AdmeServiceHelper.SendAsync(
-            CreateCredentialProvider(),
+        var exception = await Assert.ThrowsAsync<RequestFailedException>(() => AdmeServiceHelper.SendAsync(new EndpointValidator(new SsrfProtectionPolicy(null), NullLogger<EndpointValidator>.Instance, new CommandContextAccessor()),
+            CreateAzureService(),
             new FakeHttpClientFactory(handler),
             TestConstants.Endpoint,
             TestConstants.DataPartition,
@@ -154,13 +157,13 @@ public sealed class AdmeServiceHelperTests
         Assert.Contains("empty response body", exception.Message);
     }
 
-    private static IAzureTokenCredentialProvider CreateCredentialProvider()
+    private static IAzureService CreateAzureService()
     {
         var credential = Substitute.For<TokenCredential>();
         credential.GetTokenAsync(Arg.Any<TokenRequestContext>(), Arg.Any<CancellationToken>())
             .Returns(new AccessToken("fake-token", DateTimeOffset.UtcNow.AddHours(1)));
-        var provider = Substitute.For<IAzureTokenCredentialProvider>();
-        provider.GetTokenCredentialAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(credential);
-        return provider;
+        var azureService = AzureServiceSubstitute.Create();
+        azureService.GetTokenCredentialAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(credential);
+        return azureService;
     }
 }

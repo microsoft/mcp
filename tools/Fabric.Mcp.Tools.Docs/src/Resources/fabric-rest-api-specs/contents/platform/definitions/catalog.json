@@ -9,14 +9,9 @@
     "CatalogEntry": {
       "type": "object",
       "description": "A catalog entry object.",
-      "required": ["id", "catalogEntryType", "displayName"],
+      "required": ["catalogEntryType", "displayName"],
       "discriminator": "catalogEntryType",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "The objectId of the catalog entry.",
-          "format": "uuid"
-        },
          "displayName": {
           "type": "string",
           "description": "The catalog entry display name."
@@ -34,7 +29,7 @@
     "CatalogEntryType": {
       "type": "string",
       "description": "The catalog entry type. Additional `CatalogEntryType` types may be added over time.",
-      "enum": ["FabricItem"],
+      "enum": ["FabricItem", "Workspace", "Object"],
       "x-ms-enum": {
         "name": "CatalogEntryType",
         "modelAsString": true,
@@ -42,17 +37,32 @@
           {
             "value": "FabricItem",
             "description": "A Fabric item catalog entry type."
+          },
+          {
+            "value": "Workspace",
+            "description": "A workspace catalog entry type."
+          },
+          {
+            "value": "Object",
+            "description": "An object catalog entry type. Currently tables inside a Fabric item; may be extended to more object kinds in the future."
           }
         ]
       }
     },
     "ItemCatalogEntry": {
-      "description": "A Fabric item type of catalog entry.",
+      "description": "The catalog metadata representation of a Fabric item.",
       "type": "object",
       "required": [
+        "id",
         "type"
       ],
       "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The unique identifier of the Fabric item.",
+          "readOnly": true
+        },
         "type": {
           "description": "The Fabric item type.",
           "type": "string",
@@ -71,6 +81,115 @@
       ],
       "x-ms-discriminator-value": "FabricItem"
     },
+    "ObjectCatalogEntry": {
+      "description": "The catalog metadata representation of an object contained by a Fabric item. Tables are the initial object type; more object kinds may be added over time. A table entry is also returned when the search text matches one of its column names or descriptions. Table objects currently have parent items of type `Lakehouse`, `SemanticModel`, or `MirroredDatabase`. Object entries carry no endorsement or sensitivity label; governance metadata belongs to the owning item.",      "type": "object",
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The object identifier. This is not a GUID.",
+          "readOnly": true
+        },
+        "type": {
+          "description": "The object kind. Currently `Table`; may be extended to more object kinds in the future.",
+          "$ref": "#/definitions/ObjectCatalogEntryType",
+          "readOnly": true
+        },
+        "hierarchy": {
+          "description": "The hierarchy of the object catalog entry, containing the item and immediate parent object.",
+          "type": "object",
+          "$ref": "#/definitions/ObjectCatalogEntryHierarchy",
+          "readOnly": true
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/CatalogEntry"
+        }
+      ],
+      "x-ms-discriminator-value": "Object"
+    },
+    "ObjectCatalogEntryType": {
+      "type": "string",
+      "description": "The object kind reported on an object catalog entry. Additional `ObjectCatalogEntryType` types may be added over time.",
+      "enum": ["Table"],
+      "x-ms-enum": {
+        "name": "ObjectCatalogEntryType",
+        "modelAsString": true,
+        "values": [
+          {
+            "value": "Table",
+            "description": "A table inside a Fabric item."
+          }
+        ]
+      }
+    },
+     "ObjectCatalogEntryHierarchy": {
+      "description": "The immediate ancestors of an object catalog entry. Only applicable levels are returned.",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "The workspace that contains the object.",
+          "type": "object",
+          "$ref": "#/definitions/CatalogWorkspace",
+          "readOnly": true
+        },
+        "item": {
+          "description": "The Fabric item that owns the object.",
+          "type": "object",
+          "$ref": "#/definitions/CatalogItem",
+          "readOnly": true
+        },
+        "object": {
+          "description": "The immediate parent object, for example the schema that owns a table. Returned only when an intermediate parent exists.",
+          "type": "object",
+          "$ref": "#/definitions/CatalogObject",
+          "readOnly": true
+        }
+      }
+    },
+    "CatalogItem": {
+      "description": "The Fabric item that owns a catalog object.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The ID of the item.",
+          "type": "string",
+          "format": "uuid",
+          "readOnly": true
+        },
+        "type": {
+          "description": "The owning item's type.",
+          "type": "string",
+          "$ref": "../../common/definitions.json#/definitions/ItemType",        
+          "readOnly": true
+        }
+      }
+    },
+    "CatalogObject": {
+      "description": "An object inside a Fabric item, such as the schema that contains a table.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "description": "The display name of the object.",
+          "type": "string",
+          "readOnly": true
+        },
+        "id": {
+          "description": "The object identifier. This is not a GUID.",
+          "type": "string",
+          "readOnly": true
+        },
+        "type": {
+          "description": "The object kind, for example `Schema`.",
+          "type": "string",
+          "readOnly": true
+        }
+      }
+    },
     "ItemCatalogEntryHierarchy": {
       "description": "The immediate ancestors of the item in Fabric's data architecture. Only applicable levels are returned.",
       "type": "object",
@@ -80,6 +199,49 @@
           "type": "object",
           "$ref": "#/definitions/CatalogWorkspace"
         }
+      }
+    },
+    "WorkspaceCatalogEntry": {
+      "description": "The catalog metadata representation of a Fabric workspace.",
+      "type": "object",
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The unique identifier of the workspace.",
+          "readOnly": true
+        },
+        "type": {
+          "description": "The catalog entry type. Always `Workspace` for workspace catalog entries.",
+          "$ref": "#/definitions/WorkspaceCatalogEntryType"
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/CatalogEntry"
+        }
+      ],
+      "x-ms-discriminator-value": "Workspace"
+    },
+    "WorkspaceCatalogEntryType": {
+      "type": "string",
+      "description": "The type reported on a workspace catalog entry. Additional `WorkspaceCatalogEntryType` types may be added over time.",
+      "enum": [
+        "Workspace"
+      ],
+      "x-ms-enum": {
+        "name": "WorkspaceCatalogEntryType",
+        "modelAsString": true,
+        "values": [
+          {
+            "value": "Workspace",
+            "description": "A workspace."
+          }
+        ]
       }
     },
     "CatalogWorkspace": {
@@ -102,20 +264,20 @@
       "description": "The query for the search.",
       "properties": {
         "search": {
-          "description": "The text query for the search. This field supports searching across the display name, workspace display name and description of the CatalogEntry.",
+          "description": "The text query for the search. This field supports searching across the display name, workspace display name, and description of the CatalogEntry.\n\nThe search field supports the following operators:\n\n* \" \" : Double quotes; match the enclosed words as an exact phrase.\n\n* \\* : Asterisk; wildcard matching zero or more characters.\n\n* ? : Question mark; wildcard matching a single character.\n\n* && : Double ampersands; require every search term.\n\n* Underscores are treated as part of a search term; no escaping is required.\n\n* Other special characters are ignored and treated as separators.",
           "type": "string"
         },
         "pageSize": {
           "type": "integer",
-          "description": "The page size that needs to be returned. Page size must be between 1 and 1000."
+          "description": "The page size that needs to be returned. Page size must be between 1 and 1000. Defaults to 50."
         },
         "filter": {
           "type": "string",
-          "description": "The filter for the search. Currently the filter supports filter by type of entries. Additional filter options may be added over time.\n\n The filter parameter supports the following operators to refine results:\n\n* eq : Equals; matches the exact value.\n\n* ne : Not Equals; excludes the specified value.\n\n* or : Logical OR; matches if any of the conditions are true.\n\n* ( ) : Parentheses; groups expressions to define logical hierarchy."
+          "description": "The filter for the search. Additional filter options may be added over time.\n\nThe filter parameter supports the following properties:\n\n* **Type**: Matches the `type` property of a catalog entry, for example `Report`, `Lakehouse`, or `Workspace`. A single filter can specify at most 500 Type values, each up to 50 characters long.\n\n* **WorkspaceId**: The ID of the workspace that contains the catalog entry. A single filter can specify at most 12 WorkspaceId values, each of which must be a valid GUID.\n\nThe filter parameter supports the following operators to refine results:\n\n* eq: Equals; matches the exact value.\n\n* ne: Not Equals; excludes the specified value.\n\n* and: Logical AND; matches only if all of the conditions are true.\n\n* or: Logical OR; matches if any of the conditions are true.\n\n* ( ): Parentheses; groups expressions to define logical hierarchy."
         },
         "continuationToken": {
           "type": "string",
-          "description": "The continuationToken for the next page."
+          "description": "The continuation token for the next page.\n\nA continuation token carries forward the `search`, `filter`, and `pageSize` of the original request, so it may be sent on its own. It must not be combined with `search` or `filter` in the same request; doing so returns an error."
         }
       }
     },
