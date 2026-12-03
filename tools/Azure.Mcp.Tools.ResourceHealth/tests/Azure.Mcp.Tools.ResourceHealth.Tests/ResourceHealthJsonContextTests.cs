@@ -13,7 +13,7 @@ namespace Azure.Mcp.Tools.ResourceHealth.Tests;
 public sealed class ResourceHealthJsonContextTests
 {
     [Fact]
-    public void AvailabilityStatusResult_OmitsNullsAndPreservesPopulatedValues()
+    public void AvailabilityStatusResult_PreservesPreviousOutput()
     {
         var result = new AvailabilityStatusGetCommand.AvailabilityStatusGetCommandResult(
             [new() { ResourceId = "resource1", AvailabilityState = "Available", Summary = "" }]);
@@ -23,15 +23,30 @@ public sealed class ResourceHealthJsonContextTests
 
         Assert.Equal(["statuses"], output.EnumerateObject().Select(static property => property.Name));
         var status = Assert.Single(output.GetProperty("statuses").EnumerateArray());
-        Assert.Equal(["resourceId", "availabilityState", "summary"],
+        Assert.Equal(
+            ["resourceId", "availabilityState", "summary", "detailedStatus", "reasonType", "occurredTime",
+             "reportedTime", "causeType", "rootCauseAttributionTime", "category", "title", "location",
+             "firstDiscoveredTime", "lastDiscoveredTime"],
             status.EnumerateObject().Select(static property => property.Name));
         Assert.Equal("resource1", status.GetProperty("resourceId").GetString());
         Assert.Equal("Available", status.GetProperty("availabilityState").GetString());
         Assert.Equal("", status.GetProperty("summary").GetString());
+        Assert.Equal(JsonValueKind.Null, status.GetProperty("detailedStatus").ValueKind);
+        Assert.Equal(JsonValueKind.Null, status.GetProperty("occurredTime").ValueKind);
     }
 
     [Fact]
-    public void ServiceHealthEventsResult_OmitsNullsAndPreservesEmptyCollections()
+    public void AvailabilityStatusResult_WritesMessageWhenSet()
+    {
+        var withMessage = JsonSerializer.SerializeToElement(
+            new AvailabilityStatusGetCommand.AvailabilityStatusGetCommandResult([], "note"),
+            ResourceHealthJsonContext.Default.AvailabilityStatusGetCommandResult);
+
+        Assert.Equal(["statuses", "message"], withMessage.EnumerateObject().Select(static property => property.Name));
+    }
+
+    [Fact]
+    public void ServiceHealthEventsResult_PreservesPreviousOutput()
     {
         var result = new ServiceHealthEventsListCommand.ServiceHealthEventsListCommandResult(
             [new() { Id = "event1", Status = "Active", AffectedServices = [] }]);
@@ -41,11 +56,16 @@ public sealed class ResourceHealthJsonContextTests
 
         Assert.Equal(["events"], output.EnumerateObject().Select(static property => property.Name));
         var healthEvent = Assert.Single(output.GetProperty("events").EnumerateArray());
-        Assert.Equal(["id", "status", "affectedServices"],
+        Assert.Equal(
+            ["id", "name", "title", "summary", "details", "eventType", "status", "level", "trackingId",
+             "affectedServices", "affectedRegions", "affectedSubscriptions", "startTime", "endTime",
+             "lastModified", "communication", "category", "location"],
             healthEvent.EnumerateObject().Select(static property => property.Name));
         Assert.Equal("event1", healthEvent.GetProperty("id").GetString());
         Assert.Equal("Active", healthEvent.GetProperty("status").GetString());
         Assert.Empty(healthEvent.GetProperty("affectedServices").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, healthEvent.GetProperty("affectedRegions").ValueKind);
+        Assert.Equal(JsonValueKind.Null, healthEvent.GetProperty("endTime").ValueKind);
     }
 
     [Theory]
