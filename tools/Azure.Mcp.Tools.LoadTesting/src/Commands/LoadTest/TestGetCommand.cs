@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.LoadTesting.Models.LoadTest;
@@ -62,5 +63,6 @@ public sealed class TestGetCommand(ILogger<TestGetCommand> logger, ILoadTestingS
         return context.Response;
     }
 
-    public sealed record TestGetCommandResult(Test Test);
+    public sealed record TestGetCommandResult(
+        [property: JsonPropertyName("Test"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] Test Test);
 }
