@@ -158,7 +158,7 @@ public class PostgresCommandTests(ITestOutputHelper output, LiveServerFixture li
             });
 
         // Should successfully retrieve the list of databases
-        JsonElement databases = result.AssertProperty("databases");
+        JsonElement databases = result.AssertProperty("Databases");
         Assert.Equal(JsonValueKind.Array, databases.ValueKind);
 
         // Should contain at least our test databases
@@ -188,7 +188,7 @@ public class PostgresCommandTests(ITestOutputHelper output, LiveServerFixture li
             });
 
         // Should successfully retrieve the list of tables
-        JsonElement tables = result.AssertProperty("tables");
+        JsonElement tables = result.AssertProperty("Tables");
         Assert.Equal(JsonValueKind.Array, tables.ValueKind);
 
         // Should contain our test tables
@@ -216,7 +216,7 @@ public class PostgresCommandTests(ITestOutputHelper output, LiveServerFixture li
             });
 
         // Should successfully retrieve the table schema
-        JsonElement schema = result.AssertProperty("schema");
+        JsonElement schema = result.AssertProperty("Schema");
         Assert.Equal(JsonValueKind.Array, schema.ValueKind);
 
         // Should contain all columns from the employees table
@@ -252,7 +252,7 @@ public class PostgresCommandTests(ITestOutputHelper output, LiveServerFixture li
             });
 
         // Should successfully execute the query
-        JsonElement queryResult = result.AssertProperty("queryResult");
+        JsonElement queryResult = result.AssertProperty("QueryResult");
         Assert.Equal(JsonValueKind.Array, queryResult.ValueKind);
 
         // Should return at least the employees we inserted
@@ -282,7 +282,7 @@ public class PostgresCommandTests(ITestOutputHelper output, LiveServerFixture li
             });
 
         // Should successfully execute the query
-        JsonElement queryResult = result.AssertProperty("queryResult");
+        JsonElement queryResult = result.AssertProperty("QueryResult");
         Assert.Equal(JsonValueKind.Array, queryResult.ValueKind);
 
         // Should return aggregated results
@@ -310,7 +310,7 @@ public class PostgresCommandTests(ITestOutputHelper output, LiveServerFixture li
             });
 
         // Should successfully execute the join query
-        JsonElement queryResult = result.AssertProperty("queryResult");
+        JsonElement queryResult = result.AssertProperty("QueryResult");
         Assert.Equal(JsonValueKind.Array, queryResult.ValueKind);
 
         // Should return employees in Seattle
@@ -332,7 +332,7 @@ public class PostgresCommandTests(ITestOutputHelper output, LiveServerFixture li
             });
 
         // Should successfully retrieve server configurations
-        JsonElement config = result.AssertProperty("configuration");
+        JsonElement config = result.AssertProperty("Configuration");
         Assert.Equal(JsonValueKind.String, config.ValueKind);
 
         string[] configLines = config
@@ -375,7 +375,7 @@ public class PostgresCommandTests(ITestOutputHelper output, LiveServerFixture li
             });
 
         // Should successfully retrieve the parameter
-        JsonElement parameter = result.AssertProperty("parameterValue");
+        JsonElement parameter = result.AssertProperty("ParameterValue");
         Assert.Equal(JsonValueKind.String, parameter.ValueKind);
 
         int maxConnections = int.Parse(parameter.GetString() ?? "0");
@@ -396,7 +396,7 @@ public class PostgresCommandTests(ITestOutputHelper output, LiveServerFixture li
             });
 
         // Should successfully retrieve the list of servers
-        List<string?> servers = result.AssertProperty("servers")
+        List<string?> servers = result.AssertProperty("Servers")
             .EnumerateArray()
             .Select(s => s.GetString())
             .ToList();
@@ -497,7 +497,7 @@ public class PostgresCommandTests(ITestOutputHelper output, LiveServerFixture li
                     { "table", tableName }
             });
 
-        JsonElement schema = result.AssertProperty("schema");
+        JsonElement schema = result.AssertProperty("Schema");
         Assert.Equal(JsonValueKind.Array, schema.ValueKind);
 
         // Schema should be empty for nonexistent table

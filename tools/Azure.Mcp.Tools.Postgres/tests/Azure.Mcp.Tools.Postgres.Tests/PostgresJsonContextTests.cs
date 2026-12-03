@@ -6,6 +6,8 @@ using System.Text.Json;
 using System.Text.Json.Schema;
 using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.Postgres.Commands;
+using Azure.Mcp.Tools.Postgres.Commands.Database;
+using Azure.Mcp.Tools.Postgres.Commands.Server;
 using Microsoft.Mcp.Core.Models.Command;
 using Xunit;
 
@@ -14,28 +16,28 @@ namespace Azure.Mcp.Tools.Postgres.Tests;
 public sealed class PostgresJsonContextTests
 {
     [Fact]
-    public void ResultsAndSchemas_UseCamelCase()
+    public void ResultsAndSchemas_PreservePascalCaseNames()
     {
         AssertContract(new(["ColumnName: Value"]), PostgresJsonContext.Default.DatabaseQueryCommandResult,
-            """{"queryResult":["ColumnName: Value"]}""");
+            """{"QueryResult":["ColumnName: Value"]}""");
         AssertContract(new("max_connections: 100"), PostgresJsonContext.Default.ServerConfigGetCommandResult,
-            """{"configuration":"max_connections: 100"}""");
+            """{"Configuration":"max_connections: 100"}""");
         AssertContract(new("100"), PostgresJsonContext.Default.ServerParamGetCommandResult,
-            """{"parameterValue":"100"}""");
+            """{"ParameterValue":"100"}""");
         AssertContract(new("Updated", "max_connections", "200"), PostgresJsonContext.Default.ServerParamSetCommandResult,
-            """{"message":"Updated","parameter":"max_connections","value":"200"}""");
+            """{"Message":"Updated","Parameter":"max_connections","Value":"200"}""");
         AssertContract(new(["ColumnName: integer"]), PostgresJsonContext.Default.TableSchemaGetCommandResult,
-            """{"schema":["ColumnName: integer"]}""");
+            """{"Schema":["ColumnName: integer"]}""");
         AssertContract(new(["ServerName"], ["DatabaseName"], ["TableName"], true), PostgresJsonContext.Default.PostgresListCommandResult,
-            """{"servers":["ServerName"],"databases":["DatabaseName"],"tables":["TableName"],"resultsTruncated":true}""");
+            """{"Servers":["ServerName"],"Databases":["DatabaseName"],"Tables":["TableName"],"ResultsTruncated":true}""");
     }
 
     [Theory]
-    [InlineData("servers", null, """{"servers":["ResourceName"]}""")]
-    [InlineData("databases", null, """{"databases":["ResourceName"]}""")]
-    [InlineData("tables", null, """{"tables":["ResourceName"]}""")]
-    [InlineData("tables", false, """{"tables":["ResourceName"],"resultsTruncated":false}""")]
-    [InlineData("tables", true, """{"tables":["ResourceName"],"resultsTruncated":true}""")]
+    [InlineData("servers", null, """{"Servers":["ResourceName"]}""")]
+    [InlineData("databases", null, """{"Databases":["ResourceName"]}""")]
+    [InlineData("tables", null, """{"Tables":["ResourceName"]}""")]
+    [InlineData("tables", false, """{"Tables":["ResourceName"],"ResultsTruncated":false}""")]
+    [InlineData("tables", true, """{"Tables":["ResourceName"],"ResultsTruncated":true}""")]
     public void ListResults_OmitNullFieldsAndPreserveValues(string resource, bool? truncated, string expectedJson)
     {
         var result = new PostgresListCommand.PostgresListCommandResult(
@@ -45,6 +47,17 @@ public sealed class PostgresJsonContextTests
             truncated);
 
         Assert.Equal(expectedJson, SerializeResult(result, PostgresJsonContext.Default.PostgresListCommandResult));
+    }
+
+    [Fact]
+    public void Results_PreserveEmptyValues()
+    {
+        Assert.Equal("""{"QueryResult":[]}""",
+            SerializeResult(new DatabaseQueryCommand.DatabaseQueryCommandResult([]), PostgresJsonContext.Default.DatabaseQueryCommandResult));
+        Assert.Equal("""{"ParameterValue":""}""",
+            SerializeResult(new ServerParamGetCommand.ServerParamGetCommandResult(""), PostgresJsonContext.Default.ServerParamGetCommandResult));
+        Assert.Equal("""{"Servers":[]}""",
+            SerializeResult(new PostgresListCommand.PostgresListCommandResult([], null, null), PostgresJsonContext.Default.PostgresListCommandResult));
     }
 
     private static void AssertContract<T>(T result, JsonTypeInfo<T> typeInfo, string expectedJson)
