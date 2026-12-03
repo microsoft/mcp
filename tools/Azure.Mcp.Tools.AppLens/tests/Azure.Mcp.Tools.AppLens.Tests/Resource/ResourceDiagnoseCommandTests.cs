@@ -3,7 +3,6 @@
 
 using System.Net;
 using System.Text.Json;
-using System.Text.Json.Schema;
 using Azure.Mcp.Tools.AppLens.Commands.Resource;
 using Azure.Mcp.Tools.AppLens.Models;
 using Azure.Mcp.Tools.AppLens.Services;
@@ -18,18 +17,9 @@ namespace Azure.Mcp.Tools.AppLens.Tests.Resource;
 public class ResourceDiagnoseCommandTests : CommandUnitTestsBase<ResourceDiagnoseCommand, IAppLensService>
 {
     [Fact]
-    public void ResultTypeInfo_ExportsCamelCaseDiagnosticSchema()
+    public void ResultTypeInfo_RemainsUnset()
     {
-        Assert.NotNull(Command.ResultTypeInfo);
-        var schema = Command.ResultTypeInfo.GetJsonSchemaAsNode();
-        var properties = schema["properties"]!;
-        Assert.Equal(["result"], properties.AsObject().Select(property => property.Key));
-        var resultProperties = properties["result"]!["properties"]!.AsObject();
-        Assert.Equal(
-            ["insights", "solutions", "resourceId", "resourceType"],
-            resultProperties.Select(property => property.Key));
-        Assert.Equal("array", resultProperties["insights"]!["type"]!.GetValue<string>());
-        Assert.Equal("array", resultProperties["solutions"]!["type"]!.GetValue<string>());
+        Assert.Null(Command.ResultTypeInfo);
     }
 
     [Fact]

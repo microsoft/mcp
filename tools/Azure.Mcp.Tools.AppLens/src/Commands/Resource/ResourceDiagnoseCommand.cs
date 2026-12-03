@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.AppLens.Models;
 using Azure.Mcp.Tools.AppLens.Options.Resource;
 using Azure.Mcp.Tools.AppLens.Services;
@@ -34,9 +33,6 @@ public sealed class ResourceDiagnoseCommand(ILogger<ResourceDiagnoseCommand> log
     private readonly ILogger<ResourceDiagnoseCommand> _logger = logger;
     private readonly IAppLensService _appLensService = appLensService;
 
-    public override JsonTypeInfo<ResourceDiagnoseCommandResult> ResultTypeInfo =>
-        AppLensJsonContext.Default.ResourceDiagnoseCommandResult;
-
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, ResourceDiagnoseOptions options, CancellationToken cancellationToken)
     {
         try
@@ -53,7 +49,7 @@ public sealed class ResourceDiagnoseCommand(ILogger<ResourceDiagnoseCommand> log
                 options.Tenant,
                 cancellationToken);
 
-            SetResult(context, new(result));
+            context.Response.Results = ResponseResult.Create(new(result), AppLensJsonContext.Default.ResourceDiagnoseCommandResult);
         }
         catch (Exception ex)
         {
