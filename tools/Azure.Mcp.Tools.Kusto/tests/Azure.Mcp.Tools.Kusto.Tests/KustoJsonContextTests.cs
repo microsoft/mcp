@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Schema;
+using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.Kusto.Commands;
 using Azure.Mcp.Tools.Kusto.Models;
 using Azure.Mcp.Tools.Kusto.Services.Models;
@@ -14,7 +15,7 @@ namespace Azure.Mcp.Tools.Kusto.Tests;
 public sealed class KustoJsonContextTests()
 {
     [Fact]
-    public void ClusterGetResult_OmitsNullPropertiesAndPreservesFalseAndEmptyStrings()
+    public void ClusterGetResult_PreservesNullPropertiesFalseAndEmptyStrings()
     {
         var cluster = new KustoClusterModel(
             ClusterName: "clusterA",
@@ -32,7 +33,7 @@ public sealed class KustoJsonContextTests()
             StateReason: null,
             IsStreamingIngestEnabled: false,
             EngineType: null,
-            IsAutoStopEnabled: false);
+            IsAutoStopEnabled: null);
         var result = ResponseResult.Create(
             new ClusterGetCommand.ClusterGetCommandResult(cluster),
             KustoJsonContext.Default.ClusterGetCommandResult);
@@ -40,14 +41,40 @@ public sealed class KustoJsonContextTests()
         var output = JsonSerializer.SerializeToElement(result).GetProperty("cluster");
 
         Assert.Equal(
-            ["name", "resourceGroup", "subscription", "zones", "etag", "isStreamingIngestEnabled", "isAutoStopEnabled"],
+            ["name", "location", "resourceGroup", "subscription", "sku", "zones", "identity", "etag",
+                "state", "provisioningState", "clusterUri", "dataIngestionUri", "stateReason",
+                "isStreamingIngestEnabled", "engineType", "isAutoStopEnabled"],
             output.EnumerateObject().Select(static property => property.Name));
         Assert.Equal("clusterA", output.GetProperty("name").GetString());
         Assert.Equal("rg1", output.GetProperty("resourceGroup").GetString());
         Assert.Equal("sub123", output.GetProperty("subscription").GetString());
         Assert.Equal("", output.GetProperty("zones").GetString());
         Assert.False(output.GetProperty("isStreamingIngestEnabled").GetBoolean());
-        Assert.False(output.GetProperty("isAutoStopEnabled").GetBoolean());
+        foreach (var name in new[] { "location", "sku", "identity", "state", "provisioningState",
+            "clusterUri", "dataIngestionUri", "stateReason", "engineType", "isAutoStopEnabled" })
+        {
+            Assert.Equal(JsonValueKind.Null, output.GetProperty(name).ValueKind);
+        }
+    }
+
+    [Fact]
+    public void ResultWrappers_PreserveNullProperties()
+    {
+        AssertNullProperty("""{"cluster":null}""", "cluster", KustoJsonContext.Default.ClusterGetCommandResult);
+        AssertNullProperty("""{"clusters":null,"areResultsTruncated":false}""", "clusters", KustoJsonContext.Default.ClusterListCommandResult);
+        AssertNullProperty("""{"databases":null}""", "databases", KustoJsonContext.Default.DatabaseListCommandResult);
+        AssertNullProperty("""{"tables":null}""", "tables", KustoJsonContext.Default.TableListCommandResult);
+        AssertNullProperty("""{"schema":null}""", "schema", KustoJsonContext.Default.TableSchemaCommandResult);
+        AssertNullProperty("""{"items":null}""", "items", KustoJsonContext.Default.QueryCommandResult);
+        AssertNullProperty("""{"results":null}""", "results", KustoJsonContext.Default.SampleCommandResult);
+    }
+
+    private static void AssertNullProperty<T>(string json, string propertyName, JsonTypeInfo<T> typeInfo)
+    {
+        var result = JsonSerializer.Deserialize(json, typeInfo);
+        Assert.NotNull(result);
+        var output = JsonSerializer.SerializeToElement(result, typeInfo);
+        Assert.Equal(JsonValueKind.Null, output.GetProperty(propertyName).ValueKind);
     }
 
     [Fact]

@@ -1,3 +1,0 @@
-changes:
-  - section: Breaking Changes
-    description: "Kusto tool results now omit null model properties, including unavailable cluster details, instead of emitting explicit null values. Existing camel-case and explicit property names, false values, and empty strings or collections are preserved. Query and sample row column names and JSON values, including nulls and numeric zero, are unchanged."

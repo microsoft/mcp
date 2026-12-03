@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Kusto.Options;
@@ -50,5 +51,5 @@ public sealed class ClusterListCommand(
         return context.Response;
     }
 
-    public record ClusterListCommandResult(List<string> Clusters, bool AreResultsTruncated);
+    public record ClusterListCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> Clusters, bool AreResultsTruncated);
 }
