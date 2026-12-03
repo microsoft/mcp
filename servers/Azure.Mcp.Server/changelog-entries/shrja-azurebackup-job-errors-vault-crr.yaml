@@ -1,5 +1,0 @@
-changes:
-  - section: "Bugs Fixed"
-    description: "Fixed Azure Backup `job get` omitting failure diagnostics for a single job. It now returns the job's error details (code, title, message, and recommendations), the dynamic error message, and failed tasks for Recovery Services and Backup vault jobs."
-  - section: "Bugs Fixed"
-    description: "Fixed Azure Backup `vault get --expand security` reporting a stale Cross-Region Restore state for Recovery Services vaults. The state is now reconciled with the backup storage configuration, and any disagreement is explained. `vault update --redundancy` applies the same check before changing storage redundancy."
