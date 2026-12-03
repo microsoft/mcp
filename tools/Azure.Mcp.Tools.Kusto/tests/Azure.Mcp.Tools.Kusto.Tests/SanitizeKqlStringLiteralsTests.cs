@@ -250,6 +250,26 @@ public class SanitizeKqlStringLiteralsTests
     }
 
     [Theory]
+    [InlineData("print s = ```'C:\\'``` | project s")]
+    [InlineData("print s = ```it's``` | project s")]
+    [InlineData("print s = ```\nline 'one'\nC:\\temp\\\n``` | where s has 'x'")]
+    [InlineData("print s = ```it's")]
+    public void SanitizeKqlStringLiterals_MultiLineLiteral_PreservedAsIs(string input)
+    {
+        var result = KustoService.SanitizeKqlStringLiterals(input);
+
+        Assert.Equal(input, result);
+    }
+
+    [Fact]
+    public void SanitizeKqlStringLiterals_AfterMultiLineLiteral_ResumesSanitizing()
+    {
+        var result = KustoService.SanitizeKqlStringLiterals("let s = ```it's```; T | where Name == 'abc");
+
+        Assert.Equal("let s = ```it's```; T | where Name == 'abc'", result);
+    }
+
+    [Theory]
     [InlineData("table1")]
     [InlineData("x\\' ]")]
     [InlineData("it's")]

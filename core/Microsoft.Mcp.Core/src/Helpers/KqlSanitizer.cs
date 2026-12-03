@@ -16,6 +16,8 @@ public static class KqlSanitizer
     // Characters that must be escaped inside a non-verbatim KQL string literal.
     private static readonly SearchValues<char> s_charsRequiringEscape = SearchValues.Create("\\'\"\n\r");
 
+    private const string MultiLineLiteralDelimiter = "```";
+
     /// <summary>
     /// Escapes a value for use inside a single-quoted, non-verbatim KQL string literal.
     /// Backslashes, quotes, and line breaks are backslash-escaped so the value round-trips exactly.
@@ -85,7 +87,8 @@ public static class KqlSanitizer
     /// quote context and inject KQL operators. Well-formed literals, including
     /// backslash escapes such as <c>\'</c> and <c>\\</c>, are preserved as written.
     /// Correctly skips double-quoted strings, verbatim strings (@'...', @"..."),
-    /// obfuscated strings (h'...', h@'...'), and line comments (//).
+    /// multi-line strings (```...```), obfuscated strings (h'...', h@'...'),
+    /// and line comments (//).
     /// </summary>
     public static string SanitizeStringLiterals(string query)
     {
@@ -95,8 +98,18 @@ public static class KqlSanitizer
 
         while (i < query.Length)
         {
+            // Handle multi-line string literals: ```...```. Their content has no escapes,
+            // so copy them unchanged rather than scanning quotes or backslashes inside.
+            if (query.AsSpan(i).StartsWith(MultiLineLiteralDelimiter, StringComparison.Ordinal))
+            {
+                var contentStart = i + MultiLineLiteralDelimiter.Length;
+                var closing = query.IndexOf(MultiLineLiteralDelimiter, contentStart, StringComparison.Ordinal);
+                var end = closing < 0 ? query.Length : closing + MultiLineLiteralDelimiter.Length;
+                result.Append(query, i, end - i);
+                i = end;
+            }
             // Handle h prefix (obfuscated strings): h'...', h"...", h@'...', h@"..."
-            if ((query[i] == 'h' || query[i] == 'H') && i + 1 < query.Length &&
+            else if ((query[i] == 'h' || query[i] == 'H') && i + 1 < query.Length &&
                 (query[i + 1] == '\'' || query[i + 1] == '"' || query[i + 1] == '@'))
             {
                 if (query[i + 1] == '@' && i + 2 < query.Length && (query[i + 2] == '\'' || query[i + 2] == '"'))
