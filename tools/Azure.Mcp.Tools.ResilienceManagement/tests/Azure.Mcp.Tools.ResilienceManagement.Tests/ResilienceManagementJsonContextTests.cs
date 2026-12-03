@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Schema;
 using Azure.Mcp.Tools.ResilienceManagement.Commands;
 using Azure.Mcp.Tools.ResilienceManagement.Commands.Drills;
+using Azure.Mcp.Tools.ResilienceManagement.Commands.Drills.Runs;
 using Azure.Mcp.Tools.ResilienceManagement.Commands.Recovery.Jobs;
 using Azure.Mcp.Tools.ResilienceManagement.Commands.UsagePlans;
 using Azure.Mcp.Tools.ResilienceManagement.Models;
@@ -15,34 +16,39 @@ namespace Azure.Mcp.Tools.ResilienceManagement.Tests;
 public sealed class ResilienceManagementJsonContextTests
 {
     [Fact]
-    public void Serialize_PreservesFalseAndOmitsNull()
+    public void Serialize_OmitsNullAndDefaultValues()
     {
-        using var document = JsonDocument.Parse(JsonSerializer.Serialize(
+        using var validate = JsonDocument.Parse(JsonSerializer.Serialize(
             new RecoveryPlanValidateForOperationResult("op", "Failover", false, null, null),
             ResilienceManagementJsonContext.Default.RecoveryPlanValidateForOperationResult));
-
-        Assert.Equal(["operationId", "operationName", "isValid"], document.RootElement.EnumerateObject().Select(p => p.Name));
-        Assert.False(document.RootElement.GetProperty("isValid").GetBoolean());
-    }
-
-    [Fact]
-    public void Serialize_PreservesFalseSuccess()
-    {
-        using var document = JsonDocument.Parse(JsonSerializer.Serialize(
+        using var deleteResult = JsonDocument.Parse(JsonSerializer.Serialize(
             new DrillDeleteCommand.DrillDeleteCommandResult("message", false),
             ResilienceManagementJsonContext.Default.DrillDeleteCommandResult));
+        using var group = JsonDocument.Parse(JsonSerializer.Serialize(
+            new RecoveryPlanGroupInfo("group", 0, "description"),
+            ResilienceManagementJsonContext.Default.RecoveryPlanGroupInfo));
+        using var accepted = JsonDocument.Parse(JsonSerializer.Serialize(
+            new DrillRunFailoverCommand.DrillRunFailoverCommandResult("op", "run", false),
+            ResilienceManagementJsonContext.Default.DrillRunFailoverCommandResult));
 
-        Assert.False(document.RootElement.GetProperty("success").GetBoolean());
+        Assert.Equal(["operationId", "operationName"], validate.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["message"], deleteResult.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["groupUniqueId", "description"], group.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["operationId", "drillRun"], accepted.RootElement.EnumerateObject().Select(p => p.Name));
     }
 
     [Fact]
-    public void Serialize_PreservesZeroOrderId()
+    public void Serialize_WritesNonDefaultValues()
     {
-        using var document = JsonDocument.Parse(JsonSerializer.Serialize(
-            new RecoveryPlanGroupInfo("group", 0, "description"),
+        using var validate = JsonDocument.Parse(JsonSerializer.Serialize(
+            new RecoveryPlanValidateForOperationResult("op", "Failover", true, null, null),
+            ResilienceManagementJsonContext.Default.RecoveryPlanValidateForOperationResult));
+        using var group = JsonDocument.Parse(JsonSerializer.Serialize(
+            new RecoveryPlanGroupInfo("group", 2, "description"),
             ResilienceManagementJsonContext.Default.RecoveryPlanGroupInfo));
 
-        Assert.Equal(0, document.RootElement.GetProperty("orderId").GetInt32());
+        Assert.True(validate.RootElement.GetProperty("isValid").GetBoolean());
+        Assert.Equal(2, group.RootElement.GetProperty("orderId").GetInt32());
     }
 
     [Fact]

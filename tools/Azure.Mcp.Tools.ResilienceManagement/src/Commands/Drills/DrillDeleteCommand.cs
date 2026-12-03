@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.ResilienceManagement.Options.Drills;
 using Azure.Mcp.Tools.ResilienceManagement.Services;
 using Microsoft.Extensions.Logging;
@@ -92,5 +93,5 @@ public sealed class DrillDeleteCommand(ILogger<DrillDeleteCommand> logger, IResi
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record DrillDeleteCommandResult(string Message, bool Success);
+    public sealed record DrillDeleteCommandResult(string Message, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Success);
 }

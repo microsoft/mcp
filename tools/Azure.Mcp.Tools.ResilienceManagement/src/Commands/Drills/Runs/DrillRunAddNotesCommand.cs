@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.ResilienceManagement.Options.Drills.Runs;
 using Azure.Mcp.Tools.ResilienceManagement.Services;
 using Microsoft.Extensions.Logging;
@@ -90,5 +91,5 @@ public sealed class DrillRunAddNotesCommand(ILogger<DrillRunAddNotesCommand> log
         }
     }
 
-    public sealed record DrillRunAddNotesCommandResult(string OperationId, string DrillRun, bool Accepted);
+    public sealed record DrillRunAddNotesCommandResult(string OperationId, string DrillRun, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Accepted);
 }
