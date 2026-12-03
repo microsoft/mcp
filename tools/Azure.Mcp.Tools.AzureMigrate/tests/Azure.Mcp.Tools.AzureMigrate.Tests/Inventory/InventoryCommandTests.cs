@@ -245,6 +245,7 @@ public class InventoryCommandTests
         Assert.Contains("Want me to create an assessment to estimate Azure cost for this inventory?", clean);
         Assert.Contains("Reply with ONLY one line in bold, '**Next step:** '", clean);
         Assert.Contains("do not call the export tool", clean);
+        Assert.Contains("call the inventory update tool with their question", clean);
         Assert.DoesNotContain("Inventory ready:", clean);
         Assert.DoesNotContain("Download the imported inventory", clean);
         Assert.DoesNotContain("offer to export", GetInventoryStatusCommand.GetInstructions("Succeeded", true, null, "HA assessment"));

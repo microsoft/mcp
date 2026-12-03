@@ -21,7 +21,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
     Title = "Export Azure Catalyst Inventory",
     Description = "Gets a download link for an output of a finished Azure Catalyst inventory. " +
         "When: the user asks to download, export or get the file of their inventory, after the inventory status tool reports it " +
-        "as completed. " +
+        "as completed. " + UpdateInventoryCommand.QuestionsRule +
         "How: pass 'session-id' from the latest create or update result in the conversation; ask the user to start an inventory if " +
         "there is none. Set 'output' to 'refined' for the refined (cleaned-up) inventory file, which is the default, or to " +
         "'offline' for the offline zip package; ask the user if it is unclear which one they want. " +

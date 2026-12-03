@@ -30,6 +30,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
     Description = "Tracks an Azure Catalyst inventory operation (file upload and transformation, or a text-only update) started by " +
         "the inventory create or update tool. " +
         "When: right after create or update succeeds, and again while the operation has not completed. " +
+        UpdateInventoryCommand.QuestionsRule +
         "How: pass 'session-id' and 'operation-id' from the latest create or update result in the conversation; ask the user to " +
         "start an inventory if there is none. " +
         "Returns: 'status' (for example Running, Succeeded or Failed), 'isCompleted', 'instructions' and, when finished, either " +
@@ -249,8 +250,9 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
                     "a few words asking them to review the servers with missing or invalid data in the card above and to " +
                     BusinessCase.CreateBusinessCaseCommand.FixInText + " Do not offer, suggest or start a cost estimate, business " +
                     "case or ROI summary while these warnings remain, even if the user asked for one earlier.") +
-                    " Do not paste 'result' and do not call the export tool."
-                : ReplyFormat.NextStepOnly(ReplyFormat.AfterInventory) + " Do not paste 'result' and do not call the export tool.";
+                    " Do not paste 'result' and do not call the export tool. " + CardQuestionsRule
+                : ReplyFormat.NextStepOnly(ReplyFormat.AfterInventory) + " Do not paste 'result' and do not call the export tool. " +
+                    CardQuestionsRule;
         }
 
         if (string.Equals(status, "Succeeded", StringComparison.OrdinalIgnoreCase))
@@ -286,6 +288,14 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
         return ReplyFormat.Failure("The inventory did not complete.",
             "say how to fix the cause (for example correct the file and upload it again), then offer to start again.");
     }
+
+    /// <summary>
+    /// Tells the agent, after the summary card, how to handle later questions about the servers the card counts.
+    /// </summary>
+    internal const string CardQuestionsRule =
+        "Later in the conversation, if the user asks which servers or VMs the card refers to, or anything else about the " +
+        "inventory's data, call the inventory update tool with their question; never answer from the card, an export or files " +
+        "found by searching.";
 
     /// <summary>
     /// Leads the reply instructions of a succeeded inventory: the agent exports the refined inventory file first, so that its

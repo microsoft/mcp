@@ -24,10 +24,14 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 [CommandMetadata(
     Id = CommandId,
     Name = "update",
-    Title = "Update Azure Catalyst Inventory",
-    Description = "Updates the signed-in user's existing Azure Catalyst inventory from text alone, with nothing to upload. " +
-        "When: the user corrects, refines or asks about an inventory created earlier in the conversation, for example 'set web-01's " +
-        "OS to Windows Server 2025', 'memory is in GB', 'app-03 has 500 GB' or 'which servers have no usable storage capacity?'. " +
+    Title = "Ask About Or Update Azure Catalyst Inventory",
+    Description = "Answers any question about, or changes, the signed-in user's existing Azure Catalyst inventory from text alone, " +
+        "with nothing to upload. It is the only way to read the inventory's servers and data. " +
+        "When: the user asks about, corrects or refines an inventory created earlier in the conversation, including follow-up " +
+        "questions about the summary card, for example 'which servers have no usable storage capacity?', 'what are these VMs?', " +
+        "'what are those VMs which have issues?', 'how many Linux servers are there?', 'set web-01's OS to Windows Server 2025', " +
+        "'memory is in GB' or 'app-03 has 500 GB'. Never answer such a question yourself, from the card, from an export or download " +
+        "link, from earlier messages or from files found by searching; always call this tool. " +
         "Never for a new or edited file, and never when the conversation has no inventory yet (for example 'I have an inventory " +
         "of my estate and want to start refining it'): use the inventory create tool. " +
         "How: before calling it, write nothing to the user, and never say which tool you chose or how you classified the request. Pass 'session-id' from the latest inventory result in the conversation and " +
@@ -49,6 +53,15 @@ public sealed class UpdateInventoryCommand(ILogger<UpdateInventoryCommand> logge
     : BaseCommand<UpdateInventoryOptions, CreateInventoryCommand.InventoryChangeResult>
 {
     internal const string CommandId = "3b7e9c2d-5a1f-4d8e-b6c4-9f2a1e0d7c53";
+
+    /// <summary>
+    /// Routes questions about an existing inventory to this tool from the other inventory tools, whose results hold no server
+    /// details the agent can read.
+    /// </summary>
+    internal const string QuestionsRule =
+        "Never use it to answer a question about the inventory's servers or data (for example 'which VMs have no storage?' or " +
+        "'what are those VMs?'): the agent cannot read the file, so pass the question to the inventory update tool instead, and " +
+        "never search files for an older copy. ";
 
     private readonly ILogger<UpdateInventoryCommand> _logger = logger;
     private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
