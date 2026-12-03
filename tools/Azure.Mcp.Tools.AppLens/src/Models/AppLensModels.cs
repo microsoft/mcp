@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.AppLens.Models;
 
@@ -208,13 +209,14 @@ public class ChatMessageResponseBody
 /// <param name="ResourceId">The resource ID that was diagnosed.</param>
 /// <param name="ResourceType">The type of resource that was diagnosed.</param>
 public record DiagnosticResult(
-    List<string> Insights,
-    List<string> Solutions,
-    string ResourceId,
-    string ResourceType);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> Insights,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> Solutions,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string ResourceId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string ResourceType);
 
 /// <summary>
 /// Command result for resource diagnose operation.
 /// </summary>
 /// <param name="Result">The diagnostic result.</param>
-public record ResourceDiagnoseCommandResult(DiagnosticResult Result);
+public record ResourceDiagnoseCommandResult(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DiagnosticResult Result);

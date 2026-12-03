@@ -33,7 +33,7 @@ public class ResourceDiagnoseCommandTests : CommandUnitTestsBase<ResourceDiagnos
     }
 
     [Fact]
-    public async Task ExecuteAsync_OmitsNullResultProperties_AndPreservesEmptyCollections()
+    public async Task ExecuteAsync_PreservesNullResultProperties_AndEmptyCollections()
     {
         // Exercise incomplete service data without weakening the non-null model contract.
         Service.DiagnoseResourceAsync(
@@ -52,7 +52,11 @@ public class ResourceDiagnoseCommandTests : CommandUnitTestsBase<ResourceDiagnos
         Assert.NotNull(response.Results);
         using var document = JsonDocument.Parse(JsonSerializer.Serialize(response.Results));
         var result = document.RootElement.GetProperty("result");
-        Assert.Equal(["insights", "solutions"], result.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(
+            ["insights", "solutions", "resourceId", "resourceType"],
+            result.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(JsonValueKind.Null, result.GetProperty("resourceId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, result.GetProperty("resourceType").ValueKind);
         Assert.Equal(0, result.GetProperty("insights").GetArrayLength());
         Assert.Equal(0, result.GetProperty("solutions").GetArrayLength());
     }
