@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.WellArchitectedFramework.Options;
 using Azure.Mcp.Tools.WellArchitectedFramework.Options.ServiceGuide;
 using Azure.Mcp.Tools.WellArchitectedFramework.Services.ServiceGuide;
@@ -127,5 +128,6 @@ public sealed class ServiceGuideGetCommand(ILogger<ServiceGuideGetCommand> logge
         return supportedServicesBulletList;
     }
 
-    public sealed record ServiceGuideGetCommandResult(List<string> Guidance);
+    public sealed record ServiceGuideGetCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> Guidance);
 }
