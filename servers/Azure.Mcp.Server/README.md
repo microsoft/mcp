@@ -767,6 +767,10 @@ To understand how platform-specific binaries are installed with @azure/mcp, revi
 
 Install the Python package: [msmcp-azure](https://pypi.org/project/msmcp-azure/).
 
+The Python package is a small launcher. On first use, it downloads the matching server version for your OS and architecture from the official `microsoft/mcp` GitHub Release, verifies SHA-256 integrity, and caches the executable and its dependencies. Later runs use the verified cache and can work offline. The first run requires network access to GitHub and a writable cache directory; set `AZURE_MCP_CACHE_DIR` to override the default per-user cache location. See [PyPI launcher documentation](https://github.com/microsoft/mcp/blob/main/eng/pypi/README.md) for cache locations and offline provisioning.
+
+If your organization blocks GitHub downloads, set `AZURE_MCP_DOWNLOAD_BASE_URL` to an organization-approved HTTPS mirror of the unchanged release ZIPs. Version pinning and integrity verification remain enforced. See [download mirror configuration](https://github.com/microsoft/mcp/blob/main/eng/pypi/README.md#download-mirrors) for URL layout, examples, and certificate troubleshooting.
+
 **Run directly without installation (using uvx - recommended):**
 
 ```bash
@@ -1415,10 +1419,12 @@ _These tools come from the [Azure Monitor dashboards with Grafana remote MCP ser
 * "Create a new storage account in East US with Data Lake support"
 * "Get details about my Storage container"
 * "Diagnose disk performance and throttling for my Azure virtual machine"
+* "Browse the top-level blobs and virtual folders in my blob container, returning at most 100 results"
+* "Show the blobs and subfolders directly under datasets/ in my blob container"
 * "Upload my file to the blob container"
 
 Blob, container, and table listings return one page of up to 100 items. To continue, pass `nextCursor` unchanged as
-`--cursor` with the same account and tenant, plus the same container and prefix where applicable.
+`--cursor` with the same account and tenant, plus the same container, prefix, and delimiter where applicable.
 An empty page can still include `nextCursor`; continue until it is absent.
 
 ### 🔄 Azure Migrate

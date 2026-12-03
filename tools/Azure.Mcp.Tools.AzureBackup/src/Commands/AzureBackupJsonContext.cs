@@ -67,6 +67,8 @@ namespace Azure.Mcp.Tools.AzureBackup.Commands;
 [JsonSerializable(typeof(BackupPolicyDetails))]
 [JsonSerializable(typeof(BackupPolicyDppDetails))]
 [JsonSerializable(typeof(BackupJobInfo))]
+[JsonSerializable(typeof(BackupJobErrorInfo))]
+[JsonSerializable(typeof(BackupJobTaskInfo))]
 [JsonSerializable(typeof(RecoveryPointInfo))]
 [JsonSerializable(typeof(ProtectableItemInfo))]
 [JsonSerializable(typeof(ProtectableContainerInfo))]

@@ -1,3 +1,9 @@
+parameters:
+- name: RunLiveTests
+  displayName: Run live tests
+  type: boolean
+  default: true
+
 pr:
   branches:
     include:
@@ -11,4 +17,4 @@ trigger: none
 extends:
   template: /eng/pipelines/templates/common.yml
   parameters:
-    RunLiveTests: ${{ eq(variables['System.TeamProject'], 'internal') }}
+    RunLiveTests: ${{ and(eq(variables['System.TeamProject'], 'internal'), parameters.RunLiveTests) }}

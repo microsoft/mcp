@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed App Service Web App diagnostics to return the detector's table data and rendering settings."

@@ -231,11 +231,15 @@ Unit tests live under the `/tests` folder. To run tests:
 ./eng/scripts/Test-Code.ps1
 ```
 
-To scope the test run to path substring matches, use:
+To scope the test run to a directory or a dot-delimited project suffix, use:
 
 ```pwsh
-./eng/scripts/Test-Code.ps1 -Paths KeyVault, core/Azure
+./eng/scripts/Test-Code.ps1 -Paths KeyVault, core/Azure.Mcp.Core
 ```
+
+Filters match directory boundaries, so `Storage` selects `Azure.Mcp.Tools.Storage`
+but not `Azure.Mcp.Tools.StorageSync`. Use an explicit wildcard for broader
+matches, such as `-Paths 'core/Azure*'`.
 
 Requirements:
 
@@ -1044,6 +1048,13 @@ Packages published to the dev feed will use:
 To run live tests for a PR, inspect the PR code for any suspicious changes, then add the comment `/azp run  mcp - pullrequest - live` to the pull request. This will queue a PR triggered run which will build, run unit tests, deploy test resources and run live tests.
 
 If you would like to see the product of a PR as a package on the dev feed, after thoroughly inspecting the change, create a branch in the main repo and manually trigger an [azure - mcp](https://dev.azure.com/azure-sdk/internal/_build?definitionId=7571) pipeline run against that branch. This will queue a manually triggered run which will build, run unit tests, deploy test resources, run live tests, sign and publish the packages to the dev feed.
+
+When manually queueing the PR, Azure, Fabric, or Template server pipeline, clear
+**Run live tests** to skip the live-test stage, including resource deployment.
+The checkbox defaults to selected, preserving existing automated-run behavior.
+Unit and recorded tests still run in the build stage. Live-test results are
+retained in separate `testResults/stdio` and `testResults/http` directories and
+published together.
 
 Instructions for consuming the package from the dev feed can be found in the "Extensions" tab of the pipeline run page.
 
