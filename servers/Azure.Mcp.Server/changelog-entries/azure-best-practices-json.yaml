@@ -1,3 +1,0 @@
-changes:
-  - section: Other Changes
-    description: Standardized Azure Best Practices result serialization to omit null properties while retaining camel-case property names and non-null values.

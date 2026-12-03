@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Reflection;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Helpers;
@@ -73,5 +74,6 @@ public sealed class AIAppBestPracticesCommand(ILogger<AIAppBestPracticesCommand>
         return Task.FromResult(context.Response);
     }
 
-    public sealed record AIAppBestPracticesCommandResult(List<string> BestPractices);
+    public sealed record AIAppBestPracticesCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> BestPractices);
 }

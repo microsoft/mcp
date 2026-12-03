@@ -4,6 +4,7 @@
 using System.Text.Json;
 using System.Text.Json.Schema;
 using Azure.Mcp.Tools.AzureBestPractices.Commands;
+using Microsoft.Mcp.Core.Models.Command;
 using Xunit;
 
 namespace Azure.Mcp.Tools.AzureBestPractices.Tests;
@@ -11,20 +12,21 @@ namespace Azure.Mcp.Tools.AzureBestPractices.Tests;
 public class AzureBestPracticesJsonContextTests()
 {
     [Theory]
-    [InlineData(typeof(BestPracticesCommand.BestPracticesCommandResult), "{\"bestPractices\":null}", "{}")]
-    [InlineData(typeof(AIAppBestPracticesCommand.AIAppBestPracticesCommandResult), "{\"bestPractices\":null}", "{}")]
-    [InlineData(typeof(BestPracticesCommand.BestPracticesCommandResult), "{\"bestPractices\":[]}", "{\"bestPractices\":[]}")]
-    [InlineData(typeof(AIAppBestPracticesCommand.AIAppBestPracticesCommandResult), "{\"bestPractices\":[]}", "{\"bestPractices\":[]}")]
-    [InlineData(typeof(BestPracticesCommand.BestPracticesCommandResult), "{\"bestPractices\":[\"guidance\"]}", "{\"bestPractices\":[\"guidance\"]}")]
-    [InlineData(typeof(AIAppBestPracticesCommand.AIAppBestPracticesCommandResult), "{\"bestPractices\":[\"guidance\"]}", "{\"bestPractices\":[\"guidance\"]}")]
-    public void Serialize_OmitsNullPropertiesAndPreservesArrays(Type resultType, string input, string expected)
+    [InlineData(typeof(BestPracticesCommand.BestPracticesCommandResult), "{\"bestPractices\":null}")]
+    [InlineData(typeof(AIAppBestPracticesCommand.AIAppBestPracticesCommandResult), "{\"bestPractices\":null}")]
+    [InlineData(typeof(BestPracticesCommand.BestPracticesCommandResult), "{\"bestPractices\":[]}")]
+    [InlineData(typeof(AIAppBestPracticesCommand.AIAppBestPracticesCommandResult), "{\"bestPractices\":[]}")]
+    [InlineData(typeof(BestPracticesCommand.BestPracticesCommandResult), "{\"bestPractices\":[\"\",null,\"guidance\"]}")]
+    [InlineData(typeof(AIAppBestPracticesCommand.AIAppBestPracticesCommandResult), "{\"bestPractices\":[\"\",null,\"guidance\"]}")]
+    public void Serialize_PreservesExistingArrayContract(Type resultType, string expected)
     {
         var typeInfo = AzureBestPracticesJsonContext.Default.GetTypeInfo(resultType);
         Assert.NotNull(typeInfo);
-        var result = JsonSerializer.Deserialize(input, typeInfo);
+        var result = JsonSerializer.Deserialize(expected, typeInfo);
         Assert.NotNull(result);
 
         Assert.Equal(expected, JsonSerializer.Serialize(result, typeInfo));
+        Assert.Equal(expected, JsonSerializer.Serialize(new ResponseResult(result, typeInfo)));
     }
 
     [Theory]
