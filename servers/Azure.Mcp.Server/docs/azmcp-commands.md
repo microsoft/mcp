@@ -1269,6 +1269,7 @@ azmcp appservice webapp diagnostic list --subscription "my-subscription" \
 
 ```bash
 # Diagnose an App Service Web App with detector
+# Results include the detector's table columns, rows, and rendering settings when available.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp appservice webapp diagnostic diagnose --subscription <subscription> \
                                             --resource-group <resource-group> \
@@ -5141,6 +5142,7 @@ azmcp resiliency recoveryplan validateforoperation --service-group <service-grou
 # Configure recoveryplan resource inclusions, exclusions, removals, recovery groups, identities, and protection settings. At least one JSON array is required.
 # First inclusion requires matching protection type and settings. CustomRunbook requires failover and reprotect runbook resource IDs.
 # AzureSiteRecovery is supported for virtual machines and requires disk reprotect details. Existing configuration is preserved on sparse updates.
+# ASR test-failover parameters are not required for inclusion or re-inclusion; when supplied, testFailoverParams.networkResourceId must identify a Microsoft.Network/virtualNetworks resource.
 # ✅ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp resiliency recoveryplan resource update --service-group <service-group> \
                                                 --recoveryplan <recoveryplan> \
