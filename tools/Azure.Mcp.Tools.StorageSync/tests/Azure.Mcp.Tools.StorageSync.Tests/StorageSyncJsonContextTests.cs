@@ -15,75 +15,209 @@ using Xunit;
 
 namespace Azure.Mcp.Tools.StorageSync.Tests;
 
-public sealed class StorageSyncJsonContextTests
+public sealed class StorageSyncJsonContextTests()
 {
-    [Fact]
-    public void CloudEndpointResult_OmitsNullsAndPreservesZero()
+    private static readonly StorageSyncJsonContext LegacyContext = new(new JsonSerializerOptions
     {
-        AssertPayload(
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    });
+
+    [Fact]
+    public void CloudEndpointResult_PreservesNullsAndZero()
+    {
+        var result = AssertLegacyPayload(
             new CloudEndpointGetCommand.CloudEndpointGetCommandResult(
-                [new(Name: "cloud", ChangeEnumerationIntervalDays: 0)]),
-            StorageSyncJsonContext.Default.CloudEndpointGetCommandResult,
-            """{"results":[{"name":"cloud","changeEnumerationIntervalDays":0}]}""");
+                [new(Name: "cloud", ChangeEnumerationIntervalDays: 0), new()]),
+            StorageSyncJsonContext.Default.CloudEndpointGetCommandResult);
+
+        var endpoint = result.GetProperty("results")[0];
+        Assert.Equal(JsonValueKind.Null, endpoint.GetProperty("id").ValueKind);
+        Assert.Equal("cloud", endpoint.GetProperty("name").GetString());
+        Assert.Equal(0, endpoint.GetProperty("changeEnumerationIntervalDays").GetInt32());
     }
 
     [Fact]
-    public void RegisteredServerResult_OmitsNullsAndPreservesExplicitNamesAndDefaults()
+    public void RegisteredServerResult_PreservesNullsExplicitNamesAndDefaults()
     {
-        AssertPayload(
+        var result = AssertLegacyPayload(
             new RegisteredServerGetCommand.RegisteredServerGetCommandResult(
-                [new(ServerOSVersion: "Windows Server", ServerManagementErrorCode: 0, UseIdentity: false)]),
-            StorageSyncJsonContext.Default.RegisteredServerGetCommandResult,
-            """{"results":[{"serverOsVersion":"Windows Server","serverManagementErrorCode":0,"useIdentity":false}]}""");
+                [new(ServerOSVersion: "Windows Server", ServerManagementErrorCode: 0, UseIdentity: false), new()]),
+            StorageSyncJsonContext.Default.RegisteredServerGetCommandResult);
+
+        var server = result.GetProperty("results")[0];
+        Assert.Equal(JsonValueKind.Null, server.GetProperty("serverName").ValueKind);
+        Assert.Equal("Windows Server", server.GetProperty("serverOsVersion").GetString());
+        Assert.False(server.TryGetProperty("serverOSVersion", out _));
+        Assert.Equal(0, server.GetProperty("serverManagementErrorCode").GetInt32());
+        Assert.False(server.GetProperty("useIdentity").GetBoolean());
     }
 
     [Fact]
-    public void ServerEndpointResult_OmitsNestedNullsAndPreservesProgressDefaults()
+    public void ServerEndpointResult_PreservesNestedNullsAndProgressDefaults()
     {
-        AssertPayload(
+        var result = AssertLegacyPayload(
             new ServerEndpointGetCommand.ServerEndpointGetCommandResult(
                 [new(Name: "server", SyncStatus: new(
-                    UploadActivity: new(AppliedItemCount: 0, IsRemainingFinal: false, RecentItemsPerSecond: 0)))]),
-            StorageSyncJsonContext.Default.ServerEndpointGetCommandResult,
-            """{"results":[{"name":"server","syncStatus":{"uploadActivity":{"appliedItemCount":0,"isRemainingFinal":false,"recentItemsPerSecond":0}}}]}""");
+                    UploadActivity: new(AppliedItemCount: 0, IsRemainingFinal: false, RecentItemsPerSecond: 0)),
+                    CloudTiering: new(VolumeFreeSpacePercent: 0),
+                    OfflineDataTransfer: new(ShareName: string.Empty),
+                    SyncPolicies: new(),
+                    RecallStatus: new(RecallErrors: [new(ErrorCode: 0, Count: 0)]))]),
+            StorageSyncJsonContext.Default.ServerEndpointGetCommandResult);
+
+        var endpoint = result.GetProperty("results")[0];
+        var status = endpoint.GetProperty("syncStatus");
+        var upload = status.GetProperty("uploadActivity");
+        Assert.Equal(JsonValueKind.Null, status.GetProperty("downloadActivity").ValueKind);
+        Assert.Equal(JsonValueKind.Null, upload.GetProperty("timestamp").ValueKind);
+        Assert.Equal(0, upload.GetProperty("appliedItemCount").GetInt64());
+        Assert.False(upload.GetProperty("isRemainingFinal").GetBoolean());
+        Assert.Equal(0, upload.GetProperty("recentItemsPerSecond").GetDouble());
+        Assert.Equal(0, endpoint.GetProperty("cloudTiering").GetProperty("volumeFreeSpacePercent").GetInt32());
+        Assert.Equal(string.Empty, endpoint.GetProperty("offlineDataTransfer").GetProperty("shareName").GetString());
+        Assert.Equal(JsonValueKind.Null, endpoint.GetProperty("syncPolicies").GetProperty("localCacheMode").ValueKind);
+        Assert.Equal(0, endpoint.GetProperty("recallStatus").GetProperty("recallErrors")[0].GetProperty("errorCode").GetInt64());
     }
 
     [Fact]
-    public void ServiceResult_OmitsNestedNullsAndPreservesDefaultsAndTagKeys()
+    public void ServerEndpointResult_PreservesNullNestedObjects()
     {
-        AssertPayload(
+        var result = AssertLegacyPayload(
+            new ServerEndpointGetCommand.ServerEndpointGetCommandResult([new(Name: "server")]),
+            StorageSyncJsonContext.Default.ServerEndpointGetCommandResult);
+
+        var endpoint = result.GetProperty("results")[0];
+        Assert.Equal(JsonValueKind.Null, endpoint.GetProperty("syncStatus").ValueKind);
+        Assert.Equal(JsonValueKind.Null, endpoint.GetProperty("cloudTiering").ValueKind);
+        Assert.Equal(JsonValueKind.Null, endpoint.GetProperty("offlineDataTransfer").ValueKind);
+        Assert.Equal(JsonValueKind.Null, endpoint.GetProperty("syncPolicies").ValueKind);
+        Assert.Equal(JsonValueKind.Null, endpoint.GetProperty("recallStatus").ValueKind);
+    }
+
+    [Fact]
+    public void ServerEndpointResult_PreservesAllNullNestedProperties()
+    {
+        var result = AssertLegacyPayload(
+            new ServerEndpointGetCommand.ServerEndpointGetCommandResult(
+            [
+                new(SyncStatus: new(UploadActivity: new(), DownloadActivity: new()),
+                    CloudTiering: new(), OfflineDataTransfer: new(), SyncPolicies: new(),
+                    RecallStatus: new(RecallErrors: [new()])),
+                new(SyncStatus: new(), RecallStatus: new())
+            ]),
+            StorageSyncJsonContext.Default.ServerEndpointGetCommandResult);
+
+        var endpoints = result.GetProperty("results");
+        Assert.Equal(JsonValueKind.Null, endpoints[0].GetProperty("syncStatus")
+            .GetProperty("uploadActivity").GetProperty("isRemainingFinal").ValueKind);
+        Assert.Equal(JsonValueKind.Null, endpoints[0].GetProperty("recallStatus")
+            .GetProperty("recallErrors")[0].GetProperty("errorCode").ValueKind);
+        Assert.Equal(JsonValueKind.Null, endpoints[1].GetProperty("syncStatus").GetProperty("uploadActivity").ValueKind);
+        Assert.Equal(JsonValueKind.Null, endpoints[1].GetProperty("recallStatus").GetProperty("recallErrors").ValueKind);
+    }
+
+    [Fact]
+    public void ServiceResult_PreservesNestedNullsDefaultsAndTagKeys()
+    {
+        var result = AssertLegacyPayload(
             new StorageSyncServiceCreateCommand.StorageSyncServiceCreateCommandResult(
-                new(Name: "service", Tags: new() { ["PreserveTagCase"] = "value" },
+                new(Name: "service", Tags: new() { ["PreserveTagCase"] = "value", ["NullTag"] = null! },
+                    Identity: new(),
                     Properties: new(StorageSyncServiceStatus: 0, UseIdentity: false))),
-            StorageSyncJsonContext.Default.StorageSyncServiceCreateCommandResult,
-            """{"result":{"name":"service","tags":{"PreserveTagCase":"value"},"properties":{"storageSyncServiceStatus":0,"useIdentity":false}}}""");
+            StorageSyncJsonContext.Default.StorageSyncServiceCreateCommandResult);
+
+        var service = result.GetProperty("result");
+        Assert.Equal(JsonValueKind.Null, service.GetProperty("identity").GetProperty("principalId").ValueKind);
+        Assert.Equal("value", service.GetProperty("tags").GetProperty("PreserveTagCase").GetString());
+        Assert.Equal(JsonValueKind.Null, service.GetProperty("tags").GetProperty("NullTag").ValueKind);
+        Assert.Equal(0, service.GetProperty("properties").GetProperty("storageSyncServiceStatus").GetInt32());
+        Assert.False(service.GetProperty("properties").GetProperty("useIdentity").GetBoolean());
     }
 
     [Fact]
-    public void SyncGroupResult_OmitsNullsAndUsesCamelCaseWrapper()
+    public void ServiceResult_PreservesNullNestedObjects()
     {
-        AssertPayload(
+        var result = AssertLegacyPayload(
+            new StorageSyncServiceCreateCommand.StorageSyncServiceCreateCommandResult(new()),
+            StorageSyncJsonContext.Default.StorageSyncServiceCreateCommandResult);
+
+        var service = result.GetProperty("result");
+        Assert.Equal(JsonValueKind.Null, service.GetProperty("tags").ValueKind);
+        Assert.Equal(JsonValueKind.Null, service.GetProperty("identity").ValueKind);
+        Assert.Equal(JsonValueKind.Null, service.GetProperty("properties").ValueKind);
+    }
+
+    [Fact]
+    public void ServiceResult_PreservesAllNullNestedProperties()
+    {
+        var result = AssertLegacyPayload(
+            new StorageSyncServiceCreateCommand.StorageSyncServiceCreateCommandResult(new(Identity: new(), Properties: new())),
+            StorageSyncJsonContext.Default.StorageSyncServiceCreateCommandResult);
+
+        var service = result.GetProperty("result");
+        Assert.Equal(JsonValueKind.Null, service.GetProperty("identity").GetProperty("type").ValueKind);
+        Assert.Equal(JsonValueKind.Null, service.GetProperty("properties").GetProperty("useIdentity").ValueKind);
+    }
+
+    [Fact]
+    public void SyncGroupResult_PreservesNullsAndCamelCaseWrapper()
+    {
+        var result = AssertLegacyPayload(
             new SyncGroupCreateCommand.SyncGroupCreateCommandResult(new(Name: "group")),
-            StorageSyncJsonContext.Default.SyncGroupCreateCommandResult,
-            """{"result":{"name":"group"}}""");
+            StorageSyncJsonContext.Default.SyncGroupCreateCommandResult);
+
+        var group = result.GetProperty("result");
+        Assert.Equal("group", group.GetProperty("name").GetString());
+        Assert.Equal(JsonValueKind.Null, group.GetProperty("uniqueId").ValueKind);
+
+        var empty = AssertLegacyPayload(
+            new SyncGroupCreateCommand.SyncGroupCreateCommandResult(new()),
+            StorageSyncJsonContext.Default.SyncGroupCreateCommandResult);
+        Assert.Equal(JsonValueKind.Null, empty.GetProperty("result").GetProperty("name").ValueKind);
     }
 
     [Fact]
     public void EmptyListResult_PreservesEmptyCollection()
     {
-        AssertPayload(
+        var result = AssertLegacyPayload(
             new SyncGroupGetCommand.SyncGroupGetCommandResult([]),
-            StorageSyncJsonContext.Default.SyncGroupGetCommandResult,
-            """{"results":[]}""");
+            StorageSyncJsonContext.Default.SyncGroupGetCommandResult);
+
+        Assert.Empty(result.GetProperty("results").EnumerateArray());
     }
 
     [Fact]
     public void DeleteResult_PreservesMessageAndUsesCamelCaseWrapper()
     {
-        AssertPayload(
+        var result = AssertLegacyPayload(
             new ServerEndpointDeleteCommand.ServerEndpointDeleteCommandResult("Server endpoint deleted successfully"),
-            StorageSyncJsonContext.Default.ServerEndpointDeleteCommandResult,
-            """{"message":"Server endpoint deleted successfully"}""");
+            StorageSyncJsonContext.Default.ServerEndpointDeleteCommandResult);
+
+        Assert.Equal("Server endpoint deleted successfully", result.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public void ResultWrappers_PreserveNullValues()
+    {
+        AssertNullProperty(new CloudEndpointCreateCommand.CloudEndpointCreateCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointCreateCommandResult, "result");
+        AssertNullProperty(new CloudEndpointDeleteCommand.CloudEndpointDeleteCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointDeleteCommandResult, "message");
+        AssertNullProperty(new CloudEndpointGetCommand.CloudEndpointGetCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointGetCommandResult, "results");
+        AssertNullProperty(new CloudEndpointTriggerChangeDetectionCommand.CloudEndpointTriggerChangeDetectionCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointTriggerChangeDetectionCommandResult, "message");
+        AssertNullProperty(new CloudEndpointUpdateCommand.CloudEndpointUpdateCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointUpdateCommandResult, "result");
+        AssertNullProperty(new RegisteredServerGetCommand.RegisteredServerGetCommandResult(null!), StorageSyncJsonContext.Default.RegisteredServerGetCommandResult, "results");
+        AssertNullProperty(new RegisteredServerUnregisterCommand.RegisteredServerUnregisterCommandResult(null!), StorageSyncJsonContext.Default.RegisteredServerUnregisterCommandResult, "message");
+        AssertNullProperty(new RegisteredServerUpdateCommand.RegisteredServerUpdateCommandResult(null!), StorageSyncJsonContext.Default.RegisteredServerUpdateCommandResult, "result");
+        AssertNullProperty(new ServerEndpointCreateCommand.ServerEndpointCreateCommandResult(null!), StorageSyncJsonContext.Default.ServerEndpointCreateCommandResult, "result");
+        AssertNullProperty(new ServerEndpointDeleteCommand.ServerEndpointDeleteCommandResult(null!), StorageSyncJsonContext.Default.ServerEndpointDeleteCommandResult, "message");
+        AssertNullProperty(new ServerEndpointGetCommand.ServerEndpointGetCommandResult(null!), StorageSyncJsonContext.Default.ServerEndpointGetCommandResult, "results");
+        AssertNullProperty(new ServerEndpointUpdateCommand.ServerEndpointUpdateCommandResult(null!), StorageSyncJsonContext.Default.ServerEndpointUpdateCommandResult, "result");
+        AssertNullProperty(new StorageSyncServiceCreateCommand.StorageSyncServiceCreateCommandResult(null!), StorageSyncJsonContext.Default.StorageSyncServiceCreateCommandResult, "result");
+        AssertNullProperty(new StorageSyncServiceDeleteCommand.StorageSyncServiceDeleteCommandResult(null!), StorageSyncJsonContext.Default.StorageSyncServiceDeleteCommandResult, "message");
+        AssertNullProperty(new StorageSyncServiceGetCommand.StorageSyncServiceGetCommandResult(null!), StorageSyncJsonContext.Default.StorageSyncServiceGetCommandResult, "results");
+        AssertNullProperty(new StorageSyncServiceUpdateCommand.StorageSyncServiceUpdateCommandResult(null!), StorageSyncJsonContext.Default.StorageSyncServiceUpdateCommandResult, "result");
+        AssertNullProperty(new SyncGroupCreateCommand.SyncGroupCreateCommandResult(null!), StorageSyncJsonContext.Default.SyncGroupCreateCommandResult, "result");
+        AssertNullProperty(new SyncGroupDeleteCommand.SyncGroupDeleteCommandResult(null!), StorageSyncJsonContext.Default.SyncGroupDeleteCommandResult, "message");
+        AssertNullProperty(new SyncGroupGetCommand.SyncGroupGetCommandResult(null!), StorageSyncJsonContext.Default.SyncGroupGetCommandResult, "results");
     }
 
     [Fact]
@@ -113,12 +247,21 @@ public sealed class StorageSyncJsonContextTests
         Assert.Equal("number", activityProperties["recentItemsPerSecond"]!["type"]![0]!.GetValue<string>());
     }
 
-    private static void AssertPayload<T>(T result, JsonTypeInfo<T> typeInfo, string expectedJson)
+    private static void AssertNullProperty<T>(T result, JsonTypeInfo<T> typeInfo, string propertyName)
     {
-        var response = ResponseResult.Create(result, typeInfo);
-        var actual = JsonSerializer.SerializeToElement(response);
-        using var expected = JsonDocument.Parse(expectedJson);
+        var payload = AssertLegacyPayload(result, typeInfo);
+        Assert.Equal(JsonValueKind.Null, payload.GetProperty(propertyName).ValueKind);
+    }
 
-        Assert.True(JsonElement.DeepEquals(expected.RootElement, actual), actual.GetRawText());
+    private static JsonElement AssertLegacyPayload<T>(T result, JsonTypeInfo<T> typeInfo)
+    {
+        var legacyTypeInfo = LegacyContext.GetTypeInfo(typeof(T));
+        Assert.NotNull(legacyTypeInfo);
+        var expected = JsonSerializer.Serialize(result, legacyTypeInfo);
+        var actual = JsonSerializer.Serialize(ResponseResult.Create(result, typeInfo));
+
+        Assert.Equal(expected, actual);
+        using var document = JsonDocument.Parse(actual);
+        return document.RootElement.Clone();
     }
 }

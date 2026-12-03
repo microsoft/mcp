@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.StorageSync.Models;
@@ -85,5 +86,5 @@ public sealed class ServerEndpointGetCommand(ILogger<ServerEndpointGetCommand> l
         return context.Response;
     }
 
-    public sealed record ServerEndpointGetCommandResult(List<ServerEndpointDataSchema> Results);
+    public sealed record ServerEndpointGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<ServerEndpointDataSchema> Results);
 }

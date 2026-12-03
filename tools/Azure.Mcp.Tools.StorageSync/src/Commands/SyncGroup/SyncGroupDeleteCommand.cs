@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.StorageSync.Options.SyncGroup;
@@ -56,5 +57,5 @@ public sealed class SyncGroupDeleteCommand(ILogger<SyncGroupDeleteCommand> logge
         return context.Response;
     }
 
-    public sealed record SyncGroupDeleteCommandResult(string Message);
+    public sealed record SyncGroupDeleteCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
 }

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.StorageSync.Models;
@@ -57,5 +58,5 @@ public sealed class RegisteredServerUpdateCommand(ILogger<RegisteredServerUpdate
         return context.Response;
     }
 
-    public sealed record RegisteredServerUpdateCommandResult(RegisteredServerDataSchema Result);
+    public sealed record RegisteredServerUpdateCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] RegisteredServerDataSchema Result);
 }

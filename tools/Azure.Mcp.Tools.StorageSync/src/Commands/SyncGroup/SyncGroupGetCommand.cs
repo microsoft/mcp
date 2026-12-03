@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.StorageSync.Models;
@@ -83,5 +84,5 @@ public sealed class SyncGroupGetCommand(ILogger<SyncGroupGetCommand> logger, ISt
         return context.Response;
     }
 
-    public sealed record SyncGroupGetCommandResult(List<SyncGroupDataSchema> Results);
+    public sealed record SyncGroupGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<SyncGroupDataSchema> Results);
 }

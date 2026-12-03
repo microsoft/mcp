@@ -43,6 +43,7 @@ namespace Azure.Mcp.Tools.StorageSync;
 [JsonSerializable(typeof(ServerEndpointRecallErrorSchema))]
 [JsonSerializable(typeof(StorageSyncServiceIdentitySchema))]
 [JsonSerializable(typeof(StorageSyncServicePropertiesSchema))]
+// Result properties opt out of null omission to preserve the existing wire contract.
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

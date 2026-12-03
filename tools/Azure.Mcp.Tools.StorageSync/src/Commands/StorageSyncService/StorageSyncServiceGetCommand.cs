@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.StorageSync.Models;
@@ -91,5 +92,5 @@ public sealed class StorageSyncServiceGetCommand(ILogger<StorageSyncServiceGetCo
         return context.Response;
     }
 
-    public sealed record StorageSyncServiceGetCommandResult(List<StorageSyncServiceDataSchema> Results);
+    public sealed record StorageSyncServiceGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<StorageSyncServiceDataSchema> Results);
 }

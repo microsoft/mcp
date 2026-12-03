@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.StorageSync.Models;
@@ -61,5 +62,5 @@ public sealed class ServerEndpointUpdateCommand(ILogger<ServerEndpointUpdateComm
         return context.Response;
     }
 
-    public sealed record ServerEndpointUpdateCommandResult(ServerEndpointDataSchema Result);
+    public sealed record ServerEndpointUpdateCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointDataSchema Result);
 }
