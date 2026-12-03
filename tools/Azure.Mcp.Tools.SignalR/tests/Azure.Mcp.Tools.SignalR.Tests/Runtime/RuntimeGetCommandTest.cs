@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.SignalR.Commands;
@@ -123,7 +124,7 @@ public class RuntimeGetCommandTests : SubscriptionCommandUnitTestsBase<RuntimeGe
     }
 
     [Fact]
-    public async Task ExecuteAsync_SerializesNestedResultsWithCamelCaseAndWithoutNullProperties()
+    public async Task ExecuteAsync_SerializesNestedResultsWithPreviousNamesAndNullProperties()
     {
         Service.GetRuntimeAsync(
             Arg.Any<string>(),
@@ -178,36 +179,38 @@ public class RuntimeGetCommandTests : SubscriptionCommandUnitTestsBase<RuntimeGe
             response.Results.Write(writer);
         }
 
-        using var document = JsonDocument.Parse(stream.ToArray());
-        var runtimes = document.RootElement.GetProperty("runtimes");
-        var runtime = Assert.Single(runtimes.EnumerateArray());
-        Assert.Equal(["identity", "name", "properties", "sku", "tags"],
-            runtime.EnumerateObject().Select(property => property.Name).Order());
-        Assert.Equal("s1", runtime.GetProperty("name").GetString());
-        var identity = runtime.GetProperty("identity");
-        Assert.Equal("SystemAssigned", identity.GetProperty("type").GetString());
-        Assert.Equal(
-            """{"systemAssignedIdentity":{"enabled":false,"principalId":"principal"}}""",
-            identity.GetProperty("managedIdentityInfo").GetRawText());
-        Assert.Equal("""{"capacity":0}""", runtime.GetProperty("sku").GetRawText());
-        Assert.Equal("Test", runtime.GetProperty("tags").GetProperty("EnvironmentName").GetString());
-
-        var properties = runtime.GetProperty("properties");
-        Assert.Equal(["externalIP", "networkAcls", "publicPort", "upstreamTemplates"],
-            properties.EnumerateObject().Select(property => property.Name).Order());
-        Assert.Equal("192.0.2.1", properties.GetProperty("externalIP").GetString());
-        Assert.Equal(0, properties.GetProperty("publicPort").GetInt32());
-        var networkAcls = properties.GetProperty("networkAcls");
-        Assert.Equal("Deny", networkAcls.GetProperty("defaultAction").GetString());
-        Assert.Equal("""{"allow":[]}""", networkAcls.GetProperty("publicNetwork").GetRawText());
-        var endpoint = Assert.Single(networkAcls.GetProperty("privateEndpoints").EnumerateArray());
-        Assert.Equal(["deny", "name"], endpoint.EnumerateObject().Select(property => property.Name).Order());
-        Assert.Equal("endpoint", endpoint.GetProperty("name").GetString());
-        Assert.Empty(endpoint.GetProperty("deny").EnumerateArray());
-        var upstream = Assert.Single(properties.GetProperty("upstreamTemplates").EnumerateArray());
-        Assert.Equal(["auth", "urlTemplate"], upstream.EnumerateObject().Select(property => property.Name));
-        Assert.Equal("""{"type":"ManagedIdentity"}""", upstream.GetProperty("auth").GetRawText());
-        Assert.Equal("https://example.com/{userId}", upstream.GetProperty("urlTemplate").GetString());
+        var expected = JsonNode.Parse(
+            """
+            {"runtimes":[{
+              "id":null,
+              "identity":{"type":"SystemAssigned","managedIdentityInfo":{
+                "systemAssignedIdentity":{"enabled":false,"tenantId":null,"principalId":"principal"},
+                "userAssignedIdentities":null}},
+              "kind":null,
+              "location":null,
+              "name":"s1",
+              "properties":{
+                "externalIP":"192.0.2.1",
+                "hostName":null,
+                "networkAcls":{
+                  "defaultAction":"Deny",
+                  "privateEndpoints":[{"name":"endpoint","allow":null,"deny":[]}],
+                  "publicNetwork":{"allow":[],"deny":null}},
+                "provisioningState":null,
+                "publicNetworkAccess":null,
+                "publicPort":0,
+                "serverPort":null,
+                "upstreamTemplates":[{
+                  "auth":{"type":"ManagedIdentity","resource":null},
+                  "categoryPattern":null,
+                  "eventPattern":null,
+                  "hubPattern":null,
+                  "urlTemplate":"https://example.com/{userId}"}]},
+              "sku":{"capacity":0,"name":null,"size":null,"tier":null},
+              "tags":{"EnvironmentName":"Test"}}]}
+            """);
+        var actual = JsonNode.Parse(stream.ToArray());
+        Assert.True(JsonNode.DeepEquals(expected, actual), actual!.ToJsonString());
     }
 
     [Fact]

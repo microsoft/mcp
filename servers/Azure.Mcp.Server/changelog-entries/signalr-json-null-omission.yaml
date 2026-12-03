@@ -1,3 +1,0 @@
-changes:
-  - section: Breaking Changes
-    description: "SignalR runtime results now omit null properties, including nested identity, network ACL, SKU, and upstream template fields. Property names remain camelCase; consumers should accept missing fields instead of requiring explicit null values."
