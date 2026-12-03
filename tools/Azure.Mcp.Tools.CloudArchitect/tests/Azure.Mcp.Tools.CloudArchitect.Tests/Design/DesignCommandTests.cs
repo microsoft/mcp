@@ -506,7 +506,7 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
         var state = DesignCommand.DeserializeState("""
             {
                 "Thought": "t",
-                "SUGGESTEDHINT": "h",
+                "SuggestedHINT": "h",
                 "ArchitectureTiers": { "Data": ["Cosmos DB"] },
                 "Requirements": {
                     "Explicit": [ { "Category": "c", "Importance": "CRITICAL", "Confidence": 0.5 } ],
