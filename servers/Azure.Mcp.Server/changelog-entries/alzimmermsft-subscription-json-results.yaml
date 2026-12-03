@@ -1,3 +1,0 @@
-changes:
-  - section: "Breaking Changes"
-    description: "The subscription_list tool now omits state and tenantId properties when their values are null. Result property names remain camel case, and isDefault is retained when false. Consumers must treat missing state and tenantId as unavailable metadata instead of expecting explicit null values."
