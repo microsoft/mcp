@@ -176,49 +176,49 @@ public sealed class OneLakeFileInfo
 }
 
 public sealed record BlobPutResult(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("workspaceId")] string WorkspaceId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("itemId")] string ItemId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("path")] string Path,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("workspaceId")] string WorkspaceId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("itemId")] string ItemId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("path")] string Path,
     [property: JsonPropertyName("contentLength")] long ContentLength,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("contentType")] string ContentType,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("etag")] string? ETag,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("lastModified")] DateTimeOffset? LastModified,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("requestId")] string? RequestId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("version")] string? Version = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("requestServerEncrypted")] bool? RequestServerEncrypted = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("contentMd5")] string? ContentMd5 = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("contentCrc64")] string? ContentCrc64 = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("encryptionScope")] string? EncryptionScope = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("encryptionKeySha256")] string? EncryptionKeySha256 = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("versionId")] string? VersionId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("clientRequestId")] string? ClientRequestId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("rootActivityId")] string? RootActivityId = null
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("contentType")] string ContentType,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("etag")] string? ETag,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("lastModified")] DateTimeOffset? LastModified,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("requestId")] string? RequestId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("version")] string? Version = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("requestServerEncrypted")] bool? RequestServerEncrypted = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("contentMd5")] string? ContentMd5 = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("contentCrc64")] string? ContentCrc64 = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("encryptionScope")] string? EncryptionScope = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("encryptionKeySha256")] string? EncryptionKeySha256 = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("versionId")] string? VersionId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("clientRequestId")] string? ClientRequestId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("rootActivityId")] string? RootActivityId = null
 );
 
 public sealed record BlobGetResult(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("workspaceId")] string WorkspaceId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("itemId")] string ItemId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("path")] string Path,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("contentLength")] long? ContentLength,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("contentType")] string? ContentType,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("charset")] string? Charset,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("contentEncoding")] string? ContentEncoding,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("contentLanguage")] string? ContentLanguage,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("contentDisposition")] string? ContentDisposition,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("contentMd5")] string? ContentMd5,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("contentCrc64")] string? ContentCrc64,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("contentBase64")] string? ContentBase64,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("contentText")] string? ContentText,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("etag")] string? ETag,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("lastModified")] DateTimeOffset? LastModified,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("requestServerEncrypted")] bool? RequestServerEncrypted,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("encryptionScope")] string? EncryptionScope,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("encryptionKeySha256")] string? EncryptionKeySha256,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("version")] string? Version,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("versionId")] string? VersionId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("requestId")] string? RequestId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("clientRequestId")] string? ClientRequestId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("rootActivityId")] string? RootActivityId)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("workspaceId")] string WorkspaceId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("itemId")] string ItemId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("path")] string Path,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("contentLength")] long? ContentLength,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("contentType")] string? ContentType,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("charset")] string? Charset,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("contentEncoding")] string? ContentEncoding,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("contentLanguage")] string? ContentLanguage,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("contentDisposition")] string? ContentDisposition,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("contentMd5")] string? ContentMd5,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("contentCrc64")] string? ContentCrc64,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("contentBase64")] string? ContentBase64,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("contentText")] string? ContentText,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("etag")] string? ETag,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("lastModified")] DateTimeOffset? LastModified,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("requestServerEncrypted")] bool? RequestServerEncrypted,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("encryptionScope")] string? EncryptionScope,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("encryptionKeySha256")] string? EncryptionKeySha256,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("version")] string? Version,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("versionId")] string? VersionId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("requestId")] string? RequestId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("clientRequestId")] string? ClientRequestId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("rootActivityId")] string? RootActivityId)
 {
     [JsonPropertyName("contentFilePath")]
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
@@ -229,14 +229,14 @@ public sealed record BlobGetResult(
 }
 
 public sealed record BlobDeleteResult(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("workspaceId")] string WorkspaceId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("itemId")] string ItemId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("path")] string Path,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("version")] string? Version,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("versionId")] string? VersionId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("requestId")] string? RequestId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("clientRequestId")] string? ClientRequestId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("rootActivityId")] string? RootActivityId);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("workspaceId")] string WorkspaceId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("itemId")] string ItemId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("path")] string Path,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("version")] string? Version,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("versionId")] string? VersionId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("requestId")] string? RequestId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("clientRequestId")] string? ClientRequestId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("rootActivityId")] string? RootActivityId);
 
 // Request/response models
 public sealed class CreateItemRequest

@@ -7,8 +7,8 @@ using System.Text.Json.Serialization;
 namespace Fabric.Mcp.Tools.OneLake.Models;
 
 public sealed record TableNamespaceGetResult(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("workspace")] string Workspace,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("item")] string Item,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("namespace")] string Namespace,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("workspace")] string Workspace,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("item")] string Item,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("namespace")] string Namespace,
     [property: JsonPropertyName("definition")] JsonElement Definition,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] [property: JsonPropertyName("rawResponse")] string RawResponse);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("rawResponse")] string RawResponse);
