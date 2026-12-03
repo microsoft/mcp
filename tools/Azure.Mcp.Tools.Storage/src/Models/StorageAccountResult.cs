@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 namespace Azure.Mcp.Tools.Storage.Models;
 
 public sealed record StorageAccountResult(
-    [property: JsonPropertyName("hasData")] bool HasData,
+    [property: JsonPropertyName("hasData"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool HasData,
     [property: JsonPropertyName("id")] string? Id,
     [property: JsonPropertyName("name")] string? Name,
     [property: JsonPropertyName("type")] string? Type,

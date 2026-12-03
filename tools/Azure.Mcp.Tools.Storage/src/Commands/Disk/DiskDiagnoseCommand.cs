@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Azure.Core;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Storage.Models;
@@ -312,5 +313,6 @@ public sealed class DiskDiagnoseCommand(
             && char.IsAsciiDigit(offset[5]);
     }
 
-    public record DiskDiagnoseCommandResult(JsonElement Analysis);
+    public record DiskDiagnoseCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] JsonElement Analysis);
 }

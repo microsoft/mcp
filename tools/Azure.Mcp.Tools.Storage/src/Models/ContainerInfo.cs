@@ -9,7 +9,7 @@ namespace Azure.Mcp.Tools.Storage.Models;
 // Keep property names stable; only add new nullable properties to extend.
 public sealed record ContainerInfo(
     [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("lastModified")] DateTimeOffset LastModified,
+    [property: JsonPropertyName("lastModified"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] DateTimeOffset LastModified,
     [property: JsonPropertyName("eTag")] string? ETag,
     [property: JsonPropertyName("metadata")] IDictionary<string, string> Metadata,
     [property: JsonPropertyName("leaseStatus")] string? LeaseStatus,
@@ -20,4 +20,4 @@ public sealed record ContainerInfo(
     [property: JsonPropertyName("hasLegalHold")] bool? HasLegalHold,
     [property: JsonPropertyName("deletedOn")] DateTimeOffset? DeletedOn,
     [property: JsonPropertyName("remainingRetentionDays")] int? RemainingRetentionDays,
-    [property: JsonPropertyName("hasImmutableStorageWithVersioning")] bool HasImmutableStorageWithVersioning);
+    [property: JsonPropertyName("hasImmutableStorageWithVersioning"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool HasImmutableStorageWithVersioning);

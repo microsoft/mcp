@@ -19,7 +19,7 @@ namespace Azure.Mcp.Tools.Storage.Tests.Account;
 public class AccountGetCommandTests : SubscriptionCommandUnitTestsBase<AccountGetCommand, IStorageService>
 {
     [Fact]
-    public async Task ExecuteAsync_DefaultValues_MatchCamelCaseResultSchema()
+    public async Task ExecuteAsync_DefaultValues_MatchPreviousResultShape()
     {
         Service.GetAccountDetails(
             Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(),
@@ -32,7 +32,7 @@ public class AccountGetCommandTests : SubscriptionCommandUnitTestsBase<AccountGe
         Assert.Equal(HttpStatusCode.OK, response.Status);
         Assert.NotNull(response.Results);
         var payload = JsonSerializer.SerializeToElement(response.Results);
-        Assert.False(payload.GetProperty("areResultsTruncated").GetBoolean());
+        Assert.False(payload.TryGetProperty("areResultsTruncated", out _));
         var account = Assert.Single(payload.GetProperty("accounts").EnumerateArray());
         Assert.Equal("account", account.GetProperty("name").GetString());
         Assert.False(account.GetProperty("hnsEnabled").GetBoolean());
