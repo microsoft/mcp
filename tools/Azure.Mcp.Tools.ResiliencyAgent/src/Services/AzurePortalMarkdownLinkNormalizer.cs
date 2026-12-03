@@ -18,7 +18,10 @@ internal static class AzurePortalMarkdownLinkNormalizer
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
-    internal static string? Normalize(string? markdown)
+    internal static string? Normalize(string? markdown) =>
+        Normalize(markdown, s_markdownLink);
+
+    internal static string? Normalize(string? markdown, Regex markdownLink)
     {
         if (string.IsNullOrEmpty(markdown)
             || !markdown.Contains("](", StringComparison.Ordinal))
@@ -26,64 +29,71 @@ internal static class AzurePortalMarkdownLinkNormalizer
             return markdown;
         }
 
-        var result = new StringBuilder(markdown.Length);
-        char fenceMarker = '\0';
-        int fenceLength = 0;
-        int lineStart = 0;
-
-        while (lineStart < markdown.Length)
+        try
         {
-            int newline = markdown.IndexOf('\n', lineStart);
-            int contentEnd = newline >= 0 ? newline : markdown.Length;
-            int logicalEnd = contentEnd > lineStart && markdown[contentEnd - 1] == '\r'
-                ? contentEnd - 1
-                : contentEnd;
-            string line = markdown[lineStart..logicalEnd];
-            bool inFence = fenceMarker != '\0';
-            bool fenceLine = TryReadFence(line, out char marker, out int markerLength, out int suffixStart);
+            var result = new StringBuilder(markdown.Length);
+            char fenceMarker = '\0';
+            int fenceLength = 0;
+            int lineStart = 0;
 
-            if (!inFence && fenceLine)
+            while (lineStart < markdown.Length)
             {
-                fenceMarker = marker;
-                fenceLength = markerLength;
-                result.Append(line);
-            }
-            else if (inFence)
-            {
-                result.Append(line);
-                if (fenceLine
-                    && marker == fenceMarker
-                    && markerLength >= fenceLength
-                    && IsWhitespace(line, suffixStart))
+                int newline = markdown.IndexOf('\n', lineStart);
+                int contentEnd = newline >= 0 ? newline : markdown.Length;
+                int logicalEnd = contentEnd > lineStart && markdown[contentEnd - 1] == '\r'
+                    ? contentEnd - 1
+                    : contentEnd;
+                string line = markdown[lineStart..logicalEnd];
+                bool inFence = fenceMarker != '\0';
+                bool fenceLine = TryReadFence(line, out char marker, out int markerLength, out int suffixStart);
+
+                if (!inFence && fenceLine)
                 {
-                    fenceMarker = '\0';
-                    fenceLength = 0;
+                    fenceMarker = marker;
+                    fenceLength = markerLength;
+                    result.Append(line);
+                }
+                else if (inFence)
+                {
+                    result.Append(line);
+                    if (fenceLine
+                        && marker == fenceMarker
+                        && markerLength >= fenceLength
+                        && IsWhitespace(line, suffixStart))
+                    {
+                        fenceMarker = '\0';
+                        fenceLength = 0;
+                    }
+                }
+                else if (IsIndentedCode(line))
+                {
+                    result.Append(line);
+                }
+                else
+                {
+                    result.Append(NormalizeOutsideInlineCode(line, markdownLink));
+                }
+
+                if (newline >= 0)
+                {
+                    result.Append(markdown, logicalEnd, newline + 1 - logicalEnd);
+                    lineStart = newline + 1;
+                }
+                else
+                {
+                    lineStart = markdown.Length;
                 }
             }
-            else if (IsIndentedCode(line))
-            {
-                result.Append(line);
-            }
-            else
-            {
-                result.Append(NormalizeOutsideInlineCode(line));
-            }
 
-            if (newline >= 0)
-            {
-                result.Append(markdown, logicalEnd, newline + 1 - logicalEnd);
-                lineStart = newline + 1;
-            }
-            else
-            {
-                lineStart = markdown.Length;
-            }
+            return result.ToString();
         }
-
-        return result.ToString();
+        catch (RegexMatchTimeoutException)
+        {
+            return markdown;
+        }
     }
 
-    private static string NormalizeOutsideInlineCode(string line)
+    private static string NormalizeOutsideInlineCode(string line, Regex markdownLink)
     {
         if (!line.Contains("](", StringComparison.Ordinal))
         {
@@ -97,11 +107,11 @@ internal static class AzurePortalMarkdownLinkNormalizer
             int codeStart = line.IndexOf('`', start);
             if (codeStart < 0)
             {
-                AppendNormalizedLinks(result, line[start..]);
+                AppendNormalizedLinks(result, line[start..], markdownLink);
                 break;
             }
 
-            AppendNormalizedLinks(result, line[start..codeStart]);
+            AppendNormalizedLinks(result, line[start..codeStart], markdownLink);
             int delimiterLength = CountRun(line, codeStart, '`');
             int codeEnd = FindMatchingRun(line, codeStart + delimiterLength, '`', delimiterLength);
             if (codeEnd < 0)
@@ -118,9 +128,9 @@ internal static class AzurePortalMarkdownLinkNormalizer
         return result.ToString();
     }
 
-    private static void AppendNormalizedLinks(StringBuilder result, string text)
+    private static void AppendNormalizedLinks(StringBuilder result, string text, Regex markdownLink)
     {
-        result.Append(s_markdownLink.Replace(text, match =>
+        result.Append(markdownLink.Replace(text, match =>
         {
             string target = match.Groups["target"].Value;
             bool angleDelimited = target.Length >= 2 && target[0] == '<' && target[^1] == '>';

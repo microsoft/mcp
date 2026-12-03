@@ -28,7 +28,7 @@ namespace Azure.Mcp.Tools.ResiliencyAgent.Commands.DataResiliency;
         Use resiliencyagent_dataresiliency_manage for supported guided Azure Backup changes and
         resiliencyagent_dataresiliency_generate for explicit automation generation.
         Backend responses, tables, reports, charts, links, and guidance are authoritative. A completed
-        backend reply is terminal: present the authoritativeUserResponse verbatim and stop. Never retry,
+        backend reply is terminal: present the reply verbatim according to presentationPolicy and stop. Never retry,
         act on suggestedNextSteps, infer another operation, or call another Resiliency Agent tool
         without a new explicit user request.
         """,

@@ -16,10 +16,9 @@ namespace Azure.Mcp.Tools.ResiliencyAgent.Commands.Discovery;
         List the available Azure application Discovery Agents for a subscription. Check whether a
         configured Discovery Agent has Reader access for a subscription or resource group without
         assigning access. List previous saved Azure application discoveries. Show a selected
-        application-resource boundary report. Display the current saved Service Group arrangement
-        for a customer-visible Plan Group ID and revision without applying changes.
-        Display the current unchanged plan preview for a Plan Group ID and revision.
-        Display the current saved Service Group arrangement for the requested Plan Group revision.
+        application-resource boundary report. Display the current saved automatic-Discovery Service
+        Group arrangement or unchanged plan preview for a customer-visible Plan Group ID and revision
+        without applying changes.
         Use this inspection command only for existing Discovery information. Do not create an agent,
         assign Reader access, run fresh discovery, change an arrangement, or execute a plan.
         Treat the backend reply as authoritative. A completed response is terminal: present it and

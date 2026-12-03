@@ -1872,7 +1872,8 @@
     "Generate a PowerShell script to enable zone redundancy on existing Azure resource `<resource-id>`"
   ],
   "manage_azure_zonal_resiliency": [
-    "Enable zone redundancy on Azure resource `<resource-id>` only after explicit confirmation"
+    "Enable zone redundancy on Azure resource `<resource-id>` only after explicit confirmation",
+    "Make existing App Service plan `<resource-id>` zone-redundant only after explicit confirmation"
   ],
   "inspect_azure_application_discovery": [
     "Check whether Discovery Agent `<agent-name>` has Reader access for resource group `<resource-group-name>` without assigning access",

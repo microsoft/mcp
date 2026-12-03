@@ -37,7 +37,7 @@ public sealed class DataResiliencyGetCommandTests
         Assert.Contains("restore", command.Description, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("soft-deleted item", command.Description, StringComparison.Ordinal);
         Assert.Contains("does not change Azure", command.Description, StringComparison.Ordinal);
-        Assert.Contains("authoritativeUserResponse verbatim", command.Description, StringComparison.Ordinal);
+        Assert.Contains("reply verbatim according to presentationPolicy", command.Description, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class DataResiliencyManageCommandTests
         Assert.Contains("never approve a write", command.Description, StringComparison.Ordinal);
         Assert.Contains("Azure VM Backup", command.Description, StringComparison.Ordinal);
         Assert.Contains("action requests belong", command.Description, StringComparison.Ordinal);
-        Assert.Contains("authoritativeUserResponse verbatim", command.Description, StringComparison.Ordinal);
+        Assert.Contains("reply verbatim according to presentationPolicy", command.Description, StringComparison.Ordinal);
     }
 
     [Fact]

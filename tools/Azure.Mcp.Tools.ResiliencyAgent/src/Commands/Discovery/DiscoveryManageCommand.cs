@@ -13,15 +13,11 @@ namespace Azure.Mcp.Tools.ResiliencyAgent.Commands.Discovery;
     Name = "manage",
     Title = "Configure and run Discovery or edit arrangement plans",
     Description = """
-        Create an Azure application Discovery Agent for a subscription after confirmation. Assign
-        Reader access to a selected Discovery Agent only after confirmation. Run every fresh
-        application discovery. Create an arrangement from a saved discovery. Rename and regroup the
-        proposed automatic-Discovery Service Group arrangement, then show its updated preview. Merge
-        or split groups, exclude resources, undo the last change to a saved Discovery arrangement,
-        or revert arrangement changes.
-        Undo or revert saved Discovery arrangement changes and restore the prior preview.
-        Rename and regroup the proposed Service Group arrangement, then show the updated preview.
-        Undo the last change to the saved Discovery arrangement.
+        Create a Discovery Agent or assign its Reader access after confirmation. Run every fresh
+        application discovery. Create an arrangement from a saved discovery. Edit a saved
+        automatic-Discovery Service Group arrangement: rename or regroup groups, merge or split
+        groups, exclude resources, undo the last change, or revert changes. Show the updated
+        preview.
         The backend owns validation and confirmation; present every question and never approve for
         the user. Discovery get owns agent listings and Reader checks. This command does not execute
         the final plan.

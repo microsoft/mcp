@@ -214,7 +214,6 @@ public abstract class ResiliencyAgentCommand<
                 turn.ConversationId,
                 turn.State,
                 turn.Reply,
-                turn.Reply,
                 ResiliencyAgentPresentationPolicy.AuthoritativeTerminal,
                 turn.SuggestedNextSteps ?? [],
                 elicitationResponses,
@@ -536,8 +535,7 @@ public abstract class ResiliencyAgentCommand<
 
 /// <param name="ConversationId">Pass this back on the next related call to continue the conversation.</param>
 /// <param name="State">Final state of the agent turn.</param>
-/// <param name="Reply">Compatibility copy of the agent's answer.</param>
-/// <param name="AuthoritativeUserResponse">
+/// <param name="Reply">
 /// Backend-authored response, with Azure Portal-relative links made usable by non-Portal clients,
 /// that must be presented exactly under <paramref name="PresentationPolicy"/>.
 /// </param>
@@ -556,7 +554,6 @@ public sealed record ResiliencyAgentCommandResult(
     string ConversationId,
     string State,
     string? Reply,
-    string? AuthoritativeUserResponse,
     ResiliencyAgentPresentationPolicy PresentationPolicy,
     IReadOnlyList<string> SuggestedNextSteps,
     IReadOnlyList<ElicitationResponse> ElicitationResponses,

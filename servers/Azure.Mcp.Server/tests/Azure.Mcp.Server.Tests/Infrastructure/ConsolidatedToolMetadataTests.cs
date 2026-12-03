@@ -288,9 +288,9 @@ public sealed class ConsolidatedToolMetadataTests()
             "Azure CLI, native PowerShell, REST, ARM JSON, Bicep, and Terraform",
             dataGenerationTool.Description,
             StringComparison.Ordinal);
-        Assert.Contains("authoritativeUserResponse verbatim", dataAssessmentTool.Description, StringComparison.Ordinal);
-        Assert.Contains("authoritativeUserResponse verbatim", dataManagementTool.Description, StringComparison.Ordinal);
-        Assert.Contains("authoritativeUserResponse verbatim", dataGenerationTool.Description, StringComparison.Ordinal);
+        Assert.Contains("reply verbatim according to presentationPolicy", dataAssessmentTool.Description, StringComparison.Ordinal);
+        Assert.Contains("reply verbatim according to presentationPolicy", dataManagementTool.Description, StringComparison.Ordinal);
+        Assert.Contains("reply verbatim according to presentationPolicy", dataGenerationTool.Description, StringComparison.Ordinal);
 
         var drillAssessmentTool = Assert.Single(
             definitions,

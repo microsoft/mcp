@@ -13,11 +13,12 @@ namespace Azure.Mcp.Tools.ResiliencyAgent.Commands.RecoveryPlans;
     Name = "manage",
     Title = "Create or configure an Azure Recovery Plan",
     Description = """
-        Use the conversational Stay Resilient Recovery Plans workflow for a complete guided plan
-        configuration change. It can create a Recovery Plan; create, reorder, or edit recovery
-        groups and their existing runbook or manual actions; and include, exclude, protect, move,
-        update, or remove plan resources. It can orchestrate required Service Group prerequisites,
-        including a zonal resilience goal and Standard Usage Plan enrollment.
+        Use the conversational Stay Resilient Recovery Plans workflow for complete guided plan setup
+        when recovery choices are not yet settled. Coordinate the Service Group's zonal resilience
+        goal, Standard Usage Plan enrollment, protection choices, recovery groups, and resources
+        before confirmation. It can
+        create a Recovery Plan; create, reorder, or edit recovery groups and their existing runbook
+        or manual actions; and include, exclude, protect, move, update, or remove plan resources.
         The backend re-reads the saved plan and Service Group, resolves prerequisites and supported
         protection options, presents the exact proposed change, and performs a write only after the
         customer's plain confirmation. A fully specified request remains eligible: supplied values
@@ -28,7 +29,7 @@ namespace Azure.Mcp.Tools.ResiliencyAgent.Commands.RecoveryPlans;
         plans. Use resiliencyagent_recoveryplans_get for inspection, readiness and validation
         checks, diagnosis, and portal guidance.
         A completed, declined, cancelled, failed, or rejected backend reply is authoritative and
-        terminal: present authoritativeUserResponse verbatim and stop. Never retry a mutation, act
+        terminal: present reply verbatim according to presentationPolicy and stop. Never retry a mutation, act
         on suggestedNextSteps, or call another Resiliency Agent tool without a new explicit request.
         """,
     OperationPlane = ToolOperationPlane.Control,

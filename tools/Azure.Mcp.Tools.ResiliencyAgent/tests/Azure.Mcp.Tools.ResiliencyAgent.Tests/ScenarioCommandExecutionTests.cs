@@ -140,7 +140,7 @@ public sealed class ArchitectureAssessCommandTests
             expectedStatus);
 
         Assert.Equal(state, result.State);
-        Assert.Equal($"Backend ended in {state}.", result.AuthoritativeUserResponse);
+        Assert.Equal($"Backend ended in {state}.", result.Reply);
         Assert.Equal("verbatim", result.PresentationPolicy.Mode);
         Assert.True(result.PresentationPolicy.Terminal);
         Assert.False(result.PresentationPolicy.AllowParaphrase);
@@ -234,7 +234,6 @@ public sealed class BicepReviewCommandTests
             response,
             ResiliencyAgentJsonContext.Default.ResiliencyAgentCommandResult);
         Assert.Equal(reply, result.Reply);
-        Assert.Equal(reply, result.AuthoritativeUserResponse);
         AssertAuthoritativeTerminalPolicy(result.PresentationPolicy);
         Assert.DoesNotContain(
             "\"files\"",

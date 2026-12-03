@@ -26,7 +26,7 @@ namespace Azure.Mcp.Tools.ResiliencyAgent.Commands.Drills;
         Azure Portal and Microsoft Learn guidance rather than an inferred substitute operation.
         Use resiliencyagent_drills_manage for confirmed drill creation or configuration changes.
         A completed, failed, rejected, or cancelled backend reply is authoritative and terminal:
-        present authoritativeUserResponse verbatim and stop. Never act on suggestedNextSteps or
+        present reply verbatim according to presentationPolicy and stop. Never act on suggestedNextSteps or
         call another Resiliency Agent tool without a new explicit user request.
         """,
     OperationPlane = ToolOperationPlane.Control,

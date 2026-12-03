@@ -1538,6 +1538,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | resiliencyagent_zonalresiliency_get | Show the zonal-resiliency posture of Service Group `ContosoAppFleetSG` | context-required |
 | resiliencyagent_zonalresiliency_get | Check the zonal-resiliency prerequisites and blockers for Azure resource `<resource-id>` without making changes | context-required |
 | resiliencyagent_zonalresiliency_manage | Enable zone redundancy on Azure resource `<resource-id>` only after explicit confirmation | none |
+| resiliencyagent_zonalresiliency_manage | Make existing App Service plan `<resource-id>` zone-redundant only after explicit confirmation | none |
 | resiliencyagent_zonalresiliency_generate | Generate a PowerShell script to enable zone redundancy on existing Azure resource `<resource-id>` | context-required |
 | resiliencyagent_zonalresiliency_generate | Generate a Bicep replacement scaffold for existing non-zonal NAT Gateway `<resource-id>` | context-required |
 | resiliencyagent_discovery_get | List the previous saved Azure application discoveries for subscription `<subscription-id>` without running discovery again | context-required |

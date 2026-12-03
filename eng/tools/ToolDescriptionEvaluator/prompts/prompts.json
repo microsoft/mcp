@@ -904,7 +904,8 @@
     "Check the zonal-resiliency prerequisites and blockers for Azure resource `<resource-id>` without making changes"
   ],
   "resiliencyagent_zonalresiliency_manage": [
-    "Enable zone redundancy on Azure resource `<resource-id>` only after explicit confirmation"
+    "Enable zone redundancy on Azure resource `<resource-id>` only after explicit confirmation",
+    "Make existing App Service plan `<resource-id>` zone-redundant only after explicit confirmation"
   ],
   "resiliencyagent_dataresiliency_generate": [
     "Generate an Azure CLI script to configure Azure VM Backup for `<resource-id>` without changing Azure",

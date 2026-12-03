@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // cspell:ignore Bprimary
 
+using System.Text.RegularExpressions;
 using Azure.Mcp.Tools.ResiliencyAgent.Services;
 using Xunit;
 
@@ -94,5 +95,19 @@ public sealed class AzurePortalMarkdownLinkNormalizerTests
             "- [Documentation](https://learn.microsoft.com/azure/backup)\r\n";
 
         Assert.Equal(Markdown, AzurePortalMarkdownLinkNormalizer.Normalize(Markdown));
+    }
+
+    [Fact]
+    public void Normalize_WhenRegexTimesOut_ReturnsOriginalContent()
+    {
+        var timeoutRegex = new Regex(
+            @"(?<text>(a+)+)(?<target>b)",
+            RegexOptions.CultureInvariant,
+            TimeSpan.FromMilliseconds(1));
+        string markdown = new string('a', 50_000) + "!](#view/Microsoft_Azure_Test/Overview)";
+
+        string? normalized = AzurePortalMarkdownLinkNormalizer.Normalize(markdown, timeoutRegex);
+
+        Assert.Equal(markdown, normalized);
     }
 }

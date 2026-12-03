@@ -119,7 +119,6 @@ public sealed class IacGenerateCommandTests
         Assert.Equal("conv-1", result.ConversationId);
         Assert.Equal("completed", result.State);
         Assert.Equal("Done.", result.Reply);
-        Assert.Equal("Done.", result.AuthoritativeUserResponse);
         Assert.Equal("verbatim", result.PresentationPolicy.Mode);
         Assert.True(result.PresentationPolicy.Terminal);
         Assert.False(result.PresentationPolicy.AllowParaphrase);
@@ -130,6 +129,10 @@ public sealed class IacGenerateCommandTests
         Assert.Empty(result.ElicitationResponses);
         Assert.Contains("Do not run Bicep", result.ArtifactInstructions, StringComparison.Ordinal);
         Assert.Contains("ARM validate/what-if", result.ArtifactInstructions, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "authoritativeUserResponse",
+            JsonSerializer.Serialize(response.Results),
+            StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(
             "\"files\"",
             JsonSerializer.Serialize(response.Results),

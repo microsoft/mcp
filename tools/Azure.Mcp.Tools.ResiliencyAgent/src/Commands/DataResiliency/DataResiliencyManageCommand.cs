@@ -36,7 +36,7 @@ namespace Azure.Mcp.Tools.ResiliencyAgent.Commands.DataResiliency;
         portal routing. Use resiliencyagent_dataresiliency_generate when the requested outcome is
         customer-run automation rather than an Azure change now.
         A completed, declined, cancelled, failed, or rejected backend reply is authoritative and
-        terminal: present the authoritativeUserResponse verbatim and stop. Never retry a mutation, act
+        terminal: present the reply verbatim according to presentationPolicy and stop. Never retry a mutation, act
         on suggestedNextSteps, infer another operation, or call another Resiliency Agent tool without
         a new explicit user request.
         """,

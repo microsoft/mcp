@@ -14,11 +14,11 @@ namespace Azure.Mcp.Tools.ResiliencyAgent.Commands.Drills;
     Title = "Create or configure an Azure resilience drill",
     Description = """
         Use the conversational Stay Resilient drills workflow for a complete guided drill
-        configuration change. It can create a zone-down drill; update monitoring, RBAC setup,
-        supporting-resource settings, goal identity, fault duration, or drill resources; and add
-        customer-provided notes to a drill run. It can orchestrate required Service Group
-        prerequisites, including a zonal resilience goal, Standard Usage Plan enrollment, and a
-        Recovery Plan when virtual machines require one.
+        configuration change when setup choices are not yet settled. In one conversation it can
+        resolve the monitoring choice, zonal resilience goal, Standard Usage Plan enrollment, and
+        required Recovery Plan before confirmation. It can create a zone-down drill; update
+        monitoring, RBAC setup, supporting-resource settings, goal identity, fault duration, or
+        drill resources; and add customer-provided notes to a drill run.
         The backend re-reads the saved drill and Service Group, resolves prerequisites, presents the
         exact proposed change, and performs a write only after the customer's plain confirmation.
         A fully specified request remains eligible: supplied values are inputs, not authorization to
@@ -28,7 +28,7 @@ namespace Azure.Mcp.Tools.ResiliencyAgent.Commands.Drills;
         resiliencyagent_drills_get for inspection, readiness checks, validation, diagnosis, and
         portal guidance.
         A completed, declined, cancelled, failed, or rejected backend reply is authoritative and
-        terminal: present authoritativeUserResponse verbatim and stop. Never retry a mutation, act
+        terminal: present reply verbatim according to presentationPolicy and stop. Never retry a mutation, act
         on suggestedNextSteps, or call another Resiliency Agent tool without a new explicit request.
         """,
     OperationPlane = ToolOperationPlane.Control,
