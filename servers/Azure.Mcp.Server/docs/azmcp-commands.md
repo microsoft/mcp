@@ -1270,6 +1270,7 @@ azmcp appservice webapp diagnostic list --subscription "my-subscription" \
 ```bash
 # Diagnose an App Service Web App with detector
 # Results include the detector's table columns, rows, and rendering settings when available.
+# Start and end times are sent to Azure in UTC using a 24-hour clock; upstream HTTP status codes are preserved.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp appservice webapp diagnostic diagnose --subscription <subscription> \
                                             --resource-group <resource-group> \
