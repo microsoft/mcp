@@ -2,91 +2,55 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
-using System.Text.Json.Schema;
 using System.Text.Json.Serialization.Metadata;
-using Azure.Mcp.Tools.AppService.Commands;
-using Azure.Mcp.Tools.AppService.Commands.Database;
-using Azure.Mcp.Tools.AppService.Commands.Webapp;
-using Azure.Mcp.Tools.AppService.Commands.Webapp.Deployment;
-using Azure.Mcp.Tools.AppService.Commands.Webapp.Diagnostic;
-using Azure.Mcp.Tools.AppService.Commands.Webapp.Settings;
-using Azure.Mcp.Tools.AppService.Models;
-using Azure.ResourceManager.AppService.Models;
 using Xunit;
 
 namespace Azure.Mcp.Tools.AppService.Tests.Commands;
 
-public sealed class AppServiceJsonContextTests()
+public sealed class AppServiceJsonContextTests
 {
-    public static TheoryData<JsonTypeInfo, object, string> Results => new()
+    // Expected values were captured from the pre-migration result context at e94afd131.
+    private static readonly Dictionary<string, (string Json, string RoundTrip)> PreMigrationOutput = new()
     {
-        { AppServiceJsonContext.Default.AppSettingsGetResult, new AppSettingsGetCommand.AppSettingsGetResult(new Dictionary<string, string> { ["CUSTOM_SETTING"] = "value" }), "appSettings" },
-        { AppServiceJsonContext.Default.AppSettingsUpdateResult, new AppSettingsUpdateCommand.AppSettingsUpdateResult("Updated"), "updateStatus" },
-        { AppServiceJsonContext.Default.DatabaseAddResult, new DatabaseAddCommand.DatabaseAddResult(new()), "connectionInfo" },
-        { AppServiceJsonContext.Default.DeploymentGetResult, new DeploymentGetCommand.DeploymentGetResult([]), "deployments" },
-        { AppServiceJsonContext.Default.DetectorDiagnoseResult, new DetectorDiagnoseCommand.DetectorDiagnoseResult(new([], new("id", "name", "type", null, null, null))), "diagnoses" },
-        { AppServiceJsonContext.Default.DetectorListResult, new DetectorListCommand.DetectorListResult([]), "detectors" },
-        { AppServiceJsonContext.Default.WebappChangeStateResult, new WebappChangeStateCommand.WebappChangeStateResult("Stopped"), "stateChangeStatus" },
-        { AppServiceJsonContext.Default.WebappGetResult, new WebappGetCommand.WebappGetResult([]), "webapps" }
+        ["AppSettingsGet"] = ("""{"AppSettings":{"CUSTOM_SETTING":"","camelSetting":"value","NULL_SETTING":null}}""", """{"AppSettings":{"CUSTOM_SETTING":"","camelSetting":"value","NULL_SETTING":null}}"""),
+        ["AppSettingsGetNull"] = ("""{"AppSettings":null}""", """{"AppSettings":null}"""),
+        ["AppSettingsUpdate"] = ("""{"UpdateStatus":"Updated"}""", """{"UpdateStatus":"Updated"}"""),
+        ["AppSettingsUpdateNull"] = ("""{"UpdateStatus":null}""", """{"UpdateStatus":null}"""),
+        ["DatabaseAdd"] = ("""{"ConnectionInfo":{"databaseType":null,"databaseServer":"","databaseName":"","connectionString":"","connectionStringName":"","isConfigured":false,"configuredAt":"2026-01-02T03:04:05Z"}}""", """{"ConnectionInfo":{"databaseType":null,"databaseServer":"","databaseName":"","connectionString":"","connectionStringName":"","isConfigured":false,"configuredAt":"2026-01-02T03:04:05Z"}}"""),
+        ["DatabaseAddNull"] = ("""{"ConnectionInfo":null}""", """{"ConnectionInfo":null}"""),
+        ["DeploymentGet"] = ("""{"Deployments":[{"id":"id","type":null,"kind":"","active":false,"status":0,"author":null,"deployer":"deployer","startTime":null,"endTime":null},{"id":null,"type":"type","kind":"kind","active":true,"status":4,"author":"author","deployer":null,"startTime":"2026-01-02T03:04:05+00:00","endTime":"2026-01-02T03:04:05+00:00"}]}""", """{"Deployments":[{"id":"id","type":null,"kind":"","active":false,"status":0,"author":null,"deployer":"deployer","startTime":null,"endTime":null},{"id":null,"type":"type","kind":"kind","active":true,"status":4,"author":"author","deployer":null,"startTime":"2026-01-02T03:04:05+00:00","endTime":"2026-01-02T03:04:05+00:00"}]}"""),
+        ["DeploymentGetNull"] = ("""{"Deployments":null}""", """{"Deployments":null}"""),
+        ["DetectorList"] = ("""{"Detectors":[{"id":"id","name":"name","type":"type","description":null,"category":"","analysisTypes":[]},{"id":null,"name":null,"type":null,"description":"description","category":null,"analysisTypes":["availability",null]}]}""", """{"Detectors":[{"id":"id","name":"name","type":"type","description":null,"category":"","analysisTypes":[]},{"id":null,"name":null,"type":null,"description":"description","category":null,"analysisTypes":["availability",null]}]}"""),
+        ["DetectorListNull"] = ("""{"Detectors":null}""", """{"Detectors":null}"""),
+        ["DetectorDiagnose"] = ("""{"Diagnoses":{"datasets":[{"Table":{"TableName":"","Columns":[{"ColumnName":"column","DataType":null,"ColumnType":""},{"ColumnName":null,"DataType":null,"ColumnType":null}],"Rows":[["value",null,""],[]]},"RenderingProperties":{"RenderingType":0,"Title":null,"Description":""}},{"Table":{"TableName":null,"Columns":[],"Rows":[]},"RenderingProperties":{"RenderingType":null,"Title":"title","Description":null}},{"Table":null,"RenderingProperties":null}],"detector":{"id":"id","name":"name","type":"type","description":null,"category":null,"analysisTypes":null}}}""", """{"Diagnoses":{"datasets":[{"Table":{"TableName":"","Columns":[],"Rows":[]},"RenderingProperties":{"RenderingType":0,"Title":null,"Description":""}},{"Table":{"TableName":null,"Columns":[],"Rows":[]},"RenderingProperties":{"RenderingType":null,"Title":"title","Description":null}},{"Table":null,"RenderingProperties":null}],"detector":{"id":"id","name":"name","type":"type","description":null,"category":null,"analysisTypes":null}}}"""),
+        ["DetectorDiagnoseEmptyDatasets"] = ("""{"Diagnoses":{"datasets":[],"detector":null}}""", """{"Diagnoses":{"datasets":[],"detector":null}}"""),
+        ["DetectorDiagnoseNullDatasets"] = ("""{"Diagnoses":{"datasets":null,"detector":{"id":"id","name":"name","type":"type","description":null,"category":null,"analysisTypes":null}}}""", """{"Diagnoses":{"datasets":null,"detector":{"id":"id","name":"name","type":"type","description":null,"category":null,"analysisTypes":null}}}"""),
+        ["DetectorDiagnoseNull"] = ("""{"Diagnoses":null}""", """{"Diagnoses":null}"""),
+        ["WebappChangeState"] = ("""{"StateChangeStatus":"Started"}""", """{"StateChangeStatus":"Started"}"""),
+        ["WebappChangeStateNull"] = ("""{"StateChangeStatus":null}""", """{"StateChangeStatus":null}"""),
+        ["WebappGet"] = ("""{"Webapps":[{"name":"name","type":null,"location":"","kind":"kind","enabled":false,"state":"Stopped","resourceGroup":"rg","hostNames":[],"lastModifiedTimeUtc":null,"sku":null},{"name":null,"type":"type","location":"location","kind":null,"enabled":null,"state":null,"resourceGroup":null,"hostNames":null,"lastModifiedTimeUtc":"2026-01-02T03:04:05+00:00","sku":""}]}""", """{"Webapps":[{"name":"name","type":null,"location":"","kind":"kind","enabled":false,"state":"Stopped","resourceGroup":"rg","hostNames":[],"lastModifiedTimeUtc":null,"sku":null},{"name":null,"type":"type","location":"location","kind":null,"enabled":null,"state":null,"resourceGroup":null,"hostNames":null,"lastModifiedTimeUtc":"2026-01-02T03:04:05+00:00","sku":""}]}"""),
+        ["WebappGetNull"] = ("""{"Webapps":null}""", """{"Webapps":null}"""),
     };
 
+    public static TheoryData<string> FixtureNames => new(AppServiceJsonResultFixtures.All().Select(f => f.Name));
+
     [Theory]
-    [MemberData(nameof(Results))]
-    public void Results_UseCamelCaseInPayloadAndSchema(JsonTypeInfo typeInfo, object result, string propertyName)
+    [MemberData(nameof(FixtureNames))]
+    public void Results_PreservePreMigrationSerialization(string name)
     {
-        var json = JsonSerializer.SerializeToElement(result, typeInfo);
-        Assert.Equal(propertyName, Assert.Single(json.EnumerateObject()).Name);
+        var (typeInfo, result) = GetFixture(name);
+        var expected = PreMigrationOutput[name];
 
-        var schema = typeInfo.GetJsonSchemaAsNode();
-        Assert.Equal(propertyName, Assert.Single(schema["properties"]!.AsObject()).Key);
+        var json = JsonSerializer.Serialize(result, typeInfo);
+        Assert.Equal(expected.Json, json);
+
+        var roundTrip = JsonSerializer.Serialize(JsonSerializer.Deserialize(json, typeInfo), typeInfo);
+        Assert.Equal(expected.RoundTrip, roundTrip);
     }
 
-    [Fact]
-    public void NestedResults_OmitNullsAndPreserveFalseZeroAndDictionaryKeys()
+    private static (JsonTypeInfo TypeInfo, object Result) GetFixture(string name)
     {
-        var deployment = new DeploymentGetCommand.DeploymentGetResult(
-            [new("id", "type", "kind", false, 0, "author", "deployer", null, null)]);
-        var json = JsonSerializer.SerializeToElement(deployment, AppServiceJsonContext.Default.DeploymentGetResult)
-            .GetProperty("deployments")[0];
-        Assert.False(json.GetProperty("active").GetBoolean());
-        Assert.Equal(0, json.GetProperty("status").GetInt32());
-        Assert.False(json.TryGetProperty("startTime", out _));
-        Assert.False(json.TryGetProperty("endTime", out _));
-
-        var webapps = new WebappGetCommand.WebappGetResult(
-            [new("name", "type", "location", "kind", false, "Stopped", "rg", [], null, "sku")]);
-        json = JsonSerializer.SerializeToElement(webapps, AppServiceJsonContext.Default.WebappGetResult)
-            .GetProperty("webapps")[0];
-        Assert.False(json.GetProperty("enabled").GetBoolean());
-        Assert.False(json.TryGetProperty("lastModifiedTimeUtc", out _));
-
-        var connection = new DatabaseAddCommand.DatabaseAddResult(new DatabaseConnectionInfo());
-        json = JsonSerializer.SerializeToElement(connection, AppServiceJsonContext.Default.DatabaseAddResult);
-        Assert.False(json.GetProperty("connectionInfo").GetProperty("isConfigured").GetBoolean());
-
-        var settings = new AppSettingsGetCommand.AppSettingsGetResult(new Dictionary<string, string> { ["CUSTOM_SETTING"] = "value" });
-        json = JsonSerializer.SerializeToElement(settings, AppServiceJsonContext.Default.AppSettingsGetResult);
-        Assert.Equal("value", json.GetProperty("appSettings").GetProperty("CUSTOM_SETTING").GetString());
-    }
-
-    [Fact]
-    public void DiagnosticResults_ApplyOutputPolicyToNestedSdkModels()
-    {
-        var result = new DetectorDiagnoseCommand.DetectorDiagnoseResult(new(
-            [new DiagnosticDataset { Table = new DataTableResponseObject() }],
-            new DetectorDetails("id", "name", "type", null, null, null)));
-
-        var diagnoses = JsonSerializer.SerializeToElement(result, AppServiceJsonContext.Default.DetectorDiagnoseResult)
-            .GetProperty("diagnoses");
-        var dataset = diagnoses.GetProperty("datasets")[0];
-        Assert.Equal(JsonValueKind.Object, dataset.GetProperty("table").ValueKind);
-        Assert.False(dataset.TryGetProperty("Table", out _));
-        Assert.False(dataset.TryGetProperty("renderingProperties", out _));
-        Assert.Equal(["id", "name", "type"], diagnoses.GetProperty("detector").EnumerateObject().Select(static p => p.Name));
-
-        var schema = AppServiceJsonContext.Default.DetectorDiagnoseResult.GetJsonSchemaAsNode();
-        var datasetProperties = schema["properties"]!["diagnoses"]!["properties"]!["datasets"]!["items"]!["properties"]!.AsObject();
-        Assert.True(datasetProperties.ContainsKey("table"));
-        Assert.False(datasetProperties.ContainsKey("Table"));
+        var fixture = AppServiceJsonResultFixtures.All().Single(f => f.Name == name);
+        return (fixture.TypeInfo, fixture.Result);
     }
 }

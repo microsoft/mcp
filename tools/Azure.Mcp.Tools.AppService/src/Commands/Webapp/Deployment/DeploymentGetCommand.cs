@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AppService.Models;
@@ -70,5 +71,6 @@ public sealed class DeploymentGetCommand(ILogger<DeploymentGetCommand> logger, I
         return context.Response;
     }
 
-    public sealed record DeploymentGetResult(List<DeploymentDetails> Deployments);
+    public sealed record DeploymentGetResult(
+        [property: JsonPropertyName("Deployments"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<DeploymentDetails> Deployments);
 }

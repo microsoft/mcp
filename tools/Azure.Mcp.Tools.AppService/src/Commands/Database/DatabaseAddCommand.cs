@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AppService.Models;
@@ -62,5 +63,6 @@ public sealed class DatabaseAddCommand(ILogger<DatabaseAddCommand> logger, IAppS
         return context.Response;
     }
 
-    public sealed record DatabaseAddResult(DatabaseConnectionInfo ConnectionInfo);
+    public sealed record DatabaseAddResult(
+        [property: JsonPropertyName("ConnectionInfo"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] DatabaseConnectionInfo ConnectionInfo);
 }

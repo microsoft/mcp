@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AppService.Options;
@@ -57,5 +58,6 @@ public sealed class AppSettingsGetCommand(ILogger<AppSettingsGetCommand> logger,
         return context.Response;
     }
 
-    public sealed record AppSettingsGetResult(IDictionary<string, string> AppSettings);
+    public sealed record AppSettingsGetResult(
+        [property: JsonPropertyName("AppSettings"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IDictionary<string, string> AppSettings);
 }

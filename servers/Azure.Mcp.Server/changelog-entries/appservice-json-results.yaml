@@ -1,3 +1,0 @@
-changes:
-  - section: Breaking Changes
-    description: "App Service tool results now use camelCase property names, including result wrappers and nested diagnostic datasets, and omit null properties. False and zero values and app setting dictionary key casing are preserved. Clients must update PascalCase property lookups to camelCase."

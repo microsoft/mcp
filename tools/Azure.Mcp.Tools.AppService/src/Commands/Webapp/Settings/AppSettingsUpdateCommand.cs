@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AppService.Options;
@@ -106,5 +107,6 @@ public sealed class AppSettingsUpdateCommand(ILogger<AppSettingsUpdateCommand> l
         return context.Response;
     }
 
-    public record AppSettingsUpdateResult(string UpdateStatus);
+    public record AppSettingsUpdateResult(
+        [property: JsonPropertyName("UpdateStatus"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string UpdateStatus);
 }
