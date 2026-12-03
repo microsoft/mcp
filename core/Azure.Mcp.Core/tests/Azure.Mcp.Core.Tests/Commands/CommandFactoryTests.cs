@@ -145,6 +145,51 @@ public class CommandFactoryTests
     }
 
     [Fact]
+    public async Task RootCommand_MissingCommand_WritesHelpToStandardError_ExplicitHelpWritesToStandardOutput()
+    {
+        var factory = new CommandFactory(
+            _serviceProvider,
+            [],
+            _telemetryService,
+            _configurationOptions,
+            _logger);
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        using var missingCommandOutput = new StringWriter();
+        using var missingCommandError = new StringWriter();
+        using var explicitHelpOutput = new StringWriter();
+        using var explicitHelpError = new StringWriter();
+
+        try
+        {
+            Console.SetOut(missingCommandOutput);
+            Console.SetError(missingCommandError);
+
+            var missingCommandExitCode = await factory.RootCommand.Parse([])
+                .InvokeAsync(new InvocationConfiguration { Error = missingCommandError }, TestContext.Current.CancellationToken);
+
+            Assert.NotEqual(0, missingCommandExitCode);
+            Assert.Empty(missingCommandOutput.ToString());
+            Assert.Contains("Required command was not provided", missingCommandError.ToString());
+            Assert.Contains("Usage:", missingCommandError.ToString());
+
+            Console.SetOut(explicitHelpOutput);
+            Console.SetError(explicitHelpError);
+            var explicitHelpExitCode = await factory.RootCommand.Parse(["--help"])
+                .InvokeAsync(new InvocationConfiguration { Error = explicitHelpError }, TestContext.Current.CancellationToken);
+
+            Assert.Equal(0, explicitHelpExitCode);
+            Assert.Contains("Usage:", explicitHelpOutput.ToString());
+            Assert.Empty(explicitHelpError.ToString());
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
+    }
+
+    [Fact]
     public async Task RootCommand_ServerStartFailure_WritesResponseToStandardError()
     {
         // A file where the support log directory is expected makes the host fail to start.
