@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization.Metadata;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Workbooks.Models;
 using Azure.Mcp.Tools.Workbooks.Options.Workbook;
 using Azure.Mcp.Tools.Workbooks.Services;
@@ -37,8 +37,6 @@ public sealed class ShowWorkbooksCommand(ILogger<ShowWorkbooksCommand> logger, I
     private readonly ILogger<ShowWorkbooksCommand> _logger = logger;
     private readonly IWorkbooksService _workbooksService = workbooksService;
 
-    public override JsonTypeInfo<ShowWorkbooksCommandResult> ResultTypeInfo => WorkbooksJsonContext.Default.ShowWorkbooksCommandResult;
-
     public override void ValidateOptions(ShowWorkbooksOptions options, ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
@@ -57,7 +55,9 @@ public sealed class ShowWorkbooksCommand(ILogger<ShowWorkbooksCommand> logger, I
                 options.Tenant,
                 cancellationToken);
 
-            SetResult(context, new(result.Succeeded.ToList(), result.Failed.ToList()));
+            context.Response.Results = ResponseResult.Create(
+                new(result.Succeeded.ToList(), result.Failed.ToList()),
+                WorkbooksJsonContext.Default.ShowWorkbooksCommandResult);
         }
         catch (Exception ex)
         {
@@ -68,5 +68,7 @@ public sealed class ShowWorkbooksCommand(ILogger<ShowWorkbooksCommand> logger, I
         return context.Response;
     }
 
-    public sealed record ShowWorkbooksCommandResult(List<WorkbookInfo> Workbooks, List<WorkbookError> Errors);
+    public sealed record ShowWorkbooksCommandResult(
+        [property: JsonPropertyName("Workbooks"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<WorkbookInfo> Workbooks,
+        [property: JsonPropertyName("Errors"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<WorkbookError> Errors);
 }

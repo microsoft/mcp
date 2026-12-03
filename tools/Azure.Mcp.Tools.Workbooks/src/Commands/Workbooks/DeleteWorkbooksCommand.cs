@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization.Metadata;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Workbooks.Models;
 using Azure.Mcp.Tools.Workbooks.Options.Workbook;
 using Azure.Mcp.Tools.Workbooks.Services;
@@ -38,8 +38,6 @@ public sealed class DeleteWorkbooksCommand(ILogger<DeleteWorkbooksCommand> logge
     private readonly ILogger<DeleteWorkbooksCommand> _logger = logger;
     private readonly IWorkbooksService _workbooksService = workbooksService;
 
-    public override JsonTypeInfo<DeleteWorkbooksCommandResult> ResultTypeInfo => WorkbooksJsonContext.Default.DeleteWorkbooksCommandResult;
-
     public override void ValidateOptions(DeleteWorkbookOptions options, ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
@@ -58,7 +56,9 @@ public sealed class DeleteWorkbooksCommand(ILogger<DeleteWorkbooksCommand> logge
                 options.Tenant,
                 cancellationToken);
 
-            SetResult(context, new(result.Succeeded.ToList(), result.Failed.ToList()));
+            context.Response.Results = ResponseResult.Create(
+                new(result.Succeeded.ToList(), result.Failed.ToList()),
+                WorkbooksJsonContext.Default.DeleteWorkbooksCommandResult);
         }
         catch (Exception ex)
         {
@@ -69,5 +69,7 @@ public sealed class DeleteWorkbooksCommand(ILogger<DeleteWorkbooksCommand> logge
         return context.Response;
     }
 
-    public sealed record DeleteWorkbooksCommandResult(List<string> Succeeded, List<WorkbookError> Errors);
+    public sealed record DeleteWorkbooksCommandResult(
+        [property: JsonPropertyName("Succeeded"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> Succeeded,
+        [property: JsonPropertyName("Errors"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<WorkbookError> Errors);
 }

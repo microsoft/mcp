@@ -42,7 +42,7 @@ public class WorkbooksOutputTests()
     [InlineData("delete", null)]
     [InlineData("delete", StructuredOutputMode.Compact)]
     [InlineData("delete", StructuredOutputMode.Duplicated)]
-    public async Task ToolOutput_UsesCamelCaseAndOmitsNulls(string operation, StructuredOutputMode? mode)
+    public async Task ToolOutput_PreservesPascalCaseAndNulls(string operation, StructuredOutputMode? mode)
     {
         var workbook = new WorkbookInfo(WorkbookId, "Test", null, null, null, null, "", SerializedData, null, null, null, null);
         var error = new WorkbookError("missing", 404, "Not found");
@@ -79,83 +79,57 @@ public class WorkbooksOutputTests()
         var result = await loader.CallToolHandler(McpTestUtilities.CreateToolCallRequest(toolName, arguments),
             TestContext.Current.CancellationToken);
         Assert.False(result.IsError);
+
+        // Workbooks commands never exposed an output schema or structured content.
+        Assert.False(tool.OutputSchema.HasValue);
+        Assert.False(result.StructuredContent.HasValue);
+
         var text = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
-        Assert.Equal(mode.HasValue, tool.OutputSchema.HasValue);
-        Assert.Equal(mode.HasValue, result.StructuredContent.HasValue);
-        JsonElement payload;
-        if (mode is null)
-        {
-            using var envelope = JsonDocument.Parse(text);
-            payload = envelope.RootElement.GetProperty("results").Clone();
-        }
-        else
-        {
-            payload = result.StructuredContent!.Value;
-        }
+        using var envelope = JsonDocument.Parse(text);
+        var payload = envelope.RootElement.GetProperty("results");
         var expectedProperties = operation switch
         {
-            "create" or "update" => new[] { "workbook" },
-            "list" => ["returned", "workbooks"],
-            "show" => ["errors", "workbooks"],
-            _ => ["errors", "succeeded"]
+            "create" or "update" => new[] { "Workbook" },
+            "list" => ["Workbooks", "TotalCount", "Returned"],
+            "show" => ["Workbooks", "Errors"],
+            _ => ["Succeeded", "Errors"]
         };
-        Assert.Equal(expectedProperties, payload.EnumerateObject().Select(property => property.Name).Order());
-        if (mode == StructuredOutputMode.Duplicated)
-        {
-            using var envelope = JsonDocument.Parse(text);
-            Assert.True(JsonElement.DeepEquals(envelope.RootElement.GetProperty("results"), payload));
-        }
+        Assert.Equal(expectedProperties, payload.EnumerateObject().Select(property => property.Name));
 
-        JsonElement? schemaProperties = tool.OutputSchema?.GetProperty("properties");
-        if (schemaProperties is { } properties)
+        if (operation == "list")
         {
-            Assert.Equal(
-                operation == "list" ? ["returned", "totalCount", "workbooks"] : expectedProperties,
-                properties.EnumerateObject().Select(property => property.Name).Order());
-            if (operation == "list")
-            {
-                Assert.DoesNotContain("totalCount", tool.OutputSchema!.Value.GetProperty("required")
-                    .EnumerateArray().Select(property => property.GetString()));
-            }
+            Assert.Equal(JsonValueKind.Null, payload.GetProperty("TotalCount").ValueKind);
+            Assert.Equal(1, payload.GetProperty("Returned").GetInt32());
         }
 
         if (operation == "delete")
         {
-            Assert.Equal(WorkbookId, Assert.Single(payload.GetProperty("succeeded").EnumerateArray()).GetString());
+            Assert.Equal(WorkbookId, Assert.Single(payload.GetProperty("Succeeded").EnumerateArray()).GetString());
         }
         else
         {
-            var workbookProperty = operation is "create" or "update" ? "workbook" : "workbooks";
-            var actualWorkbook = workbookProperty == "workbook"
-                ? payload.GetProperty(workbookProperty)
-                : Assert.Single(payload.GetProperty(workbookProperty).EnumerateArray());
-            Assert.Equal(["displayName", "serializedData", "tags", "workbookId"],
-                actualWorkbook.EnumerateObject().Select(property => property.Name).Order());
-            Assert.Equal(WorkbookId, actualWorkbook.GetProperty("workbookId").GetString());
-            Assert.Equal("", actualWorkbook.GetProperty("tags").GetString());
-            Assert.Equal(SerializedData, actualWorkbook.GetProperty("serializedData").GetString());
-            if (schemaProperties is { } nestedProperties)
-            {
-                var workbookSchema = nestedProperties.GetProperty(workbookProperty);
-                if (workbookProperty == "workbooks")
-                {
-                    workbookSchema = workbookSchema.GetProperty("items");
-                }
-                Assert.True(workbookSchema.GetProperty("properties").TryGetProperty("workbookId", out _));
-                Assert.True(workbookSchema.GetProperty("properties").TryGetProperty("serializedData", out _));
-                Assert.False(workbookSchema.GetProperty("properties").TryGetProperty("WorkbookId", out _));
-                Assert.DoesNotContain("description", workbookSchema.GetProperty("required")
-                    .EnumerateArray().Select(property => property.GetString()));
-            }
+            var actualWorkbook = operation is "create" or "update"
+                ? payload.GetProperty("Workbook")
+                : Assert.Single(payload.GetProperty("Workbooks").EnumerateArray());
+            Assert.Equal(
+                ["WorkbookId", "DisplayName", "Description", "Category", "Location", "Kind", "Tags",
+                    "SerializedData", "Version", "TimeModified", "UserId", "SourceId"],
+                actualWorkbook.EnumerateObject().Select(property => property.Name));
+            Assert.Equal(WorkbookId, actualWorkbook.GetProperty("WorkbookId").GetString());
+            Assert.Equal("", actualWorkbook.GetProperty("Tags").GetString());
+            Assert.Equal(SerializedData, actualWorkbook.GetProperty("SerializedData").GetString());
+            Assert.Equal(JsonValueKind.Null, actualWorkbook.GetProperty("Description").ValueKind);
+            Assert.Equal(JsonValueKind.Null, actualWorkbook.GetProperty("TimeModified").ValueKind);
         }
 
         if (operation is "show" or "delete")
         {
-            var actualError = Assert.Single(payload.GetProperty("errors").EnumerateArray());
-            Assert.Equal(["message", "statusCode", "workbookId"],
-                actualError.EnumerateObject().Select(property => property.Name).Order());
-            Assert.Equal(404, actualError.GetProperty("statusCode").GetInt32());
+            var actualError = Assert.Single(payload.GetProperty("Errors").EnumerateArray());
+            Assert.Equal(["WorkbookId", "StatusCode", "Message"],
+                actualError.EnumerateObject().Select(property => property.Name));
+            Assert.Equal(404, actualError.GetProperty("StatusCode").GetInt32());
         }
+
         if (operation == "create")
         {
             await service.Received(1).CreateWorkbookAsync("sub", "rg", "Test", SerializedData, "azure monitor",
@@ -166,27 +140,32 @@ public class WorkbooksOutputTests()
     [Theory]
     [InlineData(null)]
     [InlineData(0)]
-    public async Task ListOutput_RetainsEmptyArraysAndZeroCounts(int? totalCount)
+    public async Task ListOutput_RetainsEmptyArraysZeroCountsAndNullTotal(int? totalCount)
     {
         var service = Substitute.For<IWorkbooksService>();
         service.ListWorkbooksAsync(Arg.Any<IReadOnlyList<string>?>(), Arg.Any<IReadOnlyList<string>?>(),
             Arg.Any<WorkbookFilters?>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<OutputFormat>(),
             Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(new WorkbookListResult([], totalCount, null));
-        await using var provider = CreateServices(service, StructuredOutputMode.Duplicated);
+        await using var provider = CreateServices(service, null);
         var loader = provider.GetRequiredService<CommandFactoryToolLoader>();
         var result = await loader.CallToolHandler(McpTestUtilities.CreateToolCallRequest("workbooks_list",
             new Dictionary<string, object?> { ["subscription"] = "sub" }), TestContext.Current.CancellationToken);
         Assert.False(result.IsError);
-        var payload = result.StructuredContent!.Value;
-        Assert.Empty(payload.GetProperty("workbooks").EnumerateArray());
-        Assert.Equal(0, payload.GetProperty("returned").GetInt32());
-        Assert.Equal(totalCount.HasValue, payload.TryGetProperty("totalCount", out var count));
+        var text = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+        using var envelope = JsonDocument.Parse(text);
+        var payload = envelope.RootElement.GetProperty("results");
+        Assert.Empty(payload.GetProperty("Workbooks").EnumerateArray());
+        Assert.Equal(0, payload.GetProperty("Returned").GetInt32());
+        var count = payload.GetProperty("TotalCount");
         if (totalCount.HasValue)
         {
             Assert.Equal(0, count.GetInt32());
         }
+        else
+        {
+            Assert.Equal(JsonValueKind.Null, count.ValueKind);
+        }
     }
-
     private static ServiceProvider CreateServices(IWorkbooksService service, StructuredOutputMode? mode)
     {
         var services = new ServiceCollection();
