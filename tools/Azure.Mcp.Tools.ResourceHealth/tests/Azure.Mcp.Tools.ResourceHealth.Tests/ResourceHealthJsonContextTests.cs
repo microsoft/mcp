@@ -31,8 +31,9 @@ public sealed class ResourceHealthJsonContextTests
         Assert.Equal("resource1", status.GetProperty("resourceId").GetString());
         Assert.Equal("Available", status.GetProperty("availabilityState").GetString());
         Assert.Equal("", status.GetProperty("summary").GetString());
-        Assert.Equal(JsonValueKind.Null, status.GetProperty("detailedStatus").ValueKind);
-        Assert.Equal(JsonValueKind.Null, status.GetProperty("occurredTime").ValueKind);
+        Assert.All(status.EnumerateObject().Where(static property =>
+            property.Name is not ("resourceId" or "availabilityState" or "summary")),
+            static property => Assert.Equal(JsonValueKind.Null, property.Value.ValueKind));
     }
 
     [Fact]
@@ -43,6 +44,7 @@ public sealed class ResourceHealthJsonContextTests
             ResourceHealthJsonContext.Default.AvailabilityStatusGetCommandResult);
 
         Assert.Equal(["statuses", "message"], withMessage.EnumerateObject().Select(static property => property.Name));
+        Assert.Equal("note", withMessage.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -64,8 +66,9 @@ public sealed class ResourceHealthJsonContextTests
         Assert.Equal("event1", healthEvent.GetProperty("id").GetString());
         Assert.Equal("Active", healthEvent.GetProperty("status").GetString());
         Assert.Empty(healthEvent.GetProperty("affectedServices").EnumerateArray());
-        Assert.Equal(JsonValueKind.Null, healthEvent.GetProperty("affectedRegions").ValueKind);
-        Assert.Equal(JsonValueKind.Null, healthEvent.GetProperty("endTime").ValueKind);
+        Assert.All(healthEvent.EnumerateObject().Where(static property =>
+            property.Name is not ("id" or "status" or "affectedServices")),
+            static property => Assert.Equal(JsonValueKind.Null, property.Value.ValueKind));
     }
 
     [Theory]
