@@ -20,7 +20,7 @@ public sealed class FunctionAppGetCommandTests : SubscriptionCommandUnitTestsBas
     [Theory]
     [InlineData("--subscription sub123")]
     [InlineData("--subscription sub123 --resource-group rg1 --function-app app1")]
-    public async Task ExecuteAsync_SerializesCamelCaseAndOmitsNullProperties(string args)
+    public async Task ExecuteAsync_SerializesCamelCaseAndPreservesNullProperties(string args)
     {
         Service.GetFunctionApp(
             Arg.Any<string>(),
@@ -37,8 +37,10 @@ public sealed class FunctionAppGetCommandTests : SubscriptionCommandUnitTestsBas
         var output = JsonSerializer.SerializeToElement(response.Results);
         Assert.Equal(["functionApps"], output.EnumerateObject().Select(static property => property.Name));
         var app = Assert.Single(output.GetProperty("functionApps").EnumerateArray());
-        Assert.Equal(["name"], app.EnumerateObject().Select(static property => property.Name));
+        Assert.Equal(["name", "resourceGroupName", "location", "appServicePlanName", "status", "defaultHostName", "tags"],
+            app.EnumerateObject().Select(static property => property.Name));
         Assert.Equal("app1", app.GetProperty("name").GetString());
+        Assert.All(app.EnumerateObject().Skip(1), static property => Assert.Equal(JsonValueKind.Null, property.Value.ValueKind));
     }
 
     [Fact]
