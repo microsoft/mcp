@@ -9,6 +9,7 @@ using Azure.Mcp.Tools.Compute.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
+using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.Compute.Commands.Vmss;
 
@@ -80,5 +81,5 @@ public sealed class VmssDeleteCommand(ILogger<VmssDeleteCommand> logger, IComput
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmssDeleteCommandResult(string Message, bool Success);
+    public sealed record VmssDeleteCommandResult([property: JsonPropertyName("Message"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message, [property: JsonPropertyName("Success"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Success);
 }

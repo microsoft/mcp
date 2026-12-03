@@ -9,6 +9,7 @@ using Azure.Mcp.Tools.Compute.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
+using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.Compute.Commands.Vm;
 
@@ -107,5 +108,5 @@ public sealed class VmPowerStateCommand(ILogger<VmPowerStateCommand> logger, ICo
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmPowerStateCommandResult(Models.VmPowerStateResult PowerState);
+    public sealed record VmPowerStateCommandResult([property: JsonPropertyName("PowerState"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] Models.VmPowerStateResult PowerState);
 }

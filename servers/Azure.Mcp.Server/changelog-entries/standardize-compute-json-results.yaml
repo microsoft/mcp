@@ -1,3 +1,0 @@
-changes:
-  - section: Breaking Changes
-    description: "Compute tool results now use camelCase property names for result wrappers and managed disk details, and omit null properties at every level. For example, Disks, DiskSizeGB, and OSType are now disks, diskSizeGB, and osType. Boolean false, zero, empty collections, explicit JSON property names, and user-defined tag keys are preserved."

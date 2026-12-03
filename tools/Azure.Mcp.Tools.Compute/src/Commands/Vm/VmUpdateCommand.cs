@@ -10,6 +10,7 @@ using Azure.Mcp.Tools.Compute.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
+using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.Compute.Commands.Vm;
 
@@ -100,5 +101,5 @@ public sealed class VmUpdateCommand(ILogger<VmUpdateCommand> logger, IComputeSer
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmUpdateCommandResult(VmUpdateResult Vm);
+    public sealed record VmUpdateCommandResult([property: JsonPropertyName("Vm"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] VmUpdateResult Vm);
 }

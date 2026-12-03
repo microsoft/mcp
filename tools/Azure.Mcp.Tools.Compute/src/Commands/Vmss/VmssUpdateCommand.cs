@@ -10,6 +10,7 @@ using Azure.Mcp.Tools.Compute.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
+using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.Compute.Commands.Vmss;
 
@@ -100,5 +101,5 @@ public sealed class VmssUpdateCommand(ILogger<VmssUpdateCommand> logger, IComput
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmssUpdateCommandResult(VmssUpdateResult Vmss);
+    public sealed record VmssUpdateCommandResult([property: JsonPropertyName("Vmss"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] VmssUpdateResult Vmss);
 }

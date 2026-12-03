@@ -9,6 +9,7 @@ using Azure.Mcp.Tools.Compute.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
+using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.Compute.Commands.Disk;
 
@@ -114,5 +115,5 @@ public sealed class DiskGetCommand(ILogger<DiskGetCommand> logger, IComputeServi
     /// <summary>
     /// Result record for the disk get command.
     /// </summary>
-    public sealed record DiskGetCommandResult(List<Models.DiskInfo> Disks);
+    public sealed record DiskGetCommandResult([property: JsonPropertyName("Disks"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<Models.DiskInfo> Disks);
 }

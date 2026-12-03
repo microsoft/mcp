@@ -11,6 +11,7 @@ using Azure.Mcp.Tools.Compute.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
+using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.Compute.Commands.Disk;
 
@@ -137,5 +138,5 @@ public sealed class DiskCreateCommand(ILogger<DiskCreateCommand> logger, IComput
     /// <summary>
     /// Result record for the disk create command.
     /// </summary>
-    public record DiskCreateCommandResult(DiskInfo Disk);
+    public record DiskCreateCommandResult([property: JsonPropertyName("Disk"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] DiskInfo Disk);
 }

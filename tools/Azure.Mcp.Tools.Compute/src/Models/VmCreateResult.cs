@@ -6,16 +6,16 @@ using System.Text.Json.Serialization;
 namespace Azure.Mcp.Tools.Compute.Models;
 
 public sealed record VmCreateResult(
-    [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("id")] string? Id,
-    [property: JsonPropertyName("location")] string? Location,
-    [property: JsonPropertyName("vmSize")] string? VmSize,
-    [property: JsonPropertyName("provisioningState")] string? ProvisioningState,
-    [property: JsonPropertyName("osType")] string? OsType,
-    [property: JsonPropertyName("publicIpAddress")] string? PublicIpAddress,
-    [property: JsonPropertyName("privateIpAddress")] string? PrivateIpAddress,
-    [property: JsonPropertyName("zones")] IReadOnlyList<string>? Zones,
-    [property: JsonPropertyName("tags")] IReadOnlyDictionary<string, string>? Tags);
+    [property: JsonPropertyName("name"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Name,
+    [property: JsonPropertyName("id"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id,
+    [property: JsonPropertyName("location"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Location,
+    [property: JsonPropertyName("vmSize"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? VmSize,
+    [property: JsonPropertyName("provisioningState"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState,
+    [property: JsonPropertyName("osType"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? OsType,
+    [property: JsonPropertyName("publicIpAddress"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PublicIpAddress,
+    [property: JsonPropertyName("privateIpAddress"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PrivateIpAddress,
+    [property: JsonPropertyName("zones"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<string>? Zones,
+    [property: JsonPropertyName("tags"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyDictionary<string, string>? Tags);
 
 /// <summary>
 /// Requirements for Windows VMs:

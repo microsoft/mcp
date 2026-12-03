@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Models.Command;
+using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.Compute.Commands.Disk;
 
@@ -151,5 +152,5 @@ public sealed class DiskUpdateCommand(ILogger<DiskUpdateCommand> logger, IComput
     /// <summary>
     /// Result record for the disk update command.
     /// </summary>
-    public sealed record DiskUpdateCommandResult(DiskInfo Disk);
+    public sealed record DiskUpdateCommandResult([property: JsonPropertyName("Disk"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] DiskInfo Disk);
 }

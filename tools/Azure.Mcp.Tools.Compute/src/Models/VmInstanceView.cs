@@ -6,31 +6,31 @@ using System.Text.Json.Serialization;
 namespace Azure.Mcp.Tools.Compute.Models;
 
 public sealed record VmInstanceView(
-    [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("powerState")] string? PowerState,
-    [property: JsonPropertyName("provisioningState")] string? ProvisioningState,
-    [property: JsonPropertyName("vmAgent")] VmAgentInfo? VmAgent,
-    [property: JsonPropertyName("disks")] IReadOnlyList<DiskInstanceView>? Disks,
-    [property: JsonPropertyName("extensions")] IReadOnlyList<ExtensionInstanceView>? Extensions,
-    [property: JsonPropertyName("statuses")] IReadOnlyList<StatusInfo>? Statuses);
+    [property: JsonPropertyName("name"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Name,
+    [property: JsonPropertyName("powerState"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PowerState,
+    [property: JsonPropertyName("provisioningState"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState,
+    [property: JsonPropertyName("vmAgent"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] VmAgentInfo? VmAgent,
+    [property: JsonPropertyName("disks"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<DiskInstanceView>? Disks,
+    [property: JsonPropertyName("extensions"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<ExtensionInstanceView>? Extensions,
+    [property: JsonPropertyName("statuses"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<StatusInfo>? Statuses);
 
 public sealed record VmAgentInfo(
-    [property: JsonPropertyName("vmAgentVersion")] string? VmAgentVersion,
-    [property: JsonPropertyName("statuses")] IReadOnlyList<StatusInfo>? Statuses);
+    [property: JsonPropertyName("vmAgentVersion"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? VmAgentVersion,
+    [property: JsonPropertyName("statuses"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<StatusInfo>? Statuses);
 
 public sealed record DiskInstanceView(
-    [property: JsonPropertyName("name")] string? Name,
-    [property: JsonPropertyName("statuses")] IReadOnlyList<StatusInfo>? Statuses);
+    [property: JsonPropertyName("name"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Name,
+    [property: JsonPropertyName("statuses"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<StatusInfo>? Statuses);
 
 public sealed record ExtensionInstanceView(
-    [property: JsonPropertyName("name")] string? Name,
-    [property: JsonPropertyName("type")] string? Type,
-    [property: JsonPropertyName("typeHandlerVersion")] string? TypeHandlerVersion,
-    [property: JsonPropertyName("statuses")] IReadOnlyList<StatusInfo>? Statuses);
+    [property: JsonPropertyName("name"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Name,
+    [property: JsonPropertyName("type"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type,
+    [property: JsonPropertyName("typeHandlerVersion"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? TypeHandlerVersion,
+    [property: JsonPropertyName("statuses"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<StatusInfo>? Statuses);
 
 public sealed record StatusInfo(
-    [property: JsonPropertyName("code")] string? Code,
-    [property: JsonPropertyName("level")] string? Level,
-    [property: JsonPropertyName("displayStatus")] string? DisplayStatus,
-    [property: JsonPropertyName("message")] string? Message,
-    [property: JsonPropertyName("time")] DateTimeOffset? Time);
+    [property: JsonPropertyName("code"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Code,
+    [property: JsonPropertyName("level"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Level,
+    [property: JsonPropertyName("displayStatus"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? DisplayStatus,
+    [property: JsonPropertyName("message"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Message,
+    [property: JsonPropertyName("time"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? Time);

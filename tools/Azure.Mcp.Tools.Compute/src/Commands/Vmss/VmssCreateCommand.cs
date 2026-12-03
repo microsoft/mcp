@@ -11,6 +11,7 @@ using Azure.Mcp.Tools.Compute.Utilities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
+using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.Compute.Commands.Vmss;
 
@@ -130,5 +131,5 @@ public sealed class VmssCreateCommand(ILogger<VmssCreateCommand> logger, IComput
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmssCreateCommandResult(VmssCreateResult Vmss);
+    public sealed record VmssCreateCommandResult([property: JsonPropertyName("Vmss"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] VmssCreateResult Vmss);
 }
