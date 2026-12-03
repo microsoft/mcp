@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.SignalR.Options.Runtime;
@@ -61,5 +62,6 @@ public sealed class RuntimeGetCommand(ILogger<RuntimeGetCommand> logger, ISignal
         return context.Response;
     }
 
-    public sealed record RuntimeGetCommandResult(IEnumerable<Models.Runtime> Runtimes);
+    public sealed record RuntimeGetCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IEnumerable<Models.Runtime> Runtimes);
 }

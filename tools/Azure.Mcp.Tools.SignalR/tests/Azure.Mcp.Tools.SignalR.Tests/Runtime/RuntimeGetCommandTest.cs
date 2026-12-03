@@ -214,6 +214,15 @@ public class RuntimeGetCommandTests : SubscriptionCommandUnitTestsBase<RuntimeGe
     }
 
     [Fact]
+    public void ResultSerialization_PreservesNullForNonNullableRuntimes()
+    {
+        var result = JsonSerializer.Deserialize("""{"runtimes":null}""", SignalRJsonContext.Default.RuntimeGetCommandResult);
+
+        Assert.NotNull(result);
+        Assert.Equal("""{"runtimes":null}""", JsonSerializer.Serialize(result, SignalRJsonContext.Default.RuntimeGetCommandResult));
+    }
+
+    [Fact]
     public void ResultSchema_UsesCamelCaseForNestedRuntimeProperties()
     {
         var schema = SignalRJsonContext.Default.RuntimeGetCommandResult.GetJsonSchemaAsNode();
