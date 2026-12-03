@@ -1,12 +1,14 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Schema;
+using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.Search.Commands;
 using Azure.Mcp.Tools.Search.Commands.Index;
 using Azure.Mcp.Tools.Search.Commands.Knowledge;
-using Azure.Mcp.Tools.Search.Models;
+using Azure.Mcp.Tools.Search.Commands.Service;
 using Microsoft.Mcp.Core.Models.Command;
 using Xunit;
 
@@ -15,60 +17,74 @@ namespace Azure.Mcp.Tools.Search.Tests;
 public sealed class SearchJsonContextTests
 {
     [Fact]
-    public void IndexResult_OmitsNullMetadataAndPreservesFalseFlags()
+    public void IndexResult_PreservesPreviousNullAndFalseOutput()
     {
         var result = new IndexGetCommand.IndexGetCommandResult([
             new("summary", null, null),
             new("details", "", [new("id", "Edm.String", true, false, null, false, null, false)])
         ]);
-        var response = ResponseResult.Create(result, SearchJsonContext.Default.IndexGetCommandResult);
-        using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream))
-        {
-            response.Write(writer);
-        }
 
-        using var document = JsonDocument.Parse(stream.ToArray());
-        var indexes = document.RootElement.GetProperty("indexes");
-        Assert.Equal("""{"name":"summary"}""", indexes[0].GetRawText());
-        Assert.Equal("", indexes[1].GetProperty("description").GetString());
-        var field = indexes[1].GetProperty("fields")[0];
-        Assert.Equal("id", field.GetProperty("name").GetString());
-        Assert.Equal("Edm.String", field.GetProperty("type").GetString());
-        Assert.True(field.GetProperty("key").GetBoolean());
-        Assert.False(field.GetProperty("searchable").GetBoolean());
-        Assert.False(field.GetProperty("sortable").GetBoolean());
-        Assert.False(field.GetProperty("retrievable").GetBoolean());
-        Assert.False(field.TryGetProperty("filterable", out _));
-        Assert.False(field.TryGetProperty("facetable", out _));
+        Assert.Equal(
+            """{"indexes":[{"name":"summary","description":null,"fields":null},{"name":"details","description":"","fields":[{"name":"id","type":"Edm.String","key":true,"searchable":false,"filterable":null,"sortable":false,"facetable":null,"retrievable":false}]}]}""",
+            WriteResponse(result, SearchJsonContext.Default.IndexGetCommandResult));
+        Assert.Equal(
+            """{"indexes":null}""",
+            WriteResponse(new IndexGetCommand.IndexGetCommandResult(null!), SearchJsonContext.Default.IndexGetCommandResult));
     }
 
     [Fact]
-    public void KnowledgeSourceResult_OmitsNullMetadataAndKeepsPresentValues()
+    public void KnowledgeResults_PreservePreviousNullOutput()
     {
-        var result = new KnowledgeSourceGetCommand.KnowledgeSourceGetCommandResult([
-            new("minimal", null, null),
-            new("complete", "searchIndex", "")
-        ]);
+        var sources = new KnowledgeSourceGetCommand.KnowledgeSourceGetCommandResult([new("minimal", null, null)]);
+        var bases = new KnowledgeBaseGetCommand.KnowledgeBaseGetCommandResult([new("kb", null!, [])]);
+        var retrieval = new KnowledgeBaseRetrieveCommand.KnowledgeBaseRetrieveCommandResult(null!);
 
-        var output = JsonSerializer.SerializeToElement(result, SearchJsonContext.Default.KnowledgeSourceGetCommandResult);
-
-        var sources = output.GetProperty("knowledgeSources");
-        Assert.Equal("""{"name":"minimal"}""", sources[0].GetRawText());
-        Assert.Equal("searchIndex", sources[1].GetProperty("type").GetString());
-        Assert.Equal("", sources[1].GetProperty("description").GetString());
+        Assert.Equal(
+            """{"knowledgeSources":[{"name":"minimal","type":null,"description":null}]}""",
+            WriteResponse(sources, SearchJsonContext.Default.KnowledgeSourceGetCommandResult));
+        Assert.Equal(
+            """{"knowledgeSources":null}""",
+            WriteResponse(new KnowledgeSourceGetCommand.KnowledgeSourceGetCommandResult(null!), SearchJsonContext.Default.KnowledgeSourceGetCommandResult));
+        Assert.Equal(
+            """{"knowledgeBases":[{"name":"kb","description":null,"knowledgeSources":[]}]}""",
+            WriteResponse(bases, SearchJsonContext.Default.KnowledgeBaseGetCommandResult));
+        Assert.Equal(
+            """{"knowledgeBases":[{"name":"kb","description":"","knowledgeSources":null}]}""",
+            WriteResponse(new KnowledgeBaseGetCommand.KnowledgeBaseGetCommandResult([new("kb", "", null!)]), SearchJsonContext.Default.KnowledgeBaseGetCommandResult));
+        Assert.Equal(
+            """{"retrievalResult":null}""",
+            WriteResponse(retrieval, SearchJsonContext.Default.KnowledgeBaseRetrieveCommandResult));
     }
 
     [Fact]
     public void IndexQueryResult_PreservesDocumentPropertyNamesNullsAndDefaultValues()
     {
-        using var document = JsonDocument.Parse(
-            """{"DocumentID":"1","@search.score":0,"IsActive":false,"OptionalValue":null}""");
-        var result = new IndexQueryCommand.IndexQueryCommandResult([document.RootElement]);
+        const string documentJson = """{"DocumentID":"1","@search.score":0,"IsActive":false,"OptionalValue":null}""";
+        using var document = JsonDocument.Parse(documentJson);
 
-        var output = JsonSerializer.SerializeToElement(result, SearchJsonContext.Default.IndexQueryCommandResult);
+        Assert.Equal(
+            $$"""{"results":[{{documentJson}}]}""",
+            WriteResponse(new IndexQueryCommand.IndexQueryCommandResult([document.RootElement]), SearchJsonContext.Default.IndexQueryCommandResult));
+        Assert.Equal(
+            """{"results":[]}""",
+            WriteResponse(new IndexQueryCommand.IndexQueryCommandResult([]), SearchJsonContext.Default.IndexQueryCommandResult));
+        Assert.Equal(
+            """{"results":null}""",
+            WriteResponse(new IndexQueryCommand.IndexQueryCommandResult(null!), SearchJsonContext.Default.IndexQueryCommandResult));
+    }
 
-        Assert.Equal(document.RootElement.GetRawText(), output.GetProperty("results")[0].GetRawText());
+    [Fact]
+    public void ServiceListResult_PreservesPreviousOutput()
+    {
+        Assert.Equal(
+            """{"services":["svc1","svc2"]}""",
+            WriteResponse(new ServiceListCommand.ServiceListCommandResult(["svc1", "svc2"]), SearchJsonContext.Default.ServiceListCommandResult));
+        Assert.Equal(
+            """{"services":[]}""",
+            WriteResponse(new ServiceListCommand.ServiceListCommandResult([]), SearchJsonContext.Default.ServiceListCommandResult));
+        Assert.Equal(
+            """{"services":null}""",
+            WriteResponse(new ServiceListCommand.ServiceListCommandResult(null!), SearchJsonContext.Default.ServiceListCommandResult));
     }
 
     [Fact]
@@ -77,9 +93,21 @@ public sealed class SearchJsonContextTests
         const string retrievalResult = """{"response":null,"references":[],"CustomName":false}""";
         var result = new KnowledgeBaseRetrieveCommand.KnowledgeBaseRetrieveCommandResult(retrievalResult);
 
-        var output = JsonSerializer.SerializeToElement(result, SearchJsonContext.Default.KnowledgeBaseRetrieveCommandResult);
+        using var output = JsonDocument.Parse(WriteResponse(result, SearchJsonContext.Default.KnowledgeBaseRetrieveCommandResult));
 
-        Assert.Equal(retrievalResult, output.GetProperty("retrievalResult").GetString());
+        Assert.Equal(retrievalResult, output.RootElement.GetProperty("retrievalResult").GetString());
+    }
+
+    private static string WriteResponse<T>(T result, JsonTypeInfo<T> typeInfo)
+    {
+        var response = ResponseResult.Create(result, typeInfo);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            response.Write(writer);
+        }
+
+        return Encoding.UTF8.GetString(stream.ToArray());
     }
 
     [Fact]

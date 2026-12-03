@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Search.Options.Knowledge;
 using Azure.Mcp.Tools.Search.Services;
 using Microsoft.Extensions.Logging;
@@ -50,5 +51,5 @@ public sealed class KnowledgeBaseGetCommand(ILogger<KnowledgeBaseGetCommand> log
         return context.Response;
     }
 
-    public sealed record KnowledgeBaseGetCommandResult(List<Models.KnowledgeBaseInfo> KnowledgeBases);
+    public sealed record KnowledgeBaseGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<Models.KnowledgeBaseInfo> KnowledgeBases);
 }
