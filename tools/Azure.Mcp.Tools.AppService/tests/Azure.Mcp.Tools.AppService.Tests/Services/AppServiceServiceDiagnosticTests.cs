@@ -40,7 +40,7 @@ public sealed class AppServiceServiceDiagnosticTests
             ]
             """);
 
-        Assert.Equal("webapprestart", diagnoses.GetProperty("detector").GetProperty("id").GetString());
+        Assert.Equal("restart-detector", diagnoses.GetProperty("detector").GetProperty("id").GetString());
         JsonElement datasets = diagnoses.GetProperty("datasets");
         Assert.Equal(3, datasets.GetArrayLength());
 
@@ -80,7 +80,7 @@ public sealed class AppServiceServiceDiagnosticTests
             {
               "properties": {
                 "metadata": {
-                  "id": "webapprestart", "name": "Restarts", "type": "Detector",
+                  "id": "restart-detector", "name": "Restarts", "type": "Detector",
                   "description": "App restarts", "category": "Availability"
                 },
                 "dataset": {{dataset}}
@@ -101,7 +101,7 @@ public sealed class AppServiceServiceDiagnosticTests
         var service = new AppServiceService(azureService, NullLogger<AppServiceService>.Instance);
 
         var result = await service.DiagnoseDetectorAsync(
-            "00000000-0000-0000-0000-000000000001", "rs", "app", "webapprestart",
+            "00000000-0000-0000-0000-000000000001", "rs", "app", "restart-detector",
             cancellationToken: TestContext.Current.CancellationToken);
 
         return JsonSerializer.SerializeToElement(result, AppServiceJsonContext.Default.DiagnosisResults);
