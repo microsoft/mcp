@@ -118,8 +118,8 @@ public class ManagedClusterNodeTypeRestartCommandTests : SubscriptionCommandUnit
         }
         using var document = JsonDocument.Parse(stream.ToArray());
         var root = document.RootElement;
-        Assert.False(root.TryGetProperty("Response", out _));
-        var serializedResponse = root.GetProperty("response");
+        Assert.False(root.TryGetProperty("response", out _));
+        var serializedResponse = root.GetProperty("Response");
         Assert.Equal(202, serializedResponse.GetProperty("statusCode").GetInt32());
         Assert.Equal(expectedResponse.AsyncOperationUrl, serializedResponse.GetProperty("asyncOperationUrl").GetString());
         Assert.Equal(expectedResponse.Location, serializedResponse.GetProperty("location").GetString());
@@ -198,7 +198,7 @@ public class ManagedClusterNodeTypeRestartCommandTests : SubscriptionCommandUnit
             response.Results!.Write(writer);
         }
         using var document = JsonDocument.Parse(stream.ToArray());
-        var serializedResponse = document.RootElement.GetProperty("response");
+        var serializedResponse = document.RootElement.GetProperty("Response");
         Assert.Equal(202, serializedResponse.GetProperty("statusCode").GetInt32());
         Assert.False(serializedResponse.TryGetProperty("asyncOperationUrl", out _));
         Assert.False(serializedResponse.TryGetProperty("location", out _));
