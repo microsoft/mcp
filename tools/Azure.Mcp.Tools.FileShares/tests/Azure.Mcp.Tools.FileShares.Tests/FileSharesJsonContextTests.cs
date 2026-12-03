@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using Azure.Mcp.Tools.FileShares.Commands.FileShare;
+using Azure.Mcp.Tools.FileShares.Commands.PrivateEndpointConnection;
 using Azure.Mcp.Tools.FileShares.Models;
 using Xunit;
 
@@ -72,6 +73,25 @@ public class FileSharesJsonContextTests
         Assert.Equal(18, properties.Count);
         Assert.Null(properties["mountName"]);
         Assert.Empty(properties["privateEndpointConnections"]!.AsArray());
+    }
+
+    [Fact]
+    public void NonNullableSdkNames_WriteNullWhenSdkReturnsNull()
+    {
+        var connection = new PrivateEndpointConnectionInfo("id1", null!, null, null, null, null, null, null);
+
+        var json = JsonSerializer.SerializeToNode(
+            new PrivateEndpointConnectionGetCommand.PrivateEndpointConnectionGetCommandResult([connection]),
+            FileSharesJsonContext.Default.PrivateEndpointConnectionGetCommandResult)!;
+
+        var item = json["connections"]!.AsArray()[0]!.AsObject();
+        Assert.Equal(8, item.Count);
+        Assert.True(item.ContainsKey("name"));
+        Assert.Null(item["name"]);
+
+        var share = JsonSerializer.SerializeToNode(new FileShareInfo { Name = null! }, FileSharesJsonContext.Default.FileShareInfo)!.AsObject();
+        Assert.True(share.ContainsKey("name"));
+        Assert.Null(share["name"]);
     }
 
     [Fact]

@@ -10,8 +10,8 @@ namespace Azure.Mcp.Tools.FileShares.Models;
 /// Lightweight projection of Private Endpoint Connection data.
 /// </summary>
 public sealed record PrivateEndpointConnectionInfo(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("id"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Id,
+    [property: JsonPropertyName("name"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Name,
     [property: JsonPropertyName("type"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type,
     [property: JsonPropertyName("privateEndpointId"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PrivateEndpointId,
     [property: JsonPropertyName("connectionState"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ConnectionState,
