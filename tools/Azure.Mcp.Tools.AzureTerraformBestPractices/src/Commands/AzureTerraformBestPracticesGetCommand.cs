@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Reflection;
+using System.Text.Json.Serialization;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Models.Command;
@@ -50,5 +51,6 @@ public sealed class AzureTerraformBestPracticesGetCommand()
         return Task.FromResult(context.Response);
     }
 
-    public sealed record AzureTerraformBestPracticesGetCommandResult(List<string> BestPractices);
+    public sealed record AzureTerraformBestPracticesGetCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> BestPractices);
 }

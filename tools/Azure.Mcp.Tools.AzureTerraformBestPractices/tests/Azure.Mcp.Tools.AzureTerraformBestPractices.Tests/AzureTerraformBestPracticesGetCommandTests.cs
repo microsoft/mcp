@@ -1,11 +1,10 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.Json.Schema;
 using Azure.Mcp.Tools.AzureTerraformBestPractices.Commands;
+using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Models;
 using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Tests.Client;
 using Xunit;
@@ -26,40 +25,42 @@ public class AzureTerraformBestPracticesGetCommandTests : CommandUnitTestsBase<A
         Assert.Contains("Always run terraform validate before running terraform plan", result.BestPractices[0]);
         Assert.Contains("terraform apply -auto-approve", result.BestPractices[0]);
         Assert.Contains("Suggest running any terraform command in terminal.", result.BestPractices[0]);
+
+        using var wire = JsonDocument.Parse(JsonSerializer.Serialize(response, ModelsJsonContext.Default.CommandResponse));
+        var envelope = wire.RootElement;
+        Assert.Equal(["status", "message", "results", "duration"], envelope.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(200, envelope.GetProperty("status").GetInt32());
+        Assert.Equal(string.Empty, envelope.GetProperty("message").GetString());
+        Assert.Equal(response.Duration, envelope.GetProperty("duration").GetInt64());
+        var results = envelope.GetProperty("results");
+        Assert.Equal(["bestPractices"], results.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(1, results.GetProperty("bestPractices").GetArrayLength());
+        Assert.Equal(result.BestPractices[0], results.GetProperty("bestPractices")[0].GetString());
     }
 
     [Theory]
-    [InlineData("""{"bestPractices":["guidance"]}""", """{"bestPractices":["guidance"]}""")]
-    [InlineData("""{"bestPractices":[]}""", """{"bestPractices":[]}""")]
-    [InlineData("""{"bestPractices":null}""", "{}")]
-    public void ResultSerialization_UsesCamelCaseAndOmitsNulls(string input, string expected)
+    [InlineData("""{"bestPractices":["guidance"]}""")]
+    [InlineData("""{"bestPractices":[]}""")]
+    [InlineData("""{"bestPractices":null}""")]
+    [InlineData("""{"bestPractices":["",null]}""")]
+    public void ResultSerialization_PreservesLegacyCommandResponse(string resultJson)
     {
         var typeInfo = AzureTerraformBestPracticesJsonContext.Default.AzureTerraformBestPracticesGetCommandResult;
-        var result = JsonSerializer.Deserialize(input, typeInfo);
+        var result = JsonSerializer.Deserialize(resultJson, typeInfo);
         Assert.NotNull(result);
 
-        var responseResult = ResponseResult.Create(result, typeInfo);
-        using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream))
+        var response = new CommandResponse
         {
-            responseResult.Write(writer);
-        }
+            Results = ResponseResult.Create(result, typeInfo)
+        };
 
-        Assert.Equal(expected, Encoding.UTF8.GetString(stream.ToArray()));
+        var actual = JsonSerializer.Serialize(response, ModelsJsonContext.Default.CommandResponse);
+        Assert.Equal("{\"status\":200,\"message\":\"\",\"results\":" + resultJson + ",\"duration\":0}", actual);
     }
 
     [Fact]
-    public void ResultSchema_UsesCamelCaseBestPracticesArray()
+    public void ResultTypeInfo_DoesNotAdvertiseStructuredOutput()
     {
-        var schema = JsonSchemaExporter.GetJsonSchemaAsNode(
-            AzureTerraformBestPracticesJsonContext.Default.AzureTerraformBestPracticesGetCommandResult,
-            new JsonSchemaExporterOptions { TreatNullObliviousAsNonNullable = true });
-
-        Assert.Equal("object", schema["type"]?.GetValue<string>());
-        var properties = Assert.IsType<JsonObject>(schema["properties"]);
-        var bestPractices = Assert.Single(properties);
-        Assert.Equal("bestPractices", bestPractices.Key);
-        Assert.Equal("array", bestPractices.Value?["type"]?.GetValue<string>());
-        Assert.Equal("string", bestPractices.Value?["items"]?["type"]?.GetValue<string>());
+        Assert.Null(((IBaseCommand)Command).ResultTypeInfo);
     }
 }
