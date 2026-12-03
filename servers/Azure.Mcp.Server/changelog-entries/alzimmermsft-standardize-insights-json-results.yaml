@@ -1,3 +1,0 @@
-changes:
-  - section: "Other Changes"
-    description: "Standardized Insights `get` result serialization to omit null properties alongside camel-case naming. Current Insights results contain no nullable properties, so emitted fields and the advertised output schema are unchanged."

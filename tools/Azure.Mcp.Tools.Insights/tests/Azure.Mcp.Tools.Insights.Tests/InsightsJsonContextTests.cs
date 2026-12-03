@@ -37,6 +37,20 @@ public class InsightsJsonContextTests
     }
 
     [Fact]
+    public void Serialize_NullProperties_AreStillWritten()
+    {
+        var nullInsights = JsonSerializer.Serialize(
+            new InsightsGetCommand.InsightsGetCommandResult(null!),
+            InsightsJsonContext.Default.InsightsGetCommandResult);
+        var nullEntryFields = JsonSerializer.Serialize(
+            new InsightsGetCommand.InsightsGetCommandResult([new InsightsGetCommand.InsightEntry(null!, null!, null!)]),
+            InsightsJsonContext.Default.InsightsGetCommandResult);
+
+        Assert.Equal("""{"insights":null}""", nullInsights);
+        Assert.Equal("""{"insights":[{"id":null,"pattern":null,"implication":null}]}""", nullEntryFields);
+    }
+
+    [Fact]
     public void Serialize_EmptyResult_KeepsEmptyInsightsArray()
     {
         var result = new InsightsGetCommand.InsightsGetCommandResult([]);
