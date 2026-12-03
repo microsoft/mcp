@@ -444,16 +444,19 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
     }
 
     [Fact]
-    public async Task ExecuteAsync_SerializesCamelCaseAndOmitsOnlyNulls()
+    public async Task ExecuteAsync_SerializesCamelCaseAndPreservesNullFalseAndZeroValues()
     {
         var stateJson = """
                         {
+                            "architectureComponents": null,
                             "thought": null,
                             "suggestedHint": null,
+                            "architectureTiers": { "data": null },
                             "requirements": {
                                 "explicit": [
-                                    { "category": "scale", "description": "d", "source": "s", "importance": "low", "confidence": 0 }
-                                ]
+                                    { "category": null, "description": "d", "source": "s", "importance": "low", "confidence": 0 }
+                                ],
+                                "implicit": null
                             }
                         }
                         """;
@@ -473,18 +476,25 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
         var responseObject = root.GetProperty("responseObject");
 
         Assert.Equal(string.Empty, responseObject.GetProperty("displayText").GetString());
-        Assert.False(responseObject.TryGetProperty("displayThought", out _));
-        Assert.False(responseObject.TryGetProperty("displayHint", out _));
+        Assert.Equal(JsonValueKind.Null, responseObject.GetProperty("displayThought").ValueKind);
+        Assert.Equal(JsonValueKind.Null, responseObject.GetProperty("displayHint").ValueKind);
         Assert.Equal(0, responseObject.GetProperty("questionNumber").GetInt32());
         Assert.Equal(0, responseObject.GetProperty("totalQuestions").GetInt32());
         Assert.False(responseObject.GetProperty("nextQuestionNeeded").GetBoolean());
 
         var state = responseObject.GetProperty("state");
-        Assert.False(state.TryGetProperty("thought", out _));
-        Assert.False(state.TryGetProperty("suggestedHint", out _));
+        Assert.Equal(JsonValueKind.Null, state.GetProperty("thought").ValueKind);
+        Assert.Equal(JsonValueKind.Null, state.GetProperty("suggestedHint").ValueKind);
+        Assert.Equal(JsonValueKind.Null, state.GetProperty("architectureComponents").ValueKind);
+        Assert.Equal(JsonValueKind.Null, state.GetProperty("architectureTiers").GetProperty("data").ValueKind);
+        Assert.Equal(0, state.GetProperty("architectureTiers").GetProperty("security").GetArrayLength());
         Assert.Equal(0, state.GetProperty("confidenceFactors").GetProperty("assumptionRisk").GetDouble());
 
-        var requirement = state.GetProperty("requirements").GetProperty("explicit")[0];
+        var requirements = state.GetProperty("requirements");
+        Assert.Equal(JsonValueKind.Null, requirements.GetProperty("implicit").ValueKind);
+        Assert.Equal(0, requirements.GetProperty("assumed").GetArrayLength());
+        var requirement = requirements.GetProperty("explicit")[0];
+        Assert.Equal(JsonValueKind.Null, requirement.GetProperty("category").ValueKind);
         Assert.Equal("Low", requirement.GetProperty("importance").GetString());
         Assert.Equal(0, requirement.GetProperty("confidence").GetDouble());
         Assert.False(state.TryGetProperty("Requirements", out _));
