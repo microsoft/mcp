@@ -21,12 +21,13 @@ using Xunit;
 
 namespace Azure.Mcp.Tools.ConfidentialLedger.Tests;
 
-public sealed class ConfidentialLedgerStructuredOutputTests
+public sealed class ConfidentialLedgerResultCompatibilityTests()
 {
     [Theory]
     [InlineData(null)]
+    [InlineData(StructuredOutputMode.Compact)]
     [InlineData(StructuredOutputMode.Duplicated)]
-    public async Task RegisteredCommands_AdvertiseAndReturnMatchingResults(StructuredOutputMode? mode)
+    public async Task RegisteredCommands_PreserveInputSchemaAndJsonResponse(StructuredOutputMode? mode)
     {
         var service = Substitute.For<IConfidentialLedgerService>();
         service.AppendEntryAsync("ledger1", "data", null, Arg.Any<CancellationToken>())
@@ -37,41 +38,36 @@ public sealed class ConfidentialLedgerStructuredOutputTests
         var loader = provider.GetRequiredService<CommandFactoryToolLoader>();
         var listed = await loader.ListToolsHandler(McpTestUtilities.CreateToolListRequest(), TestContext.Current.CancellationToken);
 
-        foreach (var (name, arguments, expectedProperties) in new[]
+        foreach (var (name, arguments, expectedProperties, expectedInputs, requiredInputs) in new[]
         {
-            ("confidentialledger_entries_append", """{"ledger":"ledger1","content":"data"}""", new[] { "transactionId", "state" }),
-            ("confidentialledger_entries_get", """{"ledger":"ledger1","transaction-id":"2.199"}""", new[] { "ledgerName", "transactionId" })
+            ("confidentialledger_entries_append", """{"ledger":"ledger1","content":"data"}""",
+                new[] { "transactionId", "state" }, new[] { "collection-id", "content", "ledger" }, new[] { "content", "ledger" }),
+            ("confidentialledger_entries_get", """{"ledger":"ledger1","transaction-id":"2.199"}""",
+                new[] { "ledgerName", "transactionId", "contents" }, new[] { "collection-id", "ledger", "transaction-id" }, new[] { "ledger", "transaction-id" })
         })
         {
             var tool = Assert.Single(listed.Tools, candidate => candidate.Name == name);
-            Assert.Equal(mode.HasValue, tool.OutputSchema.HasValue);
-            if (tool.OutputSchema is { } schema)
-            {
-                var properties = schema.GetProperty("properties");
-                Assert.All(expectedProperties, property => Assert.True(properties.TryGetProperty(property, out _)));
-                if (name.EndsWith("_get", StringComparison.Ordinal))
-                {
-                    Assert.True(properties.TryGetProperty("contents", out _));
-                    if (schema.TryGetProperty("required", out var required))
-                    {
-                        Assert.DoesNotContain(required.EnumerateArray(), property => property.GetString() == "contents");
-                    }
-                }
-            }
+            Assert.False(tool.OutputSchema.HasValue);
+            Assert.Equal(expectedInputs, tool.InputSchema.GetProperty("properties").EnumerateObject()
+                .Select(static property => property.Name).Order(StringComparer.Ordinal));
+            Assert.Equal(requiredInputs, tool.InputSchema.GetProperty("required").EnumerateArray()
+                .Select(static value => value.GetString()).Order(StringComparer.Ordinal));
 
             var result = await loader.CallToolHandler(CreateRequest(name, arguments), TestContext.Current.CancellationToken);
             Assert.False(result.IsError);
+            Assert.Null(result.StructuredContent);
             using var envelope = JsonDocument.Parse(Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
             var payload = envelope.RootElement.GetProperty("results");
             Assert.Equal(expectedProperties, payload.EnumerateObject().Select(static property => property.Name));
-            if (mode.HasValue)
+            Assert.Equal("2.199", payload.GetProperty("transactionId").GetString());
+            if (name.EndsWith("_get", StringComparison.Ordinal))
             {
-                Assert.NotNull(result.StructuredContent);
-                Assert.True(JsonElement.DeepEquals(payload, result.StructuredContent.Value));
+                Assert.Equal("ledger1", payload.GetProperty("ledgerName").GetString());
+                Assert.Equal(JsonValueKind.Null, payload.GetProperty("contents").ValueKind);
             }
             else
             {
-                Assert.Null(result.StructuredContent);
+                Assert.Equal("Committed", payload.GetProperty("state").GetString());
             }
         }
     }

@@ -1,5 +1,0 @@
-changes:
-  - section: Breaking Changes
-    description: "Confidential Ledger entry get results now omit contents when null instead of returning contents: null. Existing camel-case property names and non-null contents are unchanged."
-  - section: Features Added
-    description: "When structured output is enabled, Confidential Ledger entry append and get tools advertise MCP output schemas and return structured content using the same source-generated result metadata."

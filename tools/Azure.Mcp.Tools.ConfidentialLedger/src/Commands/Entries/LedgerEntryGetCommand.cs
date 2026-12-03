@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.ConfidentialLedger.Models;
 using Azure.Mcp.Tools.ConfidentialLedger.Options;
 using Azure.Mcp.Tools.ConfidentialLedger.Services;
@@ -29,8 +28,6 @@ public sealed class LedgerEntryGetCommand(IConfidentialLedgerService service, IL
     private readonly IConfidentialLedgerService _service = service;
     private readonly ILogger<LedgerEntryGetCommand> _logger = logger;
 
-    public override JsonTypeInfo<LedgerEntryGetResult> ResultTypeInfo => ConfidentialLedgerJsonContext.Default.LedgerEntryGetResult;
-
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, GetEntryOptions options, CancellationToken cancellationToken)
     {
         try
@@ -41,7 +38,9 @@ public sealed class LedgerEntryGetCommand(IConfidentialLedgerService service, IL
                 options.CollectionId,
                 cancellationToken).ConfigureAwait(false);
 
-            SetResult(context, result);
+            context.Response.Results = ResponseResult.Create(
+                result,
+                ConfidentialLedgerJsonContext.Default.LedgerEntryGetResult);
         }
         catch (Exception ex)
         {

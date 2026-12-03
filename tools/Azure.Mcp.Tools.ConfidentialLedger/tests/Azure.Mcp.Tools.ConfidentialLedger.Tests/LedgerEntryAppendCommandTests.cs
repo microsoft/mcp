@@ -1,9 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Net;
 using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.Json.Schema;
 using Azure.Mcp.Tools.ConfidentialLedger.Commands.Entries;
 using Azure.Mcp.Tools.ConfidentialLedger.Models;
 using Azure.Mcp.Tools.ConfidentialLedger.Services;
@@ -32,14 +31,21 @@ public class LedgerEntryAppendCommandTests : CommandUnitTestsBase<LedgerEntryApp
         Assert.Equal("Committed", payload.GetProperty("state").GetString());
     }
 
-    [Fact]
-    public void ResultTypeInfo_ExportsSchemaWithExplicitPropertyNames()
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", "")]
+    public async Task Execute_SerializesNullAndEmptyResultFields(string? transactionId, string? state)
     {
-        Assert.Same(ConfidentialLedgerJsonContext.Default.AppendEntryResult, Command.ResultTypeInfo);
-        var schema = Command.ResultTypeInfo.GetJsonSchemaAsNode();
-        var properties = Assert.IsType<JsonObject>(schema["properties"]);
+        Service.AppendEntryAsync("ledger1", "data", cancellationToken: Arg.Any<CancellationToken>())
+            .Returns(new AppendEntryResult(transactionId!, state!));
 
-        Assert.Equal(["transactionId", "state"], properties.Select(static property => property.Key));
-        Assert.All(properties, static property => Assert.Equal("string", property.Value!["type"]!.GetValue<string>()));
+        var response = await ExecuteCommandAsync("--ledger", "ledger1", "--content", "data");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        Assert.Equal(["transactionId", "state"], payload.EnumerateObject().Select(static property => property.Name));
+        Assert.Equal(transactionId, payload.GetProperty("transactionId").GetString());
+        Assert.Equal(state, payload.GetProperty("state").GetString());
     }
 }
