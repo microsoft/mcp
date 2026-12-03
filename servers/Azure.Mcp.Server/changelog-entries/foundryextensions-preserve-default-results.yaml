@@ -1,3 +1,0 @@
-changes:
-  - section: Bugs Fixed
-    description: "Foundry Extensions results now omit only null properties, preserving zero-based chat completion and embedding indexes, zero token counts, and false model capability flags that were previously omitted. Camel-case result names and explicit OpenAI-compatible field names are unchanged; consumers must allow these additional default-valued properties."

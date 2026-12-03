@@ -13,9 +13,12 @@ public sealed record EmbeddingResult(
 
 public sealed record EmbeddingData(
     [property: JsonPropertyName("object")] string Object,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     [property: JsonPropertyName("index")] int Index,
     [property: JsonPropertyName("embedding")] float[] Embedding);
 
 public sealed record EmbeddingUsageInfo(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     [property: JsonPropertyName("prompt_tokens")] int PromptTokens,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     [property: JsonPropertyName("total_tokens")] int TotalTokens);

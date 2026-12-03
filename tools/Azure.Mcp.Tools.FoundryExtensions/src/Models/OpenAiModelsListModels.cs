@@ -21,7 +21,11 @@ public sealed record OpenAiModelDeployment(
     [property: JsonPropertyName("capabilities")] OpenAiModelCapabilities? Capabilities);
 
 public sealed record OpenAiModelCapabilities(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     [property: JsonPropertyName("completions")] bool Completions,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     [property: JsonPropertyName("embeddings")] bool Embeddings,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     [property: JsonPropertyName("chatCompletions")] bool ChatCompletions,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     [property: JsonPropertyName("fineTuning")] bool FineTuning);
