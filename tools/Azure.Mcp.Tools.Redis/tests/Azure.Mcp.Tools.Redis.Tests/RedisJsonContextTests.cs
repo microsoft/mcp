@@ -113,6 +113,14 @@ public sealed class RedisJsonContextTests
         Assert.False(output.GetProperty("resource").GetProperty("identity").GetProperty("systemAssignedIdentity").GetProperty("enabled").GetBoolean());
     }
 
+    [Fact]
+    public void CommandResults_UseOnlySourceGeneratedMetadata()
+    {
+        var options = RedisResultJsonTypeInfo.CreateResult.Options;
+
+        Assert.Throws<NotSupportedException>(() => options.GetTypeInfo(typeof(RedisJsonContextTests)));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -4,7 +4,6 @@
 using System.Text.Json;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Redis.Commands;
-using Azure.Mcp.Tools.Redis.Models;
 using Azure.Mcp.Tools.Redis.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Areas.Server;
@@ -15,6 +14,7 @@ using Microsoft.Mcp.Tests.Client.Helpers;
 using ModelContextProtocol.Protocol;
 using NSubstitute;
 using Xunit;
+using RedisResource = Azure.Mcp.Tools.Redis.Models.Resource;
 
 namespace Azure.Mcp.Tools.Redis.Tests;
 
@@ -29,7 +29,7 @@ public sealed class RedisTransportCompatibilityTests
     [InlineData(TransportTypes.Http, StructuredOutputMode.Compact)]
     public async Task Commands_PreserveMcpResultContracts(string transport, StructuredOutputMode? mode)
     {
-        var resource = new Resource
+        var resource = new RedisResource
         {
             Name = "cache",
             PublicNetworkAccess = false,
