@@ -13,6 +13,7 @@ words:
   - azurefiles
   - azureiaasvm
   - backupconfig
+  - backupstorageconfig
   - badformat
   - badvalue
   - bper
@@ -55,6 +56,7 @@ words:
   - privatelink
   - prometeia
   - recognised
+  - recoveryservices
   - sapasedatabase
   - saphanadatabase
   - saphanadb
@@ -64,6 +66,7 @@ words:
   - saphanasystem
   - sched
   - segoe
+  - skiptoken
   - slowvm
   - smarch
   - someitem
@@ -86,10 +89,13 @@ words:
   - toint
   - toolarea
   - toolname
+  - tpid
   - triaging
   - undeletes
   - undeleting
   - unknowncontainer
   - unknownformat
   - vaultconfig
+  - vaultstorageconfig
   - vmappcontainer
+  - vmrsv

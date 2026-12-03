@@ -14,6 +14,10 @@ parameters:
   displayName: Build Timeout In Minutes
   type: number
   default: 90
+- name: RunLiveTests
+  displayName: Run live tests
+  type: boolean
+  default: true
 
 trigger: none
 pr: none
@@ -22,9 +26,9 @@ extends:
   template: /eng/pipelines/templates/common.yml
   parameters:
     ServerName: Fabric.Mcp.Server
-    NetworkIsolationPolicy: Preferred,CFSClean,GitHub,ESRP,AzureContainerRegistry,AzureStorage
+    NetworkIsolationPolicy: Preferred,CFSClean,GitHub,ESRP,AzureContainerRegistry,AzureStorage,Kusto,Nuget
     PublishTarget: ${{ parameters.PublishTarget }}
-    RunLiveTests: true
+    RunLiveTests: ${{ parameters.RunLiveTests }}
     PackageDocker: true
     PackageVSIX: true
     PackagePyPI: false

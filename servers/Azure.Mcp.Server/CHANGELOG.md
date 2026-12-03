@@ -2,15 +2,165 @@
 
 The Azure MCP Server updates automatically by default whenever a new release comes out 🚀. We ship updates twice a week on Tuesdays and Thursdays 😊
 
-## 4.0.0-beta.4 (Unreleased)
-
-### Features Added
-
-### Breaking Changes
+## 4.0.0-beta.13 (2026-12-03)
 
 ### Bugs Fixed
 
+- Fixed ASR recovery plan resource inclusion rejecting requests without test-failover network parameters, aligning validation with Recovery Orchestration. [[#4238](https://github.com/microsoft/mcp/pull/4238)]
+- Fixed App Service Web App diagnostics to return the detector's table data and rendering settings. [[#4328](https://github.com/microsoft/mcp/pull/4328)]
+- Fixed Azure Backup `job get` omitting failure diagnostics for a single job. It now returns the job's error details (code, title, message, and recommendations), the dynamic error message, and failed tasks for Recovery Services and Backup vault jobs. [[#4260](https://github.com/microsoft/mcp/pull/4260)]
+- Fixed Azure Backup `vault get --expand security` reporting a stale Cross-Region Restore state for Recovery Services vaults. The state is now reconciled with the backup storage configuration, and any disagreement is explained. `vault update --redundancy` applies the same check before changing storage redundancy. [[#4260](https://github.com/microsoft/mcp/pull/4260)]
+
 ### Other Changes
+
+- Reduced App Service live-test resource costs, isolated transport test results, corrected toolset filtering, and added a manual pipeline option to skip live tests. [[#4315](https://github.com/microsoft/mcp/pull/4315)]
+- Replaced bundled Azure MCP PyPI binaries with a small Python launcher that downloads the matching official GitHub Release, verifies archive and cached-file SHA-256 hashes, and supports offline reuse after the first download. Set AZURE_MCP_CACHE_DIR to customize the cache location. [[#4035](https://github.com/microsoft/mcp/pull/4035)]
+
+## 4.0.0-beta.12 (2026-12-01)
+
+### Bugs Fixed
+
+- Fixed Azure Backup `vault get` and `governance find-unprotected` returning HTTP 422 instead of an actionable 401 sign-in error when both Recovery Services and Backup vault listings fail to authenticate. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
+- Fixed Azure Backup `job get` failing when `--job` is the full backup job resource ID returned by job listings. Malformed job IDs are now rejected with a clear validation error. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
+- Fixed Azure Backup Recovery Services protected item listing failing entirely when a single item (for example, a classic VM with empty resource IDs) cannot be deserialized. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
+- Fixed Azure Backup `protecteditem get` and `recoverypoint get` rejecting friendly names (such as a VM name) passed as `--protected-item` or `--container`, and recovery point lookups failing for IaaS VMs when the container was auto-discovered. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
+- Fixed option validation failures being recorded in telemetry as generic tool errors instead of validation errors. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
+
+## 4.0.0-beta.11 (2026-11-27)
+
+### Features Added
+
+- Added hierarchical blob browsing to storage_blob_get using --delimiter with cursor-based pagination. [[#4233](https://github.com/microsoft/mcp/pull/4233)]
+- Added Azure Resiliency Agent tools for zonal-resiliency goals, Standard Usage Plans, and ordinary Service Group inspection and management, with Portal-compatible Markdown artifacts and native MCP file delivery. [[#4177](https://github.com/microsoft/mcp/pull/4177)]
+- Added `netappfiles account create`, `netappfiles account get`, and `netappfiles account update` commands for creating, retrieving, and updating Azure NetApp Files accounts. [[#3708](https://github.com/microsoft/mcp/pull/3708)]
+- Added `netappfiles pool create`, `netappfiles pool get`, and `netappfiles pool update` commands for managing Azure NetApp Files capacity pools. [[#3721](https://github.com/microsoft/mcp/pull/3721)]
+
+### Breaking Changes
+
+- Standardized pagination using ICursorOption, opaque cursor input, and root nextCursor output for Marketplace product listing, ADME search and record listing, Storage blob and container listing, and Storage table listing. ADME result.cursor is replaced by nextCursor, and Marketplace uses cursor in place of next-cursor. Storage listings now return fixed pages of up to 100 items. Pass nextCursor unchanged as cursor with the original required parameters to continue. Blank cursors and mismatched continuation requests are rejected. ADME record listings can change limit between pages. Restart without a cursor if you have a raw service cursor from an older version. Specific blob and container lookups are unchanged and reject cursor. [[#4072](https://github.com/microsoft/mcp/pull/4072)]
+
+### Bugs Fixed
+
+- Fixed storage_blob_get listings to include user-defined blob metadata. [[#4233](https://github.com/microsoft/mcp/pull/4233)]
+- Improved diagnostics for remote HTTP tool failures: on-behalf-of (OBO) requests authenticated with application-only tokens now fail fast with an actionable 403 Forbidden error, MSAL failures record the Microsoft Entra ID AADSTS error code in telemetry, and tool calls rejected before execution record a sanitized failure reason and status code. [[#4179](https://github.com/microsoft/mcp/pull/4179)]
+- Fixed tools that ignored or did not resolve '--tenant': 'applicationinsights recommendation list' now authenticates Profiler requests against the requested tenant, 'azuremigrate platformlandingzone request' now honors '--tenant' for the 'check', 'generate', and 'download' actions, and the 'appservice webapp diagnostic' and 'adme' commands now accept tenant display names in addition to tenant IDs. [[#4212](https://github.com/microsoft/mcp/pull/4212)]
+- Fixed `azurebackup vault create --storage-type` and `azurebackup vault update --redundancy` for Recovery Services vaults to set storage redundancy through the vault API (`properties.redundancySettings`) instead of the legacy backup storage configuration API, which Azure rejects with `BMSUserErrorRedundancySettingsUseVaultApi`. The applied value is verified by read-back, Cross-Region Restore is preserved, LocallyRedundant/ZoneRedundant are rejected before any vault change while Cross-Region Restore is enabled, and `--redundancy` now accepts only GeoRedundant, LocallyRedundant, or ZoneRedundant. `vault create` returns the applied `storageRedundancy`. [[#4204](https://github.com/microsoft/mcp/pull/4204)]
+- Fixed `azurebackup policy create` and `azurebackup policy update` sending Azure VM instant recovery and retention values that Azure rejects with the unactionable `UserErrorInvalidRequestParameter` (`NO_PARAM`) error. Instant recovery retention is now validated as 1-5 days for Standard policies (exactly 5 for Standard Weekly) and 1-30 days for Enhanced policies (Enhanced Hourly: up to 17 days with 6 snapshots per day and 22 days with 4-5), never longer than daily retention, and VM daily retention as 7-9999 days. The `--instant-rp-retention-days` description for `policy create` previously listed the Standard and Enhanced limits reversed. [[#4204](https://github.com/microsoft/mcp/pull/4204)]
+
+### Other Changes
+
+- Updated Azure Resiliency Agent artifact materialization to group each completed result into a timestamped artifact-family folder and reject duplicate resolved filenames within one result instead of assigning suffixed names. [[#4177](https://github.com/microsoft/mcp/pull/4177)]
+- `azurebackup policy create`, `policy update`, `vault create`, and `vault update` now replace Azure's `UserErrorInvalidRequestParameter` messages with guidance that names the parameter when Azure provides it, lists the options that were supplied, and states the relevant limits. [[#4204](https://github.com/microsoft/mcp/pull/4204)]
+
+## 4.0.0-beta.10 (2026-11-20)
+
+### Features Added
+
+- Added `azmcp monitor healthmodels inspect`, a read-only tool for the entities of an Azure Monitor Health Model: their health state, signals with values and both evaluation rules, what drives an entity's state (`--walk Causes`), what it depends on or what depends on it, health state history, signal history and data annotations, now or at a past instant (`--timestamp`). [[#4077](https://github.com/microsoft/mcp/pull/4077)]
+
+### Other Changes
+
+- Updated MySQL tools to use the 'VerifyFull' SSL mode, which validates the server certificate and hostname when connecting to Azure Database for MySQL. [[#4205](https://github.com/microsoft/mcp/pull/4205)]
+- Added Azure resource type telemetry for `resourcehealth_availability-status_get`. Unsupported resource types now return success with an explanatory message and a link to supported resource types; other 422 responses remain errors. [[#4213](https://github.com/microsoft/mcp/pull/4213)]
+
+#### Dependency Updates
+
+- Updated `Azure.ResourceManager.CloudHealth` from 1.0.0-beta.3 to 1.0.0, `Azure.Core` from 1.61.0 to 1.64.0 and `System.ClientModel` from 1.15.0 to 1.16.0. [[#4077](https://github.com/microsoft/mcp/pull/4077)]
+
+## 4.0.0-beta.9 (2026-11-17)
+
+### Features Added
+
+- Added the Azure Monitor dashboards with Grafana remote MCP server (`https://mcp.dashboard.azure.com`) to the registry, exposing its dashboard, Azure Monitor, Prometheus, Kusto, and health model tools through the `dashboards` namespace. [[#4172](https://github.com/microsoft/mcp/pull/4172)]
+
+### Breaking Changes
+
+- SRE Agent: `connectors create_mcp`, `incidents setup_servicenow` and `incidents setup_pagerduty` are now available only when the server runs locally (stdio). [[#4194](https://github.com/microsoft/mcp/pull/4194)]
+
+### Bugs Fixed
+
+- Fixed local NPX package verification on Linux and paths containing special characters. [[#4175](https://github.com/microsoft/mcp/pull/4175)]
+- Fixed Azure Backup 'vault create --storage-type' and 'vault update --redundancy' failing with BMSUserErrorRedundancySettingsUseVaultApi; redundancy is now applied through the vault API when required. [[#4183](https://github.com/microsoft/mcp/pull/4183)]
+- Azure Backup commands now accept a full vault resource ID for '--vault' and a resource group resource ID for '--resource-group' instead of failing with 'Invalid resource id', and report clear errors for malformed or conflicting values. [[#4183](https://github.com/microsoft/mcp/pull/4183)]
+- Fixed Azure Backup 'protecteditem get' failing with ArgumentNullException for Backup vault instances whose datasource resourceProperties has no objectType; such instances no longer prevent the rest of the vault from being listed. [[#4183](https://github.com/microsoft/mcp/pull/4183)]
+- Azure Backup 'backup status' now returns actionable guidance for unregistered resource providers and tenant mismatches. [[#4183](https://github.com/microsoft/mcp/pull/4183)]
+
+## 4.0.0-beta.8 (2026-11-12)
+
+### Features Added
+
+- Added `monitor traces query analyze-top-attributes` for top distinguishing attributes from trace-cohort comparisons with up to 10000 requested traces and `monitor traces query analyze-critical-path` for aggregated critical-path analysis in Azure Monitor Workspace Trace Store. [[#4130](https://github.com/microsoft/mcp/pull/4130)]
+- Added read-only Device Provisioning Service onboarding validation for individual enrollments and enrollment-group cohorts of up to 10 devices, including verified CA resolution and complete public X.509 chain checks, plus an agent skill for checkpointed fleet orchestration. [[#4119](https://github.com/microsoft/mcp/pull/4119)]
+
+### Other Changes
+
+- Moved scheduled Azure MCP release-preparation pull requests to 10 AM Pacific on Tuesdays and Thursdays. [[#4143](https://github.com/microsoft/mcp/pull/4143)]
+- Reduced development build output by sharing Azure MCP server runtime dependencies across tests and performance benchmarks. [[#4115](https://github.com/microsoft/mcp/pull/4115)]
+
+## 4.0.0-beta.7 (2026-11-10)
+
+### Bugs Fixed
+
+- Azure Monitor trace queries now resolve known workspaces without reading parent resource groups or subscription metadata when a subscription ID is supplied. [[#4129](https://github.com/microsoft/mcp/pull/4129)]
+
+## 4.0.0-beta.6 (2026-11-05)
+
+### Features Added
+
+- Added `advisor_recommendation_prevalidate` for resource deletion safety checks, batch recommendation updates with `--recommendation-ids`, continuation-token pagination with `--continuation-token`, and Cost/IdleResources summary and list capabilities for savings, lifecycle status, and Service Group scopes. [[#4045](https://github.com/microsoft/mcp/pull/4045)]
+
+### Breaking Changes
+
+- Renamed `subscription` to `subscriptions`, `recommendation-type-id` to `recommendation-type-ids`, and `resource-type` to `resource-types` for `advisor_recommendation_list` and `advisor_recommendation_summary`. The new inputs require arrays of strings, including one-element arrays for single selections. The singular input names are no longer accepted. [[#4045](https://github.com/microsoft/mcp/pull/4045)]
+
+### Bugs Fixed
+
+- Fixed Debug recording-proxy routing so loopback playback requests stay local instead of passing through outbound HTTP proxies. [[#4104](https://github.com/microsoft/mcp/pull/4104)]
+
+### Other Changes
+
+#### Dependency Updates
+
+- Updated the .NET SDK to 10.0.403 and .NET base library packages to 10.0.14. [[#4096](https://github.com/microsoft/mcp/pull/4096)]
+
+## 4.0.0-beta.5 (2026-11-03)
+
+### Features Added
+
+- Added `azmcp advisor insight list` command to list Azure Advisor insights (idle resources, zonal resiliency, service retirement) with typed KPIs for a Service Group, a subscription, or all accessible Service Groups and subscriptions when no scope is given. Supports `--service-group` or `--subscription` (mutually exclusive), `--insight-name`, `--top`, and `--tenant`. [[#3938](https://github.com/microsoft/mcp/pull/3938)]
+
+### Bugs Fixed
+
+- Reduced repeated Kusto query latency by caching access tokens per client and refreshing them before expiration. [[#4027](https://github.com/microsoft/mcp/pull/4027)]
+- Improved exception handling to preserve authentication, cancellation, and service error details, and correctly identify missing resources and malformed AppLens responses. [[#3795](https://github.com/microsoft/mcp/pull/3795)]
+- Fixed concurrent first calls to namespace tools corrupting the tool-list cache and causing subsequent calls to fail until the server restarts. [[#4057](https://github.com/microsoft/mcp/pull/4057)]
+- Fixed concurrent external MCP client initialization, single-tool discovery cache publication, and overlapping tool-loader disposal. Canceling a caller no longer cancels shared client initialization. [[#4057](https://github.com/microsoft/mcp/pull/4057)]
+- Honor remote MCP tool-list time-to-live values and refresh cached proxy tools when they expire. [[#3780](https://github.com/microsoft/mcp/pull/3780)]
+
+### Other Changes
+
+- Added scheduled Azure MCP release-preparation pull requests at noon Pacific on Tuesdays and Thursdays outside Microsoft US holidays, with configurable release-owner mentions. [[#4067](https://github.com/microsoft/mcp/pull/4067)]
+
+## 4.0.0-beta.4 (2026-10-29)
+
+### Features Added
+
+- Added `azmcp advisor servicegroupintelligence get` command to get the Azure Advisor status (On Track, Attention Needed, At Risk, Critical, Unavailable) and criticality of one Service Group or all Service Groups. Supports `--service-group`, `--criticality`, `--status`, `--top`, and `--tenant`. Includes an explanation of how the overall status is calculated. [[#3952](https://github.com/microsoft/mcp/pull/3952)]
+- Added `monitor ingestion upload` to send custom log data to Azure Monitor through the Logs Ingestion API using a data collection rule, and `monitor ingestion validate` to check log data against payload requirements and the stream schema declared by a data collection rule before ingestion. [[#3954](https://github.com/microsoft/mcp/pull/3954)]
+- Added azurebackup operation get to read asynchronous operation status at Recovery Services vault or protected-item scope, returning timestamps, safe errors, and actual job IDs when present without treating operation IDs as job IDs. [[#3839](https://github.com/microsoft/mcp/pull/3839)]
+- Re-enabled ADME tools after GA release. [[#4044](https://github.com/microsoft/mcp/pull/4044)]
+- Added optional --include-reference-source-data to search_knowledge_base_retrieve to return source document fields for citations while preserving service defaults when omitted. Knowledge source metadata lookups are cached when the cache service is enabled. [[#3871](https://github.com/microsoft/mcp/pull/3871)]
+- Added `netappfiles account create`, `netappfiles account get`, and `netappfiles account update` commands for creating, retrieving, and updating Azure NetApp Files accounts. [[#3708](https://github.com/microsoft/mcp/pull/3708)]
+- Added Azure IoT Hub message-routing troubleshooting tools: [[#3894](https://github.com/microsoft/mcp/pull/3894)]
+  - `iothub_routing_endpoint-health`: Get the current IoT Hub-reported health snapshot for one or all routing custom endpoints
+  - `iothub_routing_endpoint-diagnostics`: Get time-windowed routing evidence for one or all custom endpoints, including IoT Hub routing delivery metrics, current target existence, and target metrics for Event Hubs, Service Bus, Blob Storage, and Cosmos DB
+- `iothub_hub_get` now returns the hub's configured message-routing custom endpoints in `routingEndpoints`. [[#3894](https://github.com/microsoft/mcp/pull/3894)]
+
+### Bugs Fixed
+
+- Fixed Kusto tools rejecting Azure Resource Graph Kusto endpoints (`*.arg.core.windows.net`), which the Kusto SDKs already trust. [[#4029](https://github.com/microsoft/mcp/pull/4029)]
+- Apply `--storage-type` when creating Recovery Services vaults with `azurebackup vault create --vault-type rsv`. The requested redundancy is now set through the vault backup storage config, invalid values are rejected before any vault is created, and a storage-config failure reports that the vault was created and how to retry with `azurebackup vault update --redundancy`. [[#4033](https://github.com/microsoft/mcp/pull/4033)]
+- Azure IoT Hub tools now reject hub and resource group names that don't follow Azure naming rules before calling Azure. Previously, values such as `rg1/../rg2` could send the request to a different resource group or IoT Hub. [[#3894](https://github.com/microsoft/mcp/pull/3894)]
 
 ## 4.0.0-beta.3 (2026-10-22)
 
