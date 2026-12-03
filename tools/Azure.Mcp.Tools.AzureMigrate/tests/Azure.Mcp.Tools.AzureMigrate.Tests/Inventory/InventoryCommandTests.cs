@@ -243,12 +243,11 @@ public class InventoryCommandTests
     {
         string clean = GetInventoryStatusCommand.GetInstructions("Succeeded", true, null);
         Assert.Contains("Want me to create an assessment to estimate Azure cost for this inventory?", clean);
-        Assert.Contains("were validated successfully with no missing or invalid data.", clean);
-        Assert.Contains("ask me anytime for a fresh one.", clean);
-        Assert.Contains("**[Download the imported inventory](<downloadUrl>)**", clean);
-        Assert.Contains("**[Download the refined inventory](<downloadUrl>)**", clean);
+        Assert.Contains("Reply with ONLY one line in bold, '**Next step:** '", clean);
+        Assert.Contains("do not call the export tool", clean);
+        Assert.DoesNotContain("Inventory ready:", clean);
+        Assert.DoesNotContain("Download the imported inventory", clean);
         Assert.DoesNotContain("offer to export", GetInventoryStatusCommand.GetInstructions("Succeeded", true, null, "HA assessment"));
-        Assert.StartsWith(GetInventoryStatusCommand.ExportLinkInstructions, GetInventoryStatusCommand.GetInstructions("Succeeded", true, null));
         Assert.DoesNotContain("export tool", GetInventoryStatusCommand.GetInstructions("Failed", true, null));
         Assert.DoesNotContain("export tool", GetInventoryStatusCommand.GetInstructions("Succeeded", true, null, "HA assessment"));
     }
@@ -271,10 +270,9 @@ public class InventoryCommandTests
         var warned = GetInventoryStatusCommand.Parse("s1", "op", new(200, Body, null, null));
         var clean = GetInventoryStatusCommand.Parse("s1", "op", new(200, "{\"status\":\"Succeeded\",\"properties\":{\"result\":\"Inventory ready.\"}}", null, null));
 
-        Assert.Contains("the '**Next step:**' is to fix the data", warned.Instructions);
+        Assert.Contains("review the servers with missing or invalid data in the card above", warned.Instructions);
         Assert.Contains("Do not offer, suggest or start a cost estimate", warned.Instructions);
         Assert.DoesNotContain("Want me to create an assessment", warned.Instructions);
-        Assert.Contains("so their costs would be less accurate", warned.Instructions);
         Assert.DoesNotContain("would fill in those values", warned.Instructions);
         Assert.DoesNotContain("upload it again", warned.Instructions);
         Assert.DoesNotContain("upload it again", clean.Instructions);
@@ -292,7 +290,7 @@ public class InventoryCommandTests
         Assert.False(clean.HasWarnings);
         Assert.DoesNotContain("Continue anyway", clean.Instructions);
         Assert.True(warned.HasWarnings);
-        Assert.Contains("the '**Next step:**' is to fix the data", warned.Instructions);
+        Assert.Contains("review the servers with missing or invalid data in the card above", warned.Instructions);
         Assert.True(new InventoryOperationResult(200, "Succeeded", "One remaining warning affects 3 servers.").HasWarnings);
         Assert.False(new InventoryOperationResult(200, "Succeeded", "Inventory ready.").HasWarnings);
     }

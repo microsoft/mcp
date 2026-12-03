@@ -242,6 +242,17 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
                 : $"Tell the user the {subject} did not complete and quote 'errorMessage'.";
         }
 
+        if (string.Equals(status, "Succeeded", StringComparison.OrdinalIgnoreCase) && InventorySummaryWidget.IsEnabled)
+        {
+            return hasWarnings
+                ? ReplyFormat.NextStepOnly(
+                    "a few words asking them to review the servers with missing or invalid data in the card above and to " +
+                    BusinessCase.CreateBusinessCaseCommand.FixInText + " Do not offer, suggest or start a cost estimate, business " +
+                    "case or ROI summary while these warnings remain, even if the user asked for one earlier.") +
+                    " Do not paste 'result' and do not call the export tool."
+                : ReplyFormat.NextStepOnly(ReplyFormat.AfterInventory) + " Do not paste 'result' and do not call the export tool.";
+        }
+
         if (string.Equals(status, "Succeeded", StringComparison.OrdinalIgnoreCase))
         {
             const string Headline =
@@ -263,10 +274,7 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
                     "terms. Never list the servers or VMs; they are in the card.",
                     "when there are issues the user can fix, say in a few words to review and refine them in the chat, asking them to " +
                     BusinessCase.CreateBusinessCaseCommand.FixInText + " Then " + ReplyFormat.AfterInventory);
-            return ExportLinkInstructions + reply +
-                (InventorySummaryWidget.IsEnabled
-                    ? " The full inventory summary is shown in the card above; do not paste 'result' or any table."
-                    : string.Empty);
+            return ExportLinkInstructions + reply;
         }
 
         if (string.Equals(errorCode, "NoFileUploadedForImport", StringComparison.OrdinalIgnoreCase))
