@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Communication.Models;
 using Azure.Mcp.Tools.Communication.Options.Email;
 using Azure.Mcp.Tools.Communication.Services;
@@ -91,5 +92,6 @@ public sealed class EmailSendCommand(ILogger<EmailSendCommand> logger, ICommunic
     /// <summary>
     /// Result returned by the Email Send Command.
     /// </summary>
-    public sealed record EmailSendCommandResult(EmailSendResult Result);
+    public sealed record EmailSendCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] EmailSendResult Result);
 }
