@@ -16,6 +16,7 @@ using Microsoft.Mcp.Core.Extensions;
 using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Core.Options;
+using Microsoft.Mcp.Core.Services.Azure.Authentication;
 
 namespace Microsoft.Mcp.Core.Commands;
 
@@ -23,6 +24,11 @@ public abstract class BaseCommand<[DynamicallyAccessedMembers(TrimAnnotations.Co
 {
     private const string MissingRequiredOptionsPrefix = "Missing Required options: ";
     private const string TroubleshootingUrl = "https://aka.ms/azmcp/troubleshooting";
+
+    /// <summary>
+    /// The telemetry exception type recorded when <see cref="ValidateOptions"/> rejects the options.
+    /// </summary>
+    private const string ValidationErrorExceptionType = "ValidationError";
 
     private readonly Command _command;
 
@@ -116,6 +122,10 @@ public abstract class BaseCommand<[DynamicallyAccessedMembers(TrimAnnotations.Co
             SetValidationError(context.Response, errorMessage, HttpStatusCode.BadRequest);
             context.Response.TelemetryFailureMessage = validationResult.TelemetrySafeMessage;
             CaptureTelemetryFailureMessage(context, context.Response);
+
+            // Without an exception type, McpRuntime records these customer input errors as the
+            // generic "ToolCallError", which hides them among unexplained failures.
+            context.Activity?.SetTagIfNotExists(TagName.ExceptionType, ValidationErrorExceptionType);
             return context.Response!;
         }
 
@@ -195,12 +205,14 @@ public abstract class BaseCommand<[DynamicallyAccessedMembers(TrimAnnotations.Co
             // For MsalServiceException, we can include the error code and correlation ID.
             exceptionDetails.Add("ErrorCode", msalServiceException.ErrorCode);
             exceptionDetails.Add("CorrelationId", msalServiceException.CorrelationId);
+            AddAadStsErrorCode(exceptionDetails, msalServiceException.Message);
         }
         else if (ex is MsalClientException msalClientException)
         {
             // For MsalClientException, we can include the error code and correlation ID.
             exceptionDetails.Add("ErrorCode", msalClientException.ErrorCode);
             exceptionDetails.Add("CorrelationId", msalClientException.CorrelationId);
+            AddAadStsErrorCode(exceptionDetails, msalClientException.Message);
         }
 
         context.Activity?.SetTag(TagName.ExceptionMessage, exceptionDetails);
@@ -219,11 +231,21 @@ public abstract class BaseCommand<[DynamicallyAccessedMembers(TrimAnnotations.Co
         response.Results = ResponseResult.Create(result, CoreJsonContext.Default.ExceptionResult);
     }
 
+    private static void AddAadStsErrorCode(JsonObject exceptionDetails, string? message)
+    {
+        // MSAL error codes like "invalid_request" are generic; the AADSTS code identifies the actual cause.
+        if (MsalErrorHelper.GetAadStsErrorCode(message) is string aadStsErrorCode)
+        {
+            exceptionDetails.Add("AadStsErrorCode", aadStsErrorCode);
+        }
+    }
+
     protected virtual string GetErrorMessage(Exception ex) => ex.Message;
 
     protected virtual HttpStatusCode GetStatusCode(Exception ex) => ex switch
     {
         ArgumentException => HttpStatusCode.BadRequest,  // Bad Request for invalid arguments
+        OnBehalfOfUserTokenRequiredException => HttpStatusCode.Forbidden,
         InvalidOperationException => HttpStatusCode.UnprocessableEntity,  // Unprocessable Entity for configuration errors
         HttpRequestException httpEx => httpEx.StatusCode ?? HttpStatusCode.ServiceUnavailable,
         RequestFailedException reqFailedEx => (HttpStatusCode)reqFailedEx.Status,

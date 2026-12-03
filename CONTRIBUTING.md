@@ -42,6 +42,7 @@ If you are contributing significant changes, or if the issue is already assigned
     - [Code Style](#code-style)
       - [Spelling Check](#spelling-check)
       - [Requirements](#requirements)
+    - [Token Acquisition for HTTP Clients](#token-acquisition-for-http-clients)
     - [AOT Compatibility Analysis](#aot-compatibility-analysis)
       - [Running the Analysis](#running-the-analysis)
       - [Installing Git Hooks](#installing-git-hooks)
@@ -230,11 +231,15 @@ Unit tests live under the `/tests` folder. To run tests:
 ./eng/scripts/Test-Code.ps1
 ```
 
-To scope the test run to path substring matches, use:
+To scope the test run to a directory or a dot-delimited project suffix, use:
 
 ```pwsh
-./eng/scripts/Test-Code.ps1 -Paths KeyVault, core/Azure
+./eng/scripts/Test-Code.ps1 -Paths KeyVault, core/Azure.Mcp.Core
 ```
+
+Filters match directory boundaries, so `Storage` selects `Azure.Mcp.Tools.Storage`
+but not `Azure.Mcp.Tools.StorageSync`. Use an explicit wildcard for broader
+matches, such as `-Paths 'core/Azure*'`.
 
 Requirements:
 
@@ -243,6 +248,68 @@ Requirements:
 - Tests should cover success and error scenarios
 - Mock external service calls
 - Test argument validation
+
+Azure tool tests build the Azure MCP server as a process dependency, without copying
+its full runtime into each test output. Build the test project normally, then use
+`McpTestUtilities.GetAzMcpExecutablePath()` when launching the server. MSBuild writes
+`AzureMcpServer.path` beside the test executable with the relative path to the
+referenced server's evaluated output directory. Do not copy the server manually
+or assume a fixed configuration, framework, or runtime identifier.
+
+Azure server tests load server types in-process. Their runtime dependencies live in
+`.work/test-runtime/Azure.Mcp.Server/<configuration>/<framework>/`, with an additional
+runtime identifier directory for RID-specific builds. Intermediate files stay in
+the project's `obj` directory. Production server build and publish paths are
+unchanged. Explicit project output overrides still take precedence over this default.
+Azure core tests and performance benchmarks also load server types in-process but
+keep their own output directories. Do not add other projects to this runtime
+directory: `Test-Code.ps1` can run test projects concurrently while coverage
+instrumentation rewrites the assemblies in a test's output directory in place, and
+the performance pipeline and scripts expect the benchmarks under their project's
+`bin` directory.
+Run tests through `dotnet test --project <test-project>` or `Test-Code.ps1` rather
+than assuming that every test executable lives under its project's `bin` directory.
+
+Cleaning the server tests removes their own files, not dependencies or content in
+that runtime directory. Dependency copies remain as a
+development cache, like the SDK's shared assembly copies. To reclaim the entire
+runtime directory, stop its test processes before removing it, then rebuild the
+projects you need. A normal project clean can also clean referenced projects,
+including the canonical server; rebuild before using `--no-build` after cleaning
+dependencies.
+
+#### Measuring build output
+
+After the build and tests have stopped writing output, capture a size report:
+
+```powershell
+.\eng\scripts\Measure-BuildOutput.ps1 -Profile Debug -OutputPath .work\build-output-size.json
+```
+
+`-Profile` labels the snapshot; it does not build or filter configurations. The
+report includes all recognized output, including `obj`, the shared test runtime,
+publish and package staging, final archives, and exported container images. Source
+dependency caches and links are excluded; dependencies inside package staging and
+publish output are counted. The script does not delete files or clear caches.
+Use `-AdditionalOutputPath` for other output directories within the measured root.
+
+Compare identical build profiles and record the SDK, host, commit, and commands.
+Category totals are disjoint, but recursive directory totals overlap. Duplicate
+hashes identify an investigation opportunity, not permission to remove a runtime
+dependency. Compare multiple snapshots saved outside the measured root so earlier
+reports do not count as additional output. Docker's external image store and
+physical disk allocation are not included.
+
+Successful CI build jobs retain separate `size-checkout.json` and
+`size-artifacts.json` snapshots in their build artifact. These are report-only
+baselines, not enforced size budgets. CI hashes duplicate candidates of at least
+10 MiB to bound reporting cost; the local default is 1 MiB. Compare reports with
+the same threshold and profile. Signing and final packaging remain separate stages
+and need their own measurements before changing delivery payloads.
+
+`Build-Local.ps1 -VerifyNpx` verifies generated wrappers with a fresh temporary
+cache per package, then removes only that cache. It does not clear or modify the
+caller's shared npm cache.
 
 #### Cancellation plumbing
 
@@ -667,8 +734,16 @@ This will check all files for spelling errors using the project's dictionary. Ad
 - Use descriptive variable and method names
 - Follow the exact file structure and naming conventions
 - Use proper error handling patterns
+- Throw specific exception types (CA2201 is enforced for production code). Preserve Azure SDK, authentication, HTTP, and cancellation exceptions so command handlers retain their status codes and diagnostics.
 - XML documentation for public APIs
 - Follow Model Context Protocol (MCP) patterns
+
+### Token Acquisition for HTTP Clients
+
+- Obtain credentials through the existing injected authentication providers. Prefer Azure SDK clients or a reusable Azure Core bearer-token authentication pipeline to manage token caching and refresh.
+- For direct HTTP calls, do not assume repeated `GetTokenAsync` calls are inexpensive: credentials such as `AzureCliCredential` can invoke an external process even when a token is cached. Measure token acquisition separately from HTTP execution when investigating latency.
+- If explicit token caching is necessary, bind it to a fixed credential identity and scope; never share tokens across users, tenants, or audiences. Respect expiration and earlier refresh times, synchronize acquisition, and propagate cancellation and failures without preventing subsequent attempts.
+- Keep clients transport-agnostic and respect the configured cache lifetime and user-isolation guarantees. Test token reuse, refresh, concurrent acquisition, cancellation, failure recovery, and identity isolation.
 
 ### AOT Compatibility Analysis
 
@@ -961,6 +1036,13 @@ Packages published to the dev feed will use:
 To run live tests for a PR, inspect the PR code for any suspicious changes, then add the comment `/azp run  mcp - pullrequest - live` to the pull request. This will queue a PR triggered run which will build, run unit tests, deploy test resources and run live tests.
 
 If you would like to see the product of a PR as a package on the dev feed, after thoroughly inspecting the change, create a branch in the main repo and manually trigger an [azure - mcp](https://dev.azure.com/azure-sdk/internal/_build?definitionId=7571) pipeline run against that branch. This will queue a manually triggered run which will build, run unit tests, deploy test resources, run live tests, sign and publish the packages to the dev feed.
+
+When manually queueing the PR, Azure, Fabric, or Template server pipeline, clear
+**Run live tests** to skip the live-test stage, including resource deployment.
+The checkbox defaults to selected, preserving existing automated-run behavior.
+Unit and recorded tests still run in the build stage. Live-test results are
+retained in separate `testResults/stdio` and `testResults/http` directories and
+published together.
 
 Instructions for consuming the package from the dev feed can be found in the "Extensions" tab of the pipeline run page.
 

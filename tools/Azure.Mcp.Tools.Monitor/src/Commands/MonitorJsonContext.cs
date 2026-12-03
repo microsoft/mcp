@@ -16,6 +16,7 @@ using Azure.Mcp.Tools.Monitor.Commands.WebTests;
 using Azure.Mcp.Tools.Monitor.Commands.Workspace;
 using Azure.Mcp.Tools.Monitor.Models.ActivityLog;
 using Azure.Mcp.Tools.Monitor.Models.HealthModels;
+using Azure.Mcp.Tools.Monitor.Models.Ingestion;
 using Azure.Mcp.Tools.Monitor.Models.Log;
 using Azure.Mcp.Tools.Monitor.Models.Traces;
 
@@ -30,8 +31,12 @@ namespace Azure.Mcp.Tools.Monitor.Commands;
 [JsonSerializable(typeof(HealthModelDetail))]
 [JsonSerializable(typeof(HealthModelGetCommand.HealthModelGetCommandResult))]
 [JsonSerializable(typeof(HealthModelIdentity))]
+[JsonSerializable(typeof(HealthModelInspectResult))]
 [JsonSerializable(typeof(HealthModelListCommand.HealthModelListCommandResult))]
 [JsonSerializable(typeof(HealthModelSummary))]
+[JsonSerializable(typeof(IngestionUploadResult))]
+[JsonSerializable(typeof(IngestionValidationIssue))]
+[JsonSerializable(typeof(IngestionValidationResult))]
 [JsonSerializable(typeof(LogSearchApiColumn))]
 [JsonSerializable(typeof(LogSearchApiError))]
 [JsonSerializable(typeof(LogSearchApiErrorDetail))]

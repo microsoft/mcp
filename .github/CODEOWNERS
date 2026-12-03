@@ -364,6 +364,12 @@
 # ServiceLabel: %tools-MySQL
 # ServiceOwners:                       @mattkohnms @ramnov
 
+# PRLabel: %tools-NetAppFiles
+/tools/Azure.Mcp.Tools.NetAppFiles/    @stumpc @vkondapa03 @microsoft/azure-mcp
+
+# ServiceLabel: %tools-NetAppFiles
+# ServiceOwners:                       @stumpc @vkondapa03 @microsoft/azure-mcp
+
 # PRLabel: %tools-Optimization
 /tools/Azure.Mcp.Tools.Optimization/   @sanjaytholanim @liangchenmicrosoft
 
@@ -406,6 +412,12 @@
 
 # ServiceLabel: %tools-ResilienceManagement
 # ServiceOwners:                                @g2vinay @gautam714
+
+# PRLabel: %tools-ResiliencyAgent
+/tools/Azure.Mcp.Tools.ResiliencyAgent/    @psaswata @viveksheelsingh @microsoft/azure-mcp
+
+# ServiceLabel: %tools-ResiliencyAgent
+# ServiceOwners:                           @psaswata @viveksheelsingh
 
 # PRLabel: %tools-ResourceHealth
 /tools/Azure.Mcp.Tools.ResourceHealth/     @shdesmu @microsoft/azure-mcp
