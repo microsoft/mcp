@@ -12,20 +12,20 @@ namespace Azure.Mcp.Tools.MySql.Tests;
 public sealed class MySqlJsonContextTests
 {
     [Fact]
-    public void CommandResults_SerializeAndExportSchemaWithCamelCaseProperties()
+    public void CommandResults_PreservePascalCasePropertyNames()
     {
         AssertContract(new(["row"]), MySqlJsonContext.Default.DatabaseQueryCommandResult,
-            """{"results":["row"]}""");
+            """{"Results":["row"]}""");
         AssertContract(new(["server"], ["database"], ["table"], false), MySqlJsonContext.Default.MySqlListCommandResult,
-            """{"servers":["server"],"databases":["database"],"tables":["table"],"tablesTruncated":false}""");
+            """{"Servers":["server"],"Databases":["database"],"Tables":["table"],"TablesTruncated":false}""");
         AssertContract(new("{}"), MySqlJsonContext.Default.ServerConfigGetCommandResult,
-            """{"configuration":"{}"}""");
+            """{"Configuration":"{}"}""");
         AssertContract(new("timeout", "20"), MySqlJsonContext.Default.ServerParamGetCommandResult,
-            """{"parameter":"timeout","value":"20"}""");
+            """{"Parameter":"timeout","Value":"20"}""");
         AssertContract(new("timeout", "30"), MySqlJsonContext.Default.ServerParamSetCommandResult,
-            """{"parameter":"timeout","value":"30"}""");
+            """{"Parameter":"timeout","Value":"30"}""");
         AssertContract(new(["id int"]), MySqlJsonContext.Default.TableSchemaGetCommandResult,
-            """{"schema":["id int"]}""");
+            """{"Schema":["id int"]}""");
     }
 
     [Fact]
@@ -34,12 +34,12 @@ public sealed class MySqlJsonContextTests
         var servers = JsonSerializer.Serialize(new(["server"], null, null), MySqlJsonContext.Default.MySqlListCommandResult);
         var tables = JsonSerializer.Serialize(new(null, null, [], false), MySqlJsonContext.Default.MySqlListCommandResult);
 
-        Assert.Equal("""{"servers":["server"]}""", servers);
-        Assert.Equal("""{"tables":[],"tablesTruncated":false}""", tables);
+        Assert.Equal("""{"Servers":["server"]}""", servers);
+        Assert.Equal("""{"Tables":[],"TablesTruncated":false}""", tables);
     }
 
     [Fact]
-    public void ServerConfiguration_UsesCamelCaseIncludingAcronyms()
+    public void ServerConfiguration_PreservesPascalCaseIncludingAcronyms()
     {
         AssertContract(new()
         {
@@ -51,7 +51,7 @@ public sealed class MySqlJsonContextTests
             BackupRetentionDays = 7,
             GeoRedundantBackup = "Disabled"
         }, MySqlJsonContext.Default.ServerConfigGetResult,
-            """{"serverName":"server","location":"eastus","version":"8.0","sku":"Standard_B1ms","storageSizeGB":20,"backupRetentionDays":7,"geoRedundantBackup":"Disabled"}""");
+            """{"ServerName":"server","Location":"eastus","Version":"8.0","SKU":"Standard_B1ms","StorageSizeGB":20,"BackupRetentionDays":7,"GeoRedundantBackup":"Disabled"}""");
     }
 
     [Fact]
@@ -64,9 +64,9 @@ public sealed class MySqlJsonContextTests
         }, MySqlJsonContext.Default.ServerConfigGetResult);
         var output = JsonSerializer.SerializeToElement(new(configuration), MySqlJsonContext.Default.ServerConfigGetCommandResult);
 
-        Assert.Equal("""{"serverName":"server","storageSizeGB":0}""", configuration);
-        Assert.Equal(JsonValueKind.String, output.GetProperty("configuration").ValueKind);
-        Assert.Equal(configuration, output.GetProperty("configuration").GetString());
+        Assert.Equal("""{"ServerName":"server","StorageSizeGB":0}""", configuration);
+        Assert.Equal(JsonValueKind.String, output.GetProperty("Configuration").ValueKind);
+        Assert.Equal(configuration, output.GetProperty("Configuration").GetString());
     }
 
     private static void AssertContract<T>(T result, JsonTypeInfo<T> typeInfo, string expectedJson)

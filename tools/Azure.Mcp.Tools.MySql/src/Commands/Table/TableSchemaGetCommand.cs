@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.MySql.Options.Table;
 using Azure.Mcp.Tools.MySql.Services;
 using Microsoft.Extensions.Logging;
@@ -42,5 +43,5 @@ public sealed class TableSchemaGetCommand(ILogger<TableSchemaGetCommand> logger,
         return context.Response;
     }
 
-    public sealed record TableSchemaGetCommandResult(List<string> Schema);
+    public sealed record TableSchemaGetCommandResult([property: JsonPropertyName("Schema")] List<string> Schema);
 }

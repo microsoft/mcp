@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.MySql.Options;
@@ -15,7 +16,7 @@ namespace Azure.Mcp.Tools.MySql.Commands.Server;
     Id = "677cef4f-0eb1-4665-a3a2-89301a75c201",
     Name = "get",
     Title = "Get MySQL Server Configuration",
-    Description = "Retrieves comprehensive configuration details for the specified Azure Database for MySQL Flexible Server instance. This command provides insights into server settings, performance parameters, security configurations, and operational characteristics essential for database administration and optimization. Returns configuration data in JSON format including serverName, location, version, sku, storageSizeGB, backupRetentionDays, and geoRedundantBackup properties.",
+    Description = "Retrieves comprehensive configuration details for the specified Azure Database for MySQL Flexible Server instance. This command provides insights into server settings, performance parameters, security configurations, and operational characteristics essential for database administration and optimization. Returns configuration data in JSON format including ServerName, Location, Version, SKU, StorageSizeGB, BackupRetentionDays, and GeoRedundantBackup properties.",
     OperationPlane = ToolOperationPlane.Control,
     Destructive = false,
     Idempotent = true,
@@ -46,5 +47,5 @@ public sealed class ServerConfigGetCommand(ILogger<ServerConfigGetCommand> logge
         return context.Response;
     }
 
-    public sealed record ServerConfigGetCommandResult(string Configuration);
+    public sealed record ServerConfigGetCommandResult([property: JsonPropertyName("Configuration")] string Configuration);
 }
