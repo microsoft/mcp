@@ -11,8 +11,10 @@ namespace Azure.Mcp.Tools.Adme.Models.Storage;
 public sealed record QueryRecordsResponse
 {
     [JsonPropertyName("cursor")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Cursor { get; init; }
 
     [JsonPropertyName("results")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required IReadOnlyList<string> Results { get; init; }
 }

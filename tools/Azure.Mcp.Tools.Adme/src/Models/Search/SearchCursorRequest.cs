@@ -9,6 +9,7 @@ namespace Azure.Mcp.Tools.Adme.Models.Search;
 public sealed record SearchCursorRequest
 {
     [JsonPropertyName("kind")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required IReadOnlyList<string> Kind { get; init; }
 
     [JsonPropertyName("query")]

@@ -1,3 +1,0 @@
-changes:
-  - section: Breaking Changes
-    description: ADME tool results now omit null-valued model properties, including absent correlation IDs and optional search, schema, and record metadata. Property names remain camelCase; zero and false values, embedded JSON, OSDU request bodies, and pagination cursors are unchanged.

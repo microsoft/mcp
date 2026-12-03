@@ -11,11 +11,14 @@ namespace Azure.Mcp.Tools.Adme.Models.Storage;
 public sealed record ConversionStatus
 {
     [JsonPropertyName("id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Id { get; init; }
 
     [JsonPropertyName("status")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Status { get; init; }
 
     [JsonPropertyName("errors")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public IReadOnlyList<string>? Errors { get; init; }
 }

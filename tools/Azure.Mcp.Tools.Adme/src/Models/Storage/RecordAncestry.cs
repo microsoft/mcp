@@ -14,5 +14,6 @@ public sealed record RecordAncestry
     /// Gets the versioned parent record ids, which always carry a trailing version segment.
     /// </summary>
     [JsonPropertyName("parents")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public IReadOnlyList<string>? Parents { get; init; }
 }

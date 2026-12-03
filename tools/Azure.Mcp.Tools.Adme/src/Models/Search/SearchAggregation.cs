@@ -8,6 +8,7 @@ namespace Azure.Mcp.Tools.Adme.Models.Search;
 public sealed record SearchAggregation
 {
     [JsonPropertyName("key")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Key { get; init; }
 
     [JsonPropertyName("count")]

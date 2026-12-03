@@ -7,8 +7,10 @@ namespace Azure.Mcp.Tools.Adme.Models;
 
 public sealed class AdmeResponse<T>(T result, string? correlationId)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public T Result { get; } = result;
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? CorrelationId { get; } = correlationId;
 
     [JsonPropertyName("nextCursor")]

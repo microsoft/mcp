@@ -11,6 +11,7 @@ namespace Azure.Mcp.Tools.Adme.Models.Storage;
 public sealed record FetchRecordsRequest
 {
     [JsonPropertyName("records")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required IReadOnlyList<string> Records { get; init; }
 
     [JsonPropertyName("attributes")]

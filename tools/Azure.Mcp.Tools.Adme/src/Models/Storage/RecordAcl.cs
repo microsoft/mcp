@@ -11,8 +11,10 @@ namespace Azure.Mcp.Tools.Adme.Models.Storage;
 public sealed record RecordAcl
 {
     [JsonPropertyName("viewers")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public IReadOnlyList<string>? Viewers { get; init; }
 
     [JsonPropertyName("owners")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public IReadOnlyList<string>? Owners { get; init; }
 }
