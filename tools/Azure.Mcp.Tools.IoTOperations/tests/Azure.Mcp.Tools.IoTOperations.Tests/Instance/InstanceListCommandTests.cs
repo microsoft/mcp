@@ -35,6 +35,7 @@ public class InstanceListCommandTests : SubscriptionCommandUnitTestsBase<Instanc
         Assert.Equal("list", CommandDefinition.Name);
         Assert.NotNull(CommandDefinition.Description);
         Assert.NotEmpty(CommandDefinition.Description);
+        Assert.Null(Command.ResultTypeInfo);
     }
 
     [Fact]

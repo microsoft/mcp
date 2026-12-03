@@ -38,6 +38,7 @@ public class InstanceGetCommandTests : SubscriptionCommandUnitTestsBase<Instance
         Assert.Equal("get", CommandDefinition.Name);
         Assert.NotNull(CommandDefinition.Description);
         Assert.NotEmpty(CommandDefinition.Description);
+        Assert.Null(Command.ResultTypeInfo);
     }
 
     [Fact]
