@@ -8,8 +8,8 @@ using Azure.Mcp.Tools.Monitor.Services;
 namespace Azure.Mcp.Tools.Monitor.Tests.HealthModels;
 
 /// <summary>
-/// A travel assistant model as a manifest: 27 entities and 26 relationships under a root named like the model, 12 of the
-/// resource entities with one metric signal each.
+/// This fixture defines a travel assistant model with 27 entities and 26 relationships. The root uses the model name. Twelve resource
+/// entities each contain one metric signal.
 /// </summary>
 internal static class HealthModelBuildFixture
 {
@@ -17,7 +17,9 @@ internal static class HealthModelBuildFixture
 
     internal const string ModelId = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.CloudHealth/healthmodels/" + Model;
 
-    // Entity, its parent (null for the root, "" for a child of the root), display name, impact, position, metric as namespace|name|aggregation|threshold.
+    // Each tuple defines an entity suffix, parent, display name, impact, position, and metric.
+    // A null parent identifies the root. An empty parent identifies a child of the root.
+    // The metric format is namespace|name|aggregation|threshold.
     internal static readonly (string Suffix, string? Parent, string Display, string Impact, int X, int Y, string? Metric)[] Entities =
     [
         ("", null, Model, "Standard", 1480, 40, null),
@@ -107,7 +109,7 @@ internal static class HealthModelBuildFixture
 
         return new JsonObject
         {
-            ["healthModel"] = new JsonObject
+            ["model"] = new JsonObject
             {
                 ["location"] = "swedencentral",
                 ["tags"] = new JsonObject { ["owner"] = "andre" },
@@ -126,13 +128,11 @@ internal static class HealthModelBuildFixture
     internal static List<HealthModelBuildStep> Plan(string manifest, Dictionary<string, JsonObject>? live = null) =>
         HealthModelBuildPlanner.Plan(HealthModelBuildManifest.Parse(manifest, Model), Model, live ?? new());
 
-    /// <summary>The whole model of <see cref="Manifest"/>, live: positions included, and the fields only the service sets.</summary>
     internal static Dictionary<string, JsonObject> LiveModel() => Live(Plan(Manifest(positions: true).ToJsonString()));
 
     internal static Dictionary<string, JsonObject> Live(IEnumerable<HealthModelBuildStep> created) =>
-        new(created.Select(step => KeyValuePair.Create(Key(step.Kind, step.Name), AsStored(step.Kind, step.Name, step.Body!))), StringComparer.OrdinalIgnoreCase);
+        new(created.Select(step => KeyValuePair.Create(Key(step.Kind, step.Name), AsStored(step.Kind, step.Name, step.Body!))), StringComparer.Ordinal);
 
-    /// <summary>A resource as the service holds it after a write: with the fields only the service sets.</summary>
     internal static JsonObject AsStored(HealthModelKind kind, string name, JsonObject body)
     {
         var stored = (JsonObject)body.DeepClone();

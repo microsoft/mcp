@@ -12,7 +12,7 @@ using Azure.ResourceManager.Resources;
 
 namespace Azure.Mcp.Tools.Monitor.Services;
 
-/// <summary>The CloudHealth SDK calls of a build. A write is started and then waited for, so that playback tests need not poll in real time.</summary>
+/// <summary>Calls the CloudHealth SDK for a build. The client starts each write and waits for completion. Playback tests do not poll in real time.</summary>
 internal sealed class HealthModelBuildClient(IAzureService azureService, ArmClient armClient, ResourceIdentifier modelId)
     : BaseAzureService(azureService), IHealthModelBuildClient
 {

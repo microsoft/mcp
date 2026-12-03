@@ -8,10 +8,6 @@ using Azure.ResourceManager.CloudHealth;
 
 namespace Azure.Mcp.Tools.Monitor.Services;
 
-/// <summary>
-/// Builds a health model: reads the named resources that are live, has <see cref="HealthModelBuildPlanner"/> plan, and has
-/// <see cref="HealthModelBuildExecutor"/> carry the plan out.
-/// </summary>
 internal sealed class MonitorHealthModelBuildService(IAzureService azureService)
     : BaseAzureService(azureService), IMonitorHealthModelBuildService
 {
@@ -35,7 +31,6 @@ internal sealed class MonitorHealthModelBuildService(IAzureService azureService)
         return await RunAsync(client, parsed, healthModel, cancellationToken);
     }
 
-    /// <summary>A build against one health model, with Azure behind <paramref name="client"/>.</summary>
     internal static async Task<HealthModelBuildResult> RunAsync(IHealthModelBuildClient client, HealthModelBuildManifest manifest, string healthModel, CancellationToken cancellationToken)
     {
         var live = await ReadAsync(client, manifest, healthModel, cancellationToken);
@@ -43,10 +38,9 @@ internal sealed class MonitorHealthModelBuildService(IAzureService azureService)
             HealthModelBuildPlanner.Plan(manifest, healthModel, live), client, MonitorHealthModelService.MaxConcurrentRequests, cancellationToken);
     }
 
-    // The model, and one read for each resource the manifest names. A model that is not there holds none of them.
     private static async Task<Dictionary<string, JsonObject>> ReadAsync(IHealthModelBuildClient client, HealthModelBuildManifest manifest, string healthModel, CancellationToken cancellationToken)
     {
-        var live = new Dictionary<string, JsonObject>(StringComparer.OrdinalIgnoreCase);
+        var live = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
         if (await client.GetAsync(HealthModelKind.HealthModel, healthModel, cancellationToken) is not { } model)
         {
             return live;

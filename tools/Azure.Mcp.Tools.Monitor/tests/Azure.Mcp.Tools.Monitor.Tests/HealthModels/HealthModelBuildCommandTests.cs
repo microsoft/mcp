@@ -23,7 +23,7 @@ public class HealthModelBuildCommandTests : SubscriptionCommandUnitTestsBase<Hea
 
     private static readonly HealthModelBuildSuccess s_created = new("entities", "api", HealthModelBuildAction.Created);
     private static readonly HealthModelBuildSuccess s_unchanged = new("entities", "web", HealthModelBuildAction.Unchanged);
-    private static readonly HealthModelBuildError s_refused = new("relationships", "shop-api", "Skipped: it waits for the write of entities, which failed.");
+    private static readonly HealthModelBuildError s_refused = new("relationships", "shop-api", "The build skips this resource because the write of entities fails.");
 
     private Task<CommandResponse> BuildAsync(string manifest = TestManifest) =>
         ExecuteCommandAsync("--subscription", TestSubscription, "--tenant", TestTenant, "--resource-group", TestResourceGroup, "--health-model", TestHealthModel, "--manifest", manifest);
@@ -46,9 +46,9 @@ public class HealthModelBuildCommandTests : SubscriptionCommandUnitTestsBase<Hea
     }
 
     [Theory]
-    [InlineData(true, true, HttpStatusCode.MultiStatus, "Some resources were not written")]
-    [InlineData(false, true, HttpStatusCode.BadRequest, "Nothing was written")]
-    [InlineData(false, false, HttpStatusCode.BadRequest, "Nothing was written")]
+    [InlineData(true, true, HttpStatusCode.MultiStatus, "Some resource operations do not succeed")]
+    [InlineData(false, true, HttpStatusCode.BadRequest, "The command changes no resource")]
+    [InlineData(false, false, HttpStatusCode.BadRequest, "The command changes no resource")]
     public async Task ExecuteAsync_ReportsWhatWentWrong_InItsStatus(bool wrote, bool unchanged, HttpStatusCode status, string message)
     {
         Returns(new([.. wrote ? [s_created] : Array.Empty<HealthModelBuildSuccess>(), .. unchanged ? [s_unchanged] : Array.Empty<HealthModelBuildSuccess>()], [s_refused]));
@@ -77,14 +77,14 @@ public class HealthModelBuildCommandTests : SubscriptionCommandUnitTestsBase<Hea
     [Theory]
     [InlineData("""{"entities":[],"entities":[{"name":"x"}]}""")]
     [InlineData("""{"delete":{"authenticationSettings,signalDefinitions":["web"]}}""")]
-    [InlineData("""{"delete":{"healthModel":true}}""")]
+    [InlineData("""{"delete":{"model":true}}""")]
     [InlineData("""{"patches":[{"kind":"entities","names":["api"],"set":{"/properties/impact":"Limited"}}]}""")]
     public async Task ExecuteAsync_RefusesAMistakenManifest_ByItsOwnMessage(string manifest)
     {
         var response = await BuildAsync(manifest);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
-        Assert.StartsWith("Invalid --manifest:", response.Message);
+        Assert.StartsWith("The --manifest value is invalid.", response.Message);
         await Service.DidNotReceive().BuildHealthModel(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
@@ -101,8 +101,8 @@ public class HealthModelBuildCommandTests : SubscriptionCommandUnitTestsBase<Hea
     }
 
     [Theory]
-    [InlineData(404, "ParentResourceNotFound", HttpStatusCode.NotFound, "Health model or resource group not found.")]
-    [InlineData(403, "AuthorizationFailed", HttpStatusCode.Forbidden, "Authorization failed building the health model. If the subscription is in another tenant, pass --tenant. Details: Forbidden")]
+    [InlineData(404, "ParentResourceNotFound", HttpStatusCode.NotFound, "The command cannot find the health model or resource group.")]
+    [InlineData(403, "AuthorizationFailed", HttpStatusCode.Forbidden, "The command cannot build the health model because the caller lacks authorization. If the subscription belongs to another tenant, specify --tenant. ARM reports: Forbidden")]
     public async Task ExecuteAsync_MapsServiceFailures(int status, string code, HttpStatusCode expected, string message)
     {
         Service.BuildHealthModel(TestSubscription, TestResourceGroup, TestHealthModel, Arg.Any<string>(), TestTenant, Arg.Any<CancellationToken>())

@@ -16,7 +16,6 @@ public class HealthModelBuildServiceTests
 
     private static int Count(HealthModelBuildResult result, HealthModelBuildAction action) => result.Succeeded.Count(item => item.Action == action);
 
-    // A whole model from nothing, and then nothing left to do: the second run reads every resource it names, once, and writes none.
     [Fact]
     public async Task RunAsync_BuildsAModelFromScratch_AndIsDoneAfterOneRun()
     {
@@ -31,7 +30,6 @@ public class HealthModelBuildServiceTests
         Assert.Equal((55, 0, 0, 55), (Count(again, HealthModelBuildAction.Unchanged), again.Errors.Count, client.Made("put").Count, client.Made("get").Count));
     }
 
-    // One read for each named resource and the model, and no more: a model of thousands of resources is not listed to change one.
     [Fact]
     public async Task RunAsync_ReadsTheModelAndEachResourceItNames_AndNothingElse()
     {
@@ -40,11 +38,10 @@ public class HealthModelBuildServiceTests
         await Run(client, """{"entities":[{"name":"hm-test-flow-1","properties":{"displayName":"Flow"}}],"delete":{"relationships":["link-hm-test-resource-1"]}}""");
 
         Assert.Equal(
-            ["entities/hm-test-flow-1", "healthModel/hm-test", "relationships/link-hm-test-resource-1"],
+            ["entities/hm-test-flow-1", "model/hm-test", "relationships/link-hm-test-resource-1"],
             client.Made("get").Order(StringComparer.Ordinal));
     }
 
-    // A model that is not there is told at the first read; no resource is read or written.
     [Fact]
     public async Task RunAsync_StopsAtOnce_WhenTheModelDoesNotExist()
     {
@@ -53,10 +50,9 @@ public class HealthModelBuildServiceTests
         var failure = await Assert.ThrowsAsync<ArgumentException>(() => Run(client, """{"entities":[{"name":"api"}],"delete":{"relationships":["old"]}}"""));
 
         Assert.Contains("Health model 'hm-test' does not exist", failure.Message, StringComparison.Ordinal);
-        Assert.Equal(["get healthModel/hm-test"], client.Calls);
+        Assert.Equal(["get model/hm-test"], client.Calls);
     }
 
-    // The API removes the relationships of a deleted entity itself, so the build asks for the entity only.
     [Fact]
     public async Task RunAsync_DeletesAnEntity_AndLeavesItsRelationshipsToTheApi()
     {
@@ -69,7 +65,6 @@ public class HealthModelBuildServiceTests
         Assert.DoesNotContain(Key(HealthModelKind.Relationships, "link-hm-test-resource-1"), client.Live.Keys);
     }
 
-    // A resource that is already gone counts as done, so the same manifest can be run again.
     [Fact]
     public async Task RunAsync_CountsAResourceThatIsAlreadyGone_AsDone()
     {
@@ -81,7 +76,6 @@ public class HealthModelBuildServiceTests
         Assert.Empty(client.Made("delete"));
     }
 
-    // A signal is removed by sending the entity's signals without it: the array replaces the live one, the rest of the entity stays.
     [Fact]
     public async Task RunAsync_ReplacesAnArray_AndKeepsTheRestOfTheResource()
     {
@@ -96,7 +90,6 @@ public class HealthModelBuildServiceTests
         Assert.Equal(("ui-angular", 40), (properties["displayName"]!.GetValue<string>(), properties["canvasPosition"]!["x"]!.GetValue<int>()));
     }
 
-    // An entity moves to another parent in one run: the new relationship first, then the old one goes.
     [Fact]
     public async Task RunAsync_WritesBeforeItDeletes()
     {

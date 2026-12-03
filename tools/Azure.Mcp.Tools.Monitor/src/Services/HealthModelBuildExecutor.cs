@@ -7,12 +7,7 @@ using Azure.Mcp.Tools.Monitor.Models.HealthModels;
 
 namespace Azure.Mcp.Tools.Monitor.Services;
 
-/// <summary>
-/// Carries out the steps of a plan: the writes one kind after the other, in the order the kinds depend on each other, then the
-/// deletes in the reverse order, the resources of a kind side by side. A kind with a failure stops every kind after it, the
-/// deletes among them, so nothing is deleted after a write that did not succeed. The resources it stops say what they waited for,
-/// and a rerun of the same manifest finishes them. What a step does to the service is the client's.
-/// </summary>
+/// <summary>Runs one dependency stage at a time. The executor skips later stages after a stage fails.</summary>
 internal static class HealthModelBuildExecutor
 {
     private const int MaxDetails = 3;
@@ -25,7 +20,7 @@ internal static class HealthModelBuildExecutor
         {
             if (waitedFor is not null)
             {
-                stage.ForEach(entry => failures[entry.Index] = $"Skipped: it waits for the {waitedFor}, which failed.");
+                stage.ForEach(entry => failures[entry.Index] = $"The build skips this resource because the {waitedFor} fails.");
                 continue;
             }
 
@@ -50,7 +45,7 @@ internal static class HealthModelBuildExecutor
                     }
                     catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                     {
-                        // Whatever went wrong with this resource, the ones before it were written, and the result must say so.
+                        // A parallel stage can finish some writes before another resource fails.
                         failures[entry.Index] = Reason(ex);
                     }
                 });
@@ -62,7 +57,6 @@ internal static class HealthModelBuildExecutor
             [.. steps.Select((step, index) => (step, index)).Where(entry => failures[entry.index] is not null).Select(entry => new HealthModelBuildError(HealthModelBuildManifest.Section(entry.step.Kind), entry.step.Name, failures[entry.index]!))]);
     }
 
-    // The resources to write or delete, with their positions in the plan, a stage for each kind in the order the kinds go.
     private static IEnumerable<(string Name, List<(HealthModelBuildStep Step, int Index)> Steps)> Stages(IReadOnlyList<HealthModelBuildStep> steps)
     {
         var entries = steps.Select((step, index) => (Step: step, Index: index)).ToList();
@@ -77,7 +71,7 @@ internal static class HealthModelBuildExecutor
         }
     }
 
-    // The API's own words: its sentence, then the sentences of its details, which name the field and the fix. The SDK message wraps them in headers.
+    // Preserve API field details because the SDK message also contains transport headers.
     private static string Reason(Exception ex)
     {
         var sentence = ex.Message.Split('\n')[0].Trim();
@@ -94,7 +88,6 @@ internal static class HealthModelBuildExecutor
         }
         catch (Exception parse) when (parse is JsonException or InvalidOperationException)
         {
-            // A body that is not JSON has no details to add.
             return $"HTTP {failure.Status} {failure.ErrorCode}: {sentence}";
         }
     }

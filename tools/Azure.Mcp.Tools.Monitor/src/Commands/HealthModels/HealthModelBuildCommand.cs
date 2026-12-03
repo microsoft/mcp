@@ -18,11 +18,11 @@ namespace Azure.Mcp.Tools.Monitor.Commands.HealthModels;
     Name = "build",
     Title = "Build the Resources of an Azure Monitor Health Model",
     Description = """
-        Create, update, or delete Azure Monitor health model content from a JSON manifest of CloudHealth API objects. Use this write
-        tool to set the unhealthy threshold of a signal on an entity, create a model, rename an entity by changing its display name,
-        move an entity by changing its canvas x/y position, add or remove tags, change rollups or relationships, or delete child
-        resources. The manifest uses object shapes returned by 'inspect'. It merges named resources, removes properties with null,
-        and replaces arrays. Use 'inspect' to read or investigate a model, and 'get' to read the model resource.
+        Create, update, or delete Azure Monitor health model resources from a CloudHealth manifest. Set the unhealthy
+        threshold for a signal on an entity. Create a model. Rename an entity by changing its display name. Move an entity by
+        changing its canvas x or y position. Add or remove tags. Change rollups or relationships. Delete child resources.
+        The manifest uses the object shapes that 'inspect' returns. It merges named resources. A null value removes a property.
+        An array replaces the live array. Use 'inspect' to investigate a model. Use 'get' to read the model resource.
         """,
     OperationPlane = ToolOperationPlane.Control,
     Destructive = true,
@@ -46,8 +46,8 @@ public sealed class HealthModelBuildCommand(IMonitorHealthModelBuildService buil
         }
         catch (ArgumentException ex)
         {
-            // The message quotes the manifest, so telemetry gets a fixed one.
-            validationResult.AddError(ex.Message, "The --manifest is not valid.");
+            // The caller message includes the manifest. The telemetry message does not include it.
+            validationResult.AddError(ex.Message, "The --manifest value is invalid.");
         }
     }
 
@@ -63,8 +63,8 @@ public sealed class HealthModelBuildCommand(IMonitorHealthModelBuildService buil
             {
                 { Errors.Count: 0 } => (context.Response.Status, context.Response.Message),
                 { Succeeded: var done } when done.Any(item => item.Action != HealthModelBuildAction.Unchanged) =>
-                    (HttpStatusCode.MultiStatus, $"Some resources were not written or deleted: see errors, which carry the API's own message. What the API accepts is defined in {HealthModelApi.Contract}. Running a corrected manifest finishes the rest."),
-                _ => (HttpStatusCode.BadRequest, $"Nothing was written: see errors, which carry the API's own message. What the API accepts is defined in {HealthModelApi.Contract}."),
+                    (HttpStatusCode.MultiStatus, $"Some resource operations do not succeed. The errors contain the CloudHealth API messages. The contract at {HealthModelApi.Contract} defines the accepted values. Correct the manifest. Run it again to finish the remaining work."),
+                _ => (HttpStatusCode.BadRequest, $"The command changes no resource. The errors contain the CloudHealth API messages. The contract at {HealthModelApi.Contract} defines the accepted values."),
             };
         }
         catch (Exception ex)
@@ -78,9 +78,9 @@ public sealed class HealthModelBuildCommand(IMonitorHealthModelBuildService buil
     protected override string GetErrorMessage(Exception ex) => ex switch
     {
         RequestFailedException { Status: 404 } =>
-            "Health model or resource group not found. Verify the names and that you have access",
+            "The command cannot find the health model or resource group. Verify both names and your access permissions.",
         RequestFailedException { Status: 403 } reqEx =>
-            HealthModelAuthorization.Message("building the health model", reqEx),
+            HealthModelAuthorization.Message("build the health model", reqEx),
         _ => base.GetErrorMessage(ex)
     };
 }

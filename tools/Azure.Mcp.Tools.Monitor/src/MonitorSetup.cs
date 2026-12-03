@@ -162,7 +162,7 @@ public class MonitorSetup : IAreaSetup
 
         monitorTableType.AddCommand<TableTypeListCommand>(serviceProvider);
 
-        var health = new CommandGroup("healthmodels", "Azure Monitor Health Models operations - Commands for listing and retrieving Azure Monitor Health Models (Microsoft.CloudHealth/healthmodels), inspecting their entities, signals, dependencies and history, and building them from CloudHealth API objects.");
+        var health = new CommandGroup("healthmodels", "List and get Azure Monitor health models (Microsoft.CloudHealth/healthmodels). Inspect entities, signals, dependencies, and history. Build health models from CloudHealth API objects.");
         monitor.AddSubGroup(health);
 
         health.AddCommand<HealthModelListCommand>(serviceProvider);

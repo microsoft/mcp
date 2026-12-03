@@ -14,7 +14,6 @@ public class HealthModelBuildExecutorTests
     private static Task<HealthModelBuildResult> Run(List<HealthModelBuildStep> plan, IHealthModelBuildClient client, int maxParallel = 8, CancellationToken cancellationToken = default) =>
         HealthModelBuildExecutor.RunAsync(plan, client, maxParallel, cancellationToken);
 
-    // The writes go in kind order: the model, authentication settings, signal definitions, entities, discovery rules, relationships.
     [Fact]
     public async Task RunAsync_WritesInKindOrder_AndReportsEveryResource()
     {
@@ -24,11 +23,10 @@ public class HealthModelBuildExecutorTests
 
         Assert.Empty(result.Errors);
         Assert.Equal(55, result.Succeeded.Count(item => item.Action == HealthModelBuildAction.Created));
-        Assert.Equal(["healthModel", "authenticationSettings", "entities", "relationships"], client.Made("put").Select(call => call[..call.IndexOf('/')]).Distinct());
+        Assert.Equal(["model", "authenticationSettings", "entities", "relationships"], client.Made("put").Select(call => call[..call.IndexOf('/')]).Distinct());
         Assert.Contains(new HealthModelBuildSuccess("entities", EntityName("flow-1"), HealthModelBuildAction.Created), result.Succeeded);
     }
 
-    // What is already as asked is reported and not written.
     [Fact]
     public async Task RunAsync_DoesNotWriteWhatIsUnchanged()
     {
@@ -41,8 +39,6 @@ public class HealthModelBuildExecutorTests
         Assert.Empty(client.Calls);
     }
 
-    // The service refuses one entity. The other entities are written, the relationships wait for the entities and are not
-    // tried, and each says what it waited for.
     [Fact]
     public async Task RunAsync_StopsAfterAKindWithAFailure_AndSaysWhatTheRestWaitedFor()
     {
@@ -57,7 +53,7 @@ public class HealthModelBuildExecutorTests
         Assert.Contains("Invalid property", failed.Message, StringComparison.Ordinal);
         var skipped = result.Errors.Where(error => error.Kind == "relationships").ToList();
         Assert.Equal(26, skipped.Count);
-        Assert.All(skipped, error => Assert.Equal("Skipped: it waits for the write of entities, which failed.", error.Message));
+        Assert.All(skipped, error => Assert.Equal("The build skips this resource because the write of entities fails.", error.Message));
         Assert.DoesNotContain(client.Made("put"), call => call.StartsWith("relationships/", StringComparison.Ordinal));
     }
 
@@ -76,7 +72,7 @@ public class HealthModelBuildExecutorTests
         if (writeFails)
         {
             Assert.Equal(("moved", "link-hm-test-resource-2"), (result.Errors[0].Name, result.Errors[1].Name));
-            Assert.Equal("Skipped: it waits for the write of relationships, which failed.", result.Errors[1].Message);
+            Assert.Equal("The build skips this resource because the write of relationships fails.", result.Errors[1].Message);
             Assert.Empty(result.Succeeded);
         }
         else
@@ -86,7 +82,6 @@ public class HealthModelBuildExecutorTests
         }
     }
 
-    // Deletes go the other way: what refers to a resource is deleted before it.
     [Fact]
     public async Task RunAsync_DeletesInReverseKindOrder()
     {
@@ -99,7 +94,6 @@ public class HealthModelBuildExecutorTests
         Assert.Equal(3, result.Succeeded.Count(item => item.Action == HealthModelBuildAction.Deleted));
     }
 
-    // A failed delete stops the deletes of the kinds after it too.
     [Fact]
     public async Task RunAsync_StopsDeletingAfterAKindWithAFailure()
     {
@@ -109,11 +103,10 @@ public class HealthModelBuildExecutorTests
         var result = await Run(Plan(manifest, client.Live), client, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(["hm-test-resource-1", "link-hm-test-resource-2"], result.Errors.Select(error => error.Name));
-        Assert.Equal("Skipped: it waits for the delete of relationships, which failed.", result.Errors[0].Message);
+        Assert.Equal("The build skips this resource because the delete of relationships fails.", result.Errors[0].Message);
         Assert.DoesNotContain(client.Made("delete"), call => call.StartsWith("entities/", StringComparison.Ordinal));
     }
 
-    // The service's own words come back for the resource: the SDK message wraps them in headers, which say nothing about the fix.
     [Fact]
     public async Task RunAsync_ReportsTheMessageOfTheApi()
     {
@@ -125,7 +118,7 @@ public class HealthModelBuildExecutorTests
         var result = await Run(Plan(Manifest().ToJsonString()).Take(1).ToList(), client, cancellationToken: TestContext.Current.CancellationToken);
 
         var error = Assert.Single(result.Errors);
-        Assert.Equal(("healthModel", Model), (error.Kind, error.Name));
+        Assert.Equal(("model", Model), (error.Kind, error.Name));
         Assert.Equal("HTTP 400 InvalidPayload: Payload validation error: 'Unit' is required.", error.Message);
     }
 
@@ -185,7 +178,6 @@ public class HealthModelBuildExecutorTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Run(Plan(Manifest().ToJsonString()), client, 1, cancellation.Token));
     }
 
-    // The resources of a kind go side by side, but never more than the bound.
     [Fact]
     public async Task RunAsync_WritesAKindSideBySide_ButNoMoreThanTheBound()
     {

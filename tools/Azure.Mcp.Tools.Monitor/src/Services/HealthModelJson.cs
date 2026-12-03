@@ -5,17 +5,14 @@ using System.Text.Json.Nodes;
 
 namespace Azure.Mcp.Tools.Monitor.Services;
 
-/// <summary>
-/// The calculations a build makes on CloudHealth API resources as JSON: merge and the paths of the values. They know no property
-/// of any resource, so a new field of the API needs no change here, and they walk with a stack of their own, so a deep resource
-/// does not need a frame for each level. No I/O.
-/// </summary>
+/// <summary>Merges CloudHealth JSON and returns value paths. The methods use an iterative stack to process deep objects.</summary>
 internal static class HealthModelJson
 {
     /// <summary>
-    /// A copy of <paramref name="live"/> (an empty object when there is none) with <paramref name="desired"/> merged in, as RFC 7396
-    /// defines it: objects merge by property, null removes a property and any other value, an array too, replaces. A property
-    /// whose name is a resource ID merges into the one with that ID in any casing. Neither argument is modified.
+    /// Returns a copy of <paramref name="live"/> with <paramref name="desired"/> merged into it. The method uses an empty
+    /// object when <paramref name="live"/> is null. It applies RFC 7396 rules. Object properties merge. A null value removes
+    /// its property. Any other value, including an array, replaces the current value. Resource ID property names match without
+    /// case sensitivity. The method does not modify either argument.
     /// </summary>
     internal static JsonObject Merge(JsonObject? live, JsonObject desired)
     {
@@ -32,7 +29,7 @@ internal static class HealthModelJson
                 }
                 else if (value is JsonObject child)
                 {
-                    // An object over a value that is not one starts from an empty object, so the nulls inside it remove nothing.
+                    // A new object starts empty. The merge ignores its null child values.
                     if (pair.Target[key] is not JsonObject target)
                     {
                         pair.Target[key] = target = new JsonObject();
@@ -50,8 +47,11 @@ internal static class HealthModelJson
         return merged;
     }
 
-    /// <summary>The paths of the values in a resource, array elements left out, so a value that is in some array element counts once. Nulls and empty containers are not values.</summary>
-    internal static HashSet<string> Paths(JsonNode? node)
+    /// <summary>
+    /// Returns value paths in a resource. The method omits array indexes, so a value in any array item contributes one path.
+    /// It omits null values and empty containers unless <paramref name="includeEmpty"/> is true.
+    /// </summary>
+    internal static HashSet<string> Paths(JsonNode? node, bool includeEmpty = false)
     {
         var paths = new HashSet<string>(StringComparer.Ordinal);
         var pending = new Stack<(string Path, JsonNode? Node)>([(string.Empty, node)]);
@@ -60,6 +60,11 @@ internal static class HealthModelJson
             switch (current.Node)
             {
                 case JsonObject properties:
+                    if (includeEmpty && properties.Count == 0 && current.Path.Length > 0)
+                    {
+                        paths.Add(current.Path);
+                    }
+
                     foreach (var (key, value) in properties)
                     {
                         pending.Push((current.Path.Length == 0 ? key : $"{current.Path}.{key}", value));
@@ -67,6 +72,11 @@ internal static class HealthModelJson
 
                     break;
                 case JsonArray items:
+                    if (includeEmpty && items.Count == 0 && current.Path.Length > 0)
+                    {
+                        paths.Add(current.Path);
+                    }
+
                     foreach (var item in items)
                     {
                         pending.Push((current.Path, item));
@@ -76,14 +86,16 @@ internal static class HealthModelJson
                 case JsonValue when current.Path.Length > 0:
                     paths.Add(current.Path);
                     break;
+                case null when includeEmpty && current.Path.Length > 0:
+                    paths.Add(current.Path);
+                    break;
             }
         }
 
         return paths;
     }
 
-    // A property named by a resource ID, such as a user-assigned identity, is the same property however the ID is cased: Azure
-    // returns IDs in its own casing. Such a key is the live object's key when it has one that differs only in case.
+    // Azure can return resource ID property names with different casing.
     private static string LiveKey(JsonObject live, string key) =>
         key.StartsWith('/') && !live.ContainsKey(key)
             ? live.Select(property => property.Key).FirstOrDefault(existing => string.Equals(existing, key, StringComparison.OrdinalIgnoreCase)) ?? key

@@ -42,7 +42,7 @@ public class HealthModelJsonTests
         Assert.Empty(HealthModelJson.Paths(null));
     }
 
-    // A manifest may nest as deep as the parser allows, and neither a merge nor a listing of its paths needs a frame for each level.
+    // Exercise the parser depth limit without relying on one stack frame per JSON level.
     [Fact]
     public void MergeAndPaths_ReadAnObjectAsDeepAsAManifestMayBe()
     {

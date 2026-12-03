@@ -6,7 +6,7 @@ using System.ComponentModel;
 namespace Azure.Mcp.Tools.Monitor.Models.HealthModels;
 
 public sealed record HealthModelBuildResult(
-    [property: Description("The resources that were created, updated, deleted, or left unchanged.")]
+    [property: Description("This list contains the resources that the build creates, updates, deletes, or leaves unchanged.")]
     List<HealthModelBuildSuccess> Succeeded,
-    [property: Description("The resources that the CloudHealth API refused or that the build did not try.")]
+    [property: Description("This list contains the resources that the CloudHealth API rejects or that the build does not try.")]
     List<HealthModelBuildError> Errors);

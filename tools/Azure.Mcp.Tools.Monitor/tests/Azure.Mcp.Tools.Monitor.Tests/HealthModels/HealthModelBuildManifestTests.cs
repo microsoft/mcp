@@ -16,7 +16,7 @@ public class HealthModelBuildManifestTests
         var manifest = HealthModelBuildManifest.Parse(
             """
             {
-              "healthModel": { "location": "swedencentral" },
+              "model": { "location": "swedencentral" },
               "entities": [ { "name": "api", "properties": { "displayName": "API" } }, ],
               "delete": { "relationships": ["old"], "signalDefinitions": [] }
             }
@@ -28,31 +28,34 @@ public class HealthModelBuildManifestTests
     }
 
     [Theory]
-    [InlineData("{", "is not JSON")]
+    [InlineData("{", "contains invalid JSON")]
     [InlineData("[]", "must be a JSON object")]
     [InlineData("""{"nope":1}""", "'nope' is not a manifest section")]
     [InlineData("""{"3":[]}""", "'3' is not a manifest section")]
     [InlineData("""{"patches":[]}""", "'patches' is not a manifest section")]
-    [InlineData("""{"healthModel":[]}""", "healthModel must be an object")]
-    [InlineData("""{"entities":{}}""", "entities must be an array")]
-    [InlineData("""{"entities":[{"name":""}]}""", "entities[0] must be an object with a name")]
-    [InlineData("""{"entities":[{"properties":{}}]}""", "entities[0] must be an object with a name")]
-    [InlineData("""{"entities":[{"name":"api"},{"name":"API"}]}""", "entities/API is in the manifest twice")]
-    [InlineData("""{"delete":{"entities":["api","API"]}}""", "entities/API is in the manifest twice")]
-    [InlineData("""{"delete":[]}""", "delete must be an object")]
-    [InlineData("""{"delete":{"3":["api"]}}""", "delete.3 is not a kind of resource that can be deleted")]
-    [InlineData("""{"delete":{"healthModel":true}}""", "delete.healthModel is not a kind of resource that can be deleted")]
-    [InlineData("""{"delete":{"entities":"a"}}""", "delete.entities must be an array of names")]
-    [InlineData("""{"entities":[{"name":"api"}],"delete":{"entities":["API"]}}""", "entities/api is both written and deleted")]
+    [InlineData("""{"model":[]}""", "model section must be an object")]
+    [InlineData("""{"model":{},"Model":{}}""", "'model' is in the manifest twice")]
+    [InlineData("""{"entities":[],"Entities":[]}""", "'entities' is in the manifest twice")]
+    [InlineData("""{"delete":{},"Delete":{}}""", "'delete' is in the manifest twice")]
+    [InlineData("""{"entities":{}}""", "entities section must contain an array of objects")]
+    [InlineData("""{"entities":[{"name":""}]}""", "entities[0] entry must be an object with a name")]
+    [InlineData("""{"entities":[{"properties":{}}]}""", "entities[0] entry must be an object with a name")]
+    [InlineData("""{"entities":[{"name":"api"},{"name":"API"}]}""", "entities/api is in the manifest twice")]
+    [InlineData("""{"delete":{"entities":["api","API"]}}""", "entities/api is in the manifest twice")]
+    [InlineData("""{"delete":[]}""", "delete property must be an object")]
+    [InlineData("""{"delete":{"3":["api"]}}""", "delete.3 property does not identify a resource kind that can be deleted")]
+    [InlineData("""{"delete":{"model":true}}""", "delete.model property does not identify a resource kind that can be deleted")]
+    [InlineData("""{"delete":{"entities":"a"}}""", "delete.entities property must be an array of names")]
+    [InlineData("""{"entities":[{"name":"api"}],"delete":{"entities":["API"]}}""", "The manifest requests both a write and a delete for entities/api.")]
     [InlineData("""{"entities":[],"entities":[{"name":"x"}]}""", "Duplicate property 'entities'")]
     [InlineData("""{"entities":[{"name":"x","name":"y"}]}""", "Duplicate property 'name'")]
     [InlineData("""{"authenticationSettings,signalDefinitions":[{"name":"web"}]}""", "'authenticationSettings,signalDefinitions' is not a manifest section")]
-    [InlineData("""{"delete":{"authenticationSettings,signalDefinitions":["web"]}}""", "delete.authenticationSettings,signalDefinitions is not a kind of resource that can be deleted")]
+    [InlineData("""{"delete":{"authenticationSettings,signalDefinitions":["web"]}}""", "delete.authenticationSettings,signalDefinitions property does not identify a resource kind that can be deleted")]
     public void Parse_NamesWhatIsWrong(string json, string expected)
     {
         var failure = Assert.Throws<ArgumentException>(() => HealthModelBuildManifest.Parse(json, "shop"));
 
-        Assert.StartsWith("Invalid --manifest:", failure.Message);
+        Assert.StartsWith("The --manifest value is invalid.", failure.Message);
         Assert.Contains(expected, failure.Message, StringComparison.Ordinal);
     }
 
@@ -77,7 +80,7 @@ public class HealthModelBuildManifestTests
     {
         var tooLong = "{\"entities\":[]}" + new string(' ', HealthModelBuildManifest.MaxLength);
 
-        Assert.Contains("the limit is 1000000", Assert.Throws<ArgumentException>(() => HealthModelBuildManifest.Parse(tooLong, "shop")).Message, StringComparison.Ordinal);
+        Assert.Contains("The limit is 1000000", Assert.Throws<ArgumentException>(() => HealthModelBuildManifest.Parse(tooLong, "shop")).Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -89,17 +92,16 @@ public class HealthModelBuildManifestTests
     {
         var json = new JsonObject
         {
-            ["healthModel"] = new JsonObject { ["location"] = "swedencentral" },
+            ["model"] = new JsonObject { ["location"] = "swedencentral" },
             ["entities"] = new JsonArray([.. Enumerable.Range(0, written).Select(index => (JsonNode)new JsonObject { ["name"] = $"w{index}" })]),
             ["delete"] = new JsonObject { ["relationships"] = new JsonArray([.. Enumerable.Range(0, deleted).Select(index => (JsonNode)$"d{index}")]) },
         }.ToJsonString();
 
         var parse = () => HealthModelBuildManifest.Parse(json, "shop");
 
-        Assert.Equal(refused, Record.Exception(parse)?.Message.Contains("the limit is 1000", StringComparison.Ordinal) ?? false);
+        Assert.Equal(refused, Record.Exception(parse)?.Message.Contains("The limit is 1000", StringComparison.Ordinal) ?? false);
     }
 
-    // Mistakes beyond the eighth are counted, not listed.
     [Fact]
     public void Parse_NamesAtMostEightMistakes()
     {

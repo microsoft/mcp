@@ -58,7 +58,7 @@ public sealed class HealthModelListCommand(IMonitorHealthModelService healthMode
         RequestFailedException { Status: 404 } =>
             "Resource group not found. Verify the resource group name and that you have access",
         RequestFailedException { Status: 403 } reqEx =>
-            HealthModelAuthorization.Message("listing health models", reqEx),
+            HealthModelAuthorization.Message("list health models", reqEx),
         _ => base.GetErrorMessage(ex)
     };
 

@@ -12,9 +12,9 @@ using Xunit;
 
 namespace Azure.Mcp.Tools.Monitor.Tests.HealthModels;
 
-// The build makes its own health model, <base>-hm-build, and leaves it complete. It borrows the storage account and the
-// identity of test-resources.healthmodels.module.bicep: the identity may read the resource group, so a signal on the
-// storage account can be evaluated.
+// The test builds the complete <base>-hm-build health model with the resources that Manifest() defines. It uses the storage
+// account and identity from test-resources.healthmodels.module.bicep. The identity can read the resource group, so the service
+// can evaluate a storage account signal.
 public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, TestProxyFixture fixture, LiveServerFixture liveServerFixture)
     : RecordedCommandTestsBase(output, fixture, liveServerFixture)
 {
@@ -29,7 +29,7 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
 
     private string _model = string.Empty;
 
-    // The default AZSDK3493 replaces every $..name with "Sanitized". A build tells its objects apart by name.
+    // The default AZSDK3493 sanitizer replaces each $..name value with Sanitized. The build identifies resources by name.
     public override List<string> DisabledDefaultSanitizers =>
         [.. base.DisabledDefaultSanitizers, "AZSDK3493"];
 
@@ -65,7 +65,8 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
     [
         .. base.BodyKeySanitizers,
         new BodyKeySanitizer(new BodyKeySanitizerBody("$..resourceGroup")),
-        // Root only: the subscription's display name. The displayName of an entity sits under properties and is compared by the build, so it stays.
+        // Sanitize only the root displayName, which contains the subscription display name.
+        // Preserve entity displayName values because the build compares them under properties.
         new BodyKeySanitizer(new BodyKeySanitizerBody("$.displayName")),
         new BodyKeySanitizer(new BodyKeySanitizerBody("$..Owners")),
         new BodyKeySanitizer(new BodyKeySanitizerBody("$..id")
@@ -88,41 +89,34 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         _model = $"{Settings.ResourceBaseName}-hm-build";
     }
 
-    // The whole life of a model through the tool: build it, find nothing left to do, change one value of one signal, add and remove
-    // a tag, take a signal off an entity, delete an entity (the API takes its relationship along), and put everything back.
     [Fact]
     public async Task Should_Build_Change_And_Restore_A_HealthModel()
     {
         var manifest = Manifest();
 
-        // The model may be left complete by an earlier run, so what is created, and what is not, is not asserted here.
+        // An earlier run can leave all model resources in place. Do not assert which resources the first build creates.
         var built = await BuildAsync(manifest);
         Assert.Equal((200, 9, 0), (Status(built), Succeeded(built).GetArrayLength(), Errors(built).GetArrayLength()));
 
         var settled = await BuildAsync(manifest);
         Assert.Equal((200, 9), (Status(settled), Count(settled, "Unchanged")));
 
-        // An array replaces the live one, so the signal goes in whole, and only the value that changed is a change.
         var changed = await BuildAsync(StorageEntity(2000000));
         Assert.Equal((200, "storage"), (Status(changed), Names(changed, "Updated")));
 
-        // Against the manifest, the model now differs in exactly that value.
         var drifted = await BuildAsync(manifest);
         Assert.Equal(("storage", 8), (Names(drifted, "Updated"), Count(drifted, "Unchanged")));
 
-        // The model's own tags: one added, then removed again with null.
-        var tagged = await BuildAsync("""{"healthModel":{"tags":{"purpose":"build-test"}}}""");
+        var tagged = await BuildAsync("""{"model":{"tags":{"purpose":"build-test"}}}""");
         Assert.Equal(_model, Names(tagged, "Updated"));
-        var untagged = await BuildAsync("""{"healthModel":{"tags":{"purpose":null}}}""");
+        var untagged = await BuildAsync("""{"model":{"tags":{"purpose":null}}}""");
         Assert.Equal(_model, Names(untagged, "Updated"));
 
-        // A signal is taken off an entity by sending the entity's signals without it: the PUT replaces what was there.
         const string unhook = """{"entities":[{"name":"storage","properties":{"signalGroups":{"azureResource":{"signals":[]}}}}]}""";
         Assert.Equal("storage", Names(await BuildAsync(unhook), "Updated"));
         Assert.Equal("storage", Names(await BuildAsync(unhook), "Unchanged"));
         Assert.Equal("storage", Names(await BuildAsync(manifest), "Updated"));
 
-        // Deleting an entity takes its relationship along, and what is already gone is done.
         const string delete = """{"delete":{"entities":["audit"]}}""";
         var deleted = await BuildAsync(delete);
         Assert.Equal((200, "audit"), (Status(deleted), Names(deleted, "Deleted")));
@@ -133,8 +127,7 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         Assert.Equal((200, "audit,checkout-audit", 7), (Status(restored), Names(restored, "Created"), Count(restored, "Unchanged")));
     }
 
-    // A graph of thirteen entities, one of them under two parents, built without a position for any of them. An entity moves to
-    // another parent in one run: the new relationship is written, then the old one deleted.
+    // The graph includes a multi-parent entity so the run exercises relationship rewiring.
     [Fact]
     public async Task Should_Build_And_Rewire_A_Graph()
     {
@@ -159,7 +152,7 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
 
         var canonical = new JsonObject
         {
-            ["healthModel"] = Model(),
+            ["model"] = Model(),
             ["authenticationSettings"] = new JsonArray(Authentication()),
             ["entities"] = entities,
             ["relationships"] = new JsonArray([.. edges.Select(edge => (JsonNode)Relationship($"{(edge.Parent == model ? "root" : edge.Parent)}-{edge.Child}", edge.Parent, edge.Child))]),
@@ -171,7 +164,6 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         var settled = await BuildInAsync(model, canonical);
         Assert.Equal((200, 1 + 1 + 13 + 13 + 1), (Status(settled), Count(settled, "Unchanged")));
 
-        // One manifest, four entities changed.
         var changed = new JsonObject
         {
             ["entities"] = new JsonArray([.. resources.Select(name => (JsonNode)new JsonObject { ["name"] = name, ["properties"] = new JsonObject { ["signalGroups"] = StorageSignals(500000) } })]),
@@ -179,7 +171,6 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         var updated = await BuildInAsync(model, changed);
         Assert.Equal((200, 4), (Status(updated), Count(updated, "Updated")));
 
-        // res-1 moves from comp-1 to events.
         var move = new JsonObject
         {
             ["relationships"] = new JsonArray(Relationship("moved-res-1", "events", "res-1")),
@@ -193,7 +184,6 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         Assert.Equal(0, Count(await BuildInAsync(model, canonical), "Created") + Count(await BuildInAsync(model, canonical), "Updated"));
     }
 
-    // A signal definition is created and deleted by name, and deleting it again is done.
     [Fact]
     public async Task Should_Create_And_Delete_A_Signal_Definition()
     {
@@ -212,8 +202,8 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
     }
 
     [Theory]
-    [InlineData("""{"entities":[{"name":"checkout","properties":{"purpose":"Take payment"}}]}""", "has no properties.purpose")]
-    [InlineData("""{"healthModel":{"description":"Shop availability"}}""", "has no description")]
+    [InlineData("""{"entities":[{"name":"checkout","properties":{"purpose":"Take payment"}}]}""", "does not support property 'properties.purpose'")]
+    [InlineData("""{"model":{"description":"Shop availability"}}""", "does not support property 'description'")]
     public async Task Should_Refuse_What_Cannot_Be_Sent(string manifest, string expected)
     {
         var refused = await BuildAsync(manifest);
@@ -231,8 +221,6 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         Assert.Contains($"Health model '{Settings.ResourceBaseName}-hm-missing' does not exist", refused.GetProperty("message").GetString(), StringComparison.Ordinal);
     }
 
-    // A name the API does not accept is not checked by the build. The API refuses it and its own words come back for that resource.
-    // The kinds after the entities are not tried, and the authentication setting before them is written.
     [Fact]
     public async Task Should_Return_The_Apis_Own_Error_And_Stop_The_Later_Kinds()
     {
@@ -251,7 +239,7 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         Assert.Equal((207, "second"), (Status(partial), Names(partial, "Created")));
         var errors = Errors(partial).EnumerateArray().ToDictionary(error => error.GetProperty("name").GetString()!, error => error.GetProperty("message").GetString()!);
         Assert.Contains("does not match pattern", errors["c1"], StringComparison.Ordinal);
-        Assert.Equal("Skipped: it waits for the write of entities, which failed.", errors["shop-c1"]);
+        Assert.Equal("The build skips this resource because the write of entities fails.", errors["shop-c1"]);
         Assert.Contains("azure-rest-api-specs", partial.GetProperty("message").GetString(), StringComparison.Ordinal);
 
         Assert.Equal("second", Names(await BuildAsync("""{"delete":{"authenticationSettings":["second"]}}"""), "Deleted"));
@@ -264,7 +252,6 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
 
     private string Identity => $"{Scope}/Microsoft.ManagedIdentity/userAssignedIdentities/{Settings.ResourceBaseName}-hm-id";
 
-    // A model that runs as the identity of the fixtures and carries no tag named purpose.
     private JsonObject Model() => new()
     {
         ["location"] = "swedencentral",
@@ -278,7 +265,6 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         ["properties"] = new JsonObject { ["authenticationKind"] = "ManagedIdentity", ["displayName"] = "Health model managed identity", ["managedIdentityName"] = Identity },
     };
 
-    // One metric signal, named transactions, on the storage account of the fixtures.
     private JsonObject StorageSignals(int threshold) => new()
     {
         ["azureResource"] = new JsonObject
@@ -310,7 +296,7 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         storage["properties"]!["signalGroups"] = StorageSignals(1000000);
         return new JsonObject
         {
-            ["healthModel"] = Model(),
+            ["model"] = Model(),
             ["authenticationSettings"] = new JsonArray(Authentication()),
             ["entities"] = new JsonArray(Entity(_model, "Shop"), Entity("checkout", "Checkout"), storage, Entity("audit", "Audit trail")),
             ["relationships"] = new JsonArray(
@@ -320,14 +306,12 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         }.ToJsonString();
     }
 
-    // The entity storage with its signal at a threshold: the signals array goes in whole.
     private string StorageEntity(int threshold)
     {
         var storage = new JsonObject { ["name"] = "storage", ["properties"] = new JsonObject { ["signalGroups"] = StorageSignals(threshold) } };
         return new JsonObject { ["entities"] = new JsonArray(storage) }.ToJsonString();
     }
 
-    // The whole response of one build: status, message and results.
     private Task<JsonElement> BuildAsync(string manifest) => BuildInAsync(_model, manifest);
 
     private async Task<JsonElement> BuildInAsync(string model, string manifest)
@@ -352,7 +336,6 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
 
     private static int Count(JsonElement response, string action) => Succeeded(response).EnumerateArray().Count(item => item.GetProperty("action").GetString() == action);
 
-    // The names of the resources an action covers, in name order, joined by commas.
     private static string Names(JsonElement response, string action) =>
         string.Join(',', Succeeded(response).EnumerateArray().Where(item => item.GetProperty("action").GetString() == action).Select(item => item.GetProperty("name").GetString()!).Order(StringComparer.Ordinal));
 }

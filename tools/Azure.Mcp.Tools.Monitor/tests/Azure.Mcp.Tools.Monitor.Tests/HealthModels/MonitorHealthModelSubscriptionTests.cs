@@ -23,8 +23,6 @@ public class MonitorHealthModelSubscriptionTests
     private const string ResourceGroup = "rg";
     private const string Model = "hm";
 
-    // A caller with a role on the resource group only cannot read the subscription itself. Whether the subscription is given as an ID
-    // or as a name, it is used for the IDs of the requests and is never read.
     [Theory]
     [InlineData("list", SubscriptionId)]
     [InlineData("list", SubscriptionName)]
@@ -87,7 +85,7 @@ public class MonitorHealthModelSubscriptionTests
         return (azureService, paths);
     }
 
-    // The responses the operations above need, and a 404 for anything else, which a delete counts as done.
+    // The response returns 404 for a resource that does not exist. A repeated delete reports the resource as Unchanged.
     private static HttpResponseMessage Respond(string path)
     {
         var (status, body) = path.TrimEnd('/') switch

@@ -10,19 +10,20 @@ using static Azure.Mcp.Tools.Monitor.Tests.HealthModels.HealthModelBuildFixture;
 namespace Azure.Mcp.Tools.Monitor.Tests.HealthModels;
 
 /// <summary>
-/// A health model held in memory, which does what the service does: a write replaces the resource, and deleting an entity
-/// removes the relationships that join it. Resources named in <paramref name="refused"/> (as kind/name) are refused with a 400.
+/// This client stores a health model in memory and reproduces service behavior. A write replaces the resource. When the client
+/// deletes an entity, it also removes the entity's relationships. The client returns status 400 when
+/// <paramref name="refused"/> contains the resource key.
 /// </summary>
 internal sealed class FakeHealthModelBuildClient(Dictionary<string, JsonObject>? live = null, params string[] refused) : IHealthModelBuildClient
 {
-    private readonly Dictionary<string, JsonObject> _live = live ?? new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, JsonObject> _live = live ?? new(StringComparer.Ordinal);
 
     internal Dictionary<string, JsonObject> Live => _live;
 
-    /// <summary>Runs in place of the write of a resource, before it is stored: what a slow, failing or cancelled call does.</summary>
+    /// <summary>The client calls this callback before it stores a resource. The callback can delay a write, make it fail, or cancel it.</summary>
     internal Func<HealthModelKind, string, CancellationToken, Task>? OnPut { get; init; }
 
-    /// <summary>Every call, as "get", "put" or "delete" and the resource's kind/name, in the order it was made.</summary>
+    /// <summary>The queue records get, put, and delete operations with each resource key in call order.</summary>
     internal ConcurrentQueue<string> Calls { get; } = new();
 
     internal List<string> Made(string call) => [.. Calls.Where(entry => entry.StartsWith(call + " ", StringComparison.Ordinal)).Select(entry => entry[(call.Length + 1)..])];

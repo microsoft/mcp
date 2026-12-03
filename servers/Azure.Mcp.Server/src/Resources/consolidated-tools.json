@@ -1170,7 +1170,7 @@
     },
     {
       "name": "build_azure_monitor_health_models",
-      "description": "Build Azure Monitor health models from CloudHealth API objects: create a whole model, change any property of its entities, signals, rollups and relationships, or delete its entities, relationships, signal definitions, authentication settings and discovery rules.",
+      "description": "Build Azure Monitor health models from CloudHealth API objects. Create or update a model. Change properties in entities, signals, rollups, or relationships. Delete entities, relationships, signal definitions, authentication settings, or discovery rules.",
       "toolMetadata": {
         "destructive": {
           "value": true,
@@ -1182,7 +1182,7 @@
         },
         "openWorld": {
           "value": false,
-          "description": "This tool's domain of interaction is closed and well-defined, limited to a specific set of entities."
+          "description": "This tool interacts only with a closed, well-defined set of entities."
         },
         "readOnly": {
           "value": false,

@@ -21,8 +21,8 @@ public class MonitorHealthModelService(IAzureService azureService, ILogger<Monit
     private readonly ILogger<MonitorHealthModelService> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     /// <summary>
-    /// The ID of a subscription given as an ID or a name. The subscription itself is not read: that needs a role on the whole
-    /// subscription, and a caller with a role on the resource group only is refused.
+    /// Returns a subscription ID from a subscription ID or name. The method does not read the subscription resource.
+    /// That operation requires a subscription-wide role. A caller with only resource group permissions cannot read it.
     /// </summary>
     internal static async Task<string> ResolveSubscriptionId(IAzureService azureService, string subscription, string? tenant, CancellationToken cancellationToken) =>
         azureService.IsSubscriptionId(subscription) ? subscription : await azureService.GetSubscriptionIdByName(subscription, tenant, cancellationToken);

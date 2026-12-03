@@ -63,7 +63,7 @@ public class HealthModelListCommandTests : SubscriptionCommandUnitTestsBase<Heal
 
     [Theory]
     [InlineData(404, "ResourceGroupNotFound", "Resource group not found.")]
-    [InlineData(403, "AuthorizationFailed", "Authorization failed listing health models. If the subscription is in another tenant, pass --tenant. Details: Forbidden")]
+    [InlineData(403, "AuthorizationFailed", "The command cannot list health models because the caller lacks authorization. If the subscription belongs to another tenant, specify --tenant. ARM reports: Forbidden")]
     public async Task ExecuteAsync_MapsServiceFailures(int status, string errorCode, string message)
     {
         Service.ListHealthModels(TestSubscription, TestResourceGroup, Arg.Any<string?>(), Arg.Any<CancellationToken>())

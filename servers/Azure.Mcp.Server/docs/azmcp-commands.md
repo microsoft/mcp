@@ -4176,13 +4176,15 @@ azmcp monitor healthmodels inspect --subscription <subscription> \
                                    [--top <top>] \
                                    [--cursor <cursor>]
 
-# Create, update and delete the resources of one health model from a manifest of CloudHealth API objects. --manifest is one
-# JSON object with the sections healthModel ({location, tags, identity}), authenticationSettings, signalDefinitions, entities,
-# relationships and discoveryRules (arrays of {name, properties}) and delete ({<section>: [names]}, any section but
-# healthModel). A resource merges into the live one with the same name and is created when there is none: null removes a
-# property, and an array replaces the live one, so a signal is removed by sending the signals without it. A field the API cannot
-# store is refused by name. Writes go in dependency order, then deletes, and only when every write worked. The result lists the
-# resources that succeeded and the errors of those that did not (HTTP status 207 when some did, 400 when nothing was written).
+# Create, update, or delete resources in one health model from a CloudHealth manifest. The --manifest value is one JSON object.
+# The model section can contain location, tags, and identity. The authenticationSettings, signalDefinitions, entities,
+# relationships, and discoveryRules sections contain arrays of {name, properties}. The delete section contains
+# {<section>: [names]} for any child resource section.
+# The build merges each named resource with the live resource. It creates the resource when no live resource exists.
+# Set a property to null to remove it. An array replaces the live array. To remove a signal, omit it from the complete signals array.
+# The command rejects each unsupported field by name. It writes resources in dependency order. It runs deletes only after all writes succeed.
+# The result lists successful resources and errors. HTTP 207 means that the build changes at least one resource and reports errors.
+# HTTP 400 means that the build changes no resource and reports errors.
 # ✅ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor healthmodels build --subscription <subscription> \
                                  --resource-group <resource-group> \

@@ -16,7 +16,6 @@ public class HealthModelBuildPlannerTests
     private static List<string> Labels(List<HealthModelBuildStep> plan, HealthModelBuildAction action) =>
         [.. plan.Where(step => step.Action == action).Select(step => Key(step.Kind, step.Name)).Order(StringComparer.Ordinal)];
 
-    // The value at a dotted path, where a number picks an array element.
     private static string? At(JsonNode? node, string path)
     {
         foreach (var segment in path.Split('.'))
@@ -27,7 +26,6 @@ public class HealthModelBuildPlannerTests
         return node?.ToJsonString();
     }
 
-    // The full model from nothing: every resource is created, in the manifest's order. Nothing is added to what the caller wrote.
     [Fact]
     public void Plan_CreatesAFreshModel_AndAddsNothingToIt()
     {
@@ -52,7 +50,7 @@ public class HealthModelBuildPlannerTests
     }
 
     [Theory]
-    [InlineData("""{"healthModel":{"tags":{"env":"test","owner":null}}}""", Model, "tags", """{"env":"test"}""")]
+    [InlineData("""{"model":{"tags":{"env":"test","owner":null}}}""", Model, "tags", """{"env":"test"}""")]
     [InlineData("""{"entities":[{"name":"hm-test-resource-1","properties":{"displayName":"Angular UI"}}]}""", "hm-test-resource-1", "properties.displayName", "\"Angular UI\"")]
     [InlineData("""{"entities":[{"name":"hm-test-resource-1","properties":{"canvasPosition":{"x":100}}}]}""", "hm-test-resource-1", "properties.canvasPosition", """{"x":100,"y":550}""")]
     [InlineData("""{"entities":[{"name":"hm-test-resource-1","properties":{"signalGroups":{"azureResource":{"signals":[SIGNAL]}}}}]}""", "hm-test-resource-1", "properties.signalGroups.azureResource.signals.0.evaluationRules.unhealthyRule.threshold", "90")]
@@ -67,21 +65,33 @@ public class HealthModelBuildPlannerTests
         Assert.Equal((name, HealthModelBuildAction.Updated, expected), (step.Name, step.Action, At(step.Body, path)));
     }
 
+    [Fact]
+    public void Plan_RemovesATagWithoutMatchingItsCase()
+    {
+        var step = Assert.Single(Plan("""{"model":{"tags":{"Owner":null}}}""", LiveModel()));
+
+        Assert.Equal(HealthModelBuildAction.Updated, step.Action);
+        Assert.Null(step.Body!["tags"]?["owner"]);
+    }
+
     [Theory]
-    [InlineData("""{"entities":[{"name":"hm-test-flow-1","properties":{"purpose":"Entry point"}}]}""", "entities/hm-test-flow-1: CloudHealth API 2026-11-01 has no properties.purpose.")]
-    [InlineData("""{"healthModel":{"description":"Travel","displayName":"Travel"}}""", "healthModel/hm-test: CloudHealth API 2026-11-01 has no description, displayName.")]
-    [InlineData("""{"relationships":[{"name":"link-hm-test-flow-1","properties":{"impact":"Limited"}}]}""", "has no properties.impact.")]
+    [InlineData("""{"entities":[{"name":"hm-test-flow-1","properties":{"purpose":"Entry point"}}]}""", "entities/hm-test-flow-1: CloudHealth API 2026-11-01 does not support property 'properties.purpose'.")]
+    [InlineData("""{"model":{"description":"Travel","displayName":"Travel"}}""", "model/hm-test: CloudHealth API 2026-11-01 does not support properties 'description', 'displayName'.")]
+    [InlineData("""{"model":{"unknown":null}}""", "model/hm-test: CloudHealth API 2026-11-01 does not support property 'unknown'.")]
+    [InlineData("""{"model":{"unknown":{}}}""", "model/hm-test: CloudHealth API 2026-11-01 does not support property 'unknown'.")]
+    [InlineData("""{"model":{"unknown":[]}}""", "model/hm-test: CloudHealth API 2026-11-01 does not support property 'unknown'.")]
+    [InlineData("""{"relationships":[{"name":"link-hm-test-flow-1","properties":{"impact":"Limited"}}]}""", "does not support property 'properties.impact'.")]
     [InlineData("""{"entities":[{"name":"hm-test-flow-1","properties":{"displayName":5}}]}""", "entities/hm-test-flow-1 is not a valid object")]
     public void Plan_RefusesWhatItCannotSend_AndNamesIt(string manifest, string expected)
     {
         var failure = Assert.Throws<ArgumentException>(() => Plan(manifest, LiveModel()));
 
-        Assert.StartsWith("Invalid --manifest:", failure.Message, StringComparison.Ordinal);
+        Assert.StartsWith("The --manifest value is invalid.", failure.Message, StringComparison.Ordinal);
         Assert.Contains(expected, failure.Message, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData(2, "entities/a: CloudHealth API 2026-11-01 has no properties.x. Remove or correct it. entities/b: CloudHealth API 2026-11-01 has no properties.x.")]
+    [InlineData(2, "entities/a: CloudHealth API 2026-11-01 does not support property 'properties.x'. Correct or remove it. entities/b: CloudHealth API 2026-11-01 does not support property 'properties.x'.")]
     [InlineData(10, "(2 more)")]
     public void Plan_NamesTheMistakesOfAWholeManifest_InOneError(int mistakes, string expected)
     {
@@ -103,8 +113,8 @@ public class HealthModelBuildPlannerTests
     }
 
     [Theory]
-    [InlineData("""{"healthModel":{"location":"swedencentral"},"entities":[{"name":"api"}]}""", 2)]
-    [InlineData("""{"healthModel":{"tags":{"a":"b"}}}""", 1)]
+    [InlineData("""{"model":{"location":"swedencentral"},"entities":[{"name":"api"}]}""", 2)]
+    [InlineData("""{"model":{"tags":{"a":"b"}}}""", 1)]
     [InlineData("""{}""", 0)]
     public void Plan_NeedsNoModel_WhenTheManifestCreatesItOrNamesNothing(string manifest, int steps)
     {
@@ -112,27 +122,27 @@ public class HealthModelBuildPlannerTests
     }
 
     [Theory]
-    [InlineData("""{"healthModel":{"identity":{"userAssignedIdentities":{"U1":null,"U2":{}}}}}""")]
-    [InlineData("""{"healthModel":{"identity":{"userAssignedIdentities":{"U2":{}}}}}""")]
-    [InlineData("""{"healthModel":{"identity":{"userAssignedIdentities":{"U1":null}}}}""")]
+    [InlineData("""{"model":{"identity":{"userAssignedIdentities":{"U1":null,"U2":{}}}}}""")]
+    [InlineData("""{"model":{"identity":{"userAssignedIdentities":{"U2":{}}}}}""")]
+    [InlineData("""{"model":{"identity":{"userAssignedIdentities":{"U1":null}}}}""")]
     public void Plan_FindsAChangeOfTheUserAssignedIdentities(string manifest)
     {
         const string identities = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/";
-        var live = Live(Plan("""{"healthModel":{"location":"swedencentral","identity":{"type":"UserAssigned","userAssignedIdentities":{"U1":{},"U3":{}}}}}""".Replace("U1", identities + "u1", StringComparison.Ordinal).Replace("U3", identities + "u3", StringComparison.Ordinal)));
+        var live = Live(Plan("""{"model":{"location":"swedencentral","identity":{"type":"UserAssigned","userAssignedIdentities":{"U1":{},"U3":{}}}}}""".Replace("U1", identities + "u1", StringComparison.Ordinal).Replace("U3", identities + "u3", StringComparison.Ordinal)));
 
         var plan = Plan(manifest.Replace("U1", identities + "u1", StringComparison.Ordinal).Replace("U2", identities + "u2", StringComparison.Ordinal), live);
 
         Assert.Equal(HealthModelBuildAction.Updated, Assert.Single(plan).Action);
     }
 
-    // A manifest of the same identity in another casing finds the live one: Azure returns IDs in its own casing.
+    // Azure can return resource IDs with different casing.
     [Fact]
     public void Plan_FindsNothingToDo_WhenAnIdentityDiffersOnlyInCase()
     {
         const string identity = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/u1";
-        var live = Live(Plan("""{"healthModel":{"location":"swedencentral","identity":{"type":"UserAssigned","userAssignedIdentities":{"ID":{}}}}}""".Replace("ID", identity, StringComparison.Ordinal)));
+        var live = Live(Plan("""{"model":{"location":"swedencentral","identity":{"type":"UserAssigned","userAssignedIdentities":{"ID":{}}}}}""".Replace("ID", identity, StringComparison.Ordinal)));
 
-        var plan = Plan("""{"healthModel":{"identity":{"userAssignedIdentities":{"ID":{}}}}}""".Replace("ID", identity.ToUpperInvariant(), StringComparison.Ordinal), live);
+        var plan = Plan("""{"model":{"identity":{"userAssignedIdentities":{"ID":{}}}}}""".Replace("ID", identity.ToUpperInvariant(), StringComparison.Ordinal), live);
 
         Assert.Equal(HealthModelBuildAction.Unchanged, Assert.Single(plan).Action);
     }
@@ -141,7 +151,7 @@ public class HealthModelBuildPlannerTests
     [InlineData("""{"entities":[{"name":"c1","properties":{"displayName":"Short name"}}]}""", "Created:entities/c1")]
     [InlineData("""{"relationships":[{"name":"new-link","properties":{"parentEntityName":"hm-test-flow-1","childEntityName":"ghost"}}]}""", "Created:relationships/new-link")]
     [InlineData("""{"delete":{"authenticationSettings":["auth-system"]}}""", "Deleted:authenticationSettings/auth-system")]
-    [InlineData("""{"healthModel":{"tags":{"a":"b"}}}""", "Updated:healthModel/hm-test")]
+    [InlineData("""{"model":{"tags":{"a":"b"}}}""", "Updated:model/hm-test")]
     public void Plan_LeavesTheApisRulesToTheApi(string manifest, string expected)
     {
         var plan = Plan(manifest, LiveModel());
@@ -152,12 +162,11 @@ public class HealthModelBuildPlannerTests
     [Fact]
     public void Plan_SendsAModelWithoutALocation_ForTheApiToRefuse()
     {
-        var step = Assert.Single(Plan("""{"healthModel":{"tags":{"a":"b"}}}"""));
+        var step = Assert.Single(Plan("""{"model":{"tags":{"a":"b"}}}"""));
 
         Assert.Equal((HealthModelKind.HealthModel, HealthModelBuildAction.Created), (step.Kind, step.Action));
     }
 
-    // A resource read with 'inspect' carries what the service set. Sent back as it is, it changes nothing and is not refused.
     [Fact]
     public void Plan_AcceptsAResourceAsTheServiceReturnsIt()
     {
@@ -167,7 +176,7 @@ public class HealthModelBuildPlannerTests
         entity["systemData"] = new JsonObject { ["createdBy"] = "someone" };
         entity["properties"]!["signalGroups"]!["azureResource"]!["signals"]![0]!["status"] = new JsonObject { ["healthState"] = "Healthy", ["value"] = 1 };
 
-        // A field of a later API version, which this SDK does not know: the service returned it, so it is the service's.
+        // The test includes a field that a later API can set. The current SDK does not recognize that field.
         live[Key(HealthModelKind.Entities, EntityName("resource-1"))]["properties"]!["addedLater"] = "by the service";
         entity["properties"]!["addedLater"] = "by the service";
 
