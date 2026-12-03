@@ -63,7 +63,7 @@ public sealed class NodepoolGetCommandTests : SubscriptionCommandUnitTestsBase<N
     }
 
     [Fact]
-    public async Task ExecuteAsync_OmitsNullPropertiesAndPreservesDefaults()
+    public async Task ExecuteAsync_WritesNullPropertiesAndPreservesDefaults()
     {
         Service.GetNodePools(
             Arg.Any<string>(),
@@ -99,8 +99,8 @@ public sealed class NodepoolGetCommandTests : SubscriptionCommandUnitTestsBase<N
         Assert.Equal("pool1", pool.GetProperty("name").GetString());
         Assert.Equal(0, pool.GetProperty("count").GetInt32());
         Assert.False(pool.GetProperty("enableAutoScaling").GetBoolean());
-        Assert.False(pool.TryGetProperty("vmSize", out _));
-        Assert.False(pool.TryGetProperty("powerState", out _));
+        Assert.Equal(JsonValueKind.Null, pool.GetProperty("vmSize").ValueKind);
+        Assert.Equal(JsonValueKind.Null, pool.GetProperty("powerState").ValueKind);
         Assert.False(pool.TryGetProperty("Name", out _));
         Assert.Equal("Ubuntu", pool.GetProperty("osSKU").GetString());
         Assert.Equal("pod-subnet", pool.GetProperty("podSubnetID").GetString());
@@ -108,12 +108,12 @@ public sealed class NodepoolGetCommandTests : SubscriptionCommandUnitTestsBase<N
         Assert.Empty(pool.GetProperty("nodeTaints").EnumerateArray());
         var security = pool.GetProperty("securityProfile");
         Assert.False(security.GetProperty("enableVTPM").GetBoolean());
-        Assert.False(security.TryGetProperty("enableSecureBoot", out _));
+        Assert.Equal(JsonValueKind.Null, security.GetProperty("enableSecureBoot").ValueKind);
         var network = pool.GetProperty("networkProfile");
-        Assert.False(network.TryGetProperty("nodePublicIPTags", out _));
+        Assert.Equal(JsonValueKind.Null, network.GetProperty("nodePublicIPTags").ValueKind);
         var port = network.GetProperty("allowedHostPorts")[0];
         Assert.Equal(0, port.GetProperty("portStart").GetInt32());
-        Assert.False(port.TryGetProperty("portEnd", out _));
+        Assert.Equal(JsonValueKind.Null, port.GetProperty("portEnd").ValueKind);
     }
 
     [Fact]

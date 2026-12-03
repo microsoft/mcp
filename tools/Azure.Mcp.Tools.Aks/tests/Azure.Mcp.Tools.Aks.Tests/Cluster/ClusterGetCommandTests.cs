@@ -98,7 +98,7 @@ public class ClusterGetCommandTests : SubscriptionCommandUnitTestsBase<ClusterGe
     }
 
     [Fact]
-    public async Task ExecuteAsync_OmitsNullPropertiesAndPreservesDefaults()
+    public async Task ExecuteAsync_WritesNullPropertiesAndPreservesDefaults()
     {
         Service.GetClusters(
             Arg.Any<string>(),
@@ -127,8 +127,8 @@ public class ClusterGetCommandTests : SubscriptionCommandUnitTestsBase<ClusterGe
         using var document = JsonDocument.Parse(stream.ToArray());
         var cluster = document.RootElement.GetProperty("clusters")[0];
         Assert.Equal("cluster1", cluster.GetProperty("name").GetString());
-        Assert.False(cluster.TryGetProperty("location", out _));
-        Assert.False(cluster.TryGetProperty("networkProfile", out _));
+        Assert.Equal(JsonValueKind.Null, cluster.GetProperty("location").ValueKind);
+        Assert.Equal(JsonValueKind.Null, cluster.GetProperty("networkProfile").ValueKind);
         Assert.False(cluster.TryGetProperty("Name", out _));
         Assert.False(cluster.GetProperty("enableRbac").GetBoolean());
         Assert.Equal(0, cluster.GetProperty("nodeCount").GetInt32());
@@ -136,7 +136,7 @@ public class ClusterGetCommandTests : SubscriptionCommandUnitTestsBase<ClusterGe
         var pool = cluster.GetProperty("agentPoolProfiles")[0];
         Assert.Equal(0, pool.GetProperty("count").GetInt32());
         Assert.False(pool.GetProperty("enableAutoScaling").GetBoolean());
-        Assert.False(pool.TryGetProperty("vmSize", out _));
+        Assert.Equal(JsonValueKind.Null, pool.GetProperty("vmSize").ValueKind);
     }
 
     [Fact]
