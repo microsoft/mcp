@@ -77,6 +77,23 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
     }
 
     [Fact]
+    public async Task ExecuteAsync_DefaultAnalysis_IsOmitted()
+    {
+        Service.DiagnoseDiskAsync(
+                Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(),
+                Arg.Any<string[]?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(default(JsonElement));
+
+        var response = await ExecuteCommandAsync("--resource-id", DiskResourceId);
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        Assert.False(payload.TryGetProperty("analysis", out _));
+    }
+
+    [Fact]
     public async Task ExecuteAsync_WithOptionalInputs_ForwardsValues()
     {
         const string startTime = "2026-07-19T00:00:00Z";
