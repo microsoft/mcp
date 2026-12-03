@@ -9,6 +9,7 @@ using Azure.Mcp.Tests.Commands;
 using Azure.ResourceManager.Models;
 using Azure.ResourceManager.Resources;
 using Azure.ResourceManager.Resources.Models;
+using Microsoft.Mcp.Core.Models;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
@@ -41,6 +42,9 @@ public class SubscriptionListCommandTests : SubscriptionCommandUnitTestsBase<Sub
             result.Results.Write(writer);
         }
         Assert.Equal(expectedJson, System.Text.Encoding.UTF8.GetString(stream.ToArray()));
+        Assert.Null(Command.ResultTypeInfo);
+        var wireResponse = JsonSerializer.SerializeToElement(result, ModelsJsonContext.Default.CommandResponse);
+        Assert.Equal(expectedJson, wireResponse.GetProperty("results").GetRawText());
     }
 
     [Fact]
