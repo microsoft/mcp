@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
 using Azure.Mcp.Tools.AzureBackup.Options.ProtectedItem;
@@ -152,7 +153,8 @@ public sealed class ProtectedItemProtectCommand(ILogger<ProtectedItemProtectComm
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record ProtectedItemProtectCommandResult(ProtectResult Result);
+    public sealed record ProtectedItemProtectCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ProtectResult Result);
 
     private static bool IsDppDatasourceType(string value)
     {

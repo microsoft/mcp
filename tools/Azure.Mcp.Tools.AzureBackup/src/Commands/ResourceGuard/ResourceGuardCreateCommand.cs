@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
@@ -130,5 +131,6 @@ public sealed class ResourceGuardCreateCommand(ILogger<ResourceGuardCreateComman
         _ => base.GetStatusCode(ex)
     };
 
-    public sealed record ResourceGuardCreateCommandResult(ResourceGuardInfo Guard);
+    public sealed record ResourceGuardCreateCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ResourceGuardInfo Guard);
 }

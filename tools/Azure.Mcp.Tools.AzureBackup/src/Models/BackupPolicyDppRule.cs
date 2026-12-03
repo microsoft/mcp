@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
+
 namespace Azure.Mcp.Tools.AzureBackup.Models;
 
 /// <summary>
@@ -8,12 +10,12 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 /// Properties are populated when supported by the rule type.
 /// </summary>
 public sealed record BackupPolicyDppRule(
-    string? Name,
-    string? ObjectType,
-    bool? IsDefault,
-    string? BackupType,
-    string? DataStoreType,
-    string? ScheduleTimeZone,
-    IReadOnlyList<string>? RepeatingTimeIntervals,
-    IReadOnlyList<BackupPolicyDppTaggingCriteria>? TaggingCriteria,
-    IReadOnlyList<BackupPolicyDppLifecycle>? Lifecycles);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ObjectType,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool? IsDefault,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? BackupType,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? DataStoreType,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ScheduleTimeZone,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] IReadOnlyList<string>? RepeatingTimeIntervals,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] IReadOnlyList<BackupPolicyDppTaggingCriteria>? TaggingCriteria,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] IReadOnlyList<BackupPolicyDppLifecycle>? Lifecycles);

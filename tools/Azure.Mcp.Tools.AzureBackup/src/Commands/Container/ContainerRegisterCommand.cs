@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
@@ -108,5 +109,6 @@ public sealed class ContainerRegisterCommand(ILogger<ContainerRegisterCommand> l
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record ContainerRegisterCommandResult(ContainerRegisterResult Registration);
+    public sealed record ContainerRegisterCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ContainerRegisterResult Registration);
 }

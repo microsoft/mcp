@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
@@ -99,5 +100,6 @@ public sealed class ResourceGuardGetCommand(ILogger<ResourceGuardGetCommand> log
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record ResourceGuardGetCommandResult(List<ResourceGuardInfo> Guards);
+    public sealed record ResourceGuardGetCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] List<ResourceGuardInfo> Guards);
 }

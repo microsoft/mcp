@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
 using Azure.Mcp.Tools.AzureBackup.Options.Policy;
@@ -99,5 +100,6 @@ public sealed class PolicyGetCommand(ILogger<PolicyGetCommand> logger, IAzureBac
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record PolicyGetCommandResult(List<BackupPolicyInfo> Policies);
+    public sealed record PolicyGetCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] List<BackupPolicyInfo> Policies);
 }

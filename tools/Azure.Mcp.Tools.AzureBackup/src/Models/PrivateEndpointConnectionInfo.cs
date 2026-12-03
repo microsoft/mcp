@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
+
 namespace Azure.Mcp.Tools.AzureBackup.Models;
 
 /// <summary>
@@ -10,11 +12,11 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 /// (single-connection path).
 /// </summary>
 public sealed record PrivateEndpointConnectionInfo(
-    string? Id,
-    string Name,
-    string? PrivateEndpointId,
-    IReadOnlyList<string>? GroupIds,
-    string? ProvisioningState,
-    string? ConnectionStatus,
-    string? Description,
-    string? ActionsRequired);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Id,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? PrivateEndpointId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] IReadOnlyList<string>? GroupIds,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ProvisioningState,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ConnectionStatus,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Description,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ActionsRequired);

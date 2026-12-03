@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
 using Azure.Mcp.Tools.AzureBackup.Options.ProtectedItem;
@@ -120,5 +121,6 @@ public sealed class ProtectedItemUpdateProtectionCommand(ILogger<ProtectedItemUp
         _ => base.GetStatusCode(ex)
     };
 
-    public sealed record ProtectedItemUpdateProtectionCommandResult(ProtectResult Result);
+    public sealed record ProtectedItemUpdateProtectionCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ProtectResult Result);
 }

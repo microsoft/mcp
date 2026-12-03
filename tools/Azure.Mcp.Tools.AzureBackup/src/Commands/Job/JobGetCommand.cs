@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
 using Azure.Mcp.Tools.AzureBackup.Options.Job;
@@ -103,5 +104,6 @@ public sealed class JobGetCommand(ILogger<JobGetCommand> logger, IAzureBackupSer
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record JobGetCommandResult(List<BackupJobInfo> Jobs);
+    public sealed record JobGetCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] List<BackupJobInfo> Jobs);
 }

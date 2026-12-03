@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
+
 namespace Azure.Mcp.Tools.AzureBackup.Models;
 
 /// <summary>
@@ -44,10 +46,10 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 /// may be <c>null</c>.
 /// </param>
 public sealed record ProtectResult(
-    string Status,
-    string? ProtectedItemName,
-    string? JobId,
-    string? Message,
-    string? ProtectionStatus = null,
-    string? ErrorMessage = null,
-    string? OperationId = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string Status,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ProtectedItemName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? JobId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Message,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ProtectionStatus = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ErrorMessage = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? OperationId = null);

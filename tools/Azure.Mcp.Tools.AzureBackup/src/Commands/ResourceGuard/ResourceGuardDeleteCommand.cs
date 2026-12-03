@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
@@ -77,5 +78,6 @@ public sealed class ResourceGuardDeleteCommand(ILogger<ResourceGuardDeleteComman
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record ResourceGuardDeleteCommandResult(OperationResult Result);
+    public sealed record ResourceGuardDeleteCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] OperationResult Result);
 }

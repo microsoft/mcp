@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
@@ -102,5 +103,6 @@ public sealed class ContainerListAvailableCommand(ILogger<ContainerListAvailable
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record ContainerListAvailableCommandResult(List<ProtectableContainerInfo> Containers);
+    public sealed record ContainerListAvailableCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] List<ProtectableContainerInfo> Containers);
 }

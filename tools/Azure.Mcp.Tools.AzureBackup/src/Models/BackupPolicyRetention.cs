@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
+
 namespace Azure.Mcp.Tools.AzureBackup.Models;
 
 /// <summary>
@@ -8,7 +10,7 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 /// Properties are populated when supported by the retention policy type.
 /// </summary>
 public sealed record BackupPolicyRetention(
-    string? RetentionPolicyType,
-    int? SimpleRetentionDurationCount,
-    string? SimpleRetentionDurationType,
-    IReadOnlyList<BackupPolicyRetentionSchedule>? Schedules);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? RetentionPolicyType,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int? SimpleRetentionDurationCount,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? SimpleRetentionDurationType,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] IReadOnlyList<BackupPolicyRetentionSchedule>? Schedules);

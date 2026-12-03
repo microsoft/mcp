@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
@@ -155,5 +156,6 @@ public sealed class VaultGetCommand(ILogger<VaultGetCommand> logger, IAzureBacku
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VaultGetCommandResult(List<BackupVaultInfo> Vaults);
+    public sealed record VaultGetCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] List<BackupVaultInfo> Vaults);
 }
