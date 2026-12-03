@@ -27,7 +27,7 @@ public class SnapshotCreateCommandTests : SubscriptionCommandUnitTestsBase<Snaps
     }
 
     [Fact]
-    public async Task ExecuteAsync_PassesMetadataToServiceAndOmitsNullResultProperties()
+    public async Task ExecuteAsync_PassesMetadataToServiceAndWritesNullResultProperties()
     {
         Service.CreateSnapshotAsync(
             "sub",
@@ -49,6 +49,7 @@ public class SnapshotCreateCommandTests : SubscriptionCommandUnitTestsBase<Snaps
         Assert.Equal(HttpStatusCode.OK, response.Status);
         var json = JsonSerializer.Serialize(response.Results);
         var snapshot = JsonNode.Parse(json)!["snapshot"]!.AsObject();
-        Assert.Equal(["id", "name"], snapshot.Select(p => p.Key));
+        Assert.Equal(["id", "name", "type", "snapshotTime", "initiatorId", "resourceGroup"], snapshot.Select(p => p.Key));
+        Assert.Null(snapshot["snapshotTime"]);
     }
 }

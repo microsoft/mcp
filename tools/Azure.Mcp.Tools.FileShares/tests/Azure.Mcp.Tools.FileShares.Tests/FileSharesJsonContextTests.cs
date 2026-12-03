@@ -13,7 +13,7 @@ namespace Azure.Mcp.Tools.FileShares.Tests;
 public class FileSharesJsonContextTests
 {
     [Fact]
-    public void FileShareResult_OmitsNullsAndPreservesExplicitNamesAndZero()
+    public void FileShareResult_WritesNullsAndPreservesExplicitNamesAndZero()
     {
         var share = new FileShareInfo(
             Id: "id1",
@@ -37,18 +37,41 @@ public class FileSharesJsonContextTests
             FileSharesJsonContext.Default.FileShareGetCommandResult)!.AsObject();
 
         var item = json["fileShares"]!.AsArray()[0]!.AsObject();
-        Assert.Equal(["id", "name", "resourceGroup", "provisionedStorageInGiB"], item.Select(p => p.Key));
+        Assert.Equal(15, item.Count);
+        Assert.True(item.ContainsKey("location"));
+        Assert.Null(item["location"]);
+        Assert.True(item.ContainsKey("provisionedIOPerSec"));
+        Assert.Null(item["provisionedIOPerSec"]);
         Assert.Equal(0, item["provisionedStorageInGiB"]!.GetValue<int>());
     }
 
     [Fact]
-    public void CheckNameAvailabilityResult_PreservesFalseAndOmitsNulls()
+    public void CheckNameAvailabilityResult_PreservesFalseAndWritesNulls()
     {
         var json = JsonSerializer.Serialize(
             new FileShareCheckNameAvailabilityCommand.FileShareCheckNameAvailabilityCommandResult(false, null, null),
             FileSharesJsonContext.Default.FileShareCheckNameAvailabilityCommandResult);
 
-        Assert.Equal("""{"isAvailable":false}""", json);
+        Assert.Equal("""{"isAvailable":false,"reason":null,"message":null}""", json);
+    }
+
+    [Fact]
+    public void FileShareDataSchema_WritesNestedNullsAndPreservesEmptyCollections()
+    {
+        var data = new FileShareDataSchema(
+            Id: "id1",
+            Tags: [],
+            Properties: new FileSharePropertiesSchema(PrivateEndpointConnections: []));
+
+        var json = JsonSerializer.SerializeToNode(data, FileSharesJsonContext.Default.FileShareDataSchema)!.AsObject();
+
+        Assert.True(json.ContainsKey("systemData"));
+        Assert.Null(json["systemData"]);
+        Assert.Empty(json["tags"]!.AsObject());
+        var properties = json["properties"]!.AsObject();
+        Assert.Equal(18, properties.Count);
+        Assert.Null(properties["mountName"]);
+        Assert.Empty(properties["privateEndpointConnections"]!.AsArray());
     }
 
     [Fact]

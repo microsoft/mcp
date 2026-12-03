@@ -12,12 +12,12 @@ namespace Azure.Mcp.Tools.FileShares.Models;
 public sealed record PrivateEndpointConnectionInfo(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("type")] string? Type,
-    [property: JsonPropertyName("privateEndpointId")] string? PrivateEndpointId,
-    [property: JsonPropertyName("connectionState")] string? ConnectionState,
-    [property: JsonPropertyName("connectionStateDescription")] string? ConnectionStateDescription,
-    [property: JsonPropertyName("provisioningState")] string? ProvisioningState,
-    [property: JsonPropertyName("groupIds")] List<string>? GroupIds)
+    [property: JsonPropertyName("type"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type,
+    [property: JsonPropertyName("privateEndpointId"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PrivateEndpointId,
+    [property: JsonPropertyName("connectionState"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ConnectionState,
+    [property: JsonPropertyName("connectionStateDescription"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ConnectionStateDescription,
+    [property: JsonPropertyName("provisioningState"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState,
+    [property: JsonPropertyName("groupIds"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string>? GroupIds)
 {
     /// <summary>
     /// Default constructor for deserialization.

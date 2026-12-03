@@ -1,3 +1,0 @@
-changes:
-  - section: "Breaking Changes"
-    description: "File Shares tool results now omit properties whose values are null, following the standard JSON result serialization settings. Property names remain camelCase, and `false` and `0` values are still returned."
