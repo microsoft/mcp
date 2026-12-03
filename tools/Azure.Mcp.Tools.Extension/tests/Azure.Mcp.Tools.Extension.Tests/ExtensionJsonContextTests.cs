@@ -15,30 +15,30 @@ namespace Azure.Mcp.Tools.Extension.Tests;
 public sealed class ExtensionJsonContextTests
 {
     [Fact]
-    public void CliGenerateResult_UsesCamelCaseAndOmitsNulls()
+    public void CliGenerateResult_UsesCamelCaseAndWritesNulls()
     {
         AssertResult(new CliGenerateResult("az group list", "az"), ExtensionJsonContext.Default.CliGenerateResult,
             """{"command":"az group list","cliType":"az"}""");
         AssertResult(new CliGenerateResult(null!, "az"), ExtensionJsonContext.Default.CliGenerateResult,
-            """{"cliType":"az"}""");
+            """{"command":null,"cliType":"az"}""");
     }
 
     [Fact]
-    public void CliInstallResult_UsesCamelCaseAndOmitsNulls()
+    public void CliInstallResult_UsesCamelCaseAndWritesNulls()
     {
         AssertResult(new CliInstallResult("Install Azure CLI", "az"), ExtensionJsonContext.Default.CliInstallResult,
             """{"installationInstructions":"Install Azure CLI","cliType":"az"}""");
         AssertResult(new CliInstallResult(null!, "az"), ExtensionJsonContext.Default.CliInstallResult,
-            """{"cliType":"az"}""");
+            """{"installationInstructions":null,"cliType":"az"}""");
     }
 
     [Fact]
-    public void AzqrReportResult_UsesCamelCaseAndRetainsEmptyStrings()
+    public void AzqrReportResult_UsesCamelCaseAndRetainsNullsAndEmptyStrings()
     {
         AssertResult(new AzqrReportResult("report.xlsx", "report.json", ""), ExtensionJsonContext.Default.AzqrReportResult,
             """{"xlsxReportPath":"report.xlsx","jsonReportPath":"report.json","stdout":""}""");
         AssertResult(new AzqrReportResult(null!, "report.json", null!), ExtensionJsonContext.Default.AzqrReportResult,
-            """{"jsonReportPath":"report.json"}""");
+            """{"xlsxReportPath":null,"jsonReportPath":"report.json","stdout":null}""");
     }
 
     [Theory]
@@ -84,6 +84,15 @@ public sealed class ExtensionJsonContextTests
         {
             Assert.Equal(JsonValueKind.Null, flag.ValueKind);
         }
+    }
+
+    [Fact]
+    public void AzureCliGenerateRequest_WritesNullProperties()
+    {
+        var request = new AzureCliGenerateRequest(null!, [new(null!, null!)], null);
+        var json = JsonSerializer.Serialize(request, ExtensionJsonContext.Default.AzureCliGenerateRequest);
+
+        Assert.Equal("""{"question":null,"history":[{"content":null,"role":null}],"enable_parameter_injection":null}""", json);
     }
 
     [Fact]

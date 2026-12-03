@@ -1,3 +1,3 @@
 changes:
-  - section: Bugs Fixed
-    description: Extension CLI and Azure Quick Review results now omit null properties while preserving camel-case names, empty strings, and external CLI request payload contracts.
+  - section: Other Changes
+    description: Updated the Extension JSON serialization context to the standard camel-case and null-omission settings while preserving existing CLI and Azure Quick Review result payloads.
