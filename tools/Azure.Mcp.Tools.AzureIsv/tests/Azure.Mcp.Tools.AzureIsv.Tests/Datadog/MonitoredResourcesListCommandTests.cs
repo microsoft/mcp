@@ -64,7 +64,7 @@ public class MonitoredResourcesListCommandTests : SubscriptionCommandUnitTestsBa
     }
 
     [Fact]
-    public void SerializeResult_OmitsNullProperties()
+    public void SerializeResult_PreservesNullResources()
     {
         var response = ResponseResult.Create(
             new MonitoredResourcesListCommand.MonitoredResourcesListResult(null!),
@@ -72,7 +72,7 @@ public class MonitoredResourcesListCommandTests : SubscriptionCommandUnitTestsBa
 
         using var result = SerializeResult(response);
 
-        Assert.Empty(result.RootElement.EnumerateObject());
+        Assert.Equal(JsonValueKind.Null, result.RootElement.GetProperty("resources").ValueKind);
     }
 
     [Fact]
