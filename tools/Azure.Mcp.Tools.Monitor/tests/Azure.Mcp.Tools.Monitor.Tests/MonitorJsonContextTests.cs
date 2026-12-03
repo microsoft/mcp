@@ -380,8 +380,8 @@ public sealed class MonitorJsonContextTests
                 "webTest": {
                     "resourceName": "web",
                     "location": "west",
-                    "request": { "HTTPVERB": "POST" },
-                    "validationRules": { "CONTENTVALIDATION": { "CONTENTMATCH": "healthy" } }
+                    "request": { "HttpVerb": "POST" },
+                    "validationRules": { "ContentValidation": { "ContentMatch": "healthy" } }
                 }
             }
             """;
