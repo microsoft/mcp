@@ -1,3 +1,0 @@
-changes:
-  - section: "Breaking Changes"
-    description: "Resource group listing tools (group_list and group_resource_list) now omit null-valued result properties instead of writing explicit nulls. Property names remain camel-case; empty strings, empty arrays, false, and zero values are preserved."

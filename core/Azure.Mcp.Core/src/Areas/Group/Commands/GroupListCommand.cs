@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Areas.Group.Options;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure;
@@ -54,5 +55,5 @@ public sealed class GroupListCommand(ILogger<GroupListCommand> logger, IAzureSer
         return context.Response;
     }
 
-    public sealed record class Result(List<ResourceGroupInfo> Groups);
+    public sealed record class Result([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<ResourceGroupInfo> Groups);
 }
