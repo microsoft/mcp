@@ -80,7 +80,7 @@ function FilterTestProjects {
 
         $testProjects = $testProjects | Where-Object {
             $testProjectPath = $_.Relative
-            ($changedPaths | Where-Object { $testProjectPath.StartsWith($_) }).Count -gt 0
+            ($changedPaths | Where-Object { $testProjectPath.StartsWith("$($_.TrimEnd('/'))/") }).Count -gt 0
         }
     }
 
@@ -93,12 +93,15 @@ function FilterTestProjects {
         }
     }
 
-    $normalizedPathFilters = $Paths ? ($Paths | ForEach-Object { "*$($_.Replace('\', '/'))*" }) : @()
+    $normalizedPathFilters = $Paths ? ($Paths | ForEach-Object { $_.Replace('\', '/').TrimStart('./').TrimEnd('/') }) : @()
 
     if($normalizedPathFilters) {
         $testProjects = $testProjects | Where-Object {
             foreach($filter in $normalizedPathFilters) {
-                if ($_.Relative -like $filter) {
+                if ($_.Relative -like "$filter/*" -or
+                    $_.Relative -like "*/$filter/*" -or
+                    $_.Relative -like "*.$filter/*" -or
+                    $_.Relative -like $filter) {
                     return $true
                 }
             }

@@ -1,0 +1,3 @@
+changes:
+  - section: "Other Changes"
+    description: "Reduced App Service live-test resource costs, isolated transport test results, corrected toolset filtering, and added a manual pipeline option to skip live tests."
