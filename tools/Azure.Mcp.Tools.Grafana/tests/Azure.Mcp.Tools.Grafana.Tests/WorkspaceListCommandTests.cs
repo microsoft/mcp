@@ -25,6 +25,7 @@ public sealed class WorkspaceListCommandTests : SubscriptionCommandUnitTestsBase
         Assert.Equal("List Grafana Workspaces", Command.Title);
         Assert.NotNull(Command.Description);
         Assert.NotEmpty(Command.Description);
+        Assert.Null(Command.ResultTypeInfo);
     }
 
     [Fact]
@@ -112,13 +113,20 @@ public sealed class WorkspaceListCommandTests : SubscriptionCommandUnitTestsBase
 
         using var document = JsonDocument.Parse(stream.ToArray());
         var result = document.RootElement;
-        Assert.Equal(["workspaces", "areResultsTruncated"], result.EnumerateObject().Select(property => property.Name));
         Assert.Empty(result.GetProperty("workspaces").EnumerateArray());
-        Assert.Equal(areResultsTruncated, result.GetProperty("areResultsTruncated").GetBoolean());
+        if (areResultsTruncated)
+        {
+            Assert.Equal(["workspaces", "areResultsTruncated"], result.EnumerateObject().Select(property => property.Name));
+            Assert.True(result.GetProperty("areResultsTruncated").GetBoolean());
+        }
+        else
+        {
+            Assert.Equal(["workspaces"], result.EnumerateObject().Select(property => property.Name));
+        }
     }
 
     [Fact]
-    public async Task ExecuteAsync_SerializesNestedFalseAndOmitsNullWorkspaceProperties()
+    public async Task ExecuteAsync_OmitsNestedFalseAndNullWorkspaceProperties()
     {
         GrafanaWorkspace workspace = new(
             Name: "grafana-workspace",
@@ -147,11 +155,64 @@ public sealed class WorkspaceListCommandTests : SubscriptionCommandUnitTestsBase
         }
 
         using var document = JsonDocument.Parse(stream.ToArray());
+        Assert.Equal(
+            """{"workspaces":[{"name":"grafana-workspace","subscriptionId":"sub123","identity":{"systemAssignedIdentity":{}}}]}""",
+            document.RootElement.GetRawText());
         var result = Assert.Single(document.RootElement.GetProperty("workspaces").EnumerateArray());
         Assert.Equal(["name", "subscriptionId", "identity"], result.EnumerateObject().Select(property => property.Name));
-        var identity = result.GetProperty("identity").GetProperty("systemAssignedIdentity");
-        Assert.Equal(["enabled"], identity.EnumerateObject().Select(property => property.Name));
-        Assert.False(identity.GetProperty("enabled").GetBoolean());
+        var identity = result.GetProperty("identity");
+        Assert.Equal(["systemAssignedIdentity"], identity.EnumerateObject().Select(property => property.Name));
+        Assert.Empty(identity.GetProperty("systemAssignedIdentity").EnumerateObject());
+    }
+
+    [Fact]
+    public void WorkspaceIdentity_SerializesTrueAndNonNullValuesAndRoundTrips()
+    {
+        GrafanaWorkspace workspace = new(
+            Name: "grafana-workspace",
+            ResourceGroupName: null,
+            SubscriptionId: null,
+            Location: null,
+            Sku: null,
+            ProvisioningState: null,
+            Endpoint: null,
+            ZoneRedundancy: null,
+            PublicNetworkAccess: null,
+            GrafanaVersion: null,
+            Identity: new()
+            {
+                SystemAssignedIdentity = new() { Enabled = true, TenantId = "", PrincipalId = null },
+                UserAssignedIdentities = [new() { ClientId = "", PrincipalId = null }]
+            },
+            Tags: null);
+
+        var json = JsonSerializer.Serialize(workspace, GrafanaJsonContext.Default.GrafanaWorkspace);
+
+        Assert.Equal(
+            """{"name":"grafana-workspace","identity":{"systemAssignedIdentity":{"enabled":true,"tenantId":""},"userAssignedIdentities":[{"clientId":""}]}}""",
+            json);
+        var roundTripped = JsonSerializer.Deserialize(json, GrafanaJsonContext.Default.GrafanaWorkspace);
+        Assert.NotNull(roundTripped?.Identity?.SystemAssignedIdentity);
+        Assert.True(roundTripped.Identity.SystemAssignedIdentity.Enabled);
+        Assert.Equal("", roundTripped.Identity.SystemAssignedIdentity.TenantId);
+        Assert.Equal("", Assert.Single(roundTripped.Identity.UserAssignedIdentities!).ClientId);
+
+        GrafanaWorkspace withEmptyUserIdentities = workspace with
+        {
+            Identity = new() { UserAssignedIdentities = [] }
+        };
+        var emptyArrayJson = JsonSerializer.Serialize(withEmptyUserIdentities, GrafanaJsonContext.Default.GrafanaWorkspace);
+        Assert.Equal(
+            """{"name":"grafana-workspace","identity":{"userAssignedIdentities":[]}}""",
+            emptyArrayJson);
+    }
+
+    [Fact]
+    public void WorkspaceIdentity_RejectsInvalidBoolean()
+    {
+        const string json = """{"identity":{"systemAssignedIdentity":{"enabled":"true"}}}""";
+
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize(json, GrafanaJsonContext.Default.GrafanaWorkspace));
     }
 
     [Fact]

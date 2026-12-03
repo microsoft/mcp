@@ -11,5 +11,8 @@ namespace Azure.Mcp.Tools.Grafana.Commands;
 [JsonSerializable(typeof(WorkspaceListCommand.WorkspaceListCommandResult))]
 [JsonSerializable(typeof(ManagedGrafanaData))]
 [JsonSerializable(typeof(GrafanaWorkspace))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    Converters = new[] { typeof(GrafanaManagedIdentityInfoJsonConverter) })]
 internal sealed partial class GrafanaJsonContext : JsonSerializerContext;
