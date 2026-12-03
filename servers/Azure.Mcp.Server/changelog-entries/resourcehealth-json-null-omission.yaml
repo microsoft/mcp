@@ -1,3 +1,0 @@
-changes:
-  - section: Bugs Fixed
-    description: "Resource Health availability status and service health event results now omit null properties while preserving camelCase property names."
