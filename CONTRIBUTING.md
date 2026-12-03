@@ -231,11 +231,15 @@ Unit tests live under the `/tests` folder. To run tests:
 ./eng/scripts/Test-Code.ps1
 ```
 
-To scope the test run to path substring matches, use:
+To scope the test run to a directory or a dot-delimited project suffix, use:
 
 ```pwsh
-./eng/scripts/Test-Code.ps1 -Paths KeyVault, core/Azure
+./eng/scripts/Test-Code.ps1 -Paths KeyVault, core/Azure.Mcp.Core
 ```
+
+Filters match directory boundaries, so `Storage` selects `Azure.Mcp.Tools.Storage`
+but not `Azure.Mcp.Tools.StorageSync`. Use an explicit wildcard for broader
+matches, such as `-Paths 'core/Azure*'`.
 
 Requirements:
 
@@ -252,22 +256,27 @@ its full runtime into each test output. Build the test project normally, then us
 referenced server's evaluated output directory. Do not copy the server manually
 or assume a fixed configuration, framework, or runtime identifier.
 
-Azure core tests, Azure server tests, and performance benchmarks load server types
-in-process. Their runtime dependencies share
+Azure server tests load server types in-process. Their runtime dependencies live in
 `.work/test-runtime/Azure.Mcp.Server/<configuration>/<framework>/`, with an additional
 runtime identifier directory for RID-specific builds. Intermediate files stay in
-each project's `obj` directory. Production server build and publish paths are
+the project's `obj` directory. Production server build and publish paths are
 unchanged. Explicit project output overrides still take precedence over this default.
+Azure core tests and performance benchmarks also load server types in-process but
+keep their own output directories. Do not add other projects to this runtime
+directory: `Test-Code.ps1` can run test projects concurrently while coverage
+instrumentation rewrites the assemblies in a test's output directory in place, and
+the performance pipeline and scripts expect the benchmarks under their project's
+`bin` directory.
 Run tests through `dotnet test --project <test-project>` or `Test-Code.ps1` rather
 than assuming that every test executable lives under its project's `bin` directory.
 
-Cleaning a shared-runtime host removes that host's own files, not another host's
-files or shared dependencies and content. Shared dependency copies remain as a
+Cleaning the server tests removes their own files, not dependencies or content in
+that runtime directory. Dependency copies remain as a
 development cache, like the SDK's shared assembly copies. To reclaim the entire
-shared runtime, stop its test and benchmark processes before removing that runtime
-directory, then rebuild the projects you need. A normal project clean can also
-clean referenced projects, including the canonical server; rebuild before using
-`--no-build` after cleaning dependencies.
+runtime directory, stop its test processes before removing it, then rebuild the
+projects you need. A normal project clean can also clean referenced projects,
+including the canonical server; rebuild before using `--no-build` after cleaning
+dependencies.
 
 #### Measuring build output
 
@@ -1027,6 +1036,13 @@ Packages published to the dev feed will use:
 To run live tests for a PR, inspect the PR code for any suspicious changes, then add the comment `/azp run  mcp - pullrequest - live` to the pull request. This will queue a PR triggered run which will build, run unit tests, deploy test resources and run live tests.
 
 If you would like to see the product of a PR as a package on the dev feed, after thoroughly inspecting the change, create a branch in the main repo and manually trigger an [azure - mcp](https://dev.azure.com/azure-sdk/internal/_build?definitionId=7571) pipeline run against that branch. This will queue a manually triggered run which will build, run unit tests, deploy test resources, run live tests, sign and publish the packages to the dev feed.
+
+When manually queueing the PR, Azure, Fabric, or Template server pipeline, clear
+**Run live tests** to skip the live-test stage, including resource deployment.
+The checkbox defaults to selected, preserving existing automated-run behavior.
+Unit and recorded tests still run in the build stage. Live-test results are
+retained in separate `testResults/stdio` and `testResults/http` directories and
+published together.
 
 Instructions for consuming the package from the dev feed can be found in the "Extensions" tab of the pipeline run page.
 

@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Text.Json.Serialization;
-using Azure.ResourceManager.AppService.Models;
 
 namespace Azure.Mcp.Tools.AppService.Models;
 
@@ -10,5 +9,5 @@ namespace Azure.Mcp.Tools.AppService.Models;
 /// Represents diagnoses results after running a Web App detector.
 /// </summary>
 public sealed record DiagnosisResults(
-    [property: JsonPropertyName("datasets")] IList<DiagnosticDataset> Datasets,
+    [property: JsonPropertyName("datasets")] IList<DetectorDataset> Datasets,
     [property: JsonPropertyName("detector")] DetectorDetails Detector);
