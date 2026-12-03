@@ -764,7 +764,7 @@ public sealed class NamespaceToolLoader(
         };
         try
         {
-            var samplingResponse = await SampleAsync(request.Server, samplingRequest, cancellationToken);
+            var samplingResponse = await request.Server.SampleAsync(samplingRequest, cancellationToken);
             var samplingContent = samplingResponse.Content is { Count: > 0 } ? samplingResponse.Content[0] as TextContentBlock : null;
             var commandCallJson = samplingContent?.Text?.Trim();
             string? commandName = null;

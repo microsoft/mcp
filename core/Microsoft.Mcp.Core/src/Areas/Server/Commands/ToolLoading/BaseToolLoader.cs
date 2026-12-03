@@ -213,12 +213,6 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
 #pragma warning restore MCP9005
     }
 
-#pragma warning disable MCP9005 // Sampling APIs remain for backward compatibility during migration.
-    internal static ValueTask<CreateMessageResult> SampleAsync(
-        McpServer server, CreateMessageRequestParams request, CancellationToken cancellationToken)
-        => McpProtocolCompatibility.SampleAsync(server, request, cancellationToken);
-#pragma warning restore MCP9005
-
     protected internal static McpClientOptions CreateClientOptions(McpServer server)
     {
         McpClientHandlers handlers = new();
@@ -229,7 +223,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
             handlers.SamplingHandler = (request, progress, token) =>
             {
                 ArgumentNullException.ThrowIfNull(request);
-                return SampleAsync(server, request, token);
+                return server.SampleAsync(request, token);
             };
         }
 #pragma warning restore MCP9005

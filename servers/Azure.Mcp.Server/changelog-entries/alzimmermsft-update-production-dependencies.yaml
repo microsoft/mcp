@@ -1,4 +1,4 @@
 changes:
   - section: "Other Changes"
-    description: "Updated non-Azure production dependencies within their existing major versions, including ModelContextProtocol to 2.4.0 and Microsoft.Extensions.AI packages to 10.11.1, with compatibility handling for annotated tool and sampling responses and optional external-server identity metadata."
+    description: "Updated non-Azure production dependencies within their existing major versions, including ModelContextProtocol to 2.3.1 and Microsoft.Extensions.AI packages to 10.11.1, with support for optional external-server identity metadata."
     subsection: "Dependency Updates"

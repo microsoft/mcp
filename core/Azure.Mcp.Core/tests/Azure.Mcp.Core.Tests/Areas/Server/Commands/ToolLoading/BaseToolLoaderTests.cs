@@ -4,7 +4,6 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Azure.Mcp.Core.Tests.Areas.Server.Helpers;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
@@ -21,30 +20,8 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands.ToolLoading;
 
 public class BaseToolLoaderTests
 {
-#pragma warning disable MCPEXP002 // Verify that genuine alternate results remain untouched.
     [Fact]
-    public async Task SerializeToolResultAsync_PreservesAlternateResult()
-    {
-        var alternate = ResultOrAlternate<CallToolResult>.FromAlternate(
-            new CallToolResult { Content = [new TextContentBlock { Text = "Alternate" }] },
-            ServerJsonContext.Default.CallToolResult);
-        var request = McpTestUtilities.CreateToolCallRequest("tool");
-
-        var result = await McpProtocolCompatibility.SerializeToolResultAsync(
-            request, (_, token) =>
-            {
-                Assert.Equal(TestContext.Current.CancellationToken, token);
-                return ValueTask.FromResult(alternate);
-            }, TestContext.Current.CancellationToken);
-
-        Assert.Same(alternate, result);
-    }
-#pragma warning restore MCPEXP002
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task SampleAsync_WithAnnotatedContent_PreservesAnnotations(bool forwardSampling)
+    public async Task CreateClientOptions_SamplingHandler_WithAnnotatedContent_PreservesAnnotations()
     {
         var server = Substitute.For<McpServer>();
         server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
@@ -73,10 +50,8 @@ public class BaseToolLoaderTests
                 Content = [new TextContentBlock { Text = "Test request", Annotations = new Annotations { Priority = 0.25f } }]
             }]
         };
-        var result = forwardSampling
-            ? await BaseToolLoader.CreateClientOptions(server).Handlers.SamplingHandler!(
-                request, default!, TestContext.Current.CancellationToken)
-            : await BaseToolLoader.SampleAsync(server, request, TestContext.Current.CancellationToken);
+        var result = await BaseToolLoader.CreateClientOptions(server).Handlers.SamplingHandler!(
+            request, default!, TestContext.Current.CancellationToken);
 
         var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
         Assert.Equal("Test response", content.Text);
@@ -90,7 +65,7 @@ public class BaseToolLoaderTests
     }
 
     [Fact]
-    public async Task SampleAsync_WithOutgoingInterceptor_UsesRequestScopedServer()
+    public async Task CreateClientOptions_SamplingHandler_WithOutgoingInterceptor_UsesRequestScopedServer()
     {
         var server = Substitute.For<McpServer>();
         server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
@@ -116,8 +91,8 @@ public class BaseToolLoaderTests
         });
 #pragma warning restore MCPEXP002
 
-        var result = await BaseToolLoader.SampleAsync(interceptedServer,
-            new CreateMessageRequestParams { MaxTokens = 10 }, TestContext.Current.CancellationToken);
+        var result = await BaseToolLoader.CreateClientOptions(interceptedServer).Handlers.SamplingHandler!(
+            new CreateMessageRequestParams { MaxTokens = 10 }, default!, TestContext.Current.CancellationToken);
 
         Assert.True(called);
         var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
@@ -127,53 +102,7 @@ public class BaseToolLoaderTests
     }
 
     [Fact]
-    public async Task CallToolAsync_PreservesArgumentsAndResult()
-    {
-        IReadOnlyDictionary<string, object?>? received = null;
-        using var document = JsonDocument.Parse("""{"nested":[1,true,null]}""");
-        var client = new MockMcpClientBuilder()
-            .AddTool("test-tool", "Test tool", arguments =>
-            {
-                received = arguments;
-                return new CallToolResult
-                {
-                    Content = [new TextContentBlock { Text = "Error", Annotations = new Annotations { Priority = 0.5f } }],
-                    IsError = true,
-                    StructuredContent = document.RootElement.Clone(),
-                    Meta = new JsonObject { ["source"] = "external" }
-                };
-            }).Build();
-        await using var disposableClient = client;
-
-        var result = await McpProtocolCompatibility.CallToolAsync(client, "test-tool",
-            new Dictionary<string, object?> { ["object"] = document.RootElement.Clone(), ["number"] = 42, ["empty"] = null },
-            TestContext.Current.CancellationToken);
-
-        Assert.NotNull(received);
-        Assert.Equal(42, received["number"]);
-        Assert.Null(received["empty"]);
-        Assert.Equal(JsonValueKind.Array, Assert.IsType<JsonElement>(received["object"]).GetProperty("nested").ValueKind);
-        Assert.True(result.IsError);
-        Assert.Equal("external", result.Meta!["source"]!.GetValue<string>());
-        Assert.Equal(3, result.StructuredContent!.Value.GetProperty("nested").GetArrayLength());
-        var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
-        Assert.Equal(0.5f, Assert.IsType<Annotations>(content.Annotations).Priority);
-    }
-
-    [Fact]
-    public async Task SampleAsync_WithoutSamplingCapability_RejectsRequest()
-    {
-        var server = Substitute.For<McpServer>();
-        server.ClientCapabilities.Returns(new ClientCapabilities());
-
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await BaseToolLoader.SampleAsync(server, new CreateMessageRequestParams { MaxTokens = 10 }, TestContext.Current.CancellationToken));
-
-        await server.DidNotReceive().SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task SampleAsync_WithCanceledRequest_PropagatesCancellation()
+    public async Task CreateClientOptions_SamplingHandler_WithCanceledRequest_PropagatesCancellation()
     {
         var server = Substitute.For<McpServer>();
         server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
@@ -182,22 +111,24 @@ public class BaseToolLoaderTests
         server.SendRequestAsync(Arg.Any<JsonRpcRequest>(), cancellationSource.Token)
             .Returns<Task<JsonRpcResponse>>(_ => throw new OperationCanceledException(cancellationSource.Token));
 
+        var handler = BaseToolLoader.CreateClientOptions(server).Handlers.SamplingHandler!;
         var exception = await Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await BaseToolLoader.SampleAsync(server, new CreateMessageRequestParams { MaxTokens = 10 }, cancellationSource.Token));
+            await handler(new CreateMessageRequestParams { MaxTokens = 10 }, default!, cancellationSource.Token));
 
         Assert.Equal(cancellationSource.Token, exception.CancellationToken);
     }
 
     [Fact]
-    public async Task SampleAsync_WithProtocolError_PropagatesError()
+    public async Task CreateClientOptions_SamplingHandler_WithProtocolError_PropagatesError()
     {
         var server = Substitute.For<McpServer>();
         server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
         server.SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException<JsonRpcResponse>(new McpProtocolException("Sampling failed.", McpErrorCode.InternalError)));
 
+        var handler = BaseToolLoader.CreateClientOptions(server).Handlers.SamplingHandler!;
         var exception = await Assert.ThrowsAsync<McpProtocolException>(async () =>
-            await BaseToolLoader.SampleAsync(server, new CreateMessageRequestParams { MaxTokens = 10 }, TestContext.Current.CancellationToken));
+            await handler(new CreateMessageRequestParams { MaxTokens = 10 }, default!, TestContext.Current.CancellationToken));
 
         Assert.Equal(McpErrorCode.InternalError, exception.ErrorCode);
         Assert.Contains("Sampling failed.", exception.Message);

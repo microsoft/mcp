@@ -35,7 +35,7 @@ public class ServiceCollectionExtensionsTests
     public async Task AddAzureMcpServer_ExternalResult_RoundTrips(string protocolVersion, bool isError, string contentKind)
     {
         using var structuredContent = JsonDocument.Parse("""{"value":42}""");
-#pragma warning disable MCP9005 // Exercise nested content supported by MCP 2.4.
+#pragma warning disable MCP9005 // Exercise nested sampling content.
         ContentBlock content = contentKind switch
         {
             "annotated" => new TextContentBlock { Text = "Result", Annotations = new Annotations { Priority = 0.5f } },

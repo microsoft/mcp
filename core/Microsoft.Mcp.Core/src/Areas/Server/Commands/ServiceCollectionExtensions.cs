@@ -220,10 +220,6 @@ public static partial class ServiceCollectionExtensions
                     ListToolsHandler = mcpRuntime.ListToolsHandler,
                 };
 
-#pragma warning disable MCPEXP002 // MCP 2.4 needs a custom contract for affected tool responses.
-                mcpServerOptions.Filters.Request.CallToolWithAlternateFilters.Insert(0, McpProtocolCompatibility.SerializeToolResultAsync);
-#pragma warning restore MCPEXP002
-
                 // Add instructions for the server
                 mcpServerOptions.ServerInstructions = serverInstructionsProvider.GetServerInstructions();
             });

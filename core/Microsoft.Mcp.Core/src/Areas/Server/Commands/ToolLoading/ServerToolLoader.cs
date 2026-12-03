@@ -317,7 +317,7 @@ public sealed class ServerToolLoader(
             activity?.SetTag(TagName.IsServerCommandInvoked, true);
 
             await NotifyProgressAsync(request, $"Calling {tool} {command}...", cancellationToken);
-            var toolCallResponse = await McpProtocolCompatibility.CallToolAsync(client, command, parameters, cancellationToken);
+            var toolCallResponse = await client.CallToolAsync(command, parameters, cancellationToken: cancellationToken);
             if (toolCallResponse.IsError is true)
             {
                 _logger.LogWarning("Tool {Tool} command {Command} returned an error.", tool, command);
@@ -550,7 +550,7 @@ public sealed class ServerToolLoader(
         };
         try
         {
-            var samplingResponse = await SampleAsync(request.Server, samplingRequest, cancellationToken);
+            var samplingResponse = await request.Server.SampleAsync(samplingRequest, cancellationToken);
             var samplingContent = samplingResponse.Content is { Count: > 0 } ? samplingResponse.Content[0] as TextContentBlock : null;
             var commandCallJson = samplingContent?.Text?.Trim();
             string? commandName = null;

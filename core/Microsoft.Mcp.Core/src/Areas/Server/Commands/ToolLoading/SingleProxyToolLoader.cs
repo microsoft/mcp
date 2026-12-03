@@ -801,7 +801,7 @@ public sealed class SingleProxyToolLoader(
 
             // Return without injecting tool metadata since this is a proxy and the actual tool execution happens in another server.
             // Leave the other server responsible for injecting the correct tool metadata for observability and telemetry purposes.
-            var result = await McpProtocolCompatibility.CallToolAsync(client, command, parameters, cancellationToken);
+            var result = await client.CallToolAsync(command, parameters, cancellationToken: cancellationToken);
 
             if (StructuredOutputEnabled && result.IsError != true)
             {
@@ -888,7 +888,7 @@ public sealed class SingleProxyToolLoader(
         };
         try
         {
-            var samplingResponse = await SampleAsync(request.Server, samplingRequest, cancellationToken);
+            var samplingResponse = await request.Server.SampleAsync(samplingRequest, cancellationToken);
             var samplingContent = samplingResponse.Content is { Count: > 0 } ? samplingResponse.Content[0] as TextContentBlock : null;
             var toolName = samplingContent?.Text?.Trim();
             if (!string.IsNullOrEmpty(toolName) && toolName != "Unknown")
@@ -953,7 +953,7 @@ public sealed class SingleProxyToolLoader(
         };
         try
         {
-            var samplingResponse = await SampleAsync(request.Server, samplingRequest, cancellationToken);
+            var samplingResponse = await request.Server.SampleAsync(samplingRequest, cancellationToken);
             var samplingContent = samplingResponse.Content is { Count: > 0 } ? samplingResponse.Content[0] as TextContentBlock : null;
             var toolCallJson = samplingContent?.Text?.Trim();
             string? commandName = null;

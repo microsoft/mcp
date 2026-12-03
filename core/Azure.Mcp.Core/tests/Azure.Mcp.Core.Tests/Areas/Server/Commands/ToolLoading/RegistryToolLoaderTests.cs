@@ -17,6 +17,7 @@ using Microsoft.Mcp.Tests.Client.Helpers;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 using NSubstitute;
 using Xunit;
 
@@ -27,21 +28,45 @@ public class RegistryToolLoaderTests
     [Fact]
     public async Task CallToolHandler_WithAnnotatedExternalResult_PreservesContent()
     {
+        IReadOnlyDictionary<string, object?>? received = null;
+        using var document = JsonDocument.Parse("""{"nested":[1,true,null],"number":42,"empty":null}""");
         var client = new MockMcpClientBuilder()
-            .AddTool("test-tool", "Test tool", () => new CallToolResult
+            .AddTool("test-tool", "Test tool", arguments =>
             {
-                Content = [new TextContentBlock { Text = "Result", Annotations = new Annotations { Priority = 0.5f } }],
-                IsError = false
+                received = arguments;
+                return new CallToolResult
+                {
+                    Content = [new TextContentBlock { Text = "Result", Annotations = new Annotations { Priority = 0.5f } }],
+                    IsError = true,
+                    StructuredContent = document.RootElement.Clone(),
+                    Meta = new JsonObject { ["source"] = "external" }
+                };
             });
         var discoveryStrategy = new MockMcpDiscoveryStrategyBuilder()
             .AddServer("test-server", "test-server", "Test server", client)
             .Build();
         await using var loader = CreateToolLoader(discoveryStrategy);
 
+        var request = new CallToolRequestParams
+        {
+            Name = "test-tool",
+            Arguments = new Dictionary<string, JsonElement>
+            {
+                ["object"] = document.RootElement.Clone(),
+                ["number"] = document.RootElement.GetProperty("number").Clone(),
+                ["empty"] = document.RootElement.GetProperty("empty").Clone()
+            }
+        };
         var result = await loader.CallToolHandler(
-            McpTestUtilities.CreateToolCallRequest("test-tool"), TestContext.Current.CancellationToken);
+            McpTestUtilities.CreateToolCallRequest(request, Substitute.For<McpServer>()), TestContext.Current.CancellationToken);
 
-        Assert.False(result.IsError);
+        Assert.NotNull(received);
+        Assert.Equal(42, received["number"]);
+        Assert.Null(received["empty"]);
+        Assert.Equal(JsonValueKind.Array, Assert.IsType<JsonElement>(received["object"]).GetProperty("nested").ValueKind);
+        Assert.True(result.IsError);
+        Assert.Equal("external", result.Meta!["source"]!.GetValue<string>());
+        Assert.Equal(3, result.StructuredContent!.Value.GetProperty("nested").GetArrayLength());
         var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
         Assert.Equal("Result", content.Text);
         Assert.Equal(0.5f, Assert.IsType<Annotations>(content.Annotations).Priority);
