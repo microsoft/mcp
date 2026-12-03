@@ -12,8 +12,10 @@ namespace Azure.Mcp.Tools.Monitor.Models.ActivityLog;
 public sealed class ActivityLogLocalizableString
 {
     [JsonPropertyName("localizedValue")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string LocalizedValue { get; set; }
 
     [JsonPropertyName("value")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string Value { get; set; }
 }

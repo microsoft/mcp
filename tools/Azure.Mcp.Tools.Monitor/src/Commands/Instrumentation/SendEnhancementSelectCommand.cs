@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Monitor.Options.Instrumentation;
 using Azure.Mcp.Tools.Monitor.Tools.Instrumentation;
 using Microsoft.Extensions.Logging;
@@ -53,5 +54,6 @@ public sealed class SendEnhancementSelectCommand(ILogger<SendEnhancementSelectCo
         return Task.FromResult(context.Response);
     }
 
-    public sealed record SendEnhancementSelectCommandResult(string Result);
+    public sealed record SendEnhancementSelectCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Result);
 }

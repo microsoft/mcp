@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Monitor.Models.ActivityLog;
@@ -35,7 +36,8 @@ public sealed class ActivityLogListCommand(ILogger<ActivityLogListCommand> logge
 {
     private readonly ILogger<ActivityLogListCommand> _logger = logger;
     private readonly IMonitorService _monitorService = monitorService;
-    public sealed record ActivityLogListCommandResult(List<ActivityLogEventData> ActivityLogs);
+    public sealed record ActivityLogListCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<ActivityLogEventData> ActivityLogs);
 
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, ActivityLogListOptions options, CancellationToken cancellationToken)
     {

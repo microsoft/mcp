@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Monitor.Models.WebTests;
@@ -175,5 +176,6 @@ public sealed class WebTestsCreateOrUpdateCommand(ILogger<WebTestsCreateOrUpdate
         return context.Response;
     }
 
-    public sealed record WebTestsCreateOrUpdateCommandResult(WebTestDetailedInfo WebTest);
+    public sealed record WebTestsCreateOrUpdateCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] WebTestDetailedInfo WebTest);
 }

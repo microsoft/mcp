@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Monitor.Models.Traces;
 using Azure.Mcp.Tools.Monitor.Options.Traces;
@@ -66,5 +67,6 @@ public sealed class TraceQueryCancelCommand(
         return context.Response;
     }
 
-    public sealed record TraceQueryCancelCommandResult(TraceQueryCancelResult Result);
+    public sealed record TraceQueryCancelCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] TraceQueryCancelResult Result);
 }

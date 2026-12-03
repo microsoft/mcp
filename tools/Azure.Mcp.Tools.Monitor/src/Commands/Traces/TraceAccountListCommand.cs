@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Monitor.Models.Traces;
 using Azure.Mcp.Tools.Monitor.Options.Traces;
@@ -63,5 +64,7 @@ public sealed class TraceAccountListCommand(
         return context.Response;
     }
 
-    public sealed record TraceAccountListCommandResult(List<TraceAccountInfo> Accounts, bool AreResultsTruncated);
+    public sealed record TraceAccountListCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<TraceAccountInfo> Accounts,
+        bool AreResultsTruncated);
 }

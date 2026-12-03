@@ -12,11 +12,14 @@ namespace Azure.Mcp.Tools.Monitor.Models.HealthModels;
 public sealed class HealthModelDetail : HealthModelSummary
 {
     [JsonPropertyName("healthState")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? HealthState { get; set; }
 
     [JsonPropertyName("identity")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public HealthModelIdentity? Identity { get; set; }
 
     [JsonPropertyName("tags")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public IDictionary<string, string>? Tags { get; set; }
 }

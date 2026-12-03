@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Monitor.Options;
@@ -66,5 +67,6 @@ public sealed class WorkspaceLogQueryCommand(ILogger<WorkspaceLogQueryCommand> l
         return context.Response;
     }
 
-    public sealed record WorkspaceLogQueryCommandResult(List<JsonNode> Results);
+    public sealed record WorkspaceLogQueryCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<JsonNode> Results);
 }

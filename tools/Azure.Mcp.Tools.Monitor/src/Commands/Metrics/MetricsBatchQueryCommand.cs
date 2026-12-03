@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Monitor.Models;
@@ -175,5 +176,6 @@ public sealed class MetricsBatchQueryCommand(ILogger<MetricsBatchQueryCommand> l
     }
 
     // Strongly-typed result records
-    public sealed record MetricsBatchQueryCommandResult(List<ResourceMetricsResult> Results);
+    public sealed record MetricsBatchQueryCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<ResourceMetricsResult> Results);
 }

@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
+
 namespace Azure.Mcp.Tools.Monitor.Models.Ingestion;
 
 /// <summary>
@@ -15,9 +17,9 @@ namespace Azure.Mcp.Tools.Monitor.Models.Ingestion;
 /// <param name="Warnings">Problems that will not fail ingestion but may drop or null out data.</param>
 public sealed record IngestionValidationResult(
     bool IsValid,
-    string? DataCollectionRule,
-    string? Stream,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? DataCollectionRule,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Stream,
     int RecordCount,
     bool SchemaChecked,
-    IReadOnlyList<IngestionValidationIssue> Errors,
-    IReadOnlyList<IngestionValidationIssue> Warnings);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<IngestionValidationIssue> Errors,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<IngestionValidationIssue> Warnings);

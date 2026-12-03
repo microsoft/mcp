@@ -19,6 +19,7 @@ using Azure.Mcp.Tools.Monitor.Models.HealthModels;
 using Azure.Mcp.Tools.Monitor.Models.Ingestion;
 using Azure.Mcp.Tools.Monitor.Models.Log;
 using Azure.Mcp.Tools.Monitor.Models.Traces;
+using Azure.ResourceManager.ApplicationInsights.Models;
 
 namespace Azure.Mcp.Tools.Monitor.Commands;
 
@@ -64,6 +65,8 @@ namespace Azure.Mcp.Tools.Monitor.Commands;
 [JsonSerializable(typeof(TableTypeListCommand.TableTypeListCommandResult))]
 [JsonSerializable(typeof(WebTestsCreateOrUpdateCommand.WebTestsCreateOrUpdateCommandResult))]
 [JsonSerializable(typeof(WebTestsGetCommand.WebTestsGetCommandResult))]
+[JsonSerializable(typeof(WebTestRequest))]
+[JsonSerializable(typeof(WebTestValidationRules))]
 [JsonSerializable(typeof(WorkspaceListCommand.WorkspaceListCommandResult))]
 [JsonSerializable(typeof(WorkspaceLogQueryCommand.WorkspaceLogQueryCommandResult))]
 [JsonSerializable(typeof(WorkspaceLogSearchResult))]

@@ -14,11 +14,13 @@ public class ResourceMetricsResult
     /// The resource ID the metrics were queried for
     /// </summary>
     [JsonPropertyName("resourceId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string ResourceId { get; set; } = string.Empty;
 
     /// <summary>
     /// The compact metric results for this resource
     /// </summary>
     [JsonPropertyName("metrics")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<MetricResult> Metrics { get; set; } = [];
 }

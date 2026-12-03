@@ -2,16 +2,17 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.Monitor.Models.Log;
 
 public sealed record WorkspaceLogSearchResult(
-    string Table,
-    string Plan,
-    string Timespan,
-    IReadOnlyList<LogSearchColumn> Columns,
-    IReadOnlyList<IReadOnlyList<JsonElement>> Rows,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Table,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Plan,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Timespan,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<LogSearchColumn> Columns,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<IReadOnlyList<JsonElement>> Rows,
     int RowCount,
     int Limit,
     bool IsPartial,
-    LogSearchError? Error);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] LogSearchError? Error);
