@@ -1,7 +1,11 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Azure.Mcp.Core.Tests.Areas.Server.Helpers;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Areas.Server.Commands;
@@ -12,6 +16,8 @@ using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
 using Microsoft.Mcp.Core.Areas.Server.Options;
 using Microsoft.Mcp.Core.Configuration;
 using Microsoft.Mcp.Core.Services.Azure.Authentication;
+using Microsoft.Mcp.Tests.Client.Helpers;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using NSubstitute;
 using Xunit;
@@ -20,6 +26,116 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands;
 
 public class ServiceCollectionExtensionsTests
 {
+    [Theory]
+    [InlineData("2025-11-25", false, "annotated")]
+    [InlineData("2026-07-28", true, "annotated")]
+    [InlineData("2025-11-25", false, "nested")]
+    [InlineData("2026-07-28", true, "icon")]
+    [InlineData("2026-07-28", false, "plain")]
+    public async Task AddAzureMcpServer_ExternalResult_RoundTrips(string protocolVersion, bool isError, string contentKind)
+    {
+        using var structuredContent = JsonDocument.Parse("""{"value":42}""");
+#pragma warning disable MCP9005 // Exercise nested content supported by MCP 2.4.
+        ContentBlock content = contentKind switch
+        {
+            "annotated" => new TextContentBlock { Text = "Result", Annotations = new Annotations { Priority = 0.5f } },
+            "nested" => new ToolResultContentBlock
+            {
+                ToolUseId = "tool-use",
+                Content = [new TextContentBlock { Text = "Result", Annotations = new Annotations { Priority = 0.5f } }]
+            },
+            "icon" => new ResourceLinkBlock
+            {
+                Name = "resource",
+                Uri = "https://example.test/resource",
+                Icons = [new Icon { Source = "https://example.test/icon.png" }]
+            },
+            _ => new TextContentBlock { Text = "Result" }
+        };
+#pragma warning restore MCP9005
+        var client = new MockMcpClientBuilder()
+            .AddTool("test-tool", "Test tool", () => new CallToolResult
+            {
+                Content = [content],
+                StructuredContent = structuredContent.RootElement.Clone(),
+                Meta = new JsonObject { ["source"] = "external" },
+                IsError = isError
+            });
+        var discovery = new MockMcpDiscoveryStrategyBuilder().AddServer("test-server", client).Build();
+        await using var loader = new RegistryToolLoader(
+            discovery,
+            Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration()),
+            Substitute.For<ILogger<RegistryToolLoader>>());
+
+        var services = SetupBaseServices();
+        services.AddSingleton<IServerInstructionsProvider, NullServerInstructionsProvider>();
+        services.AddAzureMcpServer(new ServerStartOptions { Transport = TransportTypes.StdIo });
+        services.AddSingleton<IToolLoader>(loader);
+        await using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<McpServerOptions>>().Value;
+
+        await using var transport = new CustomTestTransport();
+        await using var server = McpServer.Create(transport, options);
+        var received = new TaskCompletionSource<JsonRpcMessageWithId>(TaskCreationOptions.RunContinuationsAsynchronously);
+        transport.MessageListener = message =>
+        {
+            if (message is JsonRpcMessageWithId response
+                && message is JsonRpcResponse or JsonRpcError
+                && response.Id.ToString() == "test")
+            {
+                received.TrySetResult(response);
+            }
+        };
+        var runTask = server.RunAsync(TestContext.Current.CancellationToken);
+        await transport.SendMessageAsync(new JsonRpcRequest
+        {
+            Id = new RequestId("test"),
+            Method = RequestMethods.ToolsCall,
+            Params = new JsonObject
+            {
+                ["name"] = "test-tool",
+                ["arguments"] = new JsonObject(),
+                ["_meta"] = protocolVersion == "2026-07-28"
+                    ? new JsonObject
+                    {
+                        ["io.modelcontextprotocol/protocolVersion"] = protocolVersion,
+                        ["io.modelcontextprotocol/clientCapabilities"] = new JsonObject()
+                    }
+                    : null
+            },
+            Context = new JsonRpcMessageContext { ProtocolVersion = protocolVersion }
+        }, TestContext.Current.CancellationToken);
+
+        var message = await received.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        if (message is JsonRpcError error)
+        {
+            Assert.Fail($"MCP request failed: {error.Error.Message}");
+        }
+        var response = Assert.IsType<JsonRpcResponse>(message);
+        var result = Assert.IsType<JsonObject>(response.Result);
+        var resultContent = result["content"]![0]!;
+        if (contentKind == "icon")
+        {
+            Assert.Equal("https://example.test/icon.png", resultContent["icons"]![0]!["src"]!.GetValue<string>());
+        }
+        else
+        {
+            var text = contentKind == "nested" ? resultContent["content"]![0]! : resultContent;
+            Assert.Equal("Result", text["text"]!.GetValue<string>());
+            if (contentKind != "plain")
+            {
+                Assert.Equal(0.5f, text["annotations"]!["priority"]!.GetValue<float>());
+            }
+        }
+        Assert.Equal(42, result["structuredContent"]!["value"]!.GetValue<int>());
+        Assert.Equal("external", result["_meta"]!["source"]!.GetValue<string>());
+        Assert.Equal(isError, result["isError"]!.GetValue<bool>());
+        Assert.Equal(protocolVersion == "2026-07-28" ? "complete" : null, result["resultType"]?.GetValue<string>());
+
+        await transport.DisposeAsync();
+        await runTask;
+    }
+
     private IServiceCollection SetupBaseServices()
     {
         var services = CommandFactoryHelpers.SetupCommonServices();

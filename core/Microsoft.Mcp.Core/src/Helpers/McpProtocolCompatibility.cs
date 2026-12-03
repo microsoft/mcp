@@ -70,4 +70,38 @@ public static class McpProtocolCompatibility
             s_protocolOptions,
             cancellationToken: cancellationToken);
     }
+
+#pragma warning disable MCPEXP002 // Use the SDK's alternate-result hook to select a safe response contract.
+    internal static async ValueTask<ResultOrAlternate<CallToolResult>> SerializeToolResultAsync(
+        RequestContext<CallToolRequestParams> request,
+        McpRequestHandler<CallToolRequestParams, ResultOrAlternate<CallToolResult>> next,
+        CancellationToken cancellationToken)
+    {
+        var result = await next(request, cancellationToken);
+        if (result.IsAlternate || result.Result!.Content?.Any(RequiresCompatibleSerialization) != true)
+        {
+            return result;
+        }
+
+        var toolResult = result.Result;
+        var protocolVersion = request.JsonRpcRequest.Context?.ProtocolVersion ?? request.Server.NegotiatedProtocolVersion;
+        // The SDK stamps ordinary results after filters, but does not stamp alternate results.
+        if (toolResult.ResultType is null && !string.IsNullOrEmpty(protocolVersion)
+            && StringComparer.Ordinal.Compare(protocolVersion, "2026-07-28") >= 0)
+        {
+            toolResult.ResultType = "complete";
+        }
+
+        return ResultOrAlternate<CallToolResult>.FromAlternate(
+            toolResult, s_protocolOptions.GetTypeInfo<CallToolResult>());
+    }
+#pragma warning restore MCPEXP002
+
+#pragma warning disable MCP9005 // Nested tool results remain supported by the SDK.
+    private static bool RequiresCompatibleSerialization(ContentBlock? content) =>
+        content is not null
+        && (content.Annotations is not null
+            || content is ResourceLinkBlock { Icons.Count: > 0 }
+            || content is ToolResultContentBlock nested && nested.Content?.Any(RequiresCompatibleSerialization) == true);
+#pragma warning restore MCP9005
 }

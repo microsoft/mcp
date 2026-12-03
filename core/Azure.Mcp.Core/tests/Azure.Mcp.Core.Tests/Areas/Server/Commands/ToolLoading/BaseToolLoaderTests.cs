@@ -21,6 +21,26 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands.ToolLoading;
 
 public class BaseToolLoaderTests
 {
+#pragma warning disable MCPEXP002 // Verify that genuine alternate results remain untouched.
+    [Fact]
+    public async Task SerializeToolResultAsync_PreservesAlternateResult()
+    {
+        var alternate = ResultOrAlternate<CallToolResult>.FromAlternate(
+            new CallToolResult { Content = [new TextContentBlock { Text = "Alternate" }] },
+            ServerJsonContext.Default.CallToolResult);
+        var request = McpTestUtilities.CreateToolCallRequest("tool");
+
+        var result = await McpProtocolCompatibility.SerializeToolResultAsync(
+            request, (_, token) =>
+            {
+                Assert.Equal(TestContext.Current.CancellationToken, token);
+                return ValueTask.FromResult(alternate);
+            }, TestContext.Current.CancellationToken);
+
+        Assert.Same(alternate, result);
+    }
+#pragma warning restore MCPEXP002
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
