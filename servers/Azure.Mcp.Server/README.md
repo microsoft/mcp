@@ -991,8 +991,6 @@ get operations and recommendation-update inputs are unchanged.
 
 ### 🔎 Azure AI Search
 
-Search result metadata uses camel-case property names and omits null properties. Explicit `false` values are preserved. Index query documents and embedded knowledge-base retrieval JSON retain their original property names and null values.
-
 * "What indexes do I have in my Azure AI Search service 'mysvc'?"
 * "Let's search this index for 'my search query'"
 
