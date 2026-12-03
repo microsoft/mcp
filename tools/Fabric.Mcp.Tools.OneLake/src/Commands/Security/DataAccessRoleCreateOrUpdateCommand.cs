@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -198,5 +199,5 @@ public sealed class DataAccessRoleCreateOrUpdateCommand(ILogger<DataAccessRoleCr
         return JsonSerializer.Serialize(role, OneLakeWireJsonContext.Default.DataAccessRole);
     }
 
-    public sealed record DataAccessRoleCreateOrUpdateCommandResult(DataAccessRole Role);
+    public sealed record DataAccessRoleCreateOrUpdateCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DataAccessRole Role);
 }

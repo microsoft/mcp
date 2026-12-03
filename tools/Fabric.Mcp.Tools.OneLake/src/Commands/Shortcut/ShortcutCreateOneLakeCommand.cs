@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -66,5 +67,5 @@ public sealed class ShortcutCreateOneLakeCommand(ILogger<ShortcutCreateOneLakeCo
         return context.Response;
     }
 
-    public sealed record ShortcutCreateOneLakeCommandResult(OneLakeShortcut Shortcut);
+    public sealed record ShortcutCreateOneLakeCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] OneLakeShortcut Shortcut);
 }

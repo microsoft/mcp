@@ -9,13 +9,16 @@ namespace Fabric.Mcp.Tools.OneLake.Models;
 public sealed class OneLakeSettings
 {
     [JsonPropertyName("diagnostics")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public OneLakeDiagnosticSettings? Diagnostics { get; set; }
 
     /// <summary>Swagger field is plural "immutabilityPolicies" and is an array.</summary>
     [JsonPropertyName("immutabilityPolicies")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<ImmutabilityPolicy>? ImmutabilityPolicies { get; set; }
 
     [JsonPropertyName("lifecycle")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public LifecycleSettings? Lifecycle { get; set; }
 }
 
@@ -26,6 +29,7 @@ public sealed class OneLakeSettings
 public sealed class OneLakeDiagnosticSettings
 {
     [JsonPropertyName("status")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Status { get; set; }
 
     /// <summary>Required when Status == Enabled; omitted when Disabled.</summary>
@@ -41,9 +45,11 @@ public sealed class OneLakeDiagnosticSettings
 public sealed class LakehouseDiagnosticDestination
 {
     [JsonPropertyName("type")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string Type { get; set; } = "Lakehouse";
 
     [JsonPropertyName("lakehouse")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public ItemReferenceById? Lakehouse { get; set; }
 }
 
@@ -51,12 +57,15 @@ public sealed class LakehouseDiagnosticDestination
 public sealed class ItemReferenceById
 {
     [JsonPropertyName("referenceType")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string ReferenceType { get; set; } = "ById";
 
     [JsonPropertyName("itemId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ItemId { get; set; }
 
     [JsonPropertyName("workspaceId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? WorkspaceId { get; set; }
 }
 
@@ -67,9 +76,11 @@ public sealed class ItemReferenceById
 public sealed class ImmutabilityPolicy
 {
     [JsonPropertyName("scope")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Scope { get; set; }
 
     [JsonPropertyName("retentionDays")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public int? RetentionDays { get; set; }
 }
 
@@ -77,8 +88,10 @@ public sealed class ImmutabilityPolicy
 public sealed class LifecycleSettings
 {
     [JsonPropertyName("defaultTier")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? DefaultTier { get; set; }
 
     [JsonPropertyName("policy")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Policy { get; set; }
 }

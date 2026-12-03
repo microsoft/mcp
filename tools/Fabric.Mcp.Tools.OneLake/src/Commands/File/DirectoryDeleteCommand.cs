@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -78,7 +79,7 @@ public sealed class DirectoryDeleteCommand(ILogger<DirectoryDeleteCommand> logge
         return context.Response;
     }
 
-    public sealed record DirectoryDeleteCommandResult(string DirectoryPath, string Message);
+    public sealed record DirectoryDeleteCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string DirectoryPath, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
 }
 
 public sealed class DirectoryDeleteOptions

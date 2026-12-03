@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -70,10 +71,10 @@ public sealed class TableGetCommand(ILogger<TableGetCommand> logger, IOneLakeSer
     }
 
     public sealed record TableGetCommandResult(
-        string Workspace,
-        string Item,
-        string Namespace,
-        string Table,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Workspace,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Item,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Namespace,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Table,
         JsonElement Definition,
-        string RawResponse);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string RawResponse);
 }

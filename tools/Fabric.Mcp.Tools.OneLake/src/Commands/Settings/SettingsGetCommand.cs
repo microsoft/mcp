@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -66,5 +67,5 @@ public sealed class SettingsGetCommand(ILogger<SettingsGetCommand> logger, IOneL
         return context.Response;
     }
 
-    public sealed record SettingsGetCommandResult(OneLakeSettings Settings);
+    public sealed record SettingsGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] OneLakeSettings Settings);
 }

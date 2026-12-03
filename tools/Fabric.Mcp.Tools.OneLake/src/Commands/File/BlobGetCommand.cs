@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text;
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -135,7 +136,7 @@ public sealed class BlobGetCommand(
         return context.Response;
     }
 
-    public sealed record BlobGetCommandResult(BlobGetResult Blob, string Message);
+    public sealed record BlobGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] BlobGetResult Blob, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
 }
 
 public sealed class BlobGetOptions

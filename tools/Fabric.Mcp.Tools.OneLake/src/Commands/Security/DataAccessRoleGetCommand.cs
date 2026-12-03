@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -72,5 +73,5 @@ public sealed class DataAccessRoleGetCommand(ILogger<DataAccessRoleGetCommand> l
         return context.Response;
     }
 
-    public sealed record DataAccessRoleGetCommandResult(DataAccessRole Role);
+    public sealed record DataAccessRoleGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DataAccessRole Role);
 }

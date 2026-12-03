@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -65,5 +66,5 @@ public sealed class ShortcutCreateDataverseCommand(ILogger<ShortcutCreateDataver
         return context.Response;
     }
 
-    public sealed record ShortcutCreateDataverseCommandResult(OneLakeShortcut Shortcut);
+    public sealed record ShortcutCreateDataverseCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] OneLakeShortcut Shortcut);
 }

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -79,7 +80,7 @@ public sealed class BlobDeleteCommand(ILogger<BlobDeleteCommand> logger, IOneLak
         return context.Response;
     }
 
-    public sealed record BlobDeleteCommandResult(BlobDeleteResult Result, string Message);
+    public sealed record BlobDeleteCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] BlobDeleteResult Result, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
 }
 
 public sealed class BlobDeleteOptions

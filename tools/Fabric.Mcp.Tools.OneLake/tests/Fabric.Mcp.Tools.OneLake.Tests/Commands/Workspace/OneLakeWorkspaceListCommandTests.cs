@@ -14,7 +14,7 @@ namespace Fabric.Mcp.Tools.OneLake.Tests.Commands.Workspace;
 public class OneLakeWorkspaceListCommandTests : CommandUnitTestsBase<OneLakeWorkspaceListCommand, IOneLakeService>
 {
     [Fact]
-    public async Task ExecuteAsync_OmitsUnusedXmlAndWorkspaceMetadata()
+    public async Task ExecuteAsync_WritesNullXmlAndWorkspaceMetadata()
     {
         Service.ListOneLakeWorkspacesAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns([new Fabric.Mcp.Tools.OneLake.Models.Workspace { Id = "workspace", DisplayName = "Test" }]);
@@ -23,8 +23,9 @@ public class OneLakeWorkspaceListCommandTests : CommandUnitTestsBase<OneLakeWork
         var result = ValidateAndDeserializeResponse(response, OneLakeJsonContext.Default.OneLakeWorkspaceListCommandResult);
         Assert.Single(result.Workspaces!);
         using var document = JsonDocument.Parse(JsonSerializer.Serialize(response.Results));
-        Assert.Equal(["workspaces"], document.RootElement.EnumerateObject().Select(static property => property.Name));
-        Assert.False(document.RootElement.GetProperty("workspaces")[0].TryGetProperty("description", out _));
+        Assert.Equal(["workspaces", "xmlResponse"], document.RootElement.EnumerateObject().Select(static property => property.Name));
+        Assert.Equal(JsonValueKind.Null, document.RootElement.GetProperty("xmlResponse").ValueKind);
+        Assert.Equal(JsonValueKind.Null, document.RootElement.GetProperty("workspaces")[0].GetProperty("description").ValueKind);
     }
 
     [Fact]

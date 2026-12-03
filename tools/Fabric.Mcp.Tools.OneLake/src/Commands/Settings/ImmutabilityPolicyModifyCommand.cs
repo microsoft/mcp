@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -82,5 +83,5 @@ public sealed class ImmutabilityPolicyModifyCommand(ILogger<ImmutabilityPolicyMo
         return context.Response;
     }
 
-    public sealed record ImmutabilityPolicyModifyCommandResult(string Message);
+    public sealed record ImmutabilityPolicyModifyCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
 }

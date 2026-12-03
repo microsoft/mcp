@@ -11,6 +11,7 @@ namespace Fabric.Mcp.Tools.OneLake.Models;
 public sealed class DataAccessRole
 {
     [JsonPropertyName("name")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string Name { get; set; } = string.Empty;
 
     [JsonPropertyName("id")]
@@ -26,9 +27,11 @@ public sealed class DataAccessRole
     public string? Kind { get; set; }
 
     [JsonPropertyName("decisionRules")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<DecisionRule>? DecisionRules { get; set; }
 
     [JsonPropertyName("members")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public DataAccessRoleMembers? Members { get; set; }
 }
 
@@ -38,9 +41,11 @@ public sealed class DataAccessRole
 public sealed class DecisionRule
 {
     [JsonPropertyName("effect")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Effect { get; set; }
 
     [JsonPropertyName("permission")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<DecisionRuleScope>? Permission { get; set; }
 
     [JsonPropertyName("constraints")]
@@ -68,15 +73,19 @@ public sealed class Constraints
 public sealed class ColumnConstraint
 {
     [JsonPropertyName("tablePath")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? TablePath { get; set; }
 
     [JsonPropertyName("columnNames")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<string>? ColumnNames { get; set; }
 
     [JsonPropertyName("columnEffect")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ColumnEffect { get; set; }
 
     [JsonPropertyName("columnAction")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<string>? ColumnAction { get; set; }
 }
 
@@ -86,9 +95,11 @@ public sealed class ColumnConstraint
 public sealed class RowConstraint
 {
     [JsonPropertyName("tablePath")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? TablePath { get; set; }
 
     [JsonPropertyName("value")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Value { get; set; }
 }
 
@@ -98,9 +109,11 @@ public sealed class RowConstraint
 public sealed class DecisionRuleScope
 {
     [JsonPropertyName("attributeName")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? AttributeName { get; set; }
 
     [JsonPropertyName("attributeValueIncludedIn")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<string>? AttributeValueIncludedIn { get; set; }
 }
 
@@ -110,9 +123,11 @@ public sealed class DecisionRuleScope
 public sealed class DataAccessRoleMembers
 {
     [JsonPropertyName("fabricItemMembers")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<FabricItemMember>? FabricItemMembers { get; set; }
 
     [JsonPropertyName("microsoftEntraMembers")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<MicrosoftEntraMember>? MicrosoftEntraMembers { get; set; }
 }
 
@@ -122,9 +137,11 @@ public sealed class DataAccessRoleMembers
 public sealed class FabricItemMember
 {
     [JsonPropertyName("sourcePath")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? SourcePath { get; set; }
 
     [JsonPropertyName("itemAccess")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<string>? ItemAccess { get; set; }
 }
 
@@ -134,6 +151,7 @@ public sealed class FabricItemMember
 public sealed class MicrosoftEntraMember
 {
     [JsonPropertyName("objectId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ObjectId { get; set; }
 
     [JsonPropertyName("objectType")]
@@ -141,6 +159,7 @@ public sealed class MicrosoftEntraMember
     public string? ObjectType { get; set; }
 
     [JsonPropertyName("tenantId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? TenantId { get; set; }
 }
 
@@ -150,6 +169,7 @@ public sealed class MicrosoftEntraMember
 public sealed class DataAccessRoleListResponse
 {
     [JsonPropertyName("value")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<DataAccessRole>? Value { get; set; }
 
     [JsonPropertyName("continuationToken")]
@@ -167,5 +187,6 @@ public sealed class DataAccessRoleListResponse
 public sealed class DataAccessRolePutRequest
 {
     [JsonPropertyName("value")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<DataAccessRole> Value { get; set; } = [];
 }

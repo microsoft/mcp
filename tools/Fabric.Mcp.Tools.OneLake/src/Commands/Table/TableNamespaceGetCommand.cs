@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -70,9 +71,9 @@ public sealed class TableNamespaceGetCommand(ILogger<TableNamespaceGetCommand> l
     }
 
     public sealed record TableNamespaceGetCommandResult(
-        string Workspace,
-        string Item,
-        string Namespace,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Workspace,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Item,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Namespace,
         JsonElement Definition,
-        string RawResponse);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string RawResponse);
 }
