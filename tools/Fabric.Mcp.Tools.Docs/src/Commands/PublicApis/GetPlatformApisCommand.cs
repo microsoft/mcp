@@ -48,5 +48,5 @@ public sealed class GetPlatformApisCommand(IFabricPublicApiService service, ILog
     }
 
     public sealed record GetPlatformApisCommandResult(
-        [property: JsonPropertyName("publicApi")] FabricPublicApi PublicApi);
+        [property: JsonPropertyName("publicApi"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] FabricPublicApi PublicApi);
 }

@@ -412,12 +412,6 @@ Read-only Core retains List/Get Workspace Role Assignment but hides and denies A
 | `docs_best-practices` | Retrieves best practice documentation and guidance for a specific topic. |
 | `docs_api-examples` | Retrieves example API request/response files for a specific item type. |
 
-Documentation tool result properties use camelCase and omit null properties. In particular,
-`docs_list-item-types` returns `itemTypes` (previously `ItemTypes`), and `docs_api-examples`
-returns `examples` (previously `Examples`). Existing explicit property names such as `publicApi`,
-`bestPractices`, and `definition` are unchanged. Dictionary keys (including example file names
-and API model names) and bundled document contents are preserved.
-
 ### OneLake Data Operations
 
 | Tool Name | Description |

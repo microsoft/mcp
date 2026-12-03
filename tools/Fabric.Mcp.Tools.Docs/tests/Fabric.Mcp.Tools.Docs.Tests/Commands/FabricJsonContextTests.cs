@@ -16,16 +16,16 @@ public sealed class FabricJsonContextTests()
 {
     public static TheoryData<Type, string> ResultContracts => new()
     {
-        { typeof(GetExamplesCommand.ExampleFileResult), "examples" },
+        { typeof(GetExamplesCommand.ExampleFileResult), "Examples" },
         { typeof(GetBestPracticesCommand.GetBestPracticesCommandResult), "bestPractices" },
         { typeof(GetItemApisCommand.GetItemApisCommandResult), "publicApi" },
         { typeof(GetItemDefinitionCommand.GetItemDefinitionCommandResult), "definition" },
         { typeof(GetPlatformApisCommand.GetPlatformApisCommandResult), "publicApi" },
-        { typeof(ListItemTypesCommand.ItemTypeListCommandResult), "itemTypes" }
+        { typeof(ListItemTypesCommand.ItemTypeListCommandResult), "ItemTypes" }
     };
 
     [Fact]
-    public void ItemTypes_ResponseResultWritesCamelCaseAndPreservesEmptyCollections()
+    public void ItemTypes_ResponseResultPreservesPropertyNameAndEmptyCollections()
     {
         var result = ResponseResult.Create(
             new ListItemTypesCommand.ItemTypeListCommandResult([]),
@@ -38,13 +38,13 @@ public sealed class FabricJsonContextTests()
 
         using var payload = JsonDocument.Parse(stream.ToArray());
         var property = Assert.Single(payload.RootElement.EnumerateObject());
-        Assert.Equal("itemTypes", property.Name);
+        Assert.Equal("ItemTypes", property.Name);
         Assert.Equal(JsonValueKind.Array, property.Value.ValueKind);
         Assert.Empty(property.Value.EnumerateArray());
     }
 
     [Fact]
-    public void Examples_UsesCamelCaseWithoutChangingFileNamesOrContents()
+    public void Examples_PreservesPropertyNameFileNamesAndContents()
     {
         const string example = """{"enabled":false,"count":0,"optional":null}""";
         var result = new GetExamplesCommand.ExampleFileResult(
@@ -53,17 +53,17 @@ public sealed class FabricJsonContextTests()
         var payload = JsonSerializer.SerializeToElement(result, FabricJsonContext.Default.ExampleFileResult);
 
         var property = Assert.Single(payload.EnumerateObject());
-        Assert.Equal("examples", property.Name);
+        Assert.Equal("Examples", property.Name);
         var file = Assert.Single(property.Value.EnumerateObject());
         Assert.Equal("CreateNotebook.json", file.Name);
         Assert.Equal(example, file.Value.GetString());
     }
 
     [Fact]
-    public void PublicApi_PreservesExplicitNamesAndNestedModelKeys()
+    public void PublicApi_PreservesNamesNestedKeysAndNullFields()
     {
         var result = new GetItemApisCommand.GetItemApisCommandResult(
-            new FabricPublicApi("specification", new Dictionary<string, string> { ["NotebookModel"] = "definition" }));
+            new FabricPublicApi(null!, new Dictionary<string, string> { ["NotebookModel"] = "definition" }));
 
         var payload = JsonSerializer.SerializeToElement(result, FabricJsonContext.Default.GetItemApisCommandResult);
 
@@ -71,7 +71,7 @@ public sealed class FabricJsonContextTests()
         Assert.Equal("publicApi", property.Name);
         Assert.Equal(["apiSpecification", "apiModelDefinitions"],
             property.Value.EnumerateObject().Select(static field => field.Name));
-        Assert.Equal("specification", property.Value.GetProperty("apiSpecification").GetString());
+        Assert.Equal(JsonValueKind.Null, property.Value.GetProperty("apiSpecification").ValueKind);
         Assert.Equal("definition", property.Value.GetProperty("apiModelDefinitions").GetProperty("NotebookModel").GetString());
     }
 
@@ -89,7 +89,7 @@ public sealed class FabricJsonContextTests()
 
     [Theory]
     [MemberData(nameof(ResultContracts))]
-    public void ResultSerialization_OmitsNullProperties(Type resultType, string propertyName)
+    public void ResultSerialization_WritesNullProperties(Type resultType, string propertyName)
     {
         var typeInfo = FabricJsonContext.Default.GetTypeInfo(resultType);
         Assert.NotNull(typeInfo);
@@ -98,6 +98,8 @@ public sealed class FabricJsonContextTests()
 
         var payload = JsonSerializer.SerializeToElement(result, typeInfo);
 
-        Assert.Empty(payload.EnumerateObject());
+        var property = Assert.Single(payload.EnumerateObject());
+        Assert.Equal(propertyName, property.Name);
+        Assert.Equal(JsonValueKind.Null, property.Value.ValueKind);
     }
 }

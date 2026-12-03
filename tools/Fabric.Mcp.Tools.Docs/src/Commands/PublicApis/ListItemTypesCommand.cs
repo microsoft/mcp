@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.Docs.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
@@ -43,5 +44,6 @@ public sealed class ListItemTypesCommand(IFabricPublicApiService service, ILogge
         return context.Response;
     }
 
-    public record ItemTypeListCommandResult(IEnumerable<string> ItemTypes);
+    public record ItemTypeListCommandResult(
+        [property: JsonPropertyName("ItemTypes"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IEnumerable<string> ItemTypes);
 }
