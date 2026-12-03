@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.ApplicationInsights.Options;
@@ -55,5 +56,6 @@ public sealed class RecommendationListCommand(ILogger<RecommendationListCommand>
         return context.Response;
     }
 
-    public sealed record RecommendationListCommandResult(IEnumerable<JsonNode> Recommendations);
+    public sealed record RecommendationListCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IEnumerable<JsonNode> Recommendations);
 }

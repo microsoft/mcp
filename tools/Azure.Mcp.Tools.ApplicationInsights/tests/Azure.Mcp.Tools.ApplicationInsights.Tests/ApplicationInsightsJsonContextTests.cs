@@ -13,14 +13,14 @@ namespace Azure.Mcp.Tools.ApplicationInsights.Tests;
 public sealed class ApplicationInsightsJsonContextTests
 {
     [Fact]
-    public void Serialize_ResultWithMissingRecommendations_OmitsNullProperty()
+    public void Serialize_ResultWithMissingRecommendations_PreservesNullProperty()
     {
         var typeInfo = ApplicationInsightsJsonContext.Default.RecommendationListCommandResult;
         var result = JsonSerializer.Deserialize("{}", typeInfo);
         Assert.NotNull(result);
         Assert.Null(result.Recommendations);
 
-        Assert.Equal("{}", JsonSerializer.Serialize(result, typeInfo));
+        Assert.Equal("""{"recommendations":null}""", JsonSerializer.Serialize(result, typeInfo));
     }
 
     [Fact]
