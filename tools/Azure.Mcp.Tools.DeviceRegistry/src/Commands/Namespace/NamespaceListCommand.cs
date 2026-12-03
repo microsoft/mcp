@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.DeviceRegistry.Models;
@@ -76,5 +77,5 @@ public sealed class NamespaceListCommand(ILogger<NamespaceListCommand> logger, I
 
     public sealed record NamespaceListCommandResult(
         List<DeviceRegistryNamespaceInfo> Namespaces,
-        bool AreResultsTruncated);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AreResultsTruncated);
 }
