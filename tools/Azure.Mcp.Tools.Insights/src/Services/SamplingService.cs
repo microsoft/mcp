@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text;
+using Microsoft.Mcp.Core.Helpers;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -34,7 +35,7 @@ public sealed class SamplingService : ISamplingService
             ],
         };
 
-        var response = await mcpServer.SampleAsync(request, cancellationToken);
+        var response = await McpProtocolCompatibility.SampleAsync(mcpServer, request, cancellationToken);
         var content = response?.Content;
         if (content == null || content.Count == 0)
         {

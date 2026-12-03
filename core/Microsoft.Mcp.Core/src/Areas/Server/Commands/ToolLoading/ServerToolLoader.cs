@@ -317,7 +317,7 @@ public sealed class ServerToolLoader(
             activity?.SetTag(TagName.IsServerCommandInvoked, true);
 
             await NotifyProgressAsync(request, $"Calling {tool} {command}...", cancellationToken);
-            var toolCallResponse = await client.CallToolAsync(command, parameters, cancellationToken: cancellationToken);
+            var toolCallResponse = await McpProtocolCompatibility.CallToolAsync(client, command, parameters, cancellationToken);
             if (toolCallResponse.IsError is true)
             {
                 _logger.LogWarning("Tool {Tool} command {Command} returned an error.", tool, command);

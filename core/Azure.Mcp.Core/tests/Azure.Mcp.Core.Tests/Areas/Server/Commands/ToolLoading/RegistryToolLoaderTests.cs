@@ -24,6 +24,29 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands.ToolLoading;
 
 public class RegistryToolLoaderTests
 {
+    [Fact]
+    public async Task CallToolHandler_WithAnnotatedExternalResult_PreservesContent()
+    {
+        var client = new MockMcpClientBuilder()
+            .AddTool("test-tool", "Test tool", () => new CallToolResult
+            {
+                Content = [new TextContentBlock { Text = "Result", Annotations = new Annotations { Priority = 0.5f } }],
+                IsError = false
+            });
+        var discoveryStrategy = new MockMcpDiscoveryStrategyBuilder()
+            .AddServer("test-server", "test-server", "Test server", client)
+            .Build();
+        await using var loader = CreateToolLoader(discoveryStrategy);
+
+        var result = await loader.CallToolHandler(
+            McpTestUtilities.CreateToolCallRequest("test-tool"), TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsError);
+        var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
+        Assert.Equal("Result", content.Text);
+        Assert.Equal(0.5f, Assert.IsType<Annotations>(content.Annotations).Priority);
+    }
+
     private static (RegistryToolLoader toolLoader, IMcpDiscoveryStrategy mockDiscoveryStrategy) CreateToolLoaderAndDiscoveryStrategy()
     {
         var mockDiscoveryStrategy = new MockMcpDiscoveryStrategyBuilder().Build();

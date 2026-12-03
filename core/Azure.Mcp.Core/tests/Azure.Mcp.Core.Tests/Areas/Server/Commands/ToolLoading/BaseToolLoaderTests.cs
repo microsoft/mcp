@@ -4,6 +4,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Azure.Mcp.Core.Tests.Areas.Server.Helpers;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
@@ -66,6 +67,77 @@ public class BaseToolLoaderTests
                 && sent.Params!["maxTokens"]!.GetValue<int>() == 10
                 && sent.Params["messages"]![0]!["content"]!["annotations"]!["priority"]!.GetValue<float>() == 0.25f),
             TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task SampleAsync_WithOutgoingInterceptor_UsesRequestScopedServer()
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
+        var called = false;
+#pragma warning disable MCPEXP002 // Verify request routing through the SDK's interceptor facade.
+        var interceptedServer = server.WithOutgoingRequestInterceptor((method, parameters, token) =>
+        {
+            called = true;
+            Assert.Equal(RequestMethods.SamplingCreateMessage, method);
+            Assert.Equal(10, parameters!["maxTokens"]!.GetValue<int>());
+            Assert.Equal(TestContext.Current.CancellationToken, token);
+            return ValueTask.FromResult<JsonNode?>(new JsonObject
+            {
+                ["role"] = "assistant",
+                ["model"] = "test-model",
+                ["content"] = new JsonObject
+                {
+                    ["type"] = "text",
+                    ["text"] = "Intercepted",
+                    ["annotations"] = new JsonObject { ["priority"] = 0.5 }
+                }
+            });
+        });
+#pragma warning restore MCPEXP002
+
+        var result = await BaseToolLoader.SampleAsync(interceptedServer,
+            new CreateMessageRequestParams { MaxTokens = 10 }, TestContext.Current.CancellationToken);
+
+        Assert.True(called);
+        var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
+        Assert.Equal("Intercepted", content.Text);
+        Assert.Equal(0.5f, Assert.IsType<Annotations>(content.Annotations).Priority);
+        await server.DidNotReceive().SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CallToolAsync_PreservesArgumentsAndResult()
+    {
+        IReadOnlyDictionary<string, object?>? received = null;
+        using var document = JsonDocument.Parse("""{"nested":[1,true,null]}""");
+        var client = new MockMcpClientBuilder()
+            .AddTool("test-tool", "Test tool", arguments =>
+            {
+                received = arguments;
+                return new CallToolResult
+                {
+                    Content = [new TextContentBlock { Text = "Error", Annotations = new Annotations { Priority = 0.5f } }],
+                    IsError = true,
+                    StructuredContent = document.RootElement.Clone(),
+                    Meta = new JsonObject { ["source"] = "external" }
+                };
+            }).Build();
+        await using var disposableClient = client;
+
+        var result = await McpProtocolCompatibility.CallToolAsync(client, "test-tool",
+            new Dictionary<string, object?> { ["object"] = document.RootElement.Clone(), ["number"] = 42, ["empty"] = null },
+            TestContext.Current.CancellationToken);
+
+        Assert.NotNull(received);
+        Assert.Equal(42, received["number"]);
+        Assert.Null(received["empty"]);
+        Assert.Equal(JsonValueKind.Array, Assert.IsType<JsonElement>(received["object"]).GetProperty("nested").ValueKind);
+        Assert.True(result.IsError);
+        Assert.Equal("external", result.Meta!["source"]!.GetValue<string>());
+        Assert.Equal(3, result.StructuredContent!.Value.GetProperty("nested").GetArrayLength());
+        var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
+        Assert.Equal(0.5f, Assert.IsType<Annotations>(content.Annotations).Priority);
     }
 
     [Fact]

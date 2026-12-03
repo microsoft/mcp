@@ -801,7 +801,7 @@ public sealed class SingleProxyToolLoader(
 
             // Return without injecting tool metadata since this is a proxy and the actual tool execution happens in another server.
             // Leave the other server responsible for injecting the correct tool metadata for observability and telemetry purposes.
-            var result = await client.CallToolAsync(command, parameters, cancellationToken: cancellationToken);
+            var result = await McpProtocolCompatibility.CallToolAsync(client, command, parameters, cancellationToken);
 
             if (StructuredOutputEnabled && result.IsError != true)
             {
