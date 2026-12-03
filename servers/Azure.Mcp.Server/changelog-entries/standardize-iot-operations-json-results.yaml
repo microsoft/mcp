@@ -1,3 +1,0 @@
-changes:
-  - section: Bugs Fixed
-    description: "IoT Operations instance-list results now always include areResultsTruncated, including false when results are complete. Results continue to use camelCase property names and omit null fields."

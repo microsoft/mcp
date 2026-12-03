@@ -120,7 +120,11 @@ public class InstanceListCommandTests : SubscriptionCommandUnitTestsBase<Instanc
         }
         using var document = JsonDocument.Parse(stream.ToArray());
         var result = document.RootElement;
-        Assert.Equal(areResultsTruncated, result.GetProperty("areResultsTruncated").GetBoolean());
+        Assert.Equal(areResultsTruncated, result.TryGetProperty("areResultsTruncated", out var truncated));
+        if (areResultsTruncated)
+        {
+            Assert.True(truncated.GetBoolean());
+        }
         var instance = Assert.Single(result.GetProperty("instances").EnumerateArray());
         Assert.Equal("rg1", instance.GetProperty("resourceGroup").GetString());
         Assert.False(instance.TryGetProperty("schemaRegistryResourceId", out _));

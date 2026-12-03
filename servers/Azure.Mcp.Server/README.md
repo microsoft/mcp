@@ -1249,9 +1249,6 @@ For customer-hosted ADME instances, pass the resource application ID or App ID U
 * "List all Azure IoT Operations instances in my subscription"
 * "Get details for Azure IoT Operations instance 'my-instance' in resource group 'my-resource-group'"
 
-Results use camelCase property names and omit null fields. Instance lists always include
-`areResultsTruncated`, even when `false`.
-
 ### 🔑 Azure Key Vault
 
 * "List all secrets in my key vault 'my-vault'"
