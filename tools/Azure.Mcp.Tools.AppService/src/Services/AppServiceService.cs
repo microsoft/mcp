@@ -4,7 +4,6 @@
 using System.Text.Json;
 using Azure.Core;
 using Azure.Mcp.Core.Services.Azure;
-using Azure.Mcp.Tools.AppService.Commands;
 using Azure.Mcp.Tools.AppService.Commands.Webapp;
 using Azure.Mcp.Tools.AppService.Commands.Webapp.Settings;
 using Azure.Mcp.Tools.AppService.Models;
@@ -456,10 +455,22 @@ public class AppServiceService(IAzureService azureService, ILogger<AppServiceSer
             throw new InvalidOperationException($"Unexpected response format: 'properties' property is missing.");
         }
 
-        var dataset = JsonSerializer.Deserialize(properties.GetProperty("dataset"), AppServiceJsonContext.Default.IListDiagnosticDataset)!;
+        JsonElement dataset = properties.GetProperty("dataset");
+        List<DetectorDataset> datasets = [];
+        if (dataset.ValueKind != JsonValueKind.Null)
+        {
+            // Keep the ARM payloads intact, including numeric rendering types and detector-specific settings.
+            foreach (JsonElement entry in dataset.EnumerateArray())
+            {
+                datasets.Add(new(CloneOptionalProperty(entry, "table"), CloneOptionalProperty(entry, "renderingProperties")));
+            }
+        }
         var detector = MapToDetectorDetails(properties.GetProperty("metadata"));
 
-        return new(dataset, detector);
+        return new(datasets, detector);
+
+        static JsonElement? CloneOptionalProperty(JsonElement entry, string name)
+            => entry.TryGetProperty(name, out JsonElement value) && value.ValueKind != JsonValueKind.Null ? value.Clone() : null;
     }
 
     private string GetDetectorsEndpoint(string subscriptionId, string resourceGroupName, string siteName, string? detectorName = null)

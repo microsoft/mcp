@@ -138,8 +138,11 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         var mua = (expand & VaultExpand.Mua) != 0
             ? await GetMuaProxyAsync(armClient, subscription, resourceGroup, vaultName, cancellationToken)
             : default;
+        var storageConfigCrossRegionRestore = (expand & VaultExpand.Security) != 0
+            ? await TryGetStorageConfigCrossRegionRestoreAsync(armClient, subscription, resourceGroup, vaultName, cancellationToken)
+            : null;
 
-        return MapToVaultInfo(vault.Value.Data, resourceGroup, expand, mua.state, mua.resourceGuardId);
+        return MapToVaultInfo(vault.Value.Data, resourceGroup, expand, mua.state, mua.resourceGuardId, storageConfigCrossRegionRestore);
     }
 
     public async Task<List<BackupVaultInfo>> ListVaultsAsync(
@@ -160,7 +163,10 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             var mua = (expand & VaultExpand.Mua) != 0 && rg is not null
                 ? await GetMuaProxyAsync(armClient, subscription, rg, vault.Data.Name, cancellationToken)
                 : default;
-            vaults.Add(MapToVaultInfo(vault.Data, rg, expand, mua.state, mua.resourceGuardId));
+            var storageConfigCrossRegionRestore = (expand & VaultExpand.Security) != 0 && rg is not null
+                ? await TryGetStorageConfigCrossRegionRestoreAsync(armClient, subscription, rg, vault.Data.Name, cancellationToken)
+                : null;
+            vaults.Add(MapToVaultInfo(vault.Data, rg, expand, mua.state, mua.resourceGuardId, storageConfigCrossRegionRestore));
         }
 
         return vaults;
@@ -532,7 +538,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         var jobResource = armClient.GetBackupJobResource(jobResourceId);
         var job = await jobResource.GetAsync(cancellationToken);
 
-        return MapToJobInfo(job.Value.Data);
+        return MapToJobInfo(job.Value.Data, includeDiagnostics: true);
     }
 
     public async Task<List<BackupJobInfo>> ListJobsAsync(
@@ -867,7 +873,10 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             return requested.ToString();
         }
 
-        var crossRegionRestore = currentSettings?.CrossRegionRestore ?? knownCrossRegionRestore;
+        // CRR cannot be disabled once enabled; never send a stale 'Disabled' from the vault GET over a resolved 'Enabled'.
+        var crossRegionRestore = knownCrossRegionRestore == CrossRegionRestore.Enabled
+            ? CrossRegionRestore.Enabled
+            : currentSettings?.CrossRegionRestore ?? knownCrossRegionRestore;
         EnsureRedundancyAllowed(vaultName, requested, crossRegionRestore);
 
         // Send the existing Cross-Region Restore state so the PATCH changes only storage redundancy.
@@ -898,24 +907,63 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
     }
 
     /// <summary>
-    /// Returns the vault's Cross-Region Restore state. The vault GET does not always populate it, so the
-    /// backup configuration GET (<c>crossRegionRestoreFlag</c>) is used as the fallback, as in
-    /// <see cref="ConfigureCrossRegionRestoreAsync"/>. Only that read is used; redundancy is never written there.
+    /// Returns the vault's Cross-Region Restore state. The vault GET can omit it or report a stale 'Disabled'
+    /// (for example after 'disasterrecovery enable-crr' wrote the backup storage configuration), so unless the
+    /// vault reports 'Enabled', the backup configuration GET (<c>crossRegionRestoreFlag</c>) is also read.
+    /// CRR cannot be disabled once enabled, so either source reporting it enabled wins. Only that read is
+    /// used; redundancy is never written there.
     /// </summary>
     private static async Task<CrossRegionRestore> ResolveCrossRegionRestoreAsync(
         ArmClient armClient, RecoveryServicesVaultData vault, string vaultName, string resourceGroup,
         string subscription, CancellationToken cancellationToken)
     {
-        if (vault.Properties?.RedundancySettings?.CrossRegionRestore is { } reported)
+        var reported = vault.Properties?.RedundancySettings?.CrossRegionRestore;
+        if (reported == CrossRegionRestore.Enabled)
         {
-            return reported;
+            return CrossRegionRestore.Enabled;
         }
 
+        bool? storageConfigEnabled;
+        try
+        {
+            storageConfigEnabled = await GetStorageConfigCrossRegionRestoreAsync(armClient, subscription, resourceGroup, vaultName, cancellationToken);
+        }
+        catch (RequestFailedException) when (reported is not null)
+        {
+            // The vault reported a state; keep it when the backup configuration cannot be read.
+            return reported.Value;
+        }
+
+        return storageConfigEnabled == true
+            ? CrossRegionRestore.Enabled
+            : reported ?? CrossRegionRestore.Disabled;
+    }
+
+    private static async Task<bool?> GetStorageConfigCrossRegionRestoreAsync(
+        ArmClient armClient, string subscription, string resourceGroup, string vaultName,
+        CancellationToken cancellationToken)
+    {
         var configId = BackupResourceConfigResource.CreateResourceIdentifier(subscription, resourceGroup, vaultName);
         var config = await armClient.GetBackupResourceConfigResource(configId).GetAsync(cancellationToken);
-        return config.Value.Data.Properties?.EnableCrossRegionRestore == true
-            ? CrossRegionRestore.Enabled
-            : CrossRegionRestore.Disabled;
+        return config.Value.Data.Properties?.EnableCrossRegionRestore;
+    }
+
+    /// <summary>
+    /// Reads <c>crossRegionRestoreFlag</c> from the backup storage configuration for 'vault get'. Returns null
+    /// when it cannot be read (for example, missing permissions) so the vault resource state is reported alone.
+    /// </summary>
+    private static async Task<bool?> TryGetStorageConfigCrossRegionRestoreAsync(
+        ArmClient armClient, string subscription, string resourceGroup, string vaultName,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await GetStorageConfigCrossRegionRestoreAsync(armClient, subscription, resourceGroup, vaultName, cancellationToken);
+        }
+        catch (RequestFailedException)
+        {
+            return null;
+        }
     }
 
     private static void EnsureRedundancyAllowed(string vaultName, StandardTierStorageRedundancy requested, CrossRegionRestore? crossRegionRestore)
@@ -1641,7 +1689,8 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         string? resourceGroup,
         VaultExpand expand,
         string? muaState,
-        string? muaResourceGuardId)
+        string? muaResourceGuardId,
+        bool? storageConfigCrossRegionRestore = null)
     {
         var properties = data.Properties;
         var securitySettings = properties?.SecuritySettings;
@@ -1660,6 +1709,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
                     kvp.Value?.ClientId?.ToString())).ToList());
 
         string? crossRegionRestoreState = null;
+        string? crossRegionRestoreNote = null;
         // NOTE: RSV encryption state is intentionally left null. The RSV vault GET API
         // (VaultPropertiesEncryption) does not return a first-class encryption state field —
         // only the CMK URI (when configured) and infrastructure encryption flag. We surface
@@ -1673,8 +1723,10 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         {
             encryptionKeyUri = properties?.Encryption?.KeyUri?.ToString();
 
-            // CrossRegionRestore comes from RedundancySettings and is part of the security posture.
-            crossRegionRestoreState = properties?.RedundancySettings?.CrossRegionRestore?.ToString();
+            // CrossRegionRestore is part of the security posture. The vault resource and the backup storage
+            // configuration can disagree, so both are reconciled.
+            (crossRegionRestoreState, crossRegionRestoreNote) = ReconcileCrossRegionRestore(
+                properties?.RedundancySettings?.CrossRegionRestore, storageConfigCrossRegionRestore);
         }
 
         return new BackupVaultInfo(
@@ -1697,7 +1749,35 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             CrossRegionRestoreState: crossRegionRestoreState,
             EncryptionState: encryptionState,
             EncryptionKeyUri: encryptionKeyUri,
-            IdentityDetails: identityDetails);
+            IdentityDetails: identityDetails,
+            CrossRegionRestoreNote: crossRegionRestoreNote);
+    }
+
+    /// <summary>
+    /// Reconciles the Cross-Region Restore state reported by the vault resource
+    /// (<c>redundancySettings.crossRegionRestore</c>) with the backup storage configuration
+    /// (<c>crossRegionRestoreFlag</c>). 'disasterrecovery enable-crr' writes the storage configuration first,
+    /// and the vault resource can lag or omit the state. CRR cannot be disabled once enabled, so either source
+    /// reporting it enabled means it is enabled. A disagreement is explained in the returned note.
+    /// </summary>
+    internal static (string? State, string? Note) ReconcileCrossRegionRestore(
+        CrossRegionRestore? vaultState, bool? storageConfigEnabled)
+    {
+        if (storageConfigEnabled is not { } configEnabled)
+        {
+            return (vaultState?.ToString(), null);
+        }
+
+        var configState = configEnabled ? CrossRegionRestore.Enabled : CrossRegionRestore.Disabled;
+        if (vaultState is null || vaultState == configState)
+        {
+            return (configState.ToString(), null);
+        }
+
+        var note = $"The vault resource reports Cross-Region Restore as '{vaultState}', but the backup storage configuration " +
+            $"reports it as '{configState}'. Cross-Region Restore cannot be disabled once enabled, so it is reported as " +
+            "'Enabled'; the source reporting it as disabled may not have been updated yet.";
+        return (CrossRegionRestore.Enabled.ToString(), note);
     }
 
     internal static ProtectedItemInfo MapToProtectedItemInfo(BackupProtectedItemData data)
@@ -2153,7 +2233,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             sub.SnapshotBackupAdditionalDetails?.InstantRpRetentionRangeInDays)).ToList();
     }
 
-    private static BackupJobInfo MapToJobInfo(BackupJobData data)
+    internal static BackupJobInfo MapToJobInfo(BackupJobData data, bool includeDiagnostics = false)
     {
         string? operation = null;
         string? status = null;
@@ -2170,7 +2250,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             entityFriendlyName = genericJob.EntityFriendlyName;
         }
 
-        return new BackupJobInfo(
+        var job = new BackupJobInfo(
             data.Id?.ToString(),
             data.Name,
             VaultType,
@@ -2180,6 +2260,8 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             endTime,
             null,
             entityFriendlyName);
+
+        return includeDiagnostics ? BackupJobDiagnostics.AddRsvDiagnostics(job, data.Properties) : job;
     }
 
     private static RecoveryPointInfo MapToRecoveryPointInfo(BackupRecoveryPointData data)
