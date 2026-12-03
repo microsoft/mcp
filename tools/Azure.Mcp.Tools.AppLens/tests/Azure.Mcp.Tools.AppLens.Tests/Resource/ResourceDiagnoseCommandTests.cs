@@ -52,6 +52,22 @@ public class ResourceDiagnoseCommandTests : CommandUnitTestsBase<ResourceDiagnos
     }
 
     [Fact]
+    public void ResultSerialization_PreservesNullCollectionsAndNullResult()
+    {
+        using var nullCollections = JsonDocument.Parse(JsonSerializer.Serialize(
+            new ResourceDiagnoseCommandResult(new DiagnosticResult(null!, null!, "id", "type")),
+            AppLensJsonContext.Default.ResourceDiagnoseCommandResult));
+        var result = nullCollections.RootElement.GetProperty("result");
+        Assert.Equal(JsonValueKind.Null, result.GetProperty("insights").ValueKind);
+        Assert.Equal(JsonValueKind.Null, result.GetProperty("solutions").ValueKind);
+
+        using var nullResult = JsonDocument.Parse(JsonSerializer.Serialize(
+            new ResourceDiagnoseCommandResult(null!),
+            AppLensJsonContext.Default.ResourceDiagnoseCommandResult));
+        Assert.Equal(JsonValueKind.Null, nullResult.RootElement.GetProperty("result").ValueKind);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ReturnsDiagnosticResult_WhenAllParametersProvided()
     {
         // Arrange
