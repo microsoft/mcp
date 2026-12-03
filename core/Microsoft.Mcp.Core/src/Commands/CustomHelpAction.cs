@@ -39,9 +39,7 @@ internal class CustomHelpAction : SynchronousCommandLineAction
 
     public override int Invoke(ParseResult parseResult)
     {
-        var output = parseResult.CommandResult.Command is RootCommand && parseResult.Tokens.Count == 0
-            ? Console.Error
-            : Console.Out;
+        var output = GetOutputWriter(parseResult, Console.Out, Console.Error);
         output.WriteLine($"{_options.Value.Name} {_options.Value.Version}{Environment.NewLine}");
 
         if (_serviceAreas != null && parseResult.CommandResult.Command is RootCommand rootCommand)
@@ -52,6 +50,11 @@ internal class CustomHelpAction : SynchronousCommandLineAction
 
         return _defaultHelp.Invoke(parseResult);
     }
+
+    internal static TextWriter GetOutputWriter(ParseResult parseResult, TextWriter standardOutput, TextWriter standardError) =>
+        parseResult.CommandResult.Command is RootCommand && parseResult.Tokens.Count == 0
+            ? standardError
+            : standardOutput;
 
     private void RenderGroupAreasHelp(RootCommand rootCommand, TextWriter output)
     {
