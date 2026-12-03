@@ -4,16 +4,40 @@
 using System.Text.Json;
 using System.Text.Json.Schema;
 using System.Text.Json.Serialization.Metadata;
+using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Kusto.Commands;
 using Azure.Mcp.Tools.Kusto.Models;
+using Azure.Mcp.Tools.Kusto.Services;
 using Azure.Mcp.Tools.Kusto.Services.Models;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
+using NSubstitute;
 using Xunit;
 
 namespace Azure.Mcp.Tools.Kusto.Tests;
 
 public sealed class KustoJsonContextTests()
 {
+    [Fact]
+    public void Commands_DoNotAdvertiseStructuredResultMetadata()
+    {
+        var service = Substitute.For<IKustoService>();
+        var resolver = Substitute.For<ISubscriptionResolver>();
+        IBaseCommand[] commands =
+        [
+            new ClusterGetCommand(NullLogger<ClusterGetCommand>.Instance, service, resolver),
+            new ClusterListCommand(NullLogger<ClusterListCommand>.Instance, service, resolver),
+            new DatabaseListCommand(NullLogger<DatabaseListCommand>.Instance, service, resolver),
+            new QueryCommand(NullLogger<QueryCommand>.Instance, service, resolver),
+            new SampleCommand(NullLogger<SampleCommand>.Instance, service, resolver),
+            new TableListCommand(NullLogger<TableListCommand>.Instance, service, resolver),
+            new TableSchemaCommand(NullLogger<TableSchemaCommand>.Instance, service, resolver),
+        ];
+
+        Assert.All(commands, static command => Assert.Null(command.ResultTypeInfo));
+    }
+
     [Fact]
     public void ClusterGetResult_PreservesNullPropertiesFalseAndEmptyStrings()
     {
