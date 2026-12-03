@@ -1,3 +1,0 @@
-changes:
-  - section: Breaking Changes
-    description: "Bicep schema results now use `bicepSchemaResult` instead of `BicepSchemaResult` and omit null properties such as resource function `inputType`. Explicit entity property names and `$type` discriminators are unchanged, and non-null values such as `sensitive: false` are retained."

@@ -8,9 +8,11 @@ namespace Azure.Mcp.Tools.BicepSchema.Services.ResourceProperties.Entities;
 public class ResourceTypeEntity : ComplexType
 {
     [JsonPropertyName("bodyType")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required ComplexType BodyType { get; init; }
 
     [JsonPropertyName("writableScopes")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string WritableScopes { get; init; } = "Unknown";
 
     [JsonPropertyName("readableScopes")]

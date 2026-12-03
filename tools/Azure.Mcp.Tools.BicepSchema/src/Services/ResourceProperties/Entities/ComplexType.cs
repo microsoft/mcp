@@ -12,5 +12,6 @@ namespace Azure.Mcp.Tools.BicepSchema.Services.ResourceProperties.Entities;
 public abstract class ComplexType
 {
     [JsonPropertyName("name")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string Name { get; init; }
 }

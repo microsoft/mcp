@@ -8,6 +8,7 @@ namespace Azure.Mcp.Tools.BicepSchema.Services.ResourceProperties.Entities;
 public class ObjectTypeEntity : ComplexType
 {
     [JsonPropertyName("properties")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<PropertyInfo> Properties { get; init; } = [];
 
     [JsonPropertyName("additionalPropertiesType")]

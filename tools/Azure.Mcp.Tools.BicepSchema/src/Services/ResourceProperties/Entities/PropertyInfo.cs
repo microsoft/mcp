@@ -21,9 +21,11 @@ public record PropertyInfo
     }
 
     [JsonPropertyName("name")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string Name { get; init; }
 
     [JsonPropertyName("type")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string Type { get; init; }
 
     private string? _description;
