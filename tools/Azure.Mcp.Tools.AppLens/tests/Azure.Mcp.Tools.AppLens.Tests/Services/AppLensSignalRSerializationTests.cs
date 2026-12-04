@@ -27,9 +27,9 @@ public class AppLensSignalRSerializationTests
             IsDiagnosticsCall = true,
             ClientName = "AzureMCP"
         };
-        var serializedRequest = JsonSerializer.Serialize(request, AppLensSignalRJsonContext.Default.ChatMessageRequestBody);
+        var serializedRequest = JsonSerializer.Serialize(request, AppLensJsonContext.Default.ChatMessageRequestBody);
         var options = new JsonHubProtocolOptions();
-        options.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, AppLensSignalRJsonContext.Default);
+        options.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, AppLensJsonContext.Default);
         var protocol = new JsonHubProtocol(Microsoft.Extensions.Options.Options.Create(options));
         var output = new ArrayBufferWriter<byte>();
 
@@ -97,8 +97,8 @@ public class AppLensSignalRSerializationTests
         Assert.Empty(result.SuggestedPrompts);
 
         using var serialized = JsonDocument.Parse(
-            JsonSerializer.Serialize(result, AppLensSignalRJsonContext.Default.ChatMessageResponseBody));
-        Assert.Equal(JsonValueKind.Null, serialized.RootElement.GetProperty("error").ValueKind);
+            JsonSerializer.Serialize(result, AppLensJsonContext.Default.ChatMessageResponseBody));
+        Assert.False(serialized.RootElement.TryGetProperty("error", out _));
         Assert.Equal(0, serialized.RootElement.GetProperty("message").GetProperty("timestamp").GetInt64());
         Assert.Equal(0, serialized.RootElement.GetProperty("responseStatus").GetInt32());
     }

@@ -168,6 +168,7 @@ public class ChatMessageRequestBody
 {
     public required string SessionId { get; set; }
     public required string ResourceId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ResourceKind { get; set; }
     public required string UserId { get; set; }
     public required string Message { get; set; }
@@ -176,8 +177,11 @@ public class ChatMessageRequestBody
     public required string EndTime { get; set; }
     public bool IsDiagnosticsCall { get; set; } = false;
     public bool IsCaseSubmission { get; set; } = false;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? WorkflowUserInputs { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ClientName { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? UserPreferredLocale { get; set; }
 }
 
@@ -197,7 +201,7 @@ public class ChatMessageResponseBody
 
     public static ChatMessageResponseBody FromJson(string json)
     {
-        return JsonSerializer.Deserialize(json, AppLensSignalRJsonContext.Default.ChatMessageResponseBody)!;
+        return JsonSerializer.Deserialize(json, AppLensJsonContext.Default.ChatMessageResponseBody)!;
     }
 }
 
@@ -209,14 +213,13 @@ public class ChatMessageResponseBody
 /// <param name="ResourceId">The resource ID that was diagnosed.</param>
 /// <param name="ResourceType">The type of resource that was diagnosed.</param>
 public record DiagnosticResult(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> Insights,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> Solutions,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string ResourceId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string ResourceType);
+    List<string> Insights,
+    List<string> Solutions,
+    string ResourceId,
+    string ResourceType);
 
 /// <summary>
 /// Command result for resource diagnose operation.
 /// </summary>
 /// <param name="Result">The diagnostic result.</param>
-public record ResourceDiagnoseCommandResult(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DiagnosticResult Result);
+public record ResourceDiagnoseCommandResult(DiagnosticResult Result);

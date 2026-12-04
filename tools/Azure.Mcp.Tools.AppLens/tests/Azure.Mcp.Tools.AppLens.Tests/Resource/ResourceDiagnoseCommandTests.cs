@@ -23,7 +23,7 @@ public class ResourceDiagnoseCommandTests : CommandUnitTestsBase<ResourceDiagnos
     }
 
     [Fact]
-    public async Task ExecuteAsync_PreservesNullResultProperties_AndEmptyCollections()
+    public async Task ExecuteAsync_OmitsNullResultProperties_AndPreservesEmptyCollections()
     {
         // Exercise incomplete service data without weakening the non-null model contract.
         Service.DiagnoseResourceAsync(
@@ -42,29 +42,9 @@ public class ResourceDiagnoseCommandTests : CommandUnitTestsBase<ResourceDiagnos
         Assert.NotNull(response.Results);
         using var document = JsonDocument.Parse(JsonSerializer.Serialize(response.Results));
         var result = document.RootElement.GetProperty("result");
-        Assert.Equal(
-            ["insights", "solutions", "resourceId", "resourceType"],
-            result.EnumerateObject().Select(property => property.Name));
-        Assert.Equal(JsonValueKind.Null, result.GetProperty("resourceId").ValueKind);
-        Assert.Equal(JsonValueKind.Null, result.GetProperty("resourceType").ValueKind);
+        Assert.Equal(["insights", "solutions"], result.EnumerateObject().Select(property => property.Name));
         Assert.Equal(0, result.GetProperty("insights").GetArrayLength());
         Assert.Equal(0, result.GetProperty("solutions").GetArrayLength());
-    }
-
-    [Fact]
-    public void ResultSerialization_PreservesNullCollectionsAndNullResult()
-    {
-        using var nullCollections = JsonDocument.Parse(JsonSerializer.Serialize(
-            new ResourceDiagnoseCommandResult(new DiagnosticResult(null!, null!, "id", "type")),
-            AppLensJsonContext.Default.ResourceDiagnoseCommandResult));
-        var result = nullCollections.RootElement.GetProperty("result");
-        Assert.Equal(JsonValueKind.Null, result.GetProperty("insights").ValueKind);
-        Assert.Equal(JsonValueKind.Null, result.GetProperty("solutions").ValueKind);
-
-        using var nullResult = JsonDocument.Parse(JsonSerializer.Serialize(
-            new ResourceDiagnoseCommandResult(null!),
-            AppLensJsonContext.Default.ResourceDiagnoseCommandResult));
-        Assert.Equal(JsonValueKind.Null, nullResult.RootElement.GetProperty("result").ValueKind);
     }
 
     [Fact]
