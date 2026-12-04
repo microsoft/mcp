@@ -1,0 +1,4 @@
+pr: 4354
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed `deploy architecture diagram generate` so Docker file and context settings appear for container app services."
