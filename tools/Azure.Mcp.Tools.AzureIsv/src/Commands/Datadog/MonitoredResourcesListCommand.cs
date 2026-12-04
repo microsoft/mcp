@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureIsv.Options.Datadog;
@@ -57,6 +56,5 @@ public sealed class MonitoredResourcesListCommand(ILogger<MonitoredResourcesList
         return context.Response;
     }
 
-    public sealed record MonitoredResourcesListResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> Resources);
+    public sealed record MonitoredResourcesListResult(List<string> Resources);
 }

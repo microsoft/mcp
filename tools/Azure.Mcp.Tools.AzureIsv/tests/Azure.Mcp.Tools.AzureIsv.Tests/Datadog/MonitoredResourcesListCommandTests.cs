@@ -64,18 +64,6 @@ public class MonitoredResourcesListCommandTests : SubscriptionCommandUnitTestsBa
     }
 
     [Fact]
-    public void SerializeResult_PreservesNullResources()
-    {
-        var response = ResponseResult.Create(
-            new MonitoredResourcesListCommand.MonitoredResourcesListResult(null!),
-            DatadogJsonContext.Default.MonitoredResourcesListResult);
-
-        using var result = SerializeResult(response);
-
-        Assert.Equal(JsonValueKind.Null, result.RootElement.GetProperty("resources").ValueKind);
-    }
-
-    [Fact]
     public async Task ExecuteAsync_HandlesException()
     {
         // Arrange
