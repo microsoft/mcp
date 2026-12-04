@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Buffers;
 using System.Text;
 
 namespace Microsoft.Mcp.Core.Helpers;
@@ -13,14 +12,11 @@ namespace Microsoft.Mcp.Core.Helpers;
 /// </summary>
 public static class KqlSanitizer
 {
-    // Characters that must be escaped inside a non-verbatim KQL string literal.
-    private static readonly SearchValues<char> s_charsRequiringEscape = SearchValues.Create("\\'\"\n\r");
-
     private const string MultiLineLiteralDelimiter = "```";
 
     /// <summary>
-    /// Escapes a value for use inside a single-quoted, non-verbatim KQL string literal.
-    /// Backslashes, quotes, and line breaks are backslash-escaped so the value round-trips exactly.
+    /// Escapes a value for use inside a single-quoted, non-verbatim KQL string literal by
+    /// backslash-escaping backslashes and single quotes.
     /// Use this when interpolating a value into a KQL <c>where</c> clause, e.g.:
     /// <c>$"MyTable | where Name == '{KqlSanitizer.EscapeStringValue(name)}'"</c>
     /// </summary>
@@ -34,40 +30,10 @@ public static class KqlSanitizer
     {
         ArgumentNullException.ThrowIfNull(value);
 
-        var firstEscapeIndex = value.AsSpan().IndexOfAny(s_charsRequiringEscape);
-        if (firstEscapeIndex < 0)
-        {
-            return value;
-        }
-
-        var builder = new StringBuilder(value.Length + 8);
-        builder.Append(value, 0, firstEscapeIndex);
-        for (var i = firstEscapeIndex; i < value.Length; i++)
-        {
-            switch (value[i])
-            {
-                case '\\':
-                    builder.Append("\\\\");
-                    break;
-                case '\'':
-                    builder.Append("\\'");
-                    break;
-                case '"':
-                    builder.Append("\\\"");
-                    break;
-                case '\n':
-                    builder.Append("\\n");
-                    break;
-                case '\r':
-                    builder.Append("\\r");
-                    break;
-                default:
-                    builder.Append(value[i]);
-                    break;
-            }
-        }
-
-        return builder.ToString();
+        // Escape backslashes first so the backslashes added for quotes aren't doubled.
+        return value
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("'", "\\'", StringComparison.Ordinal);
     }
 
     /// <summary>

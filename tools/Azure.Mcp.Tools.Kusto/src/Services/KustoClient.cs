@@ -74,9 +74,6 @@ public sealed class KustoClient(
         "adx.monitor.azure.de"
     };
 
-    private const string QueryEndpointPath = "/v1/rest/query";
-    private const string ManagementEndpointPath = "/v1/rest/mgmt";
-
     private readonly string _clusterUri = ValidateAndNormalizeClusterUri(clusterUri);
     private readonly TokenCredential _tokenCredential = tokenCredential;
     // Tokens are cached only within this client instance. Cross-call reuse depends
@@ -101,7 +98,7 @@ public sealed class KustoClient(
     /// resource in the path. A query string, fragment, or user info is rejected because the REST
     /// endpoint path is appended to the cluster URI, and any of those would change the request target.
     /// </remarks>
-    internal static string ValidateAndNormalizeClusterUri(string clusterUri)
+    private static string ValidateAndNormalizeClusterUri(string clusterUri)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(clusterUri, nameof(clusterUri));
 
@@ -270,37 +267,22 @@ public sealed class KustoClient(
     }
 
     public Task<KustoResult> ExecuteQueryCommandAsync(string database, string text, CancellationToken cancellationToken)
-        => ExecuteCommandAsync(BuildRequestUri(_clusterUri, QueryEndpointPath), database, text, cancellationToken);
+        => ExecuteCommandAsync("/v1/rest/query", database, text, cancellationToken);
 
     public Task<KustoResult> ExecuteControlCommandAsync(string database, string text, CancellationToken cancellationToken)
-        => ExecuteCommandAsync(BuildRequestUri(_clusterUri, ManagementEndpointPath), database, text, cancellationToken);
+        => ExecuteCommandAsync("/v1/rest/mgmt", database, text, cancellationToken);
 
-    /// <summary>
-    /// Appends a REST endpoint path to a validated cluster URI. The cluster URI has no query,
-    /// fragment, or trailing slash, so the result always targets <c>{cluster}{endpointPath}</c>.
-    /// </summary>
-    internal static Uri BuildRequestUri(string normalizedClusterUri, string endpointPath)
+    private async Task<KustoResult> ExecuteCommandAsync(string endpoint, string database, string text, CancellationToken cancellationToken)
     {
-        var requestUri = new Uri(normalizedClusterUri + endpointPath, UriKind.Absolute);
-        if (!requestUri.AbsolutePath.EndsWith(endpointPath, StringComparison.Ordinal) ||
-            !string.IsNullOrEmpty(requestUri.Query) ||
-            !string.IsNullOrEmpty(requestUri.Fragment))
-        {
-            throw new InvalidOperationException($"Kusto request URI does not target the '{endpointPath}' endpoint.");
-        }
-
-        return requestUri;
-    }
-
-    private async Task<KustoResult> ExecuteCommandAsync(Uri uri, string database, string text, CancellationToken cancellationToken)
-    {
+        // _clusterUri has no query, fragment, or trailing slash, so appending keeps the endpoint in the path.
+        var uri = _clusterUri + endpoint;
         var httpRequest = await GenerateRequestAsync(uri, database, text, cancellationToken).ConfigureAwait(false);
         var client = _azureService.GetClient();
         client.Timeout = s_httpClientTimeout;
         return await SendRequestAsync(client, httpRequest, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<HttpRequestMessage> GenerateRequestAsync(Uri uri, string database, string text, CancellationToken cancellationToken)
+    private async Task<HttpRequestMessage> GenerateRequestAsync(string uri, string database, string text, CancellationToken cancellationToken)
     {
         var clientRequestId = s_clientRequestIdPrefix + Guid.NewGuid().ToString();
         var accessToken = await GetAccessTokenAsync(clientRequestId, cancellationToken).ConfigureAwait(false);

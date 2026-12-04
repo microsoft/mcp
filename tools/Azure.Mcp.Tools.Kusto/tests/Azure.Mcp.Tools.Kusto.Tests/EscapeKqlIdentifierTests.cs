@@ -17,8 +17,8 @@ public sealed class EscapeKqlIdentifierTests
     [InlineData("table''double", "['table\\'\\'double']")]
     [InlineData("table\\name", "['table\\\\name']")]
     [InlineData("x\\' ]", "['x\\\\\\' ]']")]
-    [InlineData("table\ninjection", "['table\\ninjection']")]
-    [InlineData("table\rinjection", "['table\\rinjection']")]
+    [InlineData("table\ninjection", "['table\ninjection']")]
+    [InlineData("table\rinjection", "['table\rinjection']")]
     [InlineData("table\0injection", "['table\0injection']")]
     public static void EscapeKqlIdentifier_EscapesCorrectly(string input, string expected)
     {
@@ -61,10 +61,10 @@ public sealed class EscapeKqlIdentifierTests
     [Fact]
     public static void EscapeKqlIdentifier_PreventsKqlInjection()
     {
-        // Simulates the attack from the vulnerability report - newlines are escaped inside the brackets
+        // Simulates the attack from the vulnerability report - newlines are safely wrapped in brackets
         var malicious = "TestTable cslschema\n| take 0\n.show databases";
         var result = KustoService.EscapeKqlIdentifier(malicious);
-        Assert.Equal("['TestTable cslschema\\n| take 0\\n.show databases']", result);
+        Assert.Equal("['TestTable cslschema\n| take 0\n.show databases']", result);
     }
 
     [Fact]

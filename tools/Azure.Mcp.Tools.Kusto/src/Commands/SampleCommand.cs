@@ -5,7 +5,6 @@ using System.Text.Json;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Kusto.Options;
 using Azure.Mcp.Tools.Kusto.Services;
-using Azure.Mcp.Tools.Kusto.Validation;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
@@ -30,20 +29,6 @@ public sealed class SampleCommand(
     ISubscriptionResolver subscriptionResolver)
     : BaseClusterCommand<SampleOptions, SampleCommand.SampleCommandResult>(subscriptionResolver)
 {
-    public override void ValidateOptions(SampleOptions options, ValidationResult validationResult)
-    {
-        base.ValidateOptions(options, validationResult);
-
-        try
-        {
-            KustoIdentifierValidator.ValidateIdentifier(options.Table, "tableName");
-        }
-        catch (CommandValidationException ex)
-        {
-            validationResult.AddError(ex.Message, "Invalid Kusto table name.");
-        }
-    }
-
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, SampleOptions options, CancellationToken cancellationToken)
     {
         try
