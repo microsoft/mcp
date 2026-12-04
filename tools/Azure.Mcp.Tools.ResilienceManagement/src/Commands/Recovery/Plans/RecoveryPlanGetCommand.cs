@@ -3,7 +3,6 @@
 
 using System.Net;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.ResilienceManagement.Models;
 using Azure.Mcp.Tools.ResilienceManagement.Options.Recovery.Plans;
 using Azure.Mcp.Tools.ResilienceManagement.Services;
@@ -84,5 +83,5 @@ public sealed class RecoveryPlanGetCommand(ILogger<RecoveryPlanGetCommand> logge
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record RecoveryPlanGetCommandResult(List<ResourceSummary>? RecoveryPlans = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] JsonElement RecoveryPlan = default);
+    public sealed record RecoveryPlanGetCommandResult(List<ResourceSummary>? RecoveryPlans = null, JsonElement? RecoveryPlan = null);
 }
