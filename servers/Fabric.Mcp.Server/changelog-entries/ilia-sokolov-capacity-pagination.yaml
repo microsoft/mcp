@@ -1,0 +1,3 @@
+changes:
+  - section: "Features Added"
+    description: "Added standard cursor pagination to Fabric capacity listings without removing support for legacy continuation tokens."
