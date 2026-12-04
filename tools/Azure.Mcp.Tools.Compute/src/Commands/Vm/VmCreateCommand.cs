@@ -131,5 +131,5 @@ public sealed class VmCreateCommand(ILogger<VmCreateCommand> logger, IComputeSer
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmCreateCommandResult([property: JsonPropertyName("Vm"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] VmCreateResult Vm);
+    public sealed record VmCreateCommandResult([property: JsonPropertyName("Vm")] VmCreateResult Vm);
 }

@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 namespace Azure.Mcp.Tools.Compute.Models;
 
 public sealed record VmssInfo(
-    [property: JsonPropertyName("name"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Name,
+    [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("id"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id,
     [property: JsonPropertyName("location"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Location,
     [property: JsonPropertyName("sku"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] VmssSkuInfo? Sku,

@@ -101,5 +101,5 @@ public sealed class VmUpdateCommand(ILogger<VmUpdateCommand> logger, IComputeSer
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmUpdateCommandResult([property: JsonPropertyName("Vm"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] VmUpdateResult Vm);
+    public sealed record VmUpdateCommandResult([property: JsonPropertyName("Vm")] VmUpdateResult Vm);
 }

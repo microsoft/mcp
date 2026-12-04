@@ -81,5 +81,5 @@ public sealed class VmssDeleteCommand(ILogger<VmssDeleteCommand> logger, IComput
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmssDeleteCommandResult([property: JsonPropertyName("Message"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message, [property: JsonPropertyName("Success"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Success);
+    public sealed record VmssDeleteCommandResult([property: JsonPropertyName("Message")] string Message, [property: JsonPropertyName("Success")] bool Success);
 }

@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 namespace Azure.Mcp.Tools.Compute.Models;
 
 public sealed record VmInstanceView(
-    [property: JsonPropertyName("name"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Name,
+    [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("powerState"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PowerState,
     [property: JsonPropertyName("provisioningState"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState,
     [property: JsonPropertyName("vmAgent"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] VmAgentInfo? VmAgent,

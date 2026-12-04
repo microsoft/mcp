@@ -131,5 +131,5 @@ public sealed class VmssCreateCommand(ILogger<VmssCreateCommand> logger, IComput
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmssCreateCommandResult([property: JsonPropertyName("Vmss"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] VmssCreateResult Vmss);
+    public sealed record VmssCreateCommandResult([property: JsonPropertyName("Vmss")] VmssCreateResult Vmss);
 }

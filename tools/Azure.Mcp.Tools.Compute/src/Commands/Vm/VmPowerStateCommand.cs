@@ -108,5 +108,5 @@ public sealed class VmPowerStateCommand(ILogger<VmPowerStateCommand> logger, ICo
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmPowerStateCommandResult([property: JsonPropertyName("PowerState"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] Models.VmPowerStateResult PowerState);
+    public sealed record VmPowerStateCommandResult([property: JsonPropertyName("PowerState")] Models.VmPowerStateResult PowerState);
 }

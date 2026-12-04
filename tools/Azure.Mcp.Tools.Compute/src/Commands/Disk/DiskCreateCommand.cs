@@ -138,5 +138,5 @@ public sealed class DiskCreateCommand(ILogger<DiskCreateCommand> logger, IComput
     /// <summary>
     /// Result record for the disk create command.
     /// </summary>
-    public record DiskCreateCommandResult([property: JsonPropertyName("Disk"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] DiskInfo Disk);
+    public record DiskCreateCommandResult([property: JsonPropertyName("Disk")] DiskInfo Disk);
 }

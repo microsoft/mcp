@@ -152,5 +152,5 @@ public sealed class DiskUpdateCommand(ILogger<DiskUpdateCommand> logger, IComput
     /// <summary>
     /// Result record for the disk update command.
     /// </summary>
-    public sealed record DiskUpdateCommandResult([property: JsonPropertyName("Disk"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] DiskInfo Disk);
+    public sealed record DiskUpdateCommandResult([property: JsonPropertyName("Disk")] DiskInfo Disk);
 }

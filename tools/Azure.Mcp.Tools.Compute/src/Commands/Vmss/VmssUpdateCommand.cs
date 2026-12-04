@@ -101,5 +101,5 @@ public sealed class VmssUpdateCommand(ILogger<VmssUpdateCommand> logger, IComput
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmssUpdateCommandResult([property: JsonPropertyName("Vmss"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] VmssUpdateResult Vmss);
+    public sealed record VmssUpdateCommandResult([property: JsonPropertyName("Vmss")] VmssUpdateResult Vmss);
 }

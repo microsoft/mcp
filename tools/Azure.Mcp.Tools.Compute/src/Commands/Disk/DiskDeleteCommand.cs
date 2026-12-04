@@ -79,5 +79,5 @@ public sealed class DiskDeleteCommand(ILogger<DiskDeleteCommand> logger, IComput
     /// <summary>
     /// Result record for the disk delete command.
     /// </summary>
-    public sealed record DiskDeleteCommandResult([property: JsonPropertyName("Deleted"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Deleted, [property: JsonPropertyName("DiskName"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string DiskName);
+    public sealed record DiskDeleteCommandResult([property: JsonPropertyName("Deleted")] bool Deleted, [property: JsonPropertyName("DiskName")] string DiskName);
 }

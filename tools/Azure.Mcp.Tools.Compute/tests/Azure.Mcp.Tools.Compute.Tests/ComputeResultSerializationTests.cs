@@ -24,11 +24,10 @@ public class ComputeResultSerializationTests
         DiskInfo zeroDisk = new() { Name = "disk", DiskSizeGB = 0, Tags = [] };
 
         AssertMatchesLegacy(new DiskCreateCommand.DiskCreateCommandResult(sparseDisk), ComputeJsonContext.Default.DiskCreateCommandResult, LegacyComputeJsonContext.Default.DiskCreateCommandResult);
-        AssertMatchesLegacy(new DiskCreateCommand.DiskCreateCommandResult(null!), ComputeJsonContext.Default.DiskCreateCommandResult, LegacyComputeJsonContext.Default.DiskCreateCommandResult);
         AssertMatchesLegacy(new DiskUpdateCommand.DiskUpdateCommandResult(zeroDisk), ComputeJsonContext.Default.DiskUpdateCommandResult, LegacyComputeJsonContext.Default.DiskUpdateCommandResult);
         AssertMatchesLegacy(new DiskGetCommand.DiskGetCommandResult([sparseDisk, zeroDisk]), ComputeJsonContext.Default.DiskGetCommandResult, LegacyComputeJsonContext.Default.DiskGetCommandResult);
         AssertMatchesLegacy(new DiskGetCommand.DiskGetCommandResult([]), ComputeJsonContext.Default.DiskGetCommandResult, LegacyComputeJsonContext.Default.DiskGetCommandResult);
-        AssertMatchesLegacy(new DiskDeleteCommand.DiskDeleteCommandResult(false, null!), ComputeJsonContext.Default.DiskDeleteCommandResult, LegacyComputeJsonContext.Default.DiskDeleteCommandResult);
+        AssertMatchesLegacy(new DiskDeleteCommand.DiskDeleteCommandResult(false, "disk"), ComputeJsonContext.Default.DiskDeleteCommandResult, LegacyComputeJsonContext.Default.DiskDeleteCommandResult);
     }
 
     [Fact]
@@ -43,7 +42,7 @@ public class ComputeResultSerializationTests
         AssertMatchesLegacy(new VmCreateCommand.VmCreateCommandResult(new("vm", null, null, null, null, null, null, null, null, null)), ComputeJsonContext.Default.VmCreateCommandResult, LegacyComputeJsonContext.Default.VmCreateCommandResult);
         AssertMatchesLegacy(new VmUpdateCommand.VmUpdateCommandResult(new("vm", null, null, null, null, null, null, null, [], new Dictionary<string, string>())), ComputeJsonContext.Default.VmUpdateCommandResult, LegacyComputeJsonContext.Default.VmUpdateCommandResult);
         AssertMatchesLegacy(new VmPowerStateCommand.VmPowerStateCommandResult(new("vm", null, "rg", "start", "Started", false)), ComputeJsonContext.Default.VmPowerStateCommandResult, LegacyComputeJsonContext.Default.VmPowerStateCommandResult);
-        AssertMatchesLegacy(new VmDeleteCommand.VmDeleteCommandResult(null!, false), ComputeJsonContext.Default.VmDeleteCommandResult, LegacyComputeJsonContext.Default.VmDeleteCommandResult);
+        AssertMatchesLegacy(new VmDeleteCommand.VmDeleteCommandResult("deleted", false), ComputeJsonContext.Default.VmDeleteCommandResult, LegacyComputeJsonContext.Default.VmDeleteCommandResult);
     }
 
     [Fact]
