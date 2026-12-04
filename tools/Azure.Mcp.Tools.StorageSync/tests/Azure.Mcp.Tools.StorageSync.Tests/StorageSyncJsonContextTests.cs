@@ -247,12 +247,6 @@ public sealed class StorageSyncJsonContextTests()
         Assert.Equal("number", activityProperties["recentItemsPerSecond"]!["type"]![0]!.GetValue<string>());
     }
 
-    private static void AssertNullProperty<T>(T result, JsonTypeInfo<T> typeInfo, string propertyName)
-    {
-        var payload = AssertLegacyPayload(result, typeInfo);
-        Assert.Equal(JsonValueKind.Null, payload.GetProperty(propertyName).ValueKind);
-    }
-
     private static void AssertNullPropertyOmitted<T>(T result, JsonTypeInfo<T> typeInfo, string propertyName)
     {
         var payload = JsonSerializer.Serialize(ResponseResult.Create(result, typeInfo));
