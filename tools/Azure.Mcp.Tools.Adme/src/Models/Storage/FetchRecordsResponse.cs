@@ -10,7 +10,6 @@ namespace Azure.Mcp.Tools.Adme.Models.Storage;
 /// </summary>
 public sealed record FetchRecordsResponse
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required IReadOnlyList<StorageRecord> Records { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]

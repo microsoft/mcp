@@ -13,6 +13,5 @@ public sealed record QueryRecordsResponse
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Cursor { get; init; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required IReadOnlyList<string> Results { get; init; }
 }

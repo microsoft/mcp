@@ -1,8 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.Adme.Models.Storage;
 
 /// <summary>
@@ -10,12 +8,10 @@ namespace Azure.Mcp.Tools.Adme.Models.Storage;
 /// </summary>
 public sealed record RecordVersionsResponse
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string RecordId { get; init; }
 
     /// <summary>
     /// Gets the numeric version identifiers, ordered from oldest to newest.
     /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required IReadOnlyList<long> Versions { get; init; }
 }

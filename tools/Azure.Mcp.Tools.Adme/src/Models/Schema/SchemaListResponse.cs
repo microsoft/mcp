@@ -10,7 +10,6 @@ namespace Azure.Mcp.Tools.Adme.Models.Schema;
 /// </summary>
 public sealed record SchemaListResponse
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required IReadOnlyList<SchemaInfo> SchemaInfos { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]

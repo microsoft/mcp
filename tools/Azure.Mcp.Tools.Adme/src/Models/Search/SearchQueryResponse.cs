@@ -8,7 +8,6 @@ namespace Azure.Mcp.Tools.Adme.Models.Search;
 
 public sealed record SearchQueryResponse
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required IReadOnlyList<JsonElement> Results { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]

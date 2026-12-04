@@ -79,35 +79,40 @@ public sealed class AdmeJsonContextTests()
     }
 
     [Fact]
-    public void CommandResults_PreserveNullRequiredMembersAndEmptyEnvelopeValues()
+    public void CommandResults_OmitNullRequiredMembersAndPreserveEmptyEnvelopeValues()
     {
         var nullResult = JsonSerializer.Deserialize(
             """{"result":null,"correlationId":null}""",
             AdmeJsonContext.Default.AdmeResponseSearchResponse);
         Assert.NotNull(nullResult);
         AssertResultJson(nullResult, AdmeJsonContext.Default.AdmeResponseSearchResponse,
-            """{"result":null,"correlationId":null}""");
+            """{"correlationId":null}""");
 
         var nullResults = JsonSerializer.Deserialize("""{"results":null}""", AdmeJsonContext.Default.SearchResponse);
         Assert.NotNull(nullResults);
         AssertResultJson(new(nullResults, null), AdmeJsonContext.Default.AdmeResponseSearchResponse,
-            """{"result":{"results":null,"totalCount":null,"aggregations":null,"phraseSuggestions":null},"correlationId":null}""");
+            """{"result":{"totalCount":null,"aggregations":null,"phraseSuggestions":null},"correlationId":null}""");
 
         var nullRecordIds = JsonSerializer.Deserialize("""{"results":null}""", AdmeJsonContext.Default.RecordListResult);
         Assert.NotNull(nullRecordIds);
         AssertResultJson(new(nullRecordIds, null), AdmeJsonContext.Default.AdmeResponseRecordListResult,
-            """{"result":{"results":null},"correlationId":null}""");
+            """{"result":{},"correlationId":null}""");
 
         var nullSchemas = JsonSerializer.Deserialize("""{"schemaInfos":null}""", AdmeJsonContext.Default.SchemaListResponse);
         Assert.NotNull(nullSchemas);
         AssertResultJson(new(nullSchemas, null), AdmeJsonContext.Default.AdmeResponseSchemaListResponse,
-            """{"result":{"schemaInfos":null,"offset":null,"count":null,"totalCount":null},"correlationId":null}""");
+            """{"result":{"offset":null,"count":null,"totalCount":null},"correlationId":null}""");
 
         var nullVersions = JsonSerializer.Deserialize(
             """{"recordId":null,"versions":null}""", AdmeJsonContext.Default.RecordVersionsResponse);
         Assert.NotNull(nullVersions);
         AssertResultJson(new(nullVersions, null), AdmeJsonContext.Default.AdmeResponseRecordVersionsResponse,
-            """{"result":{"recordId":null,"versions":null},"correlationId":null}""");
+            """{"result":{},"correlationId":null}""");
+
+        var nullRecords = JsonSerializer.Deserialize("""{"records":null}""", AdmeJsonContext.Default.FetchRecordsResponse);
+        Assert.NotNull(nullRecords);
+        AssertResultJson(new(nullRecords, null), AdmeJsonContext.Default.AdmeResponseFetchRecordsResponse,
+            """{"result":{"invalidRecords":null,"retryRecords":null,"notFound":null,"conversionStatuses":null},"correlationId":null}""");
 
         AssertResultJson(
             new(new RecordListResult([]), "") { NextCursor = "" },
@@ -141,19 +146,38 @@ public sealed class AdmeJsonContextTests()
     }
 
     [Fact]
-    public void Context_PreservesNullRequiredRequestProperties()
+    public void Context_OmitsNullRequiredServiceProperties()
     {
         var query = JsonSerializer.Deserialize(
             """{"kind":null,"sort":{"field":null,"order":null}}""",
             AdmeJsonContext.Default.SearchQueryRequest);
         Assert.NotNull(query);
         Assert.Equal(
-            """{"kind":null,"sort":{"field":null,"order":null}}""",
+            """{"sort":{}}""",
             JsonSerializer.Serialize(query, AdmeJsonContext.Default.SearchQueryRequest));
 
         var fetch = JsonSerializer.Deserialize("""{"records":null}""", AdmeJsonContext.Default.FetchRecordsRequest);
         Assert.NotNull(fetch);
-        Assert.Equal("""{"records":null}""", JsonSerializer.Serialize(fetch, AdmeJsonContext.Default.FetchRecordsRequest));
+        Assert.Equal("{}", JsonSerializer.Serialize(fetch, AdmeJsonContext.Default.FetchRecordsRequest));
+
+        var cursorRequest = JsonSerializer.Deserialize("""{"kind":null}""", AdmeJsonContext.Default.SearchCursorRequest);
+        Assert.NotNull(cursorRequest);
+        Assert.Equal("{}", JsonSerializer.Serialize(cursorRequest, AdmeJsonContext.Default.SearchCursorRequest));
+
+        var cursorResponse = JsonSerializer.Deserialize("""{"results":null}""", AdmeJsonContext.Default.SearchCursorResponse);
+        Assert.NotNull(cursorResponse);
+        Assert.Equal("""{"cursor":null,"totalCount":null}""",
+            JsonSerializer.Serialize(cursorResponse, AdmeJsonContext.Default.SearchCursorResponse));
+
+        var queryResponse = JsonSerializer.Deserialize("""{"results":null}""", AdmeJsonContext.Default.SearchQueryResponse);
+        Assert.NotNull(queryResponse);
+        Assert.Equal("""{"aggregations":null,"phraseSuggestions":null,"totalCount":null}""",
+            JsonSerializer.Serialize(queryResponse, AdmeJsonContext.Default.SearchQueryResponse));
+
+        var records = JsonSerializer.Deserialize("""{"results":null}""", AdmeJsonContext.Default.QueryRecordsResponse);
+        Assert.NotNull(records);
+        Assert.Equal("""{"cursor":null}""",
+            JsonSerializer.Serialize(records, AdmeJsonContext.Default.QueryRecordsResponse));
     }
 
     [Fact]
