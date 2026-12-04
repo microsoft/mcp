@@ -27,9 +27,10 @@ namespace Azure.Mcp.Tools.Storage.Commands;
 [JsonSerializable(typeof(DiskDiagnoseCommand.DiskDiagnoseCommandResult))]
 [JsonSerializable(typeof(StorageAccountData))]
 [JsonSerializable(typeof(StorageAccountCreateOrUpdateContent))]
+[JsonSerializable(typeof(IDictionary<string, object>))]
 [JsonSerializable(typeof(JsonElement))]
 [JsonSerializable(typeof(TableListCommand.TableListCommandResult))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal sealed partial class StorageJsonContext : JsonSerializerContext
 {
 }
