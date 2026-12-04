@@ -12,6 +12,6 @@ public sealed record DetectorDetails(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("type")] string Type,
-    [property: JsonPropertyName("description")] string? Description,
-    [property: JsonPropertyName("category")] string? Category,
-    [property: JsonPropertyName("analysisTypes")] List<string>? AnalysisTypes);
+    [property: JsonPropertyName("description"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Description,
+    [property: JsonPropertyName("category"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Category,
+    [property: JsonPropertyName("analysisTypes"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string>? AnalysisTypes);
