@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Grafana.Models;
@@ -59,7 +58,5 @@ public sealed class WorkspaceListCommand(IGrafanaService grafanaService, ILogger
         return context.Response;
     }
 
-    public sealed record WorkspaceListCommandResult(
-        IEnumerable<GrafanaWorkspace> Workspaces,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AreResultsTruncated);
+    public sealed record WorkspaceListCommandResult(IEnumerable<GrafanaWorkspace> Workspaces, bool AreResultsTruncated);
 }

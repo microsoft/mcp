@@ -1,0 +1,4 @@
+pr: 4291
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed Grafana workspace results to include the truncation flag when it is false."

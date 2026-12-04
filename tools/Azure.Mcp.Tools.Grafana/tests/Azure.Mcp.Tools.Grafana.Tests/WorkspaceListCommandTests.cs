@@ -113,16 +113,9 @@ public sealed class WorkspaceListCommandTests : SubscriptionCommandUnitTestsBase
 
         using var document = JsonDocument.Parse(stream.ToArray());
         var result = document.RootElement;
+        Assert.Equal(["workspaces", "areResultsTruncated"], result.EnumerateObject().Select(property => property.Name));
         Assert.Empty(result.GetProperty("workspaces").EnumerateArray());
-        if (areResultsTruncated)
-        {
-            Assert.Equal(["workspaces", "areResultsTruncated"], result.EnumerateObject().Select(property => property.Name));
-            Assert.True(result.GetProperty("areResultsTruncated").GetBoolean());
-        }
-        else
-        {
-            Assert.Equal(["workspaces"], result.EnumerateObject().Select(property => property.Name));
-        }
+        Assert.Equal(areResultsTruncated, result.GetProperty("areResultsTruncated").GetBoolean());
     }
 
     [Fact]
@@ -156,7 +149,7 @@ public sealed class WorkspaceListCommandTests : SubscriptionCommandUnitTestsBase
 
         using var document = JsonDocument.Parse(stream.ToArray());
         Assert.Equal(
-            """{"workspaces":[{"name":"grafana-workspace","subscriptionId":"sub123","identity":{"systemAssignedIdentity":{}}}]}""",
+            """{"workspaces":[{"name":"grafana-workspace","subscriptionId":"sub123","identity":{"systemAssignedIdentity":{}}}],"areResultsTruncated":false}""",
             document.RootElement.GetRawText());
         var result = Assert.Single(document.RootElement.GetProperty("workspaces").EnumerateArray());
         Assert.Equal(["name", "subscriptionId", "identity"], result.EnumerateObject().Select(property => property.Name));
