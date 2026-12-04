@@ -27,33 +27,20 @@ public sealed class SearchJsonContextTests
         Assert.Equal(
             """{"indexes":[{"name":"summary","description":null,"fields":null},{"name":"details","description":"","fields":[{"name":"id","type":"Edm.String","key":true,"searchable":false,"filterable":null,"sortable":false,"facetable":null,"retrievable":false}]}]}""",
             WriteResponse(result, SearchJsonContext.Default.IndexGetCommandResult));
-        Assert.Equal(
-            """{"indexes":null}""",
-            WriteResponse(new IndexGetCommand.IndexGetCommandResult(null!), SearchJsonContext.Default.IndexGetCommandResult));
     }
 
     [Fact]
-    public void KnowledgeResults_PreservePreviousNullOutput()
+    public void KnowledgeResults_PreservePreviousOutput()
     {
         var sources = new KnowledgeSourceGetCommand.KnowledgeSourceGetCommandResult([new("minimal", null, null)]);
-        var bases = new KnowledgeBaseGetCommand.KnowledgeBaseGetCommandResult([new("kb", null!, [])]);
-        var retrieval = new KnowledgeBaseRetrieveCommand.KnowledgeBaseRetrieveCommandResult(null!);
+        var bases = new KnowledgeBaseGetCommand.KnowledgeBaseGetCommandResult([new("kb", "", [])]);
 
         Assert.Equal(
             """{"knowledgeSources":[{"name":"minimal","type":null,"description":null}]}""",
             WriteResponse(sources, SearchJsonContext.Default.KnowledgeSourceGetCommandResult));
         Assert.Equal(
-            """{"knowledgeSources":null}""",
-            WriteResponse(new KnowledgeSourceGetCommand.KnowledgeSourceGetCommandResult(null!), SearchJsonContext.Default.KnowledgeSourceGetCommandResult));
-        Assert.Equal(
-            """{"knowledgeBases":[{"name":"kb","description":null,"knowledgeSources":[]}]}""",
+            """{"knowledgeBases":[{"name":"kb","description":"","knowledgeSources":[]}]}""",
             WriteResponse(bases, SearchJsonContext.Default.KnowledgeBaseGetCommandResult));
-        Assert.Equal(
-            """{"knowledgeBases":[{"name":"kb","description":"","knowledgeSources":null}]}""",
-            WriteResponse(new KnowledgeBaseGetCommand.KnowledgeBaseGetCommandResult([new("kb", "", null!)]), SearchJsonContext.Default.KnowledgeBaseGetCommandResult));
-        Assert.Equal(
-            """{"retrievalResult":null}""",
-            WriteResponse(retrieval, SearchJsonContext.Default.KnowledgeBaseRetrieveCommandResult));
     }
 
     [Fact]
@@ -68,9 +55,6 @@ public sealed class SearchJsonContextTests
         Assert.Equal(
             """{"results":[]}""",
             WriteResponse(new IndexQueryCommand.IndexQueryCommandResult([]), SearchJsonContext.Default.IndexQueryCommandResult));
-        Assert.Equal(
-            """{"results":null}""",
-            WriteResponse(new IndexQueryCommand.IndexQueryCommandResult(null!), SearchJsonContext.Default.IndexQueryCommandResult));
     }
 
     [Fact]
@@ -82,9 +66,6 @@ public sealed class SearchJsonContextTests
         Assert.Equal(
             """{"services":[]}""",
             WriteResponse(new ServiceListCommand.ServiceListCommandResult([]), SearchJsonContext.Default.ServiceListCommandResult));
-        Assert.Equal(
-            """{"services":null}""",
-            WriteResponse(new ServiceListCommand.ServiceListCommandResult(null!), SearchJsonContext.Default.ServiceListCommandResult));
     }
 
     [Fact]

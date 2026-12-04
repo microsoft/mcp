@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Search.Models;
 using Azure.Mcp.Tools.Search.Options.Index;
 using Azure.Mcp.Tools.Search.Services;
@@ -53,5 +52,5 @@ public sealed class IndexGetCommand(ILogger<IndexGetCommand> logger, ISearchServ
         return context.Response;
     }
 
-    public sealed record IndexGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<IndexInfo> Indexes);
+    public sealed record IndexGetCommandResult(List<IndexInfo> Indexes);
 }

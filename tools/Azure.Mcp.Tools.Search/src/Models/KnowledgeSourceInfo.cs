@@ -6,6 +6,6 @@ using System.Text.Json.Serialization;
 namespace Azure.Mcp.Tools.Search.Models;
 
 public sealed record KnowledgeSourceInfo(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Name,
+    string Name,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Description);

@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Search.Options.Index;
 using Azure.Mcp.Tools.Search.Services;
 using Microsoft.Extensions.Logging;
@@ -57,5 +56,5 @@ public sealed class IndexQueryCommand(ILogger<IndexQueryCommand> logger, ISearch
         return context.Response;
     }
 
-    public sealed record IndexQueryCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<JsonElement> Results);
+    public sealed record IndexQueryCommandResult(List<JsonElement> Results);
 }

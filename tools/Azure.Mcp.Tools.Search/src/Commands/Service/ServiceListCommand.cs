@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Search.Options.Service;
@@ -51,5 +50,5 @@ public sealed class ServiceListCommand(ILogger<ServiceListCommand> logger, ISear
         return context.Response;
     }
 
-    public sealed record ServiceListCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> Services);
+    public sealed record ServiceListCommandResult(List<string> Services);
 }

@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Search.Options.Knowledge;
 using Azure.Mcp.Tools.Search.Services;
 using Microsoft.Extensions.Logging;
@@ -120,5 +119,5 @@ public sealed class KnowledgeBaseRetrieveCommand(ILogger<KnowledgeBaseRetrieveCo
         return (role, content);
     }
 
-    public sealed record KnowledgeBaseRetrieveCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string RetrievalResult);
+    public sealed record KnowledgeBaseRetrieveCommandResult(string RetrievalResult);
 }
