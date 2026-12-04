@@ -1,8 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.AzureBackup.Models;
 
 /// <summary>
@@ -16,6 +14,6 @@ public sealed record ResourceGuardInfo(
     string ResourceGroup,
     List<string> VaultCriticalOperationExclusionList,
     List<string> ProtectedOperations,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Dictionary<string, string>? Tags = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ProvisioningState = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Description = null);
+    Dictionary<string, string>? Tags = null,
+    string? ProvisioningState = null,
+    string? Description = null);

@@ -1,15 +1,13 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.AzureBackup.Models;
 
 public sealed record VaultCreateResult(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Id,
+    string? Id,
     string Name,
     string VaultType,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Location,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ProvisioningState,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? PublicNetworkAccess = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? StorageRedundancy = null);
+    string? Location,
+    string? ProvisioningState,
+    string? PublicNetworkAccess = null,
+    string? StorageRedundancy = null);

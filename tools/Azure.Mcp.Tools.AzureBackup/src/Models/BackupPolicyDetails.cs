@@ -1,8 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.AzureBackup.Models;
 
 // This contract intentionally mirrors the currently supported Azure Backup SDK
@@ -13,19 +11,19 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 /// Properties are populated when supported by the backup-policy workload type.
 /// </summary>
 public sealed record BackupPolicyDetails(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? BackupManagementType,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? WorkloadType,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int? ProtectedItemsCount,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] IReadOnlyList<string>? ResourceGuardOperationRequests,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? TimeZone,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? PolicyType,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? SnapshotConsistencyType,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int? InstantRPRetentionRangeInDays,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? InstantRPResourceGroupNamePrefix,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? InstantRPResourceGroupNameSuffix,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool? MakePolicyConsistent,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] BackupPolicyWorkloadSettings? Settings,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] BackupPolicySchedule? SchedulePolicy,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] BackupPolicyRetention? RetentionPolicy,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] IReadOnlyList<BackupPolicyTiering>? TieringPolicies,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] IReadOnlyList<BackupPolicySubProtection>? SubProtectionPolicies);
+    string? BackupManagementType,
+    string? WorkloadType,
+    int? ProtectedItemsCount,
+    IReadOnlyList<string>? ResourceGuardOperationRequests,
+    string? TimeZone,
+    string? PolicyType,
+    string? SnapshotConsistencyType,
+    int? InstantRPRetentionRangeInDays,
+    string? InstantRPResourceGroupNamePrefix,
+    string? InstantRPResourceGroupNameSuffix,
+    bool? MakePolicyConsistent,
+    BackupPolicyWorkloadSettings? Settings,
+    BackupPolicySchedule? SchedulePolicy,
+    BackupPolicyRetention? RetentionPolicy,
+    IReadOnlyList<BackupPolicyTiering>? TieringPolicies,
+    IReadOnlyList<BackupPolicySubProtection>? SubProtectionPolicies);

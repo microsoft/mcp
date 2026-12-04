@@ -14,7 +14,7 @@ namespace Azure.Mcp.Tools.AzureBackup.Tests;
 public class AzureBackupJsonContextTests
 {
     [Fact]
-    public void ResultProperties_UseWhenWritingDefaultOnlyForNullableProperties()
+    public void ResultProperties_DoNotOverrideContextIgnoreConditionExceptNever()
     {
         var context = AzureBackupJsonContext.Default;
         var rootTypes = typeof(AzureBackupJsonContext)
@@ -27,7 +27,6 @@ public class AzureBackupJsonContextTests
         var visited = new HashSet<Type>();
         var pending = new Queue<Type>(rootTypes);
         var invalid = new List<string>();
-        var nullability = new NullabilityInfoContext();
         while (pending.TryDequeue(out var type))
         {
             if (!visited.Add(type) || context.GetTypeInfo(type) is not { } typeInfo)
@@ -49,13 +48,10 @@ public class AzureBackupJsonContextTests
             {
                 pending.Enqueue(property.PropertyType);
                 var member = Assert.IsAssignableFrom<PropertyInfo>(property.AttributeProvider);
-                var isNullable = nullability.Create(member).ReadState == NullabilityState.Nullable;
                 var condition = member.GetCustomAttribute<JsonIgnoreAttribute>()?.Condition;
-                var isValid = condition == JsonIgnoreCondition.Never
-                    || (isNullable ? condition == JsonIgnoreCondition.WhenWritingDefault : condition is null);
-                if (!isValid)
+                if (condition is not null and not JsonIgnoreCondition.Never)
                 {
-                    invalid.Add($"{type.FullName}.{property.Name} (nullable: {isNullable}, condition: {condition?.ToString() ?? "none"})");
+                    invalid.Add($"{type.FullName}.{property.Name} (condition: {condition})");
                 }
             }
         }

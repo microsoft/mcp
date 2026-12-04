@@ -1,8 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.AzureBackup.Models;
 
 /// <summary>
@@ -10,6 +8,6 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 /// </summary>
 public sealed record BackupPolicyTiering(
     string SourceTier,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? TieringMode,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int? DurationValue,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? DurationType);
+    string? TieringMode,
+    int? DurationValue,
+    string? DurationType);
