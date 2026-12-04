@@ -1,0 +1,9 @@
+id: namespace-mode-token-usage
+issue: microsoft/mcp#3183
+title: "Namespace mode token consumption worse than consolidated mode"
+status: not-implemented
+environment: offline
+description: >-
+  Namespace mode consumes more tokens than consolidated mode for equivalent tasks.
+limitations:
+  - "Not implemented: A token-usage metric extracted from Vally results and a paired comparison between namespace and consolidated server modes."

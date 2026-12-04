@@ -1,0 +1,9 @@
+id: bestpractices-advertised-operations
+issue: microsoft/mcp#4089
+title: "Best-practices tool advertises operations it does not return"
+status: not-implemented
+environment: fixture
+description: >-
+  The Azure best-practices tool advertises operations but returns code-generation and deployment guidance instead.
+limitations:
+  - "Not implemented: A fixture host exposing the best-practices command and graders that compare the returned guidance to the requested operation."

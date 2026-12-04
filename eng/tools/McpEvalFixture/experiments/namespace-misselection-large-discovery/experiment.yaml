@@ -1,0 +1,9 @@
+id: namespace-misselection-large-discovery
+issue: microsoft/mcp#4068
+title: "Cross-namespace command misselection with oversized tool-discovery responses"
+status: not-implemented
+environment: live
+description: >-
+  In namespace mode, oversized discovery responses lead agents to pick commands from the wrong namespace.
+limitations:
+  - "Not implemented: Routing stimuli across overlapping namespaces and a grader on the selected namespace; likely needs the real server tool surface rather than the fixture."

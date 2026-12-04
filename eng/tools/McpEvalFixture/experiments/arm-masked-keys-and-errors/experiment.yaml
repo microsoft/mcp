@@ -1,0 +1,9 @@
+id: arm-masked-keys-and-errors
+issue: microsoft/mcp#4195
+title: "ARM listKeys masks values silently and ARM errors surface as unexpected errors"
+status: not-implemented
+environment: fixture
+description: >-
+  azure-arm listKeys returns masked values without saying so, and ARM errors surface as 'An unexpected error occurred'.
+limitations:
+  - "Not implemented: A fixture ARM service that returns masked keys and ARM error payloads, plus graders on how the agent reports them."

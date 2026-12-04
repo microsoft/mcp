@@ -1,6 +1,6 @@
 paths:
   skills: []
-  evals: ["tools/Azure.Mcp.Tools.*/tests/", ".work/vally/evals/*/"]
+  evals: ["tools/Azure.Mcp.Tools.*/tests/", ".work/vally/evals/*/", "eng/tools/McpEvalFixture/experiments/*/"]
   results: ".work/vally/vally-results/"
 
 environments:
@@ -22,6 +22,71 @@ environments:
         timeout: "2m"
         env:
           AZURE_MCP_COLLECT_TELEMETRY: 'false'
+  # McpEvalFixture environments for hillclimbing (see docs/hillclimbing.md).
+  # Each environment injects one deterministic HTTP failure via MCP_FIXTURE_SCENARIO.
+  # Build first: dotnet build eng/tools/McpEvalFixture/src -o .work/build/McpEvalFixture
+  # Agents run in a temporary workspace, so set MCP_EVAL_FIXTURE_DIR to that output's absolute path
+  # (Invoke-McpHillclimb.ps1 sets it automatically).
+  mcpevalfixture_success:
+    mcpServers:
+      mcpevalfixture:
+        type: stdio
+        command: "dotnet"
+        args: ["${MCP_EVAL_FIXTURE_DIR}/mcpevalfixture.dll", "server", "start", "--mode", "all"]
+        timeout: "2m"
+        env:
+          MCP_FIXTURE_SCENARIO: 'success'
+          AZURE_MCP_COLLECT_TELEMETRY: 'false'
+  mcpevalfixture_401:
+    mcpServers:
+      mcpevalfixture:
+        type: stdio
+        command: "dotnet"
+        args: ["${MCP_EVAL_FIXTURE_DIR}/mcpevalfixture.dll", "server", "start", "--mode", "all"]
+        timeout: "2m"
+        env:
+          MCP_FIXTURE_SCENARIO: '401'
+          AZURE_MCP_COLLECT_TELEMETRY: 'false'
+  mcpevalfixture_403:
+    mcpServers:
+      mcpevalfixture:
+        type: stdio
+        command: "dotnet"
+        args: ["${MCP_EVAL_FIXTURE_DIR}/mcpevalfixture.dll", "server", "start", "--mode", "all"]
+        timeout: "2m"
+        env:
+          MCP_FIXTURE_SCENARIO: '403'
+          AZURE_MCP_COLLECT_TELEMETRY: 'false'
+  mcpevalfixture_400:
+    mcpServers:
+      mcpevalfixture:
+        type: stdio
+        command: "dotnet"
+        args: ["${MCP_EVAL_FIXTURE_DIR}/mcpevalfixture.dll", "server", "start", "--mode", "all"]
+        timeout: "2m"
+        env:
+          MCP_FIXTURE_SCENARIO: '400'
+          AZURE_MCP_COLLECT_TELEMETRY: 'false'
+  mcpevalfixture_503:
+    mcpServers:
+      mcpevalfixture:
+        type: stdio
+        command: "dotnet"
+        args: ["${MCP_EVAL_FIXTURE_DIR}/mcpevalfixture.dll", "server", "start", "--mode", "all"]
+        timeout: "2m"
+        env:
+          MCP_FIXTURE_SCENARIO: '503'
+          AZURE_MCP_COLLECT_TELEMETRY: 'false'
+  mcpevalfixture_network:
+    mcpServers:
+      mcpevalfixture:
+        type: stdio
+        command: "dotnet"
+        args: ["${MCP_EVAL_FIXTURE_DIR}/mcpevalfixture.dll", "server", "start", "--mode", "all"]
+        timeout: "2m"
+        env:
+          MCP_FIXTURE_SCENARIO: 'network'
+          AZURE_MCP_COLLECT_TELEMETRY: 'false'
 
 suites:
   basic:
@@ -33,3 +98,7 @@ suites:
       - "tools/Azure.Mcp.Tools.AppConfig/tests/"
       - "tools/Azure.Mcp.Tools.KeyVault/tests/"
       - "tools/Azure.Mcp.Tools.Storage/tests/"
+  hillclimb:
+    description: "Hillclimbing experiments that run against McpEvalFixture."
+    evals:
+      - "eng/tools/McpEvalFixture/experiments/"

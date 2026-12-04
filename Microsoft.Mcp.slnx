@@ -41,6 +41,13 @@
   <Folder Name="/eng/tools/CopilotCliTester/tests/">
     <Project Path="eng/tools/CopilotCliTester/tests/CopilotCliTester.Tests.csproj" />
   </Folder>
+  <Folder Name="/eng/tools/McpEvalFixture/" />
+  <Folder Name="/eng/tools/McpEvalFixture/src/">
+    <Project Path="eng/tools/McpEvalFixture/src/McpEvalFixture.csproj" />
+  </Folder>
+  <Folder Name="/eng/tools/McpEvalFixture/tests/">
+    <Project Path="eng/tools/McpEvalFixture/tests/McpEvalFixture.Tests.csproj" />
+  </Folder>
   <Folder Name="/eng/tools/McpOutputSizeMeasurer/" />
   <Folder Name="/eng/tools/McpOutputSizeMeasurer/src/">
     <Project Path="eng/tools/McpOutputSizeMeasurer/src/McpOutputSizeMeasurer.csproj" />

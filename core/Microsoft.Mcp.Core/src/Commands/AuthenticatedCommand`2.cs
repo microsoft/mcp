@@ -29,8 +29,7 @@ public abstract class AuthenticatedCommand<
         AuthenticationFailedException authEx =>
             $"Authentication failed. Please run 'az login' to sign in to Azure. Details: {authEx.Message}",
         RequestFailedException rfEx => HandleRequestFailedException(rfEx),
-        HttpRequestException httpEx =>
-            $"Service unavailable or network connectivity issues. Details: {httpEx.Message}",
+        HttpRequestException httpEx => HandleHttpRequestException(httpEx),
         TimeoutException timeoutEx =>
             $"The operation timed out. Details: {timeoutEx.Message.TrimEnd('.')}",
         TaskCanceledException canceledEx =>
@@ -51,6 +50,24 @@ public abstract class AuthenticatedCommand<
         TimeoutException => HttpStatusCode.GatewayTimeout,
         TaskCanceledException => HttpStatusCode.GatewayTimeout,
         _ => HttpStatusCode.InternalServerError
+    };
+
+    // A response status is only present when the service answered; client errors must not be
+    // reported as connectivity problems, or agents tell users to retry instead of fixing the cause.
+    private static string HandleHttpRequestException(HttpRequestException ex) => ex.StatusCode switch
+    {
+        HttpStatusCode.Unauthorized =>
+            "Authentication failed: the service rejected the credentials (HTTP 401). Run 'az login' to sign in to Azure, then try again. " +
+            $"For the complete list of supported credentials, see: https://aka.ms/azmcp/auth. Details: {ex.Message}",
+        HttpStatusCode.Forbidden =>
+            "Authorization failed: the signed-in identity does not have permission to perform this operation (HTTP 403). " +
+            $"Check that it has the required Azure role assignment, then try again. Details: {ex.Message}",
+        HttpStatusCode.BadRequest =>
+            "The service rejected the request as invalid (HTTP 400). Check the request parameters and try again. " +
+            $"Details: {ex.Message}",
+        HttpStatusCode.NotFound =>
+            $"The requested resource was not found (HTTP 404). Verify the resource name and that it exists. Details: {ex.Message}",
+        _ => $"Service unavailable or network connectivity issues. Details: {ex.Message}"
     };
 
     private static string HandleRequestFailedException(RequestFailedException ex)

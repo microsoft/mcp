@@ -82,4 +82,40 @@ public sealed class AuthenticatedCommandTests
         Assert.Equal(HttpStatusCode.Forbidden, command.InvokeGetStatusCode(ex));
         Assert.Contains("UseHostingEnvironmentIdentity", command.InvokeGetErrorMessage(ex));
     }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "Authentication failed", "az login")]
+    [InlineData(HttpStatusCode.Forbidden, "Authorization failed", "role assignment")]
+    [InlineData(HttpStatusCode.BadRequest, "rejected the request", "parameters")]
+    [InlineData(HttpStatusCode.NotFound, "was not found", "Verify")]
+    public void GetErrorMessage_HttpRequestExceptionWithClientError_DescribesActualFailure(
+        HttpStatusCode statusCode, string expectedSummary, string expectedGuidance)
+    {
+        var command = new AuthTestCommand();
+        var ex = new HttpRequestException($"Response status code does not indicate success: {(int)statusCode}.", null, statusCode);
+
+        var message = command.InvokeGetErrorMessage(ex);
+
+        Assert.Contains(expectedSummary, message);
+        Assert.Contains(expectedGuidance, message);
+        Assert.Contains(ex.Message, message);
+        Assert.DoesNotContain("network connectivity", message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Service unavailable", message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(statusCode, command.InvokeGetStatusCode(ex));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.BadGateway)]
+    public void GetErrorMessage_HttpRequestExceptionWithoutClientError_ReportsServiceUnavailable(HttpStatusCode? statusCode)
+    {
+        var command = new AuthTestCommand();
+        var ex = new HttpRequestException("No such host is known.", null, statusCode);
+
+        var message = command.InvokeGetErrorMessage(ex);
+
+        Assert.Contains("Service unavailable or network connectivity issues", message);
+        Assert.Contains(ex.Message, message);
+    }
 }

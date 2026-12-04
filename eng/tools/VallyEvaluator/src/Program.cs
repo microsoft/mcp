@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using McpToolEvaluator.Core;
 using McpToolEvaluator.Core.Models;
 using Microsoft.Extensions.Configuration;
+using VallyEvaluator.Hillclimb;
 
 namespace VallyEvaluator;
 
@@ -15,6 +16,13 @@ internal class Program
         var configuration = new ConfigurationBuilder()
             .AddCommandLine(args)
             .Build();
+
+        if (string.Equals(configuration["mode"], "hillclimb", StringComparison.OrdinalIgnoreCase))
+        {
+            var hillclimbConfig = new HillclimbConfiguration();
+            configuration.Bind(hillclimbConfig);
+            return HillclimbRunner.Run(hillclimbConfig, Utilities.FindRepoRoot(AppContext.BaseDirectory), Console.Out, Console.Error);
+        }
 
         var runConfig = new RunConfiguration();
         configuration.Bind(runConfig);

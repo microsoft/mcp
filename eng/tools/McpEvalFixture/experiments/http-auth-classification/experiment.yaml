@@ -1,0 +1,58 @@
+id: http-auth-classification
+issue: microsoft/mcp#4191
+title: Classify HTTP 401/403/400 failures instead of reporting them as service unavailable
+status: ready
+environment: fixture
+description: >-
+  AuthenticatedCommand reports every HttpRequestException as "Service unavailable or network
+  connectivity issues", even when the response status is 401, 403, or 400. Agents then tell users
+  to retry later instead of signing in or fixing permissions. The fixture injects each failure into
+  the real extension_cli_generate command so the error text produced by core can be hillclimbed.
+instructions: recovery.instructions.md
+splits:
+  dev: dev.eval.yaml
+  heldOut: heldout.eval.yaml
+agentEnvironments:
+  - mcpevalfixture_success
+  - mcpevalfixture_401
+  - mcpevalfixture_403
+  - mcpevalfixture_400
+  - mcpevalfixture_503
+  - mcpevalfixture_network
+models:
+  - gpt-6.1-sol
+judgeModel: claude-sonnet-5.5
+runs: 3
+editablePaths:
+  - core/Microsoft.Mcp.Core/src/**
+  - tools/Azure.Mcp.Tools.Extension/src/**
+frozenPaths:
+  - eng/tools/McpEvalFixture/**
+  - eng/tools/VallyEvaluator/**
+  - .vally.yaml
+gates:
+  minPassRate: 1.0
+  maxRegressions: 0
+  mustPassGraders:
+    - tool-calls
+    - max-repeat
+bounds:
+  maxIterations: 3
+  maxPaidTrials: 80
+  timeoutMinutes: 60
+unitTests:
+  - core/Microsoft.Mcp.Core/tests/Microsoft.Mcp.Core.Tests::*AuthenticatedCommandTests
+metrics:
+  - Pass rate per stimulus and model across runs
+  - Regressions on the 503, network, and success controls
+hints:
+  - The message is produced by GetErrorMessage in core/Microsoft.Mcp.Core/src/Commands/AuthenticatedCommand`2.cs.
+  - HttpRequestException.StatusCode carries the response status when one was received.
+  - Keep GetStatusCode behavior unchanged; callers already rely on the mapped status.
+limitations:
+  - The fixture simulates failures; it does not prove behavior against real Azure endpoints.
+  - LLM judge thresholds are uncalibrated until paid baseline runs are reviewed.
+improvementAgent:
+  enabled: false
+output:
+  draftPullRequest: never

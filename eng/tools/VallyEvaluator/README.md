@@ -4,6 +4,8 @@ VallyEvaluator generates [Vally](https://microsoft.github.io/vally/) evaluation 
 
 The evaluator generates specifications; it does not execute them. Use `eng/scripts/Invoke-VallyEvalTests.ps1` to run the generated specifications with Vally.
 
+VallyEvaluator also has a `--mode=hillclimb` mode that validates hillclimbing experiments, compares Vally results between builds, and writes decisions, failure packets, and reports. `eng/scripts/Invoke-McpHillclimb.ps1` drives it. See [Hillclimbing MCP behavior with Vally](../../../docs/hillclimbing.md).
+
 ## Prerequisites
 
 - The .NET SDK selected by the repository's `global.json`

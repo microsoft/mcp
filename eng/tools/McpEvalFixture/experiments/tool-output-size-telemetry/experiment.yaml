@@ -1,0 +1,9 @@
+id: tool-output-size-telemetry
+issue: microsoft/mcp#3200
+title: "Collect telemetry on MCP tool output sizes"
+status: not-implemented
+environment: offline
+description: >-
+  Tool output sizes are not measured, so oversized responses are hard to find.
+limitations:
+  - "Not implemented: An output-size metric computed from tool results in Vally trajectories; this is a measurement experiment rather than a pass/fail hillclimb."

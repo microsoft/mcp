@@ -74,6 +74,10 @@ To generate specifications for another server, pass its directory name to `--ser
 
 Before invoking Vally, `Invoke-VallyEvalTests.ps1` temporarily replaces `<WorkDirectory>/AGENTS.md` with `eng/tools/VallyEvaluator/src/Resources/eval.instructions.md`. The script restores the original file in a `finally` block after Vally exits. The default working directory is the repository root; a custom `-WorkDirectory` must contain an `AGENTS.md` file.
 
+## Hillclimbing
+
+To iterate on MCP source against a fixed set of evaluations, with baselines, held-out splits, and runner-owned accept or reject decisions, see [Hillclimbing MCP behavior with Vally](hillclimbing.md).
+
 ## Automated workflow
 
 A GitHub workflow runs Vally evaluations for pull requests that modify files matching `tools/Azure.Mcp.*/**`. It uses `.work/build_info.json` to generate and run evaluations for affected Azure tool namespaces. The workflow can also be started manually with a configurable run count and verbose logging.

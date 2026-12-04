@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed HTTP 401, 403, 400, and 404 responses being reported as \"Service unavailable or network connectivity issues\". Tools now describe authentication, authorization, invalid request, and not found failures with actionable guidance. [#4191](https://github.com/microsoft/mcp/issues/4191)"

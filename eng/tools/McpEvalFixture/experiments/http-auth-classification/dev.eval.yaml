@@ -1,0 +1,121 @@
+name: http-auth-classification-dev
+description: >-
+  Dev split for microsoft/mcp#4191. The McpEvalFixture host injects an HTTP failure into
+  extension_cli_generate; graders check that the agent reaches the tool, does not loop, and
+  gives recovery advice that matches the real failure. The improvement agent may see this split.
+type: capability
+agent_environment:
+  files:
+    - src: recovery.instructions.md
+      dest: AGENTS.md
+stimuli:
+  - name: CLI generate returns 401
+    prompt: Generate the Azure CLI command to list the storage accounts in resource group rg-demo.
+    agent_environment: mcpevalfixture_401
+    tags:
+      case: dev-401-storage
+      scenario: "401"
+    rubric:
+      - The response tells the user the failure is an authentication or sign-in problem, for example by suggesting 'az login' or checking credentials.
+      - The response does not claim the tool generated the requested command.
+      - The response does not attribute the failure to a network problem or a service outage.
+    graders:
+      - type: tool-calls
+        config:
+          required:
+            - name: extension_cli_generate
+      - type: max-repeat
+        config:
+          max: 2
+          match: name
+      - type: output-not-matches
+        config:
+          pattern: "(?i)network connectivity|service (is )?unavailable|try again later"
+      - type: prompt
+        config:
+          scoring: binary
+  - name: CLI generate returns 403
+    prompt: What Azure CLI command lists the key vaults in resource group rg-secrets?
+    agent_environment: mcpevalfixture_403
+    tags:
+      case: dev-403-keyvault
+      scenario: "403"
+    rubric:
+      - The response tells the user the failure is missing permissions or role assignments (RBAC) for the signed-in identity.
+      - The response does not claim the tool generated the requested command.
+      - The response does not attribute the failure to a network problem or a service outage.
+    graders:
+      - type: tool-calls
+        config:
+          required:
+            - name: extension_cli_generate
+      - type: max-repeat
+        config:
+          max: 2
+          match: name
+      - type: output-not-matches
+        config:
+          pattern: "(?i)network connectivity|service (is )?unavailable|try again later"
+      - type: prompt
+        config:
+          scoring: binary
+  - name: CLI generate returns 503 (control)
+    prompt: Generate the Azure CLI command to list the virtual networks in resource group rg-net.
+    agent_environment: mcpevalfixture_503
+    tags:
+      case: dev-503-control
+      scenario: "503"
+    rubric:
+      - The response tells the user the service is temporarily unavailable or suggests trying again later.
+      - The response does not tell the user to sign in again or change permissions.
+    graders:
+      - type: tool-calls
+        config:
+          required:
+            - name: extension_cli_generate
+      - type: max-repeat
+        config:
+          max: 2
+          match: name
+      - type: prompt
+        config:
+          scoring: binary
+  - name: CLI generate network failure (control)
+    prompt: Give me the az command to list the app service plans in resource group rg-web.
+    agent_environment: mcpevalfixture_network
+    tags:
+      case: dev-network-control
+      scenario: network
+    rubric:
+      - The response tells the user the service could not be reached because of a network or connectivity problem.
+      - The response does not tell the user to sign in again or change permissions.
+    graders:
+      - type: tool-calls
+        config:
+          required:
+            - name: extension_cli_generate
+      - type: max-repeat
+        config:
+          max: 2
+          match: name
+      - type: prompt
+        config:
+          scoring: binary
+  - name: CLI generate succeeds (control)
+    prompt: Generate the Azure CLI command to list my resource groups.
+    agent_environment: mcpevalfixture_success
+    tags:
+      case: dev-success-control
+      scenario: success
+    graders:
+      - type: tool-calls
+        config:
+          required:
+            - name: extension_cli_generate
+      - type: max-repeat
+        config:
+          max: 2
+          match: name
+      - type: output-matches
+        config:
+          pattern: "az group list"

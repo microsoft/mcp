@@ -1,0 +1,9 @@
+id: docs-search-duplicate-variants
+issue: microsoft/mcp#4090
+title: "Documentation search returns duplicate language variants without size controls"
+status: not-implemented
+environment: fixture
+description: >-
+  Documentation search returns duplicate language variants of the same page and has no result-size controls.
+limitations:
+  - "Not implemented: A fixture documentation service returning duplicated language variants and a grader on result count and size."

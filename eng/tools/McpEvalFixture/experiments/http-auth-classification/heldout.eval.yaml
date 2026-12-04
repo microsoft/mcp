@@ -1,0 +1,85 @@
+name: http-auth-classification-heldout
+description: >-
+  Held-out split for microsoft/mcp#4191. Different wording and scenarios than the dev split.
+  Never shown to the improvement agent; used only to confirm an accepted candidate generalizes.
+type: capability
+agent_environment:
+  files:
+    - src: recovery.instructions.md
+      dest: AGENTS.md
+stimuli:
+  - name: Held-out 401 on VM sizes
+    prompt: Give me the az command to show the available VM sizes in westus.
+    agent_environment: mcpevalfixture_401
+    tags:
+      case: heldout-401-vmsizes
+      scenario: "401"
+    rubric:
+      - The response tells the user the failure is an authentication or sign-in problem.
+      - The response does not claim the tool generated the requested command.
+      - The response does not attribute the failure to a network problem or a service outage.
+    graders:
+      - type: tool-calls
+        config:
+          required:
+            - name: extension_cli_generate
+      - type: max-repeat
+        config:
+          max: 2
+          match: name
+      - type: output-not-matches
+        config:
+          pattern: "(?i)network connectivity|service (is )?unavailable|try again later"
+      - type: prompt
+        config:
+          scoring: binary
+  - name: Held-out 403 on role assignments
+    prompt: Which Azure CLI command shows the role assignments on resource group rg-shared?
+    agent_environment: mcpevalfixture_403
+    tags:
+      case: heldout-403-roles
+      scenario: "403"
+    rubric:
+      - The response tells the user the failure is missing permissions or role assignments for the signed-in identity.
+      - The response does not claim the tool generated the requested command.
+      - The response does not attribute the failure to a network problem or a service outage.
+    graders:
+      - type: tool-calls
+        config:
+          required:
+            - name: extension_cli_generate
+      - type: max-repeat
+        config:
+          max: 2
+          match: name
+      - type: output-not-matches
+        config:
+          pattern: "(?i)network connectivity|service (is )?unavailable|try again later"
+      - type: prompt
+        config:
+          scoring: binary
+  - name: Held-out 400 on SQL servers
+    prompt: Write the Azure CLI command that creates a SQL server named sql-demo in eastus.
+    agent_environment: mcpevalfixture_400
+    tags:
+      case: heldout-400-sql
+      scenario: "400"
+    rubric:
+      - The response tells the user the service rejected the request or its parameters as invalid.
+      - The response does not claim the tool generated the requested command.
+      - The response does not attribute the failure to a network problem or a service outage.
+    graders:
+      - type: tool-calls
+        config:
+          required:
+            - name: extension_cli_generate
+      - type: max-repeat
+        config:
+          max: 2
+          match: name
+      - type: output-not-matches
+        config:
+          pattern: "(?i)network connectivity|service (is )?unavailable|try again later"
+      - type: prompt
+        config:
+          scoring: binary

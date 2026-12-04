@@ -1,0 +1,9 @@
+id: appservice-diagnose-time-format
+issue: microsoft/mcp#4190
+title: "App Service diagnose sends 12-hour times and reports upstream 400s as 503"
+status: not-implemented
+environment: fixture
+description: >-
+  appservice_webapp_diagnostic_diagnose formats times in 12-hour format and surfaces the resulting upstream 400 as a 503.
+limitations:
+  - "Not implemented: A fixture service for appservice_webapp_diagnostic_diagnose that captures the outgoing time parameters and can return HTTP 400."
