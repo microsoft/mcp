@@ -11,7 +11,7 @@ using Azure.Mcp.Tools.Adme.Models.Storage;
 namespace Azure.Mcp.Tools.Adme;
 
 /// <summary>
-/// Provides source-generated JSON metadata for ADME MCP results.
+/// Provides source-generated JSON metadata for ADME and OSDU serialization.
 /// </summary>
 [JsonSerializable(typeof(AdmeResponse<FetchRecordsResponse>))]
 [JsonSerializable(typeof(AdmeResponse<HealthCheckResult>))]

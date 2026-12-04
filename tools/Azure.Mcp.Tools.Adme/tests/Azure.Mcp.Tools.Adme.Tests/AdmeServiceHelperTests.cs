@@ -56,7 +56,7 @@ public sealed class AdmeServiceHelperTests
             TestConstants.DataPartition,
             null,
             "/api/test",
-            AdmeServiceJsonContext.Default.JsonElement,
+            AdmeJsonContext.Default.JsonElement,
             cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal((int)HttpStatusCode.BadRequest, exception.Status);
@@ -79,7 +79,7 @@ public sealed class AdmeServiceHelperTests
             TestConstants.DataPartition,
             null,
             "/api/test",
-            AdmeServiceJsonContext.Default.JsonElement,
+            AdmeJsonContext.Default.JsonElement,
             cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal((int)HttpStatusCode.Unauthorized, exception.Status);
@@ -107,7 +107,7 @@ public sealed class AdmeServiceHelperTests
             TestConstants.DataPartition,
             null,
             "/api/test",
-            AdmeServiceJsonContext.Default.JsonElement,
+            AdmeJsonContext.Default.JsonElement,
             cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal((int)statusCode, exception.Status);
@@ -129,7 +129,7 @@ public sealed class AdmeServiceHelperTests
             TestConstants.DataPartition,
             null,
             "/api/test",
-            AdmeServiceJsonContext.Default.JsonElement,
+            AdmeJsonContext.Default.JsonElement,
             cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(new string('a', 1024), exception.Message);
@@ -150,7 +150,7 @@ public sealed class AdmeServiceHelperTests
             TestConstants.DataPartition,
             null,
             "/api/test",
-            AdmeServiceJsonContext.Default.SchemaListResponse,
+            AdmeJsonContext.Default.SchemaListResponse,
             cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal((int)HttpStatusCode.OK, exception.Status);

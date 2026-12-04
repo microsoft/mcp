@@ -157,7 +157,7 @@ public sealed class AdmeJsonContextTests()
     }
 
     [Fact]
-    public void Contexts_PreserveCaseInsensitiveDeserialization()
+    public void Context_PreservesCaseInsensitiveDeserialization()
     {
         var result = JsonSerializer.Deserialize(
             """{"result":{"totalCount":0,"results":[]},"correlationId":"correlation-1"}""".ToUpperInvariant(),

@@ -13,7 +13,6 @@ public sealed class AdmeResponse<T>(T result, string? correlationId)
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? CorrelationId { get; } = correlationId;
 
-    [JsonPropertyName("nextCursor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? NextCursor { get; init; }
 }

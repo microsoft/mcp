@@ -44,7 +44,7 @@ public sealed class StorageService(
 
         return AdmeServiceHelper.SendAsync(endpointValidator,
             _azureService, _httpClientFactory, endpoint, dataPartition, tenant,
-            AppendAttributes(path, attributes), AdmeServiceJsonContext.Default.StorageRecord, authAppId,
+            AppendAttributes(path, attributes), AdmeJsonContext.Default.StorageRecord, authAppId,
             cancellationToken: cancellationToken);
     }
 
@@ -67,7 +67,7 @@ public sealed class StorageService(
             dataPartition,
             tenant,
             $"{BasePath}/records/versions/{Uri.EscapeDataString(id)}",
-            AdmeServiceJsonContext.Default.RecordVersionsResponse,
+            AdmeJsonContext.Default.RecordVersionsResponse,
             authAppId,
             cancellationToken: cancellationToken);
     }
@@ -91,7 +91,7 @@ public sealed class StorageService(
         return AdmeServiceHelper.SendAsync(endpointValidator,
             _azureService, _httpClientFactory, endpoint, dataPartition, tenant,
             AdmeServiceHelper.AppendQuery($"{BasePath}/query/records", query),
-            AdmeServiceJsonContext.Default.QueryRecordsResponse,
+            AdmeJsonContext.Default.QueryRecordsResponse,
             authAppId,
             sendJsonContentTypeHint: true,
             cancellationToken);
@@ -123,8 +123,8 @@ public sealed class StorageService(
         return AdmeServiceHelper.PostAsync(endpointValidator,
             _azureService, _httpClientFactory, endpoint, dataPartition, tenant,
             projecting ? $"{BasePath}/query/records" : $"{BasePath}/query/records:batch",
-            body, AdmeServiceJsonContext.Default.FetchRecordsRequest,
-            AdmeServiceJsonContext.Default.FetchRecordsResponse,
+            body, AdmeJsonContext.Default.FetchRecordsRequest,
+            AdmeJsonContext.Default.FetchRecordsResponse,
             projecting ? null : [new(FrameOfReferenceHeader,
                 frameOfReference ? FrameOfReferenceNormalized : FrameOfReferenceNone)],
             authAppId,
@@ -147,8 +147,8 @@ public sealed class StorageService(
 
         return AdmeServiceHelper.PutAsync(endpointValidator,
             _azureService, _httpClientFactory, endpoint, dataPartition, tenant,
-            $"{BasePath}/records", records.ToArray(), AdmeServiceJsonContext.Default.StorageRecordArray,
-            AdmeServiceJsonContext.Default.UpsertRecordsResponse, authAppId, cancellationToken);
+            $"{BasePath}/records", records.ToArray(), AdmeJsonContext.Default.StorageRecordArray,
+            AdmeJsonContext.Default.UpsertRecordsResponse, authAppId, cancellationToken);
     }
 
     public Task DeleteRecordAsync(
