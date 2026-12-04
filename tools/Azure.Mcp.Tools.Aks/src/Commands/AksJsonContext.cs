@@ -56,5 +56,7 @@ namespace Azure.Mcp.Tools.Aks.Commands;
 [JsonSerializable(typeof(AksManagedOutboundIPsJson))]
 [JsonSerializable(typeof(AksAddonProfileJson))]
 [JsonSerializable(typeof(AksAddonIdentityJson))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal sealed partial class AksJsonContext : JsonSerializerContext;
