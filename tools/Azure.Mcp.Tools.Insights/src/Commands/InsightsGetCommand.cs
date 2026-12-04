@@ -3,7 +3,6 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.Insights.Options;
@@ -422,11 +421,7 @@ public sealed partial class InsightsGetCommand(
     [GeneratedRegex(@"eyJ[A-Za-z0-9_-]+\.|Server=.*;Password=", RegexOptions.IgnoreCase)]
     private static partial Regex SensitiveContentRegex();
 
-    public sealed record InsightsGetCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<InsightEntry> Insights);
+    public sealed record InsightsGetCommandResult(IReadOnlyList<InsightEntry> Insights);
 
-    public sealed record InsightEntry(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Id,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Pattern,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Implication);
+    public sealed record InsightEntry(string Id, string Pattern, string Implication);
 }
