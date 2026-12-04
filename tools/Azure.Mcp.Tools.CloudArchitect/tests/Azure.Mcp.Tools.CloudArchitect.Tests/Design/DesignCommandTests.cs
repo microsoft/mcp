@@ -4,6 +4,7 @@
 using System.Net;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using Azure.Mcp.Tools.CloudArchitect.Commands.Design;
 using Azure.Mcp.Tools.CloudArchitect.Options;
@@ -448,15 +449,12 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
     {
         var stateJson = """
                         {
-                            "architectureComponents": null,
                             "thought": null,
                             "suggestedHint": null,
-                            "architectureTiers": { "data": null },
                             "requirements": {
                                 "explicit": [
-                                    { "category": null, "description": "d", "source": "s", "importance": "low", "confidence": 0 }
-                                ],
-                                "implicit": null
+                                    { "category": "c", "description": "d", "source": "s", "importance": "low", "confidence": 0 }
+                                ]
                             }
                         }
                         """;
@@ -485,16 +483,15 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
         var state = responseObject.GetProperty("state");
         Assert.Equal(JsonValueKind.Null, state.GetProperty("thought").ValueKind);
         Assert.Equal(JsonValueKind.Null, state.GetProperty("suggestedHint").ValueKind);
-        Assert.Equal(JsonValueKind.Null, state.GetProperty("architectureComponents").ValueKind);
-        Assert.Equal(JsonValueKind.Null, state.GetProperty("architectureTiers").GetProperty("data").ValueKind);
+        Assert.Equal(0, state.GetProperty("architectureComponents").GetArrayLength());
         Assert.Equal(0, state.GetProperty("architectureTiers").GetProperty("security").GetArrayLength());
         Assert.Equal(0, state.GetProperty("confidenceFactors").GetProperty("assumptionRisk").GetDouble());
 
         var requirements = state.GetProperty("requirements");
-        Assert.Equal(JsonValueKind.Null, requirements.GetProperty("implicit").ValueKind);
+        Assert.Equal(0, requirements.GetProperty("implicit").GetArrayLength());
         Assert.Equal(0, requirements.GetProperty("assumed").GetArrayLength());
         var requirement = requirements.GetProperty("explicit")[0];
-        Assert.Equal(JsonValueKind.Null, requirement.GetProperty("category").ValueKind);
+        Assert.Equal("c", requirement.GetProperty("category").GetString());
         Assert.Equal("Low", requirement.GetProperty("importance").GetString());
         Assert.Equal(0, requirement.GetProperty("confidence").GetDouble());
         Assert.False(state.TryGetProperty("Requirements", out _));
@@ -528,7 +525,7 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
     }
 
     [Fact]
-    public void OutputSchema_UsesCamelCaseAndKeepsRequiredRootProperties()
+    public void OutputSchema_UsesCamelCaseAndAllowsNullThoughtAndHint()
     {
         var schema = JsonSchemaExporter.GetJsonSchemaAsNode(
             CloudArchitectJsonContext.Default.CloudArchitectDesignResponse,
@@ -538,13 +535,17 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
         Assert.Equal(["designArchitecture", "responseObject"], required);
 
         var responseProperties = schema["properties"]!["responseObject"]!["properties"]!.AsObject();
-        Assert.Contains("displayThought", responseProperties.Select(property => property.Key));
+        AssertAllowsNull(responseProperties["displayThought"]);
+        AssertAllowsNull(responseProperties["displayHint"]);
         Assert.Contains("nextQuestionNeeded", responseProperties.Select(property => property.Key));
         var stateProperties = responseProperties["state"]!["properties"]!.AsObject();
-        Assert.Contains("suggestedHint", stateProperties.Select(property => property.Key));
+        AssertAllowsNull(stateProperties["thought"]);
+        AssertAllowsNull(stateProperties["suggestedHint"]);
         Assert.Contains("confidenceFactors", stateProperties.Select(property => property.Key));
-    }
 
+        static void AssertAllowsNull(JsonNode? propertySchema) =>
+            Assert.Contains("null", propertySchema!["type"]!.AsArray().Select(node => node!.GetValue<string>()));
+    }
     [Fact]
     public void BindOptions_WithInvalidStateJson_ThrowsException()
     {
