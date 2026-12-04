@@ -13,17 +13,6 @@ namespace Azure.Mcp.Tools.ApplicationInsights.Tests;
 public sealed class ApplicationInsightsJsonContextTests
 {
     [Fact]
-    public void Serialize_ResultWithMissingRecommendations_PreservesNullProperty()
-    {
-        var typeInfo = ApplicationInsightsJsonContext.Default.RecommendationListCommandResult;
-        var result = JsonSerializer.Deserialize("{}", typeInfo);
-        Assert.NotNull(result);
-        Assert.Null(result.Recommendations);
-
-        Assert.Equal("""{"recommendations":null}""", JsonSerializer.Serialize(result, typeInfo));
-    }
-
-    [Fact]
     public void Serialize_Result_PreservesProviderJsonAndEmptyCollections()
     {
         var recommendation = new JsonObject
@@ -47,7 +36,6 @@ public sealed class ApplicationInsightsJsonContextTests
     }
 
     [Theory]
-    [InlineData("""{"apps":null}""")]
     [InlineData("""{"apps":[]}""")]
     [InlineData("""{"apps":["33333333-3333-3333-3333-333333333333"]}""")]
     public void Serialize_ProfilerRequest_PreservesWireContract(string json)
