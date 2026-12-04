@@ -1,6 +1,18 @@
 # Release History
 
 
+
+## 3.0.52 (2026-12-04)
+
+### Changed
+
+- Added Azure resource type telemetry for `resourcehealth_availability-status_get`. Unsupported resource types now return success with an explanatory message and a link to supported resource types; other 422 responses remain errors. [[#4231](https://github.com/microsoft/mcp/pull/4231)]
+
+### Fixed
+
+- Improved diagnostics for remote HTTP tool failures: on-behalf-of (OBO) requests authenticated with application-only tokens now fail fast with an actionable 403 Forbidden error, MSAL failures record the Microsoft Entra ID AADSTS error code in telemetry, and tool calls rejected before execution record a sanitized failure reason and status code. [[#4305](https://github.com/microsoft/mcp/pull/4305)]
+- Fixed Debug recording-proxy routing so loopback playback requests stay local instead of passing through outbound HTTP proxies. [[#4305](https://github.com/microsoft/mcp/pull/4305)]
+
 ## 3.0.51 (2026-10-12)
 
 **🚀 New Major Release — Azure MCP Server 3.0**
