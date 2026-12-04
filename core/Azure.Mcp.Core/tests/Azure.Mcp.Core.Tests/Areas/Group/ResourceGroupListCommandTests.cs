@@ -17,7 +17,7 @@ namespace Azure.Mcp.Core.Tests.Areas.Group;
 public class ResourceGroupListCommandTests : SubscriptionCommandUnitTestsBase<GroupListCommand, IAzureService>
 {
     [Fact]
-    public async Task ExecuteAsync_WritesNullPropertiesAndPreservesEmptyStrings()
+    public async Task ExecuteAsync_OmitsNullPropertiesAndPreservesEmptyStrings()
     {
         Service.GetResourceGroups(
             Arg.Any<string>(),
@@ -39,7 +39,7 @@ public class ResourceGroupListCommandTests : SubscriptionCommandUnitTestsBase<Gr
         var groups = document.RootElement.GetProperty("groups");
         Assert.Equal("rg1", groups[0].GetProperty("name").GetString());
         Assert.Equal("group-id", groups[0].GetProperty("id").GetString());
-        Assert.Equal(JsonValueKind.Null, groups[0].GetProperty("location").ValueKind);
+        Assert.False(groups[0].TryGetProperty("location", out _));
         Assert.Equal("", groups[1].GetProperty("location").GetString());
     }
 

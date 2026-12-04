@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Areas.Group.Options;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure;
@@ -57,5 +56,5 @@ public sealed class ResourceListCommand(ILogger<ResourceListCommand> logger, IAz
         return context.Response;
     }
 
-    public sealed record ResourceListCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<GenericResourceInfo> Resources);
+    public sealed record ResourceListCommandResult(List<GenericResourceInfo> Resources);
 }

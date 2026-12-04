@@ -16,7 +16,7 @@ namespace Azure.Mcp.Core.Tests.Areas.Group;
 public class ResourceListCommandTests : SubscriptionCommandUnitTestsBase<ResourceListCommand, IAzureService>
 {
     [Fact]
-    public async Task ExecuteAsync_WritesNullPropertiesAndPreservesEmptyStrings()
+    public async Task ExecuteAsync_OmitsNullPropertiesAndPreservesEmptyStrings()
     {
         Service.GetGenericResources(
             Arg.Any<string>(),
@@ -44,7 +44,7 @@ public class ResourceListCommandTests : SubscriptionCommandUnitTestsBase<Resourc
         Assert.Equal("resource1", resources[0].GetProperty("name").GetString());
         Assert.Equal("resource-id", resources[0].GetProperty("id").GetString());
         Assert.Equal("Microsoft.Storage/storageAccounts", resources[0].GetProperty("type").GetString());
-        Assert.Equal(JsonValueKind.Null, resources[0].GetProperty("location").ValueKind);
+        Assert.False(resources[0].TryGetProperty("location", out _));
         Assert.Equal("", resources[1].GetProperty("location").GetString());
     }
 
