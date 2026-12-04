@@ -39,14 +39,14 @@ public class AzureTerraformBestPracticesGetCommandTests : CommandUnitTestsBase<A
     }
 
     [Theory]
-    [InlineData("""{"bestPractices":["guidance"]}""")]
-    [InlineData("""{"bestPractices":[]}""")]
-    [InlineData("""{"bestPractices":null}""")]
-    [InlineData("""{"bestPractices":["",null]}""")]
-    public void ResultSerialization_PreservesLegacyCommandResponse(string resultJson)
+    [InlineData("""{"bestPractices":["guidance"]}""", """{"bestPractices":["guidance"]}""")]
+    [InlineData("""{"bestPractices":[]}""", """{"bestPractices":[]}""")]
+    [InlineData("""{"bestPractices":null}""", "{}")]
+    [InlineData("""{"bestPractices":["",null]}""", """{"bestPractices":["",null]}""")]
+    public void ResultSerialization_UsesCamelCaseAndOmitsNullProperties(string input, string expectedResult)
     {
         var typeInfo = AzureTerraformBestPracticesJsonContext.Default.AzureTerraformBestPracticesGetCommandResult;
-        var result = JsonSerializer.Deserialize(resultJson, typeInfo);
+        var result = JsonSerializer.Deserialize(input, typeInfo);
         Assert.NotNull(result);
 
         var response = new CommandResponse
@@ -55,7 +55,7 @@ public class AzureTerraformBestPracticesGetCommandTests : CommandUnitTestsBase<A
         };
 
         var actual = JsonSerializer.Serialize(response, ModelsJsonContext.Default.CommandResponse);
-        Assert.Equal("{\"status\":200,\"message\":\"\",\"results\":" + resultJson + ",\"duration\":0}", actual);
+        Assert.Equal("{\"status\":200,\"message\":\"\",\"results\":" + expectedResult + ",\"duration\":0}", actual);
     }
 
     [Fact]
