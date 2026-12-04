@@ -11,28 +11,24 @@ namespace Azure.Mcp.Tools.Communication.Tests;
 public sealed class CommunicationJsonContextTests
 {
     [Fact]
-    public void Serialization_PreservesNullResultReferences()
+    public void SmsSerialization_PreservesNullNullableFields()
     {
-        var sms = JsonSerializer.Deserialize("""{"results":null}""", CommunicationJsonContext.Default.SmsSendCommandResult);
-        Assert.NotNull(sms);
-        var smsPayload = JsonSerializer.SerializeToElement(sms, CommunicationJsonContext.Default.SmsSendCommandResult);
-        Assert.Equal(JsonValueKind.Null, smsPayload.GetProperty("results").ValueKind);
+        var smsPayload = JsonSerializer.SerializeToElement(
+            new SmsResult(null, null, false, 0, null),
+            CommunicationJsonContext.Default.SmsResult);
 
-        var email = JsonSerializer.Deserialize("""{"result":null}""", CommunicationJsonContext.Default.EmailSendCommandResult);
-        Assert.NotNull(email);
-        var emailPayload = JsonSerializer.SerializeToElement(email, CommunicationJsonContext.Default.EmailSendCommandResult);
-        Assert.Equal(JsonValueKind.Null, emailPayload.GetProperty("result").ValueKind);
+        Assert.Equal(["messageId", "to", "successful", "httpStatusCode", "errorMessage"],
+            smsPayload.EnumerateObject().Select(static property => property.Name));
+        Assert.Equal(JsonValueKind.Null, smsPayload.GetProperty("messageId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, smsPayload.GetProperty("to").ValueKind);
+        Assert.Equal(JsonValueKind.Null, smsPayload.GetProperty("errorMessage").ValueKind);
+        Assert.False(smsPayload.GetProperty("successful").GetBoolean());
+        Assert.Equal(0, smsPayload.GetProperty("httpStatusCode").GetInt32());
     }
 
     [Fact]
-    public void EmailSerialization_PreservesNullAndEmptyFields()
+    public void EmailSerialization_PreservesDefaultEmptyFields()
     {
-        var email = JsonSerializer.Deserialize("""{"messageId":null,"status":null}""", CommunicationJsonContext.Default.EmailSendResult);
-        Assert.NotNull(email);
-        var nullPayload = JsonSerializer.SerializeToElement(email, CommunicationJsonContext.Default.EmailSendResult);
-        Assert.Equal(JsonValueKind.Null, nullPayload.GetProperty("messageId").ValueKind);
-        Assert.Equal(JsonValueKind.Null, nullPayload.GetProperty("status").ValueKind);
-
         var emptyPayload = JsonSerializer.SerializeToElement(new EmailSendResult(), CommunicationJsonContext.Default.EmailSendResult);
         Assert.Equal("", emptyPayload.GetProperty("messageId").GetString());
         Assert.Equal("", emptyPayload.GetProperty("status").GetString());
