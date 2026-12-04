@@ -120,9 +120,9 @@ public class ServiceGuideGetCommandTests : CommandUnitTestsBase<ServiceGuideGetC
     }
 
     [Theory]
-    [InlineData("""{"guidance":null}""", """{"guidance":null}""")]
+    [InlineData("""{"guidance":null}""", "{}")]
     [InlineData("""{"guidance":[]}""", """{"guidance":[]}""")]
-    public void ResponseResult_PreservesPreviousNullAndEmptyGuidanceSerialization(string input, string expected)
+    public void ResponseResult_OmitsNullGuidanceButPreservesEmptyGuidance(string input, string expected)
     {
         // Null can be read from JSON even though normal command execution always supplies guidance.
         var typeInfo = WellArchitectedFrameworkJsonContext.Default.ServiceGuideGetCommandResult;
