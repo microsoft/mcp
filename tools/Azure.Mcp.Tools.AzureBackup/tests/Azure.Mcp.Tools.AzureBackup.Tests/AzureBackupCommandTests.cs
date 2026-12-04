@@ -1352,7 +1352,7 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
         var vaultName = $"{Settings.ResourceBaseName}-rsv";
         var policyName = RegisterOrRetrieveVariable("createdAfsDailyMultiTierPolicyName", $"test-afs-daily-mt-{Random.Shared.NextInt64()}");
 
-        // AFS supports Daily or Hourly schedules with multi-tier (weekly/monthly/yearly) long-term retention.
+        // AFS supports Daily schedule + multi-tier (weekly/monthly/yearly) long-term retention.
         var result = await CallToolAsync(
             "azurebackup_policy_create",
             new()
@@ -1372,6 +1372,39 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
                 { "yearly-retention-years", "5" },
                 { "yearly-retention-months", "January" },
                 { "yearly-retention-days-of-month", "1" }
+            });
+
+        var opResult = result.AssertProperty("result");
+        Assert.Equal("Succeeded", opResult.AssertProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task PolicyCreate_RsvFileShare_HourlyMultiTier_E2E()
+    {
+        var vaultName = $"{Settings.ResourceBaseName}-rsv";
+        var policyName = RegisterOrRetrieveVariable("createdAfsHourlyMultiTierPolicyName", $"test-afs-hourly-mt-{Random.Shared.NextInt64()}");
+
+        // AFS hourly schedules are sent as SimpleSchedulePolicy with an hourlySchedule and support
+        // multi-tier long-term retention; the service rejects SimpleSchedulePolicyV2 for AFS.
+        var result = await CallToolAsync(
+            "azurebackup_policy_create",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "policy", policyName },
+                { "workload-type", "AzureFileShare" },
+                { "schedule-frequency", "Hourly" },
+                { "hourly-interval-hours", "4" },
+                { "hourly-window-start-time", "08:00" },
+                { "hourly-window-duration-hours", "12" },
+                { "time-zone", "UTC" },
+                { "daily-retention-days", "30" },
+                { "weekly-retention-weeks", "12" },
+                { "weekly-retention-days-of-week", "Sunday" },
+                { "monthly-retention-months", "12" },
+                { "monthly-retention-days-of-month", "1" }
             });
 
         var opResult = result.AssertProperty("result");
