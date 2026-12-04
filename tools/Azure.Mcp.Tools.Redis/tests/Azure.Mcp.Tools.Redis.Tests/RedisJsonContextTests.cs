@@ -8,6 +8,7 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.Redis.Commands;
 using Azure.Mcp.Tools.Redis.Models;
+using Azure.Mcp.Tools.Redis.Models.ManagedRedis;
 using Microsoft.Mcp.Core.Models.Command;
 using Xunit;
 
@@ -15,6 +16,12 @@ namespace Azure.Mcp.Tools.Redis.Tests;
 
 public sealed class RedisJsonContextTests
 {
+    private static readonly RedisJsonContext s_legacyContext = new(new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
+    });
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -121,6 +128,26 @@ public sealed class RedisJsonContextTests
         Assert.Throws<NotSupportedException>(() => options.GetTypeInfo(typeof(RedisJsonContextTests)));
     }
 
+    [Fact]
+    public void DeploymentParameters_MatchLegacySerialization()
+    {
+        var parameters = new RedisCreateParameters
+        {
+            ResourceName = new() { Value = "" },
+            Location = new() { Value = null },
+            SkuName = new() { Value = "Balanced_B0" },
+            AccessKeyAuthenticationEnabled = new() { Value = "Disabled" },
+            PublicNetworkAccess = new() { Value = "Enabled" },
+            Modules = new() { Value = [new() { Name = "", Version = "" }] }
+        };
+
+        var actual = JsonSerializer.Serialize(parameters, RedisJsonContext.Default.RedisCreateParameters);
+        var baseline = JsonSerializer.Serialize(parameters, s_legacyContext.RedisCreateParameters);
+
+        Assert.Equal(baseline, actual);
+        Assert.Equal("""{"resourceName":{"value":""},"location":{},"skuName":{"value":"Balanced_B0"},"accessKeyAuthenticationEnabled":{"value":"Disabled"},"publicNetworkAccess":{"value":"Enabled"},"modules":{"value":[{"name":"","version":""}]}}""", actual);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -130,8 +157,8 @@ public sealed class RedisJsonContextTests
             ? RedisResultJsonTypeInfo.ListResult
             : RedisResultJsonTypeInfo.CreateResult;
         JsonTypeInfo baseline = list
-            ? RedisLegacyJsonContext.Default.ResourceListCommandResult
-            : RedisLegacyJsonContext.Default.ResourceCreateCommandResult;
+            ? s_legacyContext.ResourceListCommandResult
+            : s_legacyContext.ResourceCreateCommandResult;
         Assert.Equal(JsonIgnoreCondition.WhenWritingNull, typeInfo.Options.DefaultIgnoreCondition);
         var schema = typeInfo.GetJsonSchemaAsNode();
         Assert.True(JsonNode.DeepEquals(baseline.GetJsonSchemaAsNode(), schema));
@@ -155,11 +182,11 @@ public sealed class RedisJsonContextTests
         {
             var result = new ResourceListCommand.ResourceListCommandResult([resource]);
             return (ResponseResult.Create(result, RedisResultJsonTypeInfo.ListResult),
-                JsonSerializer.Serialize(result, RedisLegacyJsonContext.Default.ResourceListCommandResult));
+                JsonSerializer.Serialize(result, s_legacyContext.ResourceListCommandResult));
         }
 
         var createResult = new ResourceCreateCommand.ResourceCreateCommandResult(resource);
         return (ResponseResult.Create(createResult, RedisResultJsonTypeInfo.CreateResult),
-            JsonSerializer.Serialize(createResult, RedisLegacyJsonContext.Default.ResourceCreateCommandResult));
+            JsonSerializer.Serialize(createResult, s_legacyContext.ResourceCreateCommandResult));
     }
 }

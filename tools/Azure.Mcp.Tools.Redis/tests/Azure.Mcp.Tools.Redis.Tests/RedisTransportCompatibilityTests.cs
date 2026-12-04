@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Redis.Commands;
 using Azure.Mcp.Tools.Redis.Services;
@@ -20,6 +21,12 @@ namespace Azure.Mcp.Tools.Redis.Tests;
 
 public sealed class RedisTransportCompatibilityTests
 {
+    private static readonly RedisJsonContext s_legacyContext = new(new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
+    });
+
     [Theory]
     [InlineData(TransportTypes.StdIo, null)]
     [InlineData(TransportTypes.StdIo, StructuredOutputMode.Duplicated)]
@@ -81,12 +88,12 @@ public sealed class RedisTransportCompatibilityTests
         };
         var expectedCreate = JsonSerializer.Serialize(
             new ResourceCreateCommand.ResourceCreateCommandResult(resource),
-            RedisLegacyJsonContext.Default.ResourceCreateCommandResult);
+            s_legacyContext.ResourceCreateCommandResult);
         await AssertCallResult(loader, "redis_resource_create", arguments, expectedCreate);
 
         var expectedList = JsonSerializer.Serialize(
             new ResourceListCommand.ResourceListCommandResult([resource]),
-            RedisLegacyJsonContext.Default.ResourceListCommandResult);
+            s_legacyContext.ResourceListCommandResult);
         await AssertCallResult(loader, "redis_resource_list", new Dictionary<string, object?> { ["subscription"] = "sub123" }, expectedList);
     }
 
