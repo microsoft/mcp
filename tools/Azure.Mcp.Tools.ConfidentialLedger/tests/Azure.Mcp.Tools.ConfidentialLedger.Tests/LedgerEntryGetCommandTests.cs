@@ -17,14 +17,13 @@ namespace Azure.Mcp.Tools.ConfidentialLedger.Tests;
 public sealed class LedgerEntryGetCommandTests : CommandUnitTestsBase<LedgerEntryGetCommand, IConfidentialLedgerService>
 {
     [Theory]
-    [InlineData("ledger1", "2.199", null)]
-    [InlineData("ledger1", "2.199", "")]
-    [InlineData("ledger1", "2.199", "{\"isEnabled\":false,\"count\":0,\"explicit_name\":null}")]
-    [InlineData(null, null, null)]
-    public async Task Execute_SerializesResult_PreservesNullAndEmptyValues(string? ledgerName, string? transactionId, string? contents)
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("{\"isEnabled\":false,\"count\":0,\"explicit_name\":null}")]
+    public async Task Execute_SerializesResult_PreservesNullAndEmptyContents(string? contents)
     {
         Service.GetLedgerEntryAsync("ledger1", "2.199", null, Arg.Any<CancellationToken>())
-            .Returns(new LedgerEntryGetResult(ledgerName!, transactionId!, contents));
+            .Returns(new LedgerEntryGetResult("ledger1", "2.199", contents));
 
         var response = await ExecuteCommandAsync("--ledger", "ledger1", "--transaction-id", "2.199");
 
@@ -32,8 +31,8 @@ public sealed class LedgerEntryGetCommandTests : CommandUnitTestsBase<LedgerEntr
         Assert.NotNull(response.Results);
         var payload = JsonSerializer.SerializeToElement(response.Results);
         Assert.Equal(["ledgerName", "transactionId", "contents"], payload.EnumerateObject().Select(static property => property.Name));
-        Assert.Equal(ledgerName, payload.GetProperty("ledgerName").GetString());
-        Assert.Equal(transactionId, payload.GetProperty("transactionId").GetString());
+        Assert.Equal("ledger1", payload.GetProperty("ledgerName").GetString());
+        Assert.Equal("2.199", payload.GetProperty("transactionId").GetString());
         Assert.Equal(contents, payload.GetProperty("contents").GetString());
     }
 

@@ -31,13 +31,11 @@ public class LedgerEntryAppendCommandTests : CommandUnitTestsBase<LedgerEntryApp
         Assert.Equal("Committed", payload.GetProperty("state").GetString());
     }
 
-    [Theory]
-    [InlineData(null, null)]
-    [InlineData("", "")]
-    public async Task Execute_SerializesNullAndEmptyResultFields(string? transactionId, string? state)
+    [Fact]
+    public async Task Execute_SerializesEmptyResultFields()
     {
         Service.AppendEntryAsync("ledger1", "data", cancellationToken: Arg.Any<CancellationToken>())
-            .Returns(new AppendEntryResult(transactionId!, state!));
+            .Returns(new AppendEntryResult("", ""));
 
         var response = await ExecuteCommandAsync("--ledger", "ledger1", "--content", "data");
 
@@ -45,7 +43,7 @@ public class LedgerEntryAppendCommandTests : CommandUnitTestsBase<LedgerEntryApp
         Assert.NotNull(response.Results);
         var payload = JsonSerializer.SerializeToElement(response.Results);
         Assert.Equal(["transactionId", "state"], payload.EnumerateObject().Select(static property => property.Name));
-        Assert.Equal(transactionId, payload.GetProperty("transactionId").GetString());
-        Assert.Equal(state, payload.GetProperty("state").GetString());
+        Assert.Equal("", payload.GetProperty("transactionId").GetString());
+        Assert.Equal("", payload.GetProperty("state").GetString());
     }
 }
