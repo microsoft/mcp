@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Postgres.Options;
@@ -103,5 +104,9 @@ public sealed class PostgresListCommand(IPostgresService postgresService, ILogge
         return context.Response;
     }
 
-    public sealed record PostgresListCommandResult(List<string>? Servers, List<string>? Databases, List<string>? Tables, bool? ResultsTruncated = null);
+    public sealed record PostgresListCommandResult(
+        [property: JsonPropertyName("Servers")] List<string>? Servers,
+        [property: JsonPropertyName("Databases")] List<string>? Databases,
+        [property: JsonPropertyName("Tables")] List<string>? Tables,
+        [property: JsonPropertyName("ResultsTruncated")] bool? ResultsTruncated = null);
 }
