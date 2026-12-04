@@ -14,7 +14,7 @@ namespace Azure.Mcp.Tools.FileShares.Tests;
 public class FileSharesJsonContextTests
 {
     [Fact]
-    public void FileShareResult_WritesNullsAndPreservesExplicitNamesAndZero()
+    public void FileShareResult_WritesNullsAndPreservesCamelCaseNamesAndZero()
     {
         var share = new FileShareInfo(
             Id: "id1",
@@ -106,7 +106,7 @@ public class FileSharesJsonContextTests
     }
 
     [Fact]
-    public void FileShareResultSchema_UsesExplicitPropertyNames()
+    public void FileShareResultSchema_UsesCamelCasePropertyNames()
     {
         var schema = JsonSchemaExporter.GetJsonSchemaAsNode(FileSharesJsonContext.Default.FileShareGetCommandResult);
 

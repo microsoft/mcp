@@ -14,12 +14,12 @@ namespace Azure.Mcp.Tools.FileShares.Models;
 /// - Creator/modifier types (User, Application, ManagedIdentity, Key)
 /// </summary>
 public sealed record SystemDataSchema(
-    [property: JsonPropertyName("createdBy"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? CreatedBy = null,
-    [property: JsonPropertyName("createdByType"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? CreatedByType = null,
-    [property: JsonPropertyName("createdAt"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTime? CreatedAt = null,
-    [property: JsonPropertyName("lastModifiedBy"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LastModifiedBy = null,
-    [property: JsonPropertyName("lastModifiedByType"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LastModifiedByType = null,
-    [property: JsonPropertyName("lastModifiedAt"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTime? LastModifiedAt = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? CreatedBy = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? CreatedByType = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTime? CreatedAt = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LastModifiedBy = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LastModifiedByType = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTime? LastModifiedAt = null)
 {
     /// <summary>
     /// Default constructor for deserialization.

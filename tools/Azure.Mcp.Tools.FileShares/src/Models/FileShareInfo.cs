@@ -10,21 +10,21 @@ namespace Azure.Mcp.Tools.FileShares.Models;
 /// Lightweight projection of FileShare data with commonly useful metadata.
 /// </summary>
 public sealed record FileShareInfo(
-    [property: JsonPropertyName("id"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Id,
-    [property: JsonPropertyName("name"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Name,
-    [property: JsonPropertyName("location"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Location,
-    [property: JsonPropertyName("resourceGroup"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ResourceGroup,
-    [property: JsonPropertyName("type"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type,
-    [property: JsonPropertyName("provisioningState"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState,
-    [property: JsonPropertyName("mountName"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? MountName,
-    [property: JsonPropertyName("hostName"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? HostName,
-    [property: JsonPropertyName("mediaTier"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? MediaTier,
-    [property: JsonPropertyName("redundancy"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Redundancy,
-    [property: JsonPropertyName("protocol"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Protocol,
-    [property: JsonPropertyName("provisionedStorageInGiB"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? ProvisionedStorageInGiB,
-    [property: JsonPropertyName("provisionedIOPerSec"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? ProvisionedIOPerSec,
-    [property: JsonPropertyName("provisionedThroughputMiBPerSec"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? ProvisionedThroughputMiBPerSec,
-    [property: JsonPropertyName("publicNetworkAccess"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PublicNetworkAccess)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Id,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Location,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ResourceGroup,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? MountName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? HostName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? MediaTier,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Redundancy,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Protocol,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? ProvisionedStorageInGiB,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? ProvisionedIOPerSec,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? ProvisionedThroughputMiBPerSec,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PublicNetworkAccess)
 {
     /// <summary>
     /// Default constructor for deserialization.
