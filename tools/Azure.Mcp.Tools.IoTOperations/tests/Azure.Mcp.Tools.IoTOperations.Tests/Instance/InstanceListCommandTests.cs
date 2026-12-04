@@ -101,14 +101,16 @@ public class InstanceListCommandTests : SubscriptionCommandUnitTestsBase<Instanc
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ExecuteAsync_WritesTruncationFlagAndOmitsNullFields(bool areResultsTruncated)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ExecuteAsync_WritesTruncationFlagAndPreservesValues(bool areResultsTruncated, bool hasInstances)
     {
+        List<IoTOperationsInstanceInfo> instances = hasInstances ? [CreateInstance("aio-01") with { Description = "" }] : [];
         Service.ListInstancesAsync(
             Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(new ResourceQueryResults<IoTOperationsInstanceInfo>(
-                [CreateInstance("aio-01")], areResultsTruncated));
+            .Returns(new ResourceQueryResults<IoTOperationsInstanceInfo>(instances, areResultsTruncated));
 
         var response = await ExecuteCommandAsync("--subscription", "sub123");
 
@@ -121,14 +123,20 @@ public class InstanceListCommandTests : SubscriptionCommandUnitTestsBase<Instanc
         }
         using var document = JsonDocument.Parse(stream.ToArray());
         var result = document.RootElement;
-        Assert.Equal(areResultsTruncated, result.TryGetProperty("areResultsTruncated", out var truncated));
-        if (areResultsTruncated)
+        Assert.Equal(["instances", "areResultsTruncated"], result.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(areResultsTruncated, result.GetProperty("areResultsTruncated").GetBoolean());
+        var resultInstances = result.GetProperty("instances").EnumerateArray();
+        if (hasInstances)
         {
-            Assert.True(truncated.GetBoolean());
+            var instance = Assert.Single(resultInstances);
+            Assert.Equal("rg1", instance.GetProperty("resourceGroup").GetString());
+            Assert.Equal("", instance.GetProperty("description").GetString());
+            Assert.False(instance.TryGetProperty("schemaRegistryResourceId", out _));
         }
-        var instance = Assert.Single(result.GetProperty("instances").EnumerateArray());
-        Assert.Equal("rg1", instance.GetProperty("resourceGroup").GetString());
-        Assert.False(instance.TryGetProperty("schemaRegistryResourceId", out _));
+        else
+        {
+            Assert.Empty(resultInstances);
+        }
     }
 
     [Theory]

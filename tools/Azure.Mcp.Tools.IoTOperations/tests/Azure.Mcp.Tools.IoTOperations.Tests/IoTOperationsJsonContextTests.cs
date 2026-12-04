@@ -16,19 +16,15 @@ public class IoTOperationsJsonContextTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void ListResult_OmitsFalseTruncationFlagAsBefore(bool areResultsTruncated)
+    public void ListResult_WritesTruncationFlagForBothBooleanValues(bool areResultsTruncated)
     {
         var result = new InstanceListCommand.InstanceListCommandResult([], areResultsTruncated);
 
         var json = JsonSerializer.SerializeToElement(result, IoTOperationsJsonContext.Default.InstanceListCommandResult);
 
-        string[] expected = areResultsTruncated ? ["instances", "areResultsTruncated"] : ["instances"];
-        Assert.Equal(expected, json.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(["instances", "areResultsTruncated"], json.EnumerateObject().Select(property => property.Name));
         Assert.Empty(json.GetProperty("instances").EnumerateArray());
-        if (areResultsTruncated)
-        {
-            Assert.True(json.GetProperty("areResultsTruncated").GetBoolean());
-        }
+        Assert.Equal(areResultsTruncated, json.GetProperty("areResultsTruncated").GetBoolean());
     }
 
     [Fact]

@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.IoTOperations.Models;
@@ -78,5 +77,5 @@ public sealed class InstanceListCommand(ILogger<InstanceListCommand> logger, IIo
 
     public sealed record InstanceListCommandResult(
         List<IoTOperationsInstanceInfo> Instances,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AreResultsTruncated);
+        bool AreResultsTruncated);
 }
