@@ -12,7 +12,6 @@ public class Test
     /// These variables can be referenced in test scripts and are useful for setting locust tests.
     /// </summary>
     [JsonPropertyName("environmentVariables")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public Dictionary<string, string> EnvironmentVariables { get; set; } = new();
 
     /// <summary>
@@ -20,7 +19,6 @@ public class Test
     /// such as virtual users, duration, ramp-up time, and target endpoints.
     /// </summary>
     [JsonPropertyName("loadTestConfiguration")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public LoadTestConfiguration LoadTestConfiguration { get; set; } = new();
 
     /// <summary>
@@ -28,7 +26,6 @@ public class Test
     /// configuration files, and additional files required for test execution.
     /// </summary>
     [JsonPropertyName("inputArtifacts")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public InputArtifacts InputArtifacts { get; set; } = new();
 
     /// <summary>
@@ -36,7 +33,6 @@ public class Test
     /// being used (e.g., "LoadTest" for standard load tests).
     /// </summary>
     [JsonPropertyName("kind")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string Kind { get; set; } = string.Empty;
 
     /// <summary>
@@ -51,7 +47,6 @@ public class Test
     /// This determines how the load testing service authenticates to collect and store metrics.
     /// </summary>
     [JsonPropertyName("metricsReferenceIdentityType")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string MetricsReferenceIdentityType { get; set; } = string.Empty;
 
     /// <summary>
@@ -59,7 +54,6 @@ public class Test
     /// This ID is used to reference the test configuration in subsequent operations.
     /// </summary>
     [JsonPropertyName("testId")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string TestId { get; set; } = string.Empty;
 
     /// <summary>
@@ -67,7 +61,6 @@ public class Test
     /// This should explain what the test validates, its purpose, and any specific scenarios it covers.
     /// </summary>
     [JsonPropertyName("description")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string Description { get; set; } = string.Empty;
 
     /// <summary>
@@ -75,7 +68,6 @@ public class Test
     /// This name is shown in the Azure portal and should be descriptive and easy to identify.
     /// </summary>
     [JsonPropertyName("displayName")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string DisplayName { get; set; } = string.Empty;
 
     /// <summary>
@@ -90,7 +82,6 @@ public class Test
     /// This is typically an email address or service principal name.
     /// </summary>
     [JsonPropertyName("createdBy")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string CreatedBy { get; set; } = string.Empty;
 
     /// <summary>
@@ -105,6 +96,5 @@ public class Test
     /// This is typically an email address or service principal name.
     /// </summary>
     [JsonPropertyName("lastModifiedBy")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string LastModifiedBy { get; set; } = string.Empty;
 }

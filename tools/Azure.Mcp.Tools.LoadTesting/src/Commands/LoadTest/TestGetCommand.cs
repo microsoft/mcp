@@ -64,5 +64,5 @@ public sealed class TestGetCommand(ILogger<TestGetCommand> logger, ILoadTestingS
     }
 
     public sealed record TestGetCommandResult(
-        [property: JsonPropertyName("Test"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] Test Test);
+        [property: JsonPropertyName("Test")] Test Test);
 }

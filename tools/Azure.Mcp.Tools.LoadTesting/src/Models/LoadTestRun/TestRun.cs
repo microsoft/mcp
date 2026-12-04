@@ -11,7 +11,6 @@ public class TestRun
     /// Gets or sets the ID of the test configuration being executed.
     /// </summary>
     [JsonPropertyName("testId")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string TestId { get; set; } = string.Empty;
 
     /// <summary>

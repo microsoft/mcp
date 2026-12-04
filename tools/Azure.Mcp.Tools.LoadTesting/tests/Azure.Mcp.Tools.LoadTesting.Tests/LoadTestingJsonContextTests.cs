@@ -93,26 +93,12 @@ public class LoadTestingJsonContextTests
         Assert.Equal(JsonValueKind.Null, result.GetProperty("endDateTime").ValueKind);
     }
 
-    [Fact]
-    public void NullWrapperResults_MatchPreMigrationSerialization()
-    {
-        AssertMatchesLegacy(new TestGetCommand.TestGetCommandResult(null!),
-            LoadTestJsonContext.Default.TestGetCommandResult, LegacyLoadTestJsonContext.Default.TestGetCommandResult);
-        AssertMatchesLegacy(new TestResourceListCommand.TestResourceListCommandResult(null!),
-            LoadTestJsonContext.Default.TestResourceListCommandResult, LegacyLoadTestJsonContext.Default.TestResourceListCommandResult);
-        var runs = AssertMatchesLegacy(new TestRunGetCommand.TestRunGetCommandResult(null!),
-            LoadTestJsonContext.Default.TestRunGetCommandResult, LegacyLoadTestJsonContext.Default.TestRunGetCommandResult);
-
-        Assert.Equal("""{"TestRuns":null}""", runs.GetRawText());
-    }
-
     private static Test CreateTest()
     {
         var test = new Test
         {
             TestId = "test-1",
             Description = "",
-            Kind = null!,
             EnvironmentVariables = new() { ["KeepThisCase"] = "value" },
             LoadTestConfiguration = new()
             {

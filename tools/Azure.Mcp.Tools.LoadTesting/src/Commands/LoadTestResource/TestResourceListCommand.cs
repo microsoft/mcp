@@ -60,5 +60,5 @@ public sealed class TestResourceListCommand(ILogger<TestResourceListCommand> log
     }
 
     public sealed record TestResourceListCommandResult(
-        [property: JsonPropertyName("LoadTest"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<TestResource> LoadTest);
+        [property: JsonPropertyName("LoadTest")] List<TestResource> LoadTest);
 }

@@ -71,5 +71,5 @@ public sealed class TestRunCreateOrUpdateCommand(ILogger<TestRunCreateOrUpdateCo
     }
 
     public sealed record TestRunCreateOrUpdateCommandResult(
-        [property: JsonPropertyName("TestRun"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] TestRun TestRun);
+        [property: JsonPropertyName("TestRun")] TestRun TestRun);
 }

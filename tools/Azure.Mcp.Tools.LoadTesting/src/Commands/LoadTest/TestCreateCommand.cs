@@ -72,5 +72,5 @@ public sealed class TestCreateCommand(ILogger<TestCreateCommand> logger, ILoadTe
     }
 
     public sealed record TestCreateCommandResult(
-        [property: JsonPropertyName("Test"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] Test Test);
+        [property: JsonPropertyName("Test")] Test Test);
 }
