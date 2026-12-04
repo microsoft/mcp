@@ -93,7 +93,7 @@ public sealed class ListWorkbooksCommand(ILogger<ListWorkbooksCommand> logger, I
     }
 
     public sealed record ListWorkbooksCommandResult(
-        [property: JsonPropertyName("Workbooks"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<WorkbookInfo> Workbooks,
+        [property: JsonPropertyName("Workbooks")] List<WorkbookInfo> Workbooks,
         [property: JsonPropertyName("TotalCount"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? TotalCount,
         [property: JsonPropertyName("Returned")] int Returned);
 }

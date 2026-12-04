@@ -69,6 +69,6 @@ public sealed class ShowWorkbooksCommand(ILogger<ShowWorkbooksCommand> logger, I
     }
 
     public sealed record ShowWorkbooksCommandResult(
-        [property: JsonPropertyName("Workbooks"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<WorkbookInfo> Workbooks,
-        [property: JsonPropertyName("Errors"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<WorkbookError> Errors);
+        [property: JsonPropertyName("Workbooks")] List<WorkbookInfo> Workbooks,
+        [property: JsonPropertyName("Errors")] List<WorkbookError> Errors);
 }

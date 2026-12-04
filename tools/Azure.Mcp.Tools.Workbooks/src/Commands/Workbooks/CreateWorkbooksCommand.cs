@@ -64,5 +64,5 @@ public sealed class CreateWorkbooksCommand(ILogger<CreateWorkbooksCommand> logge
         return context.Response;
     }
 
-    public sealed record CreateWorkbooksCommandResult([property: JsonPropertyName("Workbook"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] WorkbookInfo Workbook);
+    public sealed record CreateWorkbooksCommandResult([property: JsonPropertyName("Workbook")] WorkbookInfo Workbook);
 }

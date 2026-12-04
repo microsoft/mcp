@@ -70,6 +70,6 @@ public sealed class DeleteWorkbooksCommand(ILogger<DeleteWorkbooksCommand> logge
     }
 
     public sealed record DeleteWorkbooksCommandResult(
-        [property: JsonPropertyName("Succeeded"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> Succeeded,
-        [property: JsonPropertyName("Errors"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<WorkbookError> Errors);
+        [property: JsonPropertyName("Succeeded")] List<string> Succeeded,
+        [property: JsonPropertyName("Errors")] List<WorkbookError> Errors);
 }

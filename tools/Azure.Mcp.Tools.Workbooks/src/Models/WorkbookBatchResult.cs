@@ -9,14 +9,14 @@ namespace Azure.Mcp.Tools.Workbooks.Models;
 /// Result of a batch operation with partial success handling.
 /// </summary>
 public sealed record WorkbookBatchResult(
-    [property: JsonPropertyName("Succeeded"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<WorkbookInfo> Succeeded,
-    [property: JsonPropertyName("Failed"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<WorkbookError> Failed
+    [property: JsonPropertyName("Succeeded")] IReadOnlyList<WorkbookInfo> Succeeded,
+    [property: JsonPropertyName("Failed")] IReadOnlyList<WorkbookError> Failed
 );
 
 /// <summary>
 /// Result of a batch delete operation.
 /// </summary>
 public sealed record WorkbookDeleteBatchResult(
-    [property: JsonPropertyName("Succeeded"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<string> Succeeded,
-    [property: JsonPropertyName("Failed"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<WorkbookError> Failed
+    [property: JsonPropertyName("Succeeded")] IReadOnlyList<string> Succeeded,
+    [property: JsonPropertyName("Failed")] IReadOnlyList<WorkbookError> Failed
 );

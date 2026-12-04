@@ -51,5 +51,5 @@ public sealed class UpdateWorkbooksCommand(ILogger<UpdateWorkbooksCommand> logge
         return context.Response;
     }
 
-    public sealed record UpdateWorkbooksCommandResult([property: JsonPropertyName("Workbook"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] WorkbookInfo Workbook);
+    public sealed record UpdateWorkbooksCommandResult([property: JsonPropertyName("Workbook")] WorkbookInfo Workbook);
 }

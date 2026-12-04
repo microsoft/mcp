@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 namespace Azure.Mcp.Tools.Workbooks.Models;
 
 public sealed record WorkbookInfo(
-    [property: JsonPropertyName("WorkbookId"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string WorkbookId,
+    [property: JsonPropertyName("WorkbookId")] string WorkbookId,
     [property: JsonPropertyName("DisplayName"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? DisplayName,
     [property: JsonPropertyName("Description"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Description,
     [property: JsonPropertyName("Category"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Category,
