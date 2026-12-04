@@ -21,7 +21,7 @@ public class NamespaceListCommandTests : SubscriptionCommandUnitTestsBase<Namesp
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ExecuteAsync_SerializesResults_PreservingPriorOmissionBehavior(bool areResultsTruncated)
+    public async Task ExecuteAsync_SerializesCamelCaseResults_OmittingOnlyNulls(bool areResultsTruncated)
     {
         Service.ListNamespacesAsync(
             Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
@@ -33,12 +33,9 @@ public class NamespaceListCommandTests : SubscriptionCommandUnitTestsBase<Namesp
         Assert.Equal(HttpStatusCode.OK, response.Status);
         Assert.NotNull(response.Results);
         var result = JsonSerializer.SerializeToElement(response.Results);
-        string[] expectedProperties = areResultsTruncated ? ["namespaces", "areResultsTruncated"] : ["namespaces"];
-        Assert.Equal(expectedProperties, result.EnumerateObject().Select(property => property.Name));
-        if (areResultsTruncated)
-        {
-            Assert.True(result.GetProperty("areResultsTruncated").GetBoolean());
-        }
+        Assert.Equal(["namespaces", "areResultsTruncated"],
+            result.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(areResultsTruncated, result.GetProperty("areResultsTruncated").GetBoolean());
         var namespaceInfo = Assert.Single(result.GetProperty("namespaces").EnumerateArray());
         Assert.Equal(["name", "location"], namespaceInfo.EnumerateObject().Select(property => property.Name));
         Assert.Equal("adr-ns-01", namespaceInfo.GetProperty("name").GetString());
@@ -128,7 +125,7 @@ public class NamespaceListCommandTests : SubscriptionCommandUnitTestsBase<Namesp
         Assert.Empty(result.Namespaces);
         var json = JsonSerializer.SerializeToElement(response.Results);
         Assert.Empty(json.GetProperty("namespaces").EnumerateArray());
-        Assert.False(json.TryGetProperty("areResultsTruncated", out _));
+        Assert.False(json.GetProperty("areResultsTruncated").GetBoolean());
     }
 
     [Fact]
