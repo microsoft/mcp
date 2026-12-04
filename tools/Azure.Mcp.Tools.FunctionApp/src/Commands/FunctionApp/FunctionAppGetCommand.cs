@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.FunctionApp.Models;
@@ -88,5 +87,5 @@ public sealed class FunctionAppGetCommand(ILogger<FunctionAppGetCommand> logger,
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record FunctionAppGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<FunctionAppInfo> FunctionApps);
+    public sealed record FunctionAppGetCommandResult(List<FunctionAppInfo> FunctionApps);
 }
