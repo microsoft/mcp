@@ -10,19 +10,19 @@ namespace Azure.Mcp.Tools.StorageSync.Models;
 /// Data transfer object for Cloud Endpoint information.
 /// </summary>
 public sealed record CloudEndpointDataSchema(
-    [property: JsonPropertyName("id"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id = null,
-    [property: JsonPropertyName("name"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Name = null,
-    [property: JsonPropertyName("type"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type = null,
-    [property: JsonPropertyName("storageAccountResourceId"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? StorageAccountResourceId = null,
-    [property: JsonPropertyName("azureFileShareName"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? AzureFileShareName = null,
-    [property: JsonPropertyName("storageAccountTenantId"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? StorageAccountTenantId = null,
-    [property: JsonPropertyName("partnershipId"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PartnershipId = null,
-    [property: JsonPropertyName("provisioningState"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState = null,
-    [property: JsonPropertyName("lastOperationName"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LastOperationName = null,
-    [property: JsonPropertyName("lastWorkflowId"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LastWorkflowId = null,
-    [property: JsonPropertyName("friendlyName"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? FriendlyName = null,
-    [property: JsonPropertyName("changeEnumerationStatus"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ChangeEnumerationStatus = null,
-    [property: JsonPropertyName("changeEnumerationIntervalDays"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? ChangeEnumerationIntervalDays = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Name = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? StorageAccountResourceId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? AzureFileShareName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? StorageAccountTenantId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PartnershipId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LastOperationName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LastWorkflowId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? FriendlyName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ChangeEnumerationStatus = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? ChangeEnumerationIntervalDays = null)
 {
     /// <summary>
     /// Default constructor for deserialization.

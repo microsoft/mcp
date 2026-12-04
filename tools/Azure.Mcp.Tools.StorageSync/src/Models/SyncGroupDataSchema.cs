@@ -10,10 +10,10 @@ namespace Azure.Mcp.Tools.StorageSync.Models;
 /// Data transfer object for Sync Group information.
 /// </summary>
 public sealed record SyncGroupDataSchema(
-    [property: JsonPropertyName("id"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id = null,
-    [property: JsonPropertyName("name"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Name = null,
-    [property: JsonPropertyName("type"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type = null,
-    [property: JsonPropertyName("uniqueId"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? UniqueId = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Name = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? UniqueId = null)
 {
     /// <summary>
     /// Default constructor for deserialization.
