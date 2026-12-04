@@ -17,6 +17,7 @@ using Azure.Mcp.Tools.Monitor.Models;
 using Azure.Mcp.Tools.Monitor.Models.ActivityLog;
 using Azure.Mcp.Tools.Monitor.Models.HealthModels;
 using Azure.Mcp.Tools.Monitor.Models.Ingestion;
+using Azure.Mcp.Tools.Monitor.Models.Instrumentation;
 using Azure.Mcp.Tools.Monitor.Models.Log;
 using Azure.Mcp.Tools.Monitor.Models.Traces;
 using Azure.Mcp.Tools.Monitor.Models.WebTests;
@@ -120,9 +121,11 @@ public sealed class MonitorJsonContextTests
         Assert.Equal(JsonValueKind.Null, activity.GetProperty("properties").GetProperty("nullValue").ValueKind);
 
         var apiResponse = JsonSerializer.Deserialize(
-            """{"value":[{"description":"Resource updated","resourceId":"/resource","operationName":{"value":"write","localizedValue":"Write"},"level":"Informational","eventTimestamp":"2026-01-01T00:00:00Z","properties":{}}]}""",
+            """{"value":[{"description":"Resource updated","resourceId":"/resource","operationName":{"value":"write","localizedValue":"Write"},"level":"Informational","eventTimestamp":"2026-01-01T00:00:00Z","properties":{}}],"nextLink":"https://example.com/next"}""",
             MonitorJsonContext.Default.ActivityLogListResponse);
-        var apiActivity = Assert.Single(Assert.IsType<ActivityLogListResponse>(apiResponse).Value);
+        var activityResponse = Assert.IsType<ActivityLogListResponse>(apiResponse);
+        Assert.Equal("https://example.com/next", activityResponse.NextLink);
+        var apiActivity = Assert.Single(activityResponse.Value);
         Assert.Equal("/resource", apiActivity.ResourceId);
         Assert.Equal("Write", apiActivity.OperationName.LocalizedValue);
         Assert.Equal(ActivityLogEventLevel.Informational, apiActivity.Level);
@@ -224,6 +227,47 @@ public sealed class MonitorJsonContextTests
         Assert.False(definitions.GetProperty("isDimensionRequiredWhenQuerying").GetBoolean());
         Assert.False(definitions.TryGetProperty("isDimensionRequired", out _));
         Assert.Empty(definitions.GetProperty("allowedIntervals").EnumerateArray());
+    }
+
+    [Fact]
+    public void OnboardingInstrumentation_PreservesCamelCaseInputAndOutput()
+    {
+        const string json = """
+            {
+                "metadata": { "lastUpdated": "2026-01-01", "source": "registry", "distroSource": "docs" },
+                "azureMonitorPackages": ["azure-monitor-opentelemetry"],
+                "openTelemetryCorePackages": ["opentelemetry-api"],
+                "applicationInsightsPackages": ["applicationinsights"],
+                "distroInstrumentations": ["openai"],
+                "instrumentations": {
+                    "genai": [{
+                        "libraryName": "openai",
+                        "displayName": "OpenAI",
+                        "moduleName": "openai",
+                        "instrumentationPackage": "opentelemetry-instrumentation-openai",
+                        "inDistro": true,
+                        "note": "example"
+                    }]
+                }
+            }
+            """;
+
+        var data = JsonSerializer.Deserialize(json, OnboardingJsonContext.Default.InstrumentationData);
+        Assert.NotNull(data);
+        Assert.Equal("2026-01-01", data.Metadata?.LastUpdated);
+        Assert.Equal("opentelemetry-api", Assert.Single(data.OpenTelemetryCorePackages));
+        Assert.NotNull(data.Instrumentations);
+        Assert.NotNull(data.Instrumentations.Genai);
+        var instrumentation = Assert.Single(data.Instrumentations.Genai);
+        Assert.Equal("openai", instrumentation.LibraryName);
+        Assert.True(instrumentation.InDistro);
+
+        var payload = JsonSerializer.SerializeToElement(data, OnboardingJsonContext.Default.InstrumentationData);
+        Assert.Equal("registry", payload.GetProperty("metadata").GetProperty("source").GetString());
+        var item = payload.GetProperty("instrumentations").GetProperty("genai")[0];
+        Assert.Equal("openai", item.GetProperty("libraryName").GetString());
+        Assert.True(item.GetProperty("inDistro").GetBoolean());
+        Assert.False(item.TryGetProperty("category", out _));
     }
 
     [Fact]
@@ -429,10 +473,12 @@ public sealed class MonitorJsonContextTests
             null);
 
         var detail = JsonSerializer.SerializeToElement(result, context.WebTestsGetCommandResult).GetProperty("WebTest");
-        var request = detail.GetProperty("request");
+        Assert.Equal("web", detail.GetProperty("ResourceName").GetString());
+        Assert.False(detail.TryGetProperty("resourceName", out _));
+        var request = detail.GetProperty("Request");
         Assert.Equal(JsonValueKind.Null, request.GetProperty("HttpVerb").ValueKind);
         Assert.False(request.TryGetProperty("httpVerb", out _));
-        var content = detail.GetProperty("validationRules").GetProperty("ContentValidation");
+        var content = detail.GetProperty("ValidationRules").GetProperty("ContentValidation");
         Assert.Equal(JsonValueKind.Null, content.GetProperty("ContentMatch").ValueKind);
     }
 
