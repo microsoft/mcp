@@ -61,5 +61,5 @@ public sealed class CloudEndpointTriggerChangeDetectionCommand(ILogger<CloudEndp
         return context.Response;
     }
 
-    public sealed record CloudEndpointTriggerChangeDetectionCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    public sealed record CloudEndpointTriggerChangeDetectionCommandResult(string Message);
 }

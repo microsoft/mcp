@@ -58,5 +58,5 @@ public sealed class CloudEndpointDeleteCommand(ILogger<CloudEndpointDeleteComman
         return context.Response;
     }
 
-    public sealed record CloudEndpointDeleteCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    public sealed record CloudEndpointDeleteCommandResult(string Message);
 }

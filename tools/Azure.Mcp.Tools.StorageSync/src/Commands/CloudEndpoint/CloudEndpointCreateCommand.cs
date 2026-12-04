@@ -71,5 +71,5 @@ public sealed class CloudEndpointCreateCommand(ILogger<CloudEndpointCreateComman
         return context.Response;
     }
 
-    public sealed record CloudEndpointCreateCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] CloudEndpointDataSchema Result);
+    public sealed record CloudEndpointCreateCommandResult(CloudEndpointDataSchema Result);
 }

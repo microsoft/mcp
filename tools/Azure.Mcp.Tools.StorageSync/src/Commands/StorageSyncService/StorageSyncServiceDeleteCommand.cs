@@ -56,5 +56,5 @@ public sealed class StorageSyncServiceDeleteCommand(ILogger<StorageSyncServiceDe
         return context.Response;
     }
 
-    public sealed record StorageSyncServiceDeleteCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    public sealed record StorageSyncServiceDeleteCommandResult(string Message);
 }

@@ -57,5 +57,5 @@ public sealed class RegisteredServerUnregisterCommand(ILogger<RegisteredServerUn
         return context.Response;
     }
 
-    public sealed record RegisteredServerUnregisterCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    public sealed record RegisteredServerUnregisterCommandResult(string Message);
 }

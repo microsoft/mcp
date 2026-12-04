@@ -86,5 +86,5 @@ public sealed class ServerEndpointGetCommand(ILogger<ServerEndpointGetCommand> l
         return context.Response;
     }
 
-    public sealed record ServerEndpointGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<ServerEndpointDataSchema> Results);
+    public sealed record ServerEndpointGetCommandResult(List<ServerEndpointDataSchema> Results);
 }

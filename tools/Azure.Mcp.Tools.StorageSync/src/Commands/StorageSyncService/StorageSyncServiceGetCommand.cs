@@ -92,5 +92,5 @@ public sealed class StorageSyncServiceGetCommand(ILogger<StorageSyncServiceGetCo
         return context.Response;
     }
 
-    public sealed record StorageSyncServiceGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<StorageSyncServiceDataSchema> Results);
+    public sealed record StorageSyncServiceGetCommandResult(List<StorageSyncServiceDataSchema> Results);
 }

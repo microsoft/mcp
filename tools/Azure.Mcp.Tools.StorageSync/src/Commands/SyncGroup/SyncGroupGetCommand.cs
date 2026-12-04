@@ -84,5 +84,5 @@ public sealed class SyncGroupGetCommand(ILogger<SyncGroupGetCommand> logger, ISt
         return context.Response;
     }
 
-    public sealed record SyncGroupGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<SyncGroupDataSchema> Results);
+    public sealed record SyncGroupGetCommandResult(List<SyncGroupDataSchema> Results);
 }

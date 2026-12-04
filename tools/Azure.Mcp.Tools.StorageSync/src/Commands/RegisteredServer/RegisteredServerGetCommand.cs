@@ -84,5 +84,5 @@ public sealed class RegisteredServerGetCommand(ILogger<RegisteredServerGetComman
         return context.Response;
     }
 
-    public sealed record RegisteredServerGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<RegisteredServerDataSchema> Results);
+    public sealed record RegisteredServerGetCommandResult(List<RegisteredServerDataSchema> Results);
 }

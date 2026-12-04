@@ -87,5 +87,5 @@ public sealed class CloudEndpointUpdateCommand(
         return context.Response;
     }
 
-    public sealed record CloudEndpointUpdateCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] CloudEndpointDataSchema Result);
+    public sealed record CloudEndpointUpdateCommandResult(CloudEndpointDataSchema Result);
 }

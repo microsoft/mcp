@@ -64,5 +64,5 @@ public sealed class ServerEndpointCreateCommand(ILogger<ServerEndpointCreateComm
         return context.Response;
     }
 
-    public sealed record ServerEndpointCreateCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointDataSchema Result);
+    public sealed record ServerEndpointCreateCommandResult(ServerEndpointDataSchema Result);
 }

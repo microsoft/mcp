@@ -58,5 +58,5 @@ public sealed class RegisteredServerUpdateCommand(ILogger<RegisteredServerUpdate
         return context.Response;
     }
 
-    public sealed record RegisteredServerUpdateCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] RegisteredServerDataSchema Result);
+    public sealed record RegisteredServerUpdateCommandResult(RegisteredServerDataSchema Result);
 }

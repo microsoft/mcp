@@ -86,5 +86,5 @@ public sealed class CloudEndpointGetCommand(ILogger<CloudEndpointGetCommand> log
         return context.Response;
     }
 
-    public sealed record CloudEndpointGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<CloudEndpointDataSchema> Results);
+    public sealed record CloudEndpointGetCommandResult(List<CloudEndpointDataSchema> Results);
 }

@@ -57,5 +57,5 @@ public sealed class SyncGroupDeleteCommand(ILogger<SyncGroupDeleteCommand> logge
         return context.Response;
     }
 
-    public sealed record SyncGroupDeleteCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    public sealed record SyncGroupDeleteCommandResult(string Message);
 }

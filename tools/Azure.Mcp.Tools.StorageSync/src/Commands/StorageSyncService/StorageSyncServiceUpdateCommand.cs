@@ -59,5 +59,5 @@ public sealed class StorageSyncServiceUpdateCommand(ILogger<StorageSyncServiceUp
         return context.Response;
     }
 
-    public sealed record StorageSyncServiceUpdateCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] StorageSyncServiceDataSchema Result);
+    public sealed record StorageSyncServiceUpdateCommandResult(StorageSyncServiceDataSchema Result);
 }

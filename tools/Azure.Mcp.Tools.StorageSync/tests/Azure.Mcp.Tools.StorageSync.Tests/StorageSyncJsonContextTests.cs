@@ -197,27 +197,27 @@ public sealed class StorageSyncJsonContextTests()
     }
 
     [Fact]
-    public void ResultWrappers_PreserveNullValues()
+    public void ResultWrappers_OmitNullNonNullableProperties()
     {
-        AssertNullProperty(new CloudEndpointCreateCommand.CloudEndpointCreateCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointCreateCommandResult, "result");
-        AssertNullProperty(new CloudEndpointDeleteCommand.CloudEndpointDeleteCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointDeleteCommandResult, "message");
-        AssertNullProperty(new CloudEndpointGetCommand.CloudEndpointGetCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointGetCommandResult, "results");
-        AssertNullProperty(new CloudEndpointTriggerChangeDetectionCommand.CloudEndpointTriggerChangeDetectionCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointTriggerChangeDetectionCommandResult, "message");
-        AssertNullProperty(new CloudEndpointUpdateCommand.CloudEndpointUpdateCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointUpdateCommandResult, "result");
-        AssertNullProperty(new RegisteredServerGetCommand.RegisteredServerGetCommandResult(null!), StorageSyncJsonContext.Default.RegisteredServerGetCommandResult, "results");
-        AssertNullProperty(new RegisteredServerUnregisterCommand.RegisteredServerUnregisterCommandResult(null!), StorageSyncJsonContext.Default.RegisteredServerUnregisterCommandResult, "message");
-        AssertNullProperty(new RegisteredServerUpdateCommand.RegisteredServerUpdateCommandResult(null!), StorageSyncJsonContext.Default.RegisteredServerUpdateCommandResult, "result");
-        AssertNullProperty(new ServerEndpointCreateCommand.ServerEndpointCreateCommandResult(null!), StorageSyncJsonContext.Default.ServerEndpointCreateCommandResult, "result");
-        AssertNullProperty(new ServerEndpointDeleteCommand.ServerEndpointDeleteCommandResult(null!), StorageSyncJsonContext.Default.ServerEndpointDeleteCommandResult, "message");
-        AssertNullProperty(new ServerEndpointGetCommand.ServerEndpointGetCommandResult(null!), StorageSyncJsonContext.Default.ServerEndpointGetCommandResult, "results");
-        AssertNullProperty(new ServerEndpointUpdateCommand.ServerEndpointUpdateCommandResult(null!), StorageSyncJsonContext.Default.ServerEndpointUpdateCommandResult, "result");
-        AssertNullProperty(new StorageSyncServiceCreateCommand.StorageSyncServiceCreateCommandResult(null!), StorageSyncJsonContext.Default.StorageSyncServiceCreateCommandResult, "result");
-        AssertNullProperty(new StorageSyncServiceDeleteCommand.StorageSyncServiceDeleteCommandResult(null!), StorageSyncJsonContext.Default.StorageSyncServiceDeleteCommandResult, "message");
-        AssertNullProperty(new StorageSyncServiceGetCommand.StorageSyncServiceGetCommandResult(null!), StorageSyncJsonContext.Default.StorageSyncServiceGetCommandResult, "results");
-        AssertNullProperty(new StorageSyncServiceUpdateCommand.StorageSyncServiceUpdateCommandResult(null!), StorageSyncJsonContext.Default.StorageSyncServiceUpdateCommandResult, "result");
-        AssertNullProperty(new SyncGroupCreateCommand.SyncGroupCreateCommandResult(null!), StorageSyncJsonContext.Default.SyncGroupCreateCommandResult, "result");
-        AssertNullProperty(new SyncGroupDeleteCommand.SyncGroupDeleteCommandResult(null!), StorageSyncJsonContext.Default.SyncGroupDeleteCommandResult, "message");
-        AssertNullProperty(new SyncGroupGetCommand.SyncGroupGetCommandResult(null!), StorageSyncJsonContext.Default.SyncGroupGetCommandResult, "results");
+        AssertNullPropertyOmitted(new CloudEndpointCreateCommand.CloudEndpointCreateCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointCreateCommandResult, "result");
+        AssertNullPropertyOmitted(new CloudEndpointDeleteCommand.CloudEndpointDeleteCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointDeleteCommandResult, "message");
+        AssertNullPropertyOmitted(new CloudEndpointGetCommand.CloudEndpointGetCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointGetCommandResult, "results");
+        AssertNullPropertyOmitted(new CloudEndpointTriggerChangeDetectionCommand.CloudEndpointTriggerChangeDetectionCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointTriggerChangeDetectionCommandResult, "message");
+        AssertNullPropertyOmitted(new CloudEndpointUpdateCommand.CloudEndpointUpdateCommandResult(null!), StorageSyncJsonContext.Default.CloudEndpointUpdateCommandResult, "result");
+        AssertNullPropertyOmitted(new RegisteredServerGetCommand.RegisteredServerGetCommandResult(null!), StorageSyncJsonContext.Default.RegisteredServerGetCommandResult, "results");
+        AssertNullPropertyOmitted(new RegisteredServerUnregisterCommand.RegisteredServerUnregisterCommandResult(null!), StorageSyncJsonContext.Default.RegisteredServerUnregisterCommandResult, "message");
+        AssertNullPropertyOmitted(new RegisteredServerUpdateCommand.RegisteredServerUpdateCommandResult(null!), StorageSyncJsonContext.Default.RegisteredServerUpdateCommandResult, "result");
+        AssertNullPropertyOmitted(new ServerEndpointCreateCommand.ServerEndpointCreateCommandResult(null!), StorageSyncJsonContext.Default.ServerEndpointCreateCommandResult, "result");
+        AssertNullPropertyOmitted(new ServerEndpointDeleteCommand.ServerEndpointDeleteCommandResult(null!), StorageSyncJsonContext.Default.ServerEndpointDeleteCommandResult, "message");
+        AssertNullPropertyOmitted(new ServerEndpointGetCommand.ServerEndpointGetCommandResult(null!), StorageSyncJsonContext.Default.ServerEndpointGetCommandResult, "results");
+        AssertNullPropertyOmitted(new ServerEndpointUpdateCommand.ServerEndpointUpdateCommandResult(null!), StorageSyncJsonContext.Default.ServerEndpointUpdateCommandResult, "result");
+        AssertNullPropertyOmitted(new StorageSyncServiceCreateCommand.StorageSyncServiceCreateCommandResult(null!), StorageSyncJsonContext.Default.StorageSyncServiceCreateCommandResult, "result");
+        AssertNullPropertyOmitted(new StorageSyncServiceDeleteCommand.StorageSyncServiceDeleteCommandResult(null!), StorageSyncJsonContext.Default.StorageSyncServiceDeleteCommandResult, "message");
+        AssertNullPropertyOmitted(new StorageSyncServiceGetCommand.StorageSyncServiceGetCommandResult(null!), StorageSyncJsonContext.Default.StorageSyncServiceGetCommandResult, "results");
+        AssertNullPropertyOmitted(new StorageSyncServiceUpdateCommand.StorageSyncServiceUpdateCommandResult(null!), StorageSyncJsonContext.Default.StorageSyncServiceUpdateCommandResult, "result");
+        AssertNullPropertyOmitted(new SyncGroupCreateCommand.SyncGroupCreateCommandResult(null!), StorageSyncJsonContext.Default.SyncGroupCreateCommandResult, "result");
+        AssertNullPropertyOmitted(new SyncGroupDeleteCommand.SyncGroupDeleteCommandResult(null!), StorageSyncJsonContext.Default.SyncGroupDeleteCommandResult, "message");
+        AssertNullPropertyOmitted(new SyncGroupGetCommand.SyncGroupGetCommandResult(null!), StorageSyncJsonContext.Default.SyncGroupGetCommandResult, "results");
     }
 
     [Fact]
@@ -251,6 +251,13 @@ public sealed class StorageSyncJsonContextTests()
     {
         var payload = AssertLegacyPayload(result, typeInfo);
         Assert.Equal(JsonValueKind.Null, payload.GetProperty(propertyName).ValueKind);
+    }
+
+    private static void AssertNullPropertyOmitted<T>(T result, JsonTypeInfo<T> typeInfo, string propertyName)
+    {
+        var payload = JsonSerializer.Serialize(ResponseResult.Create(result, typeInfo));
+        using var document = JsonDocument.Parse(payload);
+        Assert.False(document.RootElement.TryGetProperty(propertyName, out _));
     }
 
     private static JsonElement AssertLegacyPayload<T>(T result, JsonTypeInfo<T> typeInfo)

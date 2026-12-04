@@ -57,5 +57,5 @@ public sealed class SyncGroupCreateCommand(ILogger<SyncGroupCreateCommand> logge
         return context.Response;
     }
 
-    public sealed record SyncGroupCreateCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] SyncGroupDataSchema Result);
+    public sealed record SyncGroupCreateCommandResult(SyncGroupDataSchema Result);
 }

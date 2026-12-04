@@ -62,5 +62,5 @@ public sealed class ServerEndpointUpdateCommand(ILogger<ServerEndpointUpdateComm
         return context.Response;
     }
 
-    public sealed record ServerEndpointUpdateCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointDataSchema Result);
+    public sealed record ServerEndpointUpdateCommandResult(ServerEndpointDataSchema Result);
 }
