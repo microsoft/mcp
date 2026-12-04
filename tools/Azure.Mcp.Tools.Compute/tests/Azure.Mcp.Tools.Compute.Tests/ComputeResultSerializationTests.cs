@@ -79,6 +79,16 @@ public class ComputeResultSerializationTests
         Assert.False(payload.TryGetProperty("Vms", out _));
     }
 
+    [Fact]
+    public void VmssGet_OmitsNullWrappers()
+    {
+        var payload = JsonSerializer.SerializeToElement(new VmssGetCommand.VmssGetResult(null, null, [SparseVmss]), ComputeJsonContext.Default.VmssGetResult);
+
+        Assert.False(payload.TryGetProperty("Vmss", out _));
+        Assert.False(payload.TryGetProperty("VmInstance", out _));
+        Assert.Equal(JsonValueKind.Array, payload.GetProperty("VmssList").ValueKind);
+    }
+
     private static void AssertMatchesLegacy<T>(T value, JsonTypeInfo<T> current, JsonTypeInfo<T> legacy) =>
         Assert.Equal(JsonSerializer.Serialize(value, legacy), JsonSerializer.Serialize(value, current));
 }

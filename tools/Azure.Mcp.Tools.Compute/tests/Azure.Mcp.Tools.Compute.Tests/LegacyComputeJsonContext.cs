@@ -8,7 +8,10 @@ using Azure.Mcp.Tools.Compute.Commands.Vmss;
 
 namespace Azure.Mcp.Tools.Compute.Tests;
 
-// Mirrors ComputeJsonContext before it adopted camelCase/WhenWritingNull defaults.
+// Mirrors ComputeJsonContext's pre-migration output: PascalCase names and written nulls, except the
+// VM/VMSS get wrapper properties, which were previously omitted via property-level WhenWritingNull.
+// Every other nullable result property now pins JsonIgnoreCondition.Never, which overrides this default.
+[JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(DiskCreateCommand.DiskCreateCommandResult))]
 [JsonSerializable(typeof(DiskDeleteCommand.DiskDeleteCommandResult))]
 [JsonSerializable(typeof(DiskGetCommand.DiskGetCommandResult))]
