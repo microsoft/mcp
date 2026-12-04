@@ -60,10 +60,10 @@ public sealed class FabricJsonContextTests()
     }
 
     [Fact]
-    public void PublicApi_PreservesNamesNestedKeysAndNullFields()
+    public void PublicApi_PreservesNamesAndNestedKeys()
     {
         var result = new GetItemApisCommand.GetItemApisCommandResult(
-            new FabricPublicApi(null!, new Dictionary<string, string> { ["NotebookModel"] = "definition" }));
+            new FabricPublicApi("spec", new Dictionary<string, string> { ["NotebookModel"] = "definition" }));
 
         var payload = JsonSerializer.SerializeToElement(result, FabricJsonContext.Default.GetItemApisCommandResult);
 
@@ -71,7 +71,7 @@ public sealed class FabricJsonContextTests()
         Assert.Equal("publicApi", property.Name);
         Assert.Equal(["apiSpecification", "apiModelDefinitions"],
             property.Value.EnumerateObject().Select(static field => field.Name));
-        Assert.Equal(JsonValueKind.Null, property.Value.GetProperty("apiSpecification").ValueKind);
+        Assert.Equal("spec", property.Value.GetProperty("apiSpecification").GetString());
         Assert.Equal("definition", property.Value.GetProperty("apiModelDefinitions").GetProperty("NotebookModel").GetString());
     }
 
@@ -85,21 +85,5 @@ public sealed class FabricJsonContextTests()
 
         var property = Assert.Single(schema["properties"]!.AsObject());
         Assert.Equal(propertyName, property.Key);
-    }
-
-    [Theory]
-    [MemberData(nameof(ResultContracts))]
-    public void ResultSerialization_WritesNullProperties(Type resultType, string propertyName)
-    {
-        var typeInfo = FabricJsonContext.Default.GetTypeInfo(resultType);
-        Assert.NotNull(typeInfo);
-        var result = JsonSerializer.Deserialize($$"""{"{{propertyName}}":null}""", typeInfo);
-        Assert.NotNull(result);
-
-        var payload = JsonSerializer.SerializeToElement(result, typeInfo);
-
-        var property = Assert.Single(payload.EnumerateObject());
-        Assert.Equal(propertyName, property.Name);
-        Assert.Equal(JsonValueKind.Null, property.Value.ValueKind);
     }
 }

@@ -55,5 +55,5 @@ public sealed class GetItemDefinitionCommand(IFabricPublicApiService service, IL
     }
 
     public sealed record GetItemDefinitionCommandResult(
-        [property: JsonPropertyName("definition"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Definition);
+        [property: JsonPropertyName("definition")] string Definition);
 }

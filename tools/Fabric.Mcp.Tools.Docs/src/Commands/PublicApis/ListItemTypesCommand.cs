@@ -45,5 +45,5 @@ public sealed class ListItemTypesCommand(IFabricPublicApiService service, ILogge
     }
 
     public record ItemTypeListCommandResult(
-        [property: JsonPropertyName("ItemTypes"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IEnumerable<string> ItemTypes);
+        [property: JsonPropertyName("ItemTypes")] IEnumerable<string> ItemTypes);
 }

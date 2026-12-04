@@ -71,5 +71,5 @@ public sealed class GetItemApisCommand(IFabricPublicApiService service, ILogger<
     }
 
     public sealed record GetItemApisCommandResult(
-        [property: JsonPropertyName("publicApi"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] FabricPublicApi PublicApi);
+        [property: JsonPropertyName("publicApi")] FabricPublicApi PublicApi);
 }

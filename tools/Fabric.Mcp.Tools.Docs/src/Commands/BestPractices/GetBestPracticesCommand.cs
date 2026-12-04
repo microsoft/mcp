@@ -55,5 +55,5 @@ public sealed class GetBestPracticesCommand(IFabricPublicApiService service, ILo
     }
 
     public sealed record GetBestPracticesCommandResult(
-        [property: JsonPropertyName("bestPractices"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IEnumerable<string> BestPractices);
+        [property: JsonPropertyName("bestPractices")] IEnumerable<string> BestPractices);
 }

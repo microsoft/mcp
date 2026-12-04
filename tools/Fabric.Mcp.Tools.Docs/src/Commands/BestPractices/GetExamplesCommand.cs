@@ -46,5 +46,5 @@ public sealed class GetExamplesCommand(IFabricPublicApiService service, ILogger<
     }
 
     public record ExampleFileResult(
-        [property: JsonPropertyName("Examples"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IDictionary<string, string> Examples);
+        [property: JsonPropertyName("Examples")] IDictionary<string, string> Examples);
 }
