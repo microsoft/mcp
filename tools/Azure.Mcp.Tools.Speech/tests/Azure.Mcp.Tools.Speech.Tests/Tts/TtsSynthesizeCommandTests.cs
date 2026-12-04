@@ -21,7 +21,9 @@ public class TtsSynthesizeCommandTests : CommandUnitTestsBase<TtsSynthesizeComma
     [InlineData("--endpoint https://test.cognitiveservices.azure.com/", false, "Missing Required options: --text, --outputAudio")]
     [InlineData("--endpoint https://test.cognitiveservices.azure.com/ --text Hello", false, "Missing Required options: --outputAudio")]
     [InlineData("--endpoint https://test.cognitiveservices.azure.com/ --text Hello --outputAudio output.txt", false, "Unsupported output file format")]
-    [InlineData("--endpoint https://test.cognitiveservices.azure.com/ --text Hello --outputAudio output.wav --language invalid", false, "Language must be in format 'xx-XX'")]
+    [InlineData("--endpoint https://test.cognitiveservices.azure.com/ --text Hello --outputAudio output.wav --language invalid", false, "Language must be a locale such as")]
+    [InlineData("--endpoint https://test.cognitiveservices.azure.com/ --text Hello --outputAudio output.wav --language en_US", false, "Language must be a locale such as")]
+    [InlineData("--endpoint https://test.cognitiveservices.azure.com/ --text Hello --outputAudio output.wav --language EN-US", false, "Language must be a locale such as")]
     public async Task ExecuteAsync_ValidatesInput(string args, bool shouldSucceed, string expectedError)
     {
         var response = await ExecuteCommandAsync(args.Split(' ', StringSplitOptions.RemoveEmptyEntries));
@@ -35,6 +37,52 @@ public class TtsSynthesizeCommandTests : CommandUnitTestsBase<TtsSynthesizeComma
             Assert.NotEqual(HttpStatusCode.OK, response.Status);
             Assert.Contains(expectedError, response.Message, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    [Theory]
+    [InlineData("fil-PH")]
+    [InlineData("yue-CN")]
+    [InlineData("wuu-CN")]
+    [InlineData("sr-Latn-RS")]
+    [InlineData("zh-CN-sichuan")]
+    public async Task ExecuteAsync_WithSupportedNonTwoLetterLocale_PassesLanguageToService(string language)
+    {
+        var outputFile = "test-output-locale.wav";
+
+        Service.SynthesizeSpeechToFile(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Is(language),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns(new SynthesisResult
+            {
+                FilePath = outputFile,
+                AudioSize = 1000,
+                Format = "Riff24Khz16BitMonoPcm",
+                Voice = "test-voice",
+                Language = language
+            });
+
+        var response = await ExecuteCommandAsync(
+            "--endpoint", _knownEndpoint,
+            "--text", "Hello",
+            "--outputAudio", outputFile,
+            "--language", language);
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        await Service.Received(1).SynthesizeSpeechToFile(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            language,
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
