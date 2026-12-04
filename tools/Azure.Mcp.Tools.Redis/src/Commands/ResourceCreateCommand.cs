@@ -52,7 +52,7 @@ public sealed class ResourceCreateCommand(IRedisService redisService, ILogger<Re
 
             context.Response.Results = ResponseResult.Create(
                 new(resource),
-                RedisResultJsonTypeInfo.CreateResult);
+                RedisJsonContext.Default.ResourceCreateCommandResult);
         }
         catch (Exception ex)
         {

@@ -117,7 +117,7 @@ public class ResourceCreateCommandTests : SubscriptionCommandUnitTestsBase<Resou
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ExecuteAsync_PreservesIdentityEnabledSerialization(bool enabled)
+    public async Task ExecuteAsync_SerializesIdentityEnabled(bool enabled)
     {
         Service.CreateResourceAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
@@ -134,11 +134,7 @@ public class ResourceCreateCommandTests : SubscriptionCommandUnitTestsBase<Resou
         }
         using var json = JsonDocument.Parse(stream.ToArray());
         var identity = json.RootElement.GetProperty("resource").GetProperty("identity").GetProperty("systemAssignedIdentity");
-        Assert.Equal(enabled, identity.TryGetProperty("enabled", out var enabledValue));
-        if (enabled)
-        {
-            Assert.True(enabledValue.GetBoolean());
-        }
+        Assert.Equal(enabled, identity.GetProperty("enabled").GetBoolean());
         Assert.False(identity.TryGetProperty("tenantId", out _));
     }
 

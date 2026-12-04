@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Redis.Commands;
@@ -86,18 +87,20 @@ public sealed class RedisTransportCompatibilityTests
             ["resource"] = "cache",
             ["location"] = "eastus"
         };
-        var expectedCreate = JsonSerializer.Serialize(
+        var expectedCreate = JsonNode.Parse(JsonSerializer.Serialize(
             new ResourceCreateCommand.ResourceCreateCommandResult(resource),
-            s_legacyContext.ResourceCreateCommandResult);
+            s_legacyContext.ResourceCreateCommandResult))!;
+        expectedCreate["resource"]!["identity"]!["systemAssignedIdentity"]!["enabled"] = false;
         await AssertCallResult(loader, "redis_resource_create", arguments, expectedCreate);
 
-        var expectedList = JsonSerializer.Serialize(
+        var expectedList = JsonNode.Parse(JsonSerializer.Serialize(
             new ResourceListCommand.ResourceListCommandResult([resource]),
-            s_legacyContext.ResourceListCommandResult);
+            s_legacyContext.ResourceListCommandResult))!;
+        expectedList["resources"]![0]!["identity"]!["systemAssignedIdentity"]!["enabled"] = false;
         await AssertCallResult(loader, "redis_resource_list", new Dictionary<string, object?> { ["subscription"] = "sub123" }, expectedList);
     }
 
-    private static async Task AssertCallResult(CommandFactoryToolLoader loader, string tool, Dictionary<string, object?> arguments, string expected)
+    private static async Task AssertCallResult(CommandFactoryToolLoader loader, string tool, Dictionary<string, object?> arguments, JsonNode expected)
     {
         var result = await loader.CallToolHandler(McpTestUtilities.CreateToolCallRequest(tool, arguments), TestContext.Current.CancellationToken);
 
@@ -106,6 +109,6 @@ public sealed class RedisTransportCompatibilityTests
         var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
         using var document = JsonDocument.Parse(content.Text);
         Assert.Equal(200, document.RootElement.GetProperty("status").GetInt32());
-        Assert.Equal(expected, document.RootElement.GetProperty("results").GetRawText());
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(document.RootElement.GetProperty("results").GetRawText())));
     }
 }

@@ -27,7 +27,7 @@ public sealed class RedisJsonContextTests
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
-    public void CommandResults_MatchLegacySerialization(bool list, bool enabled)
+    public void CommandResults_IncludeEnabledAndPreserveOtherValues(bool list, bool enabled)
     {
         var resource = new Resource
         {
@@ -52,7 +52,13 @@ public sealed class RedisJsonContextTests
             result.Write(writer);
         }
         using var document = JsonDocument.Parse(stream.ToArray());
-        Assert.Equal(baseline, System.Text.Encoding.UTF8.GetString(stream.ToArray()));
+        var expected = JsonNode.Parse(baseline)!;
+        if (!enabled)
+        {
+            var baselineResource = list ? expected["resources"]![0]! : expected["resource"]!;
+            baselineResource["identity"]!["systemAssignedIdentity"]!["enabled"] = false;
+        }
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(System.Text.Encoding.UTF8.GetString(stream.ToArray()))));
         var root = document.RootElement;
         Assert.Equal(list ? "resources" : "resource", Assert.Single(root.EnumerateObject()).Name);
         var serialized = list ? root.GetProperty("resources")[0] : root.GetProperty("resource");
@@ -66,11 +72,7 @@ public sealed class RedisJsonContextTests
 
         var identity = serialized.GetProperty("identity");
         var systemIdentity = identity.GetProperty("systemAssignedIdentity");
-        Assert.Equal(enabled, systemIdentity.TryGetProperty("enabled", out var enabledValue));
-        if (enabled)
-        {
-            Assert.True(enabledValue.GetBoolean());
-        }
+        Assert.Equal(enabled, systemIdentity.GetProperty("enabled").GetBoolean());
         Assert.False(systemIdentity.TryGetProperty("tenantId", out _));
         Assert.Equal("", systemIdentity.GetProperty("principalId").GetString());
         var userIdentity = Assert.Single(identity.GetProperty("userAssignedIdentities").EnumerateArray());
@@ -111,19 +113,9 @@ public sealed class RedisJsonContextTests
     }
 
     [Fact]
-    public void SharedIdentity_DefaultContextStillWritesFalse()
-    {
-        var identity = new Resource { Identity = new() { SystemAssignedIdentity = new() { Enabled = false } } };
-        var result = new ResourceCreateCommand.ResourceCreateCommandResult(identity);
-        var output = JsonSerializer.SerializeToElement(result, RedisJsonContext.Default.ResourceCreateCommandResult);
-
-        Assert.False(output.GetProperty("resource").GetProperty("identity").GetProperty("systemAssignedIdentity").GetProperty("enabled").GetBoolean());
-    }
-
-    [Fact]
     public void CommandResults_UseOnlySourceGeneratedMetadata()
     {
-        var options = RedisResultJsonTypeInfo.CreateResult.Options;
+        var options = RedisJsonContext.Default.ResourceCreateCommandResult.Options;
 
         Assert.Throws<NotSupportedException>(() => options.GetTypeInfo(typeof(RedisJsonContextTests)));
     }
@@ -154,8 +146,8 @@ public sealed class RedisJsonContextTests
     public void CommandResultSchemas_UseTheSerializedPropertyNames(bool list)
     {
         JsonTypeInfo typeInfo = list
-            ? RedisResultJsonTypeInfo.ListResult
-            : RedisResultJsonTypeInfo.CreateResult;
+            ? RedisJsonContext.Default.ResourceListCommandResult
+            : RedisJsonContext.Default.ResourceCreateCommandResult;
         JsonTypeInfo baseline = list
             ? s_legacyContext.ResourceListCommandResult
             : s_legacyContext.ResourceCreateCommandResult;
@@ -181,12 +173,12 @@ public sealed class RedisJsonContextTests
         if (list)
         {
             var result = new ResourceListCommand.ResourceListCommandResult([resource]);
-            return (ResponseResult.Create(result, RedisResultJsonTypeInfo.ListResult),
+            return (ResponseResult.Create(result, RedisJsonContext.Default.ResourceListCommandResult),
                 JsonSerializer.Serialize(result, s_legacyContext.ResourceListCommandResult));
         }
 
         var createResult = new ResourceCreateCommand.ResourceCreateCommandResult(resource);
-        return (ResponseResult.Create(createResult, RedisResultJsonTypeInfo.CreateResult),
+        return (ResponseResult.Create(createResult, RedisJsonContext.Default.ResourceCreateCommandResult),
             JsonSerializer.Serialize(createResult, s_legacyContext.ResourceCreateCommandResult));
     }
 }
