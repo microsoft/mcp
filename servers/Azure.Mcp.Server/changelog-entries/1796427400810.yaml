@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed `speech tts synthesize` rejecting supported locales such as `fil-PH`, `yue-CN` and `sr-Latn-RS` in `--language`."
