@@ -4,6 +4,7 @@
 using System.Text.Json;
 using Azure.Core;
 using Azure.Mcp.Core.Services.Azure;
+using Azure.Mcp.Tools.AppService.Commands;
 using Azure.Mcp.Tools.AppService.Commands.Webapp;
 using Azure.Mcp.Tools.AppService.Commands.Webapp.Settings;
 using Azure.Mcp.Tools.AppService.Models;
@@ -455,7 +456,7 @@ public class AppServiceService(IAzureService azureService, ILogger<AppServiceSer
             throw new InvalidOperationException($"Unexpected response format: 'properties' property is missing.");
         }
 
-        var dataset = JsonSerializer.Deserialize(properties.GetProperty("dataset"), AppServiceServiceJsonContext.Default.IListDiagnosticDataset)!;
+        var dataset = JsonSerializer.Deserialize(properties.GetProperty("dataset"), AppServiceJsonContext.Default.IListDiagnosticDataset)!;
         var detector = MapToDetectorDetails(properties.GetProperty("metadata"));
 
         return new(dataset, detector);

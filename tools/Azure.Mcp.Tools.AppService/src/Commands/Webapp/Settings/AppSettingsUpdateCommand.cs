@@ -108,5 +108,5 @@ public sealed class AppSettingsUpdateCommand(ILogger<AppSettingsUpdateCommand> l
     }
 
     public record AppSettingsUpdateResult(
-        [property: JsonPropertyName("UpdateStatus"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string UpdateStatus);
+        [property: JsonPropertyName("UpdateStatus")] string UpdateStatus);
 }

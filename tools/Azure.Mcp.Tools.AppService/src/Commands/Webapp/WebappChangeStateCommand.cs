@@ -121,5 +121,5 @@ public sealed class WebappChangeStateCommand(ILogger<WebappChangeStateCommand> l
     }
 
     public sealed record WebappChangeStateResult(
-        [property: JsonPropertyName("StateChangeStatus"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string StateChangeStatus);
+        [property: JsonPropertyName("StateChangeStatus")] string StateChangeStatus);
 }

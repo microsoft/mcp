@@ -64,5 +64,5 @@ public sealed class DatabaseAddCommand(ILogger<DatabaseAddCommand> logger, IAppS
     }
 
     public sealed record DatabaseAddResult(
-        [property: JsonPropertyName("ConnectionInfo"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] DatabaseConnectionInfo ConnectionInfo);
+        [property: JsonPropertyName("ConnectionInfo")] DatabaseConnectionInfo ConnectionInfo);
 }

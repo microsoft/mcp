@@ -72,5 +72,5 @@ public sealed class DeploymentGetCommand(ILogger<DeploymentGetCommand> logger, I
     }
 
     public sealed record DeploymentGetResult(
-        [property: JsonPropertyName("Deployments"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<DeploymentDetails> Deployments);
+        [property: JsonPropertyName("Deployments")] List<DeploymentDetails> Deployments);
 }

@@ -62,5 +62,5 @@ public sealed class DetectorListCommand(ILogger<DetectorListCommand> logger, IAp
     }
 
     public sealed record DetectorListResult(
-        [property: JsonPropertyName("Detectors"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<DetectorDetails> Detectors);
+        [property: JsonPropertyName("Detectors")] List<DetectorDetails> Detectors);
 }

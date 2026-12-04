@@ -88,5 +88,5 @@ public sealed class WebappGetCommand(ILogger<WebappGetCommand> logger, IAppServi
     }
 
     public sealed record WebappGetResult(
-        [property: JsonPropertyName("Webapps"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<WebappDetails> Webapps);
+        [property: JsonPropertyName("Webapps")] List<WebappDetails> Webapps);
 }

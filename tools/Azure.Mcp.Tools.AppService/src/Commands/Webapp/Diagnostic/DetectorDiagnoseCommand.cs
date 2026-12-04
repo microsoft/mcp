@@ -80,5 +80,5 @@ public sealed class DetectorDiagnoseCommand(ILogger<DetectorDiagnoseCommand> log
     }
 
     public sealed record DetectorDiagnoseResult(
-        [property: JsonPropertyName("Diagnoses"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] DiagnosisResults Diagnoses);
+        [property: JsonPropertyName("Diagnoses")] DiagnosisResults Diagnoses);
 }

@@ -7,6 +7,7 @@ using Azure.Mcp.Tools.AppService.Commands.Webapp;
 using Azure.Mcp.Tools.AppService.Commands.Webapp.Deployment;
 using Azure.Mcp.Tools.AppService.Commands.Webapp.Diagnostic;
 using Azure.Mcp.Tools.AppService.Commands.Webapp.Settings;
+using Azure.ResourceManager.AppService.Models;
 
 namespace Azure.Mcp.Tools.AppService.Commands;
 
@@ -18,7 +19,9 @@ namespace Azure.Mcp.Tools.AppService.Commands;
 [JsonSerializable(typeof(DetectorListCommand.DetectorListResult))]
 [JsonSerializable(typeof(WebappChangeStateCommand.WebappChangeStateResult))]
 [JsonSerializable(typeof(WebappGetCommand.WebappGetResult))]
+[JsonSerializable(typeof(IList<DiagnosticDataset>))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
-    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    Converters = [typeof(DiagnosticDatasetJsonConverter)])]
 public partial class AppServiceJsonContext : JsonSerializerContext;

@@ -59,5 +59,5 @@ public sealed class AppSettingsGetCommand(ILogger<AppSettingsGetCommand> logger,
     }
 
     public sealed record AppSettingsGetResult(
-        [property: JsonPropertyName("AppSettings"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IDictionary<string, string> AppSettings);
+        [property: JsonPropertyName("AppSettings")] IDictionary<string, string> AppSettings);
 }
