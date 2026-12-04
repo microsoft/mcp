@@ -130,7 +130,10 @@ public static class McpTestUtilities
                 settingsDirectory);
             output?.WriteLine("Attempting to start MCP Client");
 
-            var client = await McpClient.CreateAsync(clientTransport);
+            var client = await McpClient.CreateAsync(clientTransport, new McpClientOptions
+            {
+                DiscoverProbeTimeout = TimeSpan.FromSeconds(30)
+            });
             output?.WriteLine("MCP client initialized successfully");
 
             return (client, null);

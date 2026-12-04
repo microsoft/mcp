@@ -3,6 +3,7 @@
 
 using System.Diagnostics;
 using Microsoft.Mcp.Core.Areas.Server.Commands.Runtime;
+using Microsoft.Mcp.Core.Commands;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -24,7 +25,7 @@ internal static class ToolListCache
             var page = await client.ListToolsAsync(new ListToolsRequestParams { Cursor = cursor }, cancellationToken);
             if (!string.IsNullOrEmpty(page.NextCursor) && !seenCursors.Add(page.NextCursor))
             {
-                throw new ToolListPaginationException(client.ServerInfo.Name);
+                throw new ToolListPaginationException(client.ServerInfo?.Name ?? TagConstants.Unknown);
             }
 
             foreach (var tool in page.Tools)
