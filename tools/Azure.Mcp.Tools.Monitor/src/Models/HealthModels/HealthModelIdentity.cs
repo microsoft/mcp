@@ -10,19 +10,15 @@ namespace Azure.Mcp.Tools.Monitor.Models.HealthModels;
 /// </summary>
 public sealed class HealthModelIdentity
 {
-    [JsonPropertyName("type")]
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Type { get; set; }
 
-    [JsonPropertyName("principalId")]
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? PrincipalId { get; set; }
 
-    [JsonPropertyName("tenantId")]
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? TenantId { get; set; }
 
-    [JsonPropertyName("userAssignedIdentities")]
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public IReadOnlyList<string>? UserAssignedIdentities { get; set; }
 }

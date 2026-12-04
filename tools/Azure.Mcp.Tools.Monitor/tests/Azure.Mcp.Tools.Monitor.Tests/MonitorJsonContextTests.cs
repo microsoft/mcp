@@ -118,6 +118,14 @@ public sealed class MonitorJsonContextTests
         Assert.Equal("Write", activity.GetProperty("operationName").GetProperty("localizedValue").GetString());
         Assert.Equal("Informational", activity.GetProperty("level").GetString());
         Assert.Equal(JsonValueKind.Null, activity.GetProperty("properties").GetProperty("nullValue").ValueKind);
+
+        var apiResponse = JsonSerializer.Deserialize(
+            """{"value":[{"description":"Resource updated","resourceId":"/resource","operationName":{"value":"write","localizedValue":"Write"},"level":"Informational","eventTimestamp":"2026-01-01T00:00:00Z","properties":{}}]}""",
+            MonitorJsonContext.Default.ActivityLogListResponse);
+        var apiActivity = Assert.Single(Assert.IsType<ActivityLogListResponse>(apiResponse).Value);
+        Assert.Equal("/resource", apiActivity.ResourceId);
+        Assert.Equal("Write", apiActivity.OperationName.LocalizedValue);
+        Assert.Equal(ActivityLogEventLevel.Informational, apiActivity.Level);
     }
 
     [Fact]
@@ -207,11 +215,14 @@ public sealed class MonitorJsonContextTests
 
         var definitions = JsonSerializer.SerializeToElement(
             new MetricsDefinitionsCommand.MetricsDefinitionsCommandResult(
-                [new MetricDefinition { Unit = null, IsDimensionRequired = false }], "ok"),
+                [new MetricDefinition { Unit = null, IsDimensionRequired = false, PrimaryAggregationType = "Average" }], "ok"),
             MonitorJsonContext.Default.MetricsDefinitionsCommandResult).GetProperty("results")[0];
         Assert.Equal(JsonValueKind.Null, definitions.GetProperty("description").ValueKind);
         Assert.Equal(JsonValueKind.Null, definitions.GetProperty("unit").ValueKind);
+        Assert.Equal("Average", definitions.GetProperty("defaultAggregation").GetString());
+        Assert.False(definitions.TryGetProperty("primaryAggregationType", out _));
         Assert.False(definitions.GetProperty("isDimensionRequiredWhenQuerying").GetBoolean());
+        Assert.False(definitions.TryGetProperty("isDimensionRequired", out _));
         Assert.Empty(definitions.GetProperty("allowedIntervals").EnumerateArray());
     }
 
