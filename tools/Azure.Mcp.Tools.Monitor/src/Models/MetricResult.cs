@@ -14,20 +14,17 @@ public class MetricResult
     /// The metric name
     /// </summary>
     [JsonPropertyName("name")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
     /// The unit of measurement
     /// </summary>
     [JsonPropertyName("unit")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string Unit { get; set; } = string.Empty;
 
     /// <summary>
     /// The compact time series data for this metric
     /// </summary>
     [JsonPropertyName("timeSeries")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<MetricTimeSeries> TimeSeries { get; set; } = new();
 }

@@ -14,4 +14,4 @@ namespace Azure.Mcp.Tools.Monitor.Models.Ingestion;
 public sealed record IngestionValidationIssue(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? RecordIndex,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Column,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    string Message);

@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Monitor.Models.Traces;
 using Azure.Mcp.Tools.Monitor.Options.Traces;
@@ -65,6 +64,5 @@ public sealed class TraceFieldListCommand(
         return context.Response;
     }
 
-    public sealed record TraceFieldListCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] TraceFieldNames Fields);
+    public sealed record TraceFieldListCommandResult(TraceFieldNames Fields);
 }

@@ -3,7 +3,6 @@
 
 using System.Net;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Monitor.Models.Instrumentation;
 using Azure.Mcp.Tools.Monitor.Options.Instrumentation;
 using Azure.Mcp.Tools.Monitor.Tools.Instrumentation;
@@ -79,6 +78,5 @@ public sealed class SendBrownfieldAnalysisCommand(ILogger<SendBrownfieldAnalysis
         return Task.FromResult(context.Response);
     }
 
-    public sealed record SendBrownfieldAnalysisCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Result);
+    public sealed record SendBrownfieldAnalysisCommandResult(string Result);
 }

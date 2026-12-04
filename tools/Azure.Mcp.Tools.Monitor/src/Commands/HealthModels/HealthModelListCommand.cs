@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Monitor.Models.HealthModels;
@@ -63,6 +62,5 @@ public sealed class HealthModelListCommand(IMonitorHealthModelService healthMode
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record HealthModelListCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<HealthModelSummary> HealthModels);
+    public sealed record HealthModelListCommandResult(List<HealthModelSummary> HealthModels);
 }

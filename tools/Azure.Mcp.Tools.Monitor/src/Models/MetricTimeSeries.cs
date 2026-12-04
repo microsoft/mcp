@@ -33,7 +33,6 @@ namespace Azure.Mcp.Tools.Monitor.Models
         /// Time grain (interval) between data points (e.g., "PT1M" for 1 minute)
         /// </summary>
         [JsonPropertyName("interval")]
-        [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
         public string Interval { get; set; } = string.Empty;
 
         /// <summary>

@@ -9,11 +9,9 @@ namespace Azure.Mcp.Tools.Monitor.Models.WebTests;
 public class WebTestDetailedInfo
 {
     [JsonPropertyName("resourceName")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string ResourceName { get; set; }
 
     [JsonPropertyName("location")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string Location { get; set; }
 
     [JsonPropertyName("resourceGroup")]

@@ -14,14 +14,12 @@ public class MetricDefinition
     /// The metric name
     /// </summary>
     [JsonPropertyName("name")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
     /// The category of the metric
     /// </summary>
     [JsonPropertyName("category")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string Category { get; set; } = string.Empty;
 
     /// <summary>
@@ -49,7 +47,6 @@ public class MetricDefinition
     /// The supported aggregation types
     /// </summary>
     [JsonPropertyName("supportedAggregationTypes")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<string> SupportedAggregationTypes { get; set; } = new();
 
     /// <summary>
@@ -70,13 +67,11 @@ public class MetricDefinition
     /// The allowed time intervals for this metric (e.g., "PT1M", "PT5M", "PT1H", "P1D")
     /// </summary>
     [JsonPropertyName("allowedIntervals")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string[] AllowedIntervals { get; set; } = [];
 
     /// <summary>
     /// The available dimensions for this metric
     /// </summary>
     [JsonPropertyName("dimensions")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<string> Dimensions { get; set; } = new();
 }

@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Monitor.Models;
@@ -139,6 +138,5 @@ public sealed class MetricsQueryCommand(ILogger<MetricsQueryCommand> logger, IMo
     }
 
     // Strongly-typed result records
-    public sealed record MetricsQueryCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<MetricResult> Results);
+    public sealed record MetricsQueryCommandResult(List<MetricResult> Results);
 }

@@ -216,15 +216,25 @@ public sealed class MonitorJsonContextTests
     }
 
     [Fact]
-    public void WorkspaceList_PreservesRuntimeNullSdkName()
+    public void WorkspaceList_OmitsRuntimeNullNonNullableProperties()
     {
         var result = new WorkspaceListCommand.WorkspaceListCommandResult(
             [new WorkspaceInfo { Name = null!, CustomerId = string.Empty }]);
 
         var workspace = JsonSerializer.SerializeToElement(
             result, MonitorJsonContext.Default.WorkspaceListCommandResult).GetProperty("workspaces")[0];
-        Assert.Equal(JsonValueKind.Null, workspace.GetProperty("name").ValueKind);
+        Assert.False(workspace.TryGetProperty("name", out _));
         Assert.Equal(string.Empty, workspace.GetProperty("customerId").GetString());
+
+        var empty = JsonSerializer.SerializeToElement(
+            new WorkspaceListCommand.WorkspaceListCommandResult([]),
+            MonitorJsonContext.Default.WorkspaceListCommandResult);
+        Assert.Empty(empty.GetProperty("workspaces").EnumerateArray());
+
+        var missing = JsonSerializer.SerializeToElement(
+            new WorkspaceListCommand.WorkspaceListCommandResult(null!),
+            MonitorJsonContext.Default.WorkspaceListCommandResult);
+        Assert.False(missing.TryGetProperty("workspaces", out _));
     }
 
     [Fact]

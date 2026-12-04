@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Monitor.Options.Instrumentation;
 using Azure.Mcp.Tools.Monitor.Tools.Instrumentation;
 using Microsoft.Extensions.Logging;
@@ -61,6 +60,5 @@ public sealed class OrchestratorNextCommand(ILogger<OrchestratorNextCommand> log
         return Task.FromResult(context.Response);
     }
 
-    public sealed record OrchestratorNextCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Result);
+    public sealed record OrchestratorNextCommandResult(string Result);
 }

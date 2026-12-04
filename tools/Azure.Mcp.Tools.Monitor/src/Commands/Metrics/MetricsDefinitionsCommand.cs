@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Monitor.Models;
@@ -87,7 +86,5 @@ public sealed class MetricsDefinitionsCommand(ILogger<MetricsDefinitionsCommand>
     }
 
     // Strongly-typed result record
-    public sealed record MetricsDefinitionsCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<MetricDefinition> Results,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Status);
+    public sealed record MetricsDefinitionsCommandResult(List<MetricDefinition> Results, string Status);
 }

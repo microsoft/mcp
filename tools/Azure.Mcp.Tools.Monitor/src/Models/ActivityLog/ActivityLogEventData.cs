@@ -12,26 +12,21 @@ namespace Azure.Mcp.Tools.Monitor.Models.ActivityLog;
 public sealed class ActivityLogEventData
 {
     [JsonPropertyName("description")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string Description { get; set; }
 
     [JsonPropertyName("resourceId")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string ResourceId { get; set; }
 
     [JsonPropertyName("operationName")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required ActivityLogLocalizableString OperationName { get; set; }
 
     [JsonPropertyName("level")]
     public required ActivityLogEventLevel Level { get; set; }
 
     [JsonPropertyName("eventTimestamp")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string EventTimestamp { get; set; }
 
     [JsonPropertyName("properties")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required Dictionary<string, object> Properties { get; set; }
 
     [JsonPropertyName("caller")]

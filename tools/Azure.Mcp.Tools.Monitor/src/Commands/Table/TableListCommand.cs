@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Monitor.Options;
@@ -56,6 +55,5 @@ public sealed class TableListCommand(ILogger<TableListCommand> logger, IMonitorS
         return context.Response;
     }
 
-    public sealed record TableListCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> Tables);
+    public sealed record TableListCommandResult(List<string> Tables);
 }

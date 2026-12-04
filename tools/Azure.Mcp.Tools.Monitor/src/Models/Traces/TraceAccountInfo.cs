@@ -12,13 +12,10 @@ namespace Azure.Mcp.Tools.Monitor.Models.Traces;
 /// </summary>
 public sealed class TraceAccountInfo
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string Name { get; init; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string ResourceId { get; init; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string ResourceGroup { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]

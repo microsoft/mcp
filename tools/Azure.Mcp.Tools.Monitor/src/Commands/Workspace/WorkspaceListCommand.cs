@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Monitor.Models;
@@ -56,6 +55,5 @@ public sealed class WorkspaceListCommand(ILogger<WorkspaceListCommand> logger, I
         return context.Response;
     }
 
-    public sealed record WorkspaceListCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<WorkspaceInfo> Workspaces);
+    public sealed record WorkspaceListCommandResult(List<WorkspaceInfo> Workspaces);
 }

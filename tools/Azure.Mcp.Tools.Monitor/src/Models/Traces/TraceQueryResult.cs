@@ -11,10 +11,8 @@ namespace Azure.Mcp.Tools.Monitor.Models.Traces;
 /// </summary>
 public sealed class TraceQueryResult
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string OperationId { get; init; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string Status { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]

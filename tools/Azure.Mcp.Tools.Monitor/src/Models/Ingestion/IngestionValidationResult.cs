@@ -21,5 +21,5 @@ public sealed record IngestionValidationResult(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Stream,
     int RecordCount,
     bool SchemaChecked,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<IngestionValidationIssue> Errors,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<IngestionValidationIssue> Warnings);
+    IReadOnlyList<IngestionValidationIssue> Errors,
+    IReadOnlyList<IngestionValidationIssue> Warnings);

@@ -9,7 +9,7 @@ namespace Azure.Mcp.Tools.Monitor.Models.HealthModels;
 
 /// <summary>The selected entities of one health model, a page at a time.</summary>
 public sealed record HealthModelInspectResult(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<HealthModelInspectItem> Entities,
+    List<HealthModelInspectItem> Entities,
     [property: Description("How many entities the selection matched in all.")] int Total,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [property: Description("Pass to --cursor, with the same other options, for the next page.")]

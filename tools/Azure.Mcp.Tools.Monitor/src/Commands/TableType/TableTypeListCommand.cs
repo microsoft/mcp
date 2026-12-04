@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Monitor.Options.TableType;
@@ -52,6 +51,5 @@ public sealed class TableTypeListCommand(ILogger<TableTypeListCommand> logger, I
         return context.Response;
     }
 
-    public sealed record TableTypeListCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> TableTypes);
+    public sealed record TableTypeListCommandResult(List<string> TableTypes);
 }
