@@ -42,7 +42,7 @@ public sealed class OneLakeServiceSettingsSerializationTests
     {
         var output = JsonSerializer.SerializeToElement(
             new OneLakeDiagnosticSettings { Status = "Disabled" },
-            OneLakeWireJsonContext.Default.OneLakeDiagnosticSettings);
+            OneLakeJsonContext.Default.OneLakeDiagnosticSettings);
 
         Assert.Equal("Disabled", output.GetProperty("status").GetString());
         Assert.False(output.TryGetProperty("destination", out _));

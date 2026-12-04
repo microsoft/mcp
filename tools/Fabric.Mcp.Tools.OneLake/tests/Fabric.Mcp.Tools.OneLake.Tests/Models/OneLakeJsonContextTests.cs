@@ -59,24 +59,20 @@ public sealed class OneLakeJsonContextTests
         }
     }
 
-    public static TheoryData<string> Contexts => [nameof(OneLakeJsonContext), nameof(MinimalJsonContext), nameof(OneLakeWireJsonContext)];
-
-    [Theory]
-    [MemberData(nameof(Contexts))]
-    public void Contexts_UseUpdatedSettings(string contextName)
+    [Fact]
+    public void Context_UsesUpdatedSettings()
     {
-        var options = GetContext(contextName).Options;
+        var options = OneLakeJsonContext.Default.Options;
 
         Assert.Same(JsonNamingPolicy.CamelCase, options.PropertyNamingPolicy);
         Assert.True(options.WriteIndented);
         Assert.Equal(JsonIgnoreCondition.WhenWritingNull, options.DefaultIgnoreCondition);
     }
 
-    [Theory]
-    [MemberData(nameof(Contexts))]
-    public void Contexts_PreservePreviousOutputAndSchemaForEveryReachableType(string contextName)
+    [Fact]
+    public void Context_PreservesPreviousOutputAndSchemaForEveryReachableType()
     {
-        var context = GetContext(contextName);
+        var context = OneLakeJsonContext.Default;
         var types = GetReachableObjectTypes(context);
         Assert.NotEmpty(types);
 
@@ -93,14 +89,10 @@ public sealed class OneLakeJsonContextTests
         }
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void BlobListResult_WritesNullsAndPreservesDefaultsAndExplicitNames(bool minimal)
+    [Fact]
+    public void BlobListResult_WritesNullsAndPreservesDefaultsAndExplicitNames()
     {
-        var typeInfo = minimal
-            ? MinimalJsonContext.Default.BlobListCommandResult
-            : OneLakeJsonContext.Default.BlobListCommandResult;
+        var typeInfo = OneLakeJsonContext.Default.BlobListCommandResult;
         var result = new BlobListCommand.BlobListCommandResult(
             [new OneLakeFileInfo { Name = "empty.txt", Size = 0, ETag = "etag-value" }], "", null);
 
@@ -142,27 +134,17 @@ public sealed class OneLakeJsonContextTests
         Assert.False(settings.GetProperty("diagnostics").TryGetProperty("destination", out _));
     }
 
-    [Theory]
-    [InlineData(nameof(OneLakeJsonContext))]
-    [InlineData(nameof(OneLakeWireJsonContext))]
-    public void Workspace_RuntimeNullsForNonNullableProperties_AreOmitted(string contextName)
+    [Fact]
+    public void Workspace_RuntimeNullsForNonNullableProperties_AreOmitted()
     {
         var workspace = new Workspace { Id = null!, DisplayName = null!, Type = null! };
 
-        var output = JsonSerializer.SerializeToElement(workspace, GetContext(contextName).GetTypeInfo(typeof(Workspace))!);
+        var output = JsonSerializer.SerializeToElement(workspace, OneLakeJsonContext.Default.Workspace);
 
         Assert.False(output.TryGetProperty("id", out _));
         Assert.False(output.TryGetProperty("displayName", out _));
         Assert.False(output.TryGetProperty("type", out _));
     }
-
-    private static JsonSerializerContext GetContext(string contextName) => contextName switch
-    {
-        nameof(OneLakeJsonContext) => OneLakeJsonContext.Default,
-        nameof(MinimalJsonContext) => MinimalJsonContext.Default,
-        nameof(OneLakeWireJsonContext) => OneLakeWireJsonContext.Default,
-        _ => throw new ArgumentOutOfRangeException(nameof(contextName))
-    };
 
     private static List<Type> GetReachableObjectTypes(JsonSerializerContext context)
     {

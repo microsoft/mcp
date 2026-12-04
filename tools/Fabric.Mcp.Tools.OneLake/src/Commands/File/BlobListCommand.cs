@@ -68,7 +68,7 @@ public sealed class BlobListCommand(ILogger<BlobListCommand> logger, IOneLakeSer
                     cancellationToken);
 
                 var rawResult = new BlobListCommandResult(null, null, rawResponse);
-                context.Response.Results = ResponseResult.Create(rawResult, MinimalJsonContext.Default.BlobListCommandResult);
+                context.Response.Results = ResponseResult.Create(rawResult, OneLakeJsonContext.Default.BlobListCommandResult);
                 return context.Response;
             }
 
@@ -94,7 +94,7 @@ public sealed class BlobListCommand(ILogger<BlobListCommand> logger, IOneLakeSer
             }
 
             var result = new BlobListCommandResult(files, options.Path ?? "", null);
-            context.Response.Results = ResponseResult.Create(result, MinimalJsonContext.Default.BlobListCommandResult);
+            context.Response.Results = ResponseResult.Create(result, OneLakeJsonContext.Default.BlobListCommandResult);
         }
         catch (Exception ex)
         {

@@ -76,7 +76,7 @@ public sealed class PathListCommand(IOneLakeService service, ILogger<PathListCom
 
                 context.Response.Results = ResponseResult.Create(
                     new(null, rawResponse),
-                    MinimalJsonContext.Default.PathListResult);
+                    OneLakeJsonContext.Default.PathListResult);
                 return context.Response;
             }
 
@@ -103,7 +103,7 @@ public sealed class PathListCommand(IOneLakeService service, ILogger<PathListCom
 
             context.Response.Results = ResponseResult.Create(
                 new(fileSystemItems, null),
-                MinimalJsonContext.Default.PathListResult);
+                OneLakeJsonContext.Default.PathListResult);
         }
         catch (Exception ex)
         {

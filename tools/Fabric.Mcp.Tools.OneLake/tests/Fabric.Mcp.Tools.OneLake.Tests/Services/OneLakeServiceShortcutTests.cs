@@ -41,7 +41,7 @@ public class OneLakeServiceShortcutTests
         {
             capturedRequest = request;
             capturedBody = request.Content?.ReadAsStringAsync().GetAwaiter().GetResult();
-            var responseJson = JsonSerializer.Serialize(expectedShortcut, OneLakeWireJsonContext.Default.OneLakeShortcut);
+            var responseJson = JsonSerializer.Serialize(expectedShortcut, OneLakeJsonContext.Default.OneLakeShortcut);
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(responseJson, Encoding.UTF8, "application/json")
@@ -66,7 +66,7 @@ public class OneLakeServiceShortcutTests
         Assert.Equal(JsonValueKind.Null, target.GetProperty("adlsGen2").ValueKind);
         Assert.False(target.GetProperty("oneLake").TryGetProperty("connectionId", out _));
 
-        var sentShortcut = JsonSerializer.Deserialize(capturedBody, OneLakeWireJsonContext.Default.OneLakeShortcut);
+        var sentShortcut = JsonSerializer.Deserialize(capturedBody, OneLakeJsonContext.Default.OneLakeShortcut);
         Assert.NotNull(sentShortcut);
         Assert.Equal(expectedShortcut.Name, sentShortcut!.Name);
         Assert.Equal(expectedShortcut.Target!.Type, sentShortcut.Target!.Type);
