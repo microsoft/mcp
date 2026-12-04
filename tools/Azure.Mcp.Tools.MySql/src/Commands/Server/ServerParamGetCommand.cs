@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.MySql.Options.Server;
@@ -46,5 +47,7 @@ public sealed class ServerParamGetCommand(ILogger<ServerParamGetCommand> logger,
         return context.Response;
     }
 
-    public sealed record ServerParamGetCommandResult(string Parameter, string Value);
+    public sealed record ServerParamGetCommandResult(
+        [property: JsonPropertyName("Parameter")] string Parameter,
+        [property: JsonPropertyName("Value")] string Value);
 }
