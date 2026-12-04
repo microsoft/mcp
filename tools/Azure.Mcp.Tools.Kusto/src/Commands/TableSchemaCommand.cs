@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Kusto.Options;
 using Azure.Mcp.Tools.Kusto.Services;
@@ -80,5 +79,5 @@ public sealed class TableSchemaCommand(
         return context.Response;
     }
 
-    public record TableSchemaCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Schema);
+    public record TableSchemaCommandResult(string Schema);
 }

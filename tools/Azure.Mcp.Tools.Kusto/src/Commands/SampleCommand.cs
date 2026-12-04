@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Kusto.Options;
 using Azure.Mcp.Tools.Kusto.Services;
@@ -71,5 +70,5 @@ public sealed class SampleCommand(
         return context.Response;
     }
 
-    public record SampleCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<JsonElement> Results);
+    public record SampleCommandResult(List<JsonElement> Results);
 }

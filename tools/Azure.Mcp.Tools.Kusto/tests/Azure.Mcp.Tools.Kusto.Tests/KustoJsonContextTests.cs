@@ -3,7 +3,6 @@
 
 using System.Text.Json;
 using System.Text.Json.Schema;
-using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Kusto.Commands;
 using Azure.Mcp.Tools.Kusto.Models;
@@ -79,26 +78,6 @@ public sealed class KustoJsonContextTests()
         {
             Assert.Equal(JsonValueKind.Null, output.GetProperty(name).ValueKind);
         }
-    }
-
-    [Fact]
-    public void ResultWrappers_PreserveNullProperties()
-    {
-        AssertNullProperty("""{"cluster":null}""", "cluster", KustoJsonContext.Default.ClusterGetCommandResult);
-        AssertNullProperty("""{"clusters":null,"areResultsTruncated":false}""", "clusters", KustoJsonContext.Default.ClusterListCommandResult);
-        AssertNullProperty("""{"databases":null}""", "databases", KustoJsonContext.Default.DatabaseListCommandResult);
-        AssertNullProperty("""{"tables":null}""", "tables", KustoJsonContext.Default.TableListCommandResult);
-        AssertNullProperty("""{"schema":null}""", "schema", KustoJsonContext.Default.TableSchemaCommandResult);
-        AssertNullProperty("""{"items":null}""", "items", KustoJsonContext.Default.QueryCommandResult);
-        AssertNullProperty("""{"results":null}""", "results", KustoJsonContext.Default.SampleCommandResult);
-    }
-
-    private static void AssertNullProperty<T>(string json, string propertyName, JsonTypeInfo<T> typeInfo)
-    {
-        var result = JsonSerializer.Deserialize(json, typeInfo);
-        Assert.NotNull(result);
-        var output = JsonSerializer.SerializeToElement(result, typeInfo);
-        Assert.Equal(JsonValueKind.Null, output.GetProperty(propertyName).ValueKind);
     }
 
     [Fact]

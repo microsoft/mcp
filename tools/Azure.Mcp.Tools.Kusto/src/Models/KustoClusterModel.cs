@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 namespace Azure.Mcp.Tools.Kusto.Models;
 
 public record KustoClusterModel(
-    [property: JsonPropertyName("name"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string ClusterName,
+    [property: JsonPropertyName("name")] string ClusterName,
     [property: JsonPropertyName("location"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Location,
     [property: JsonPropertyName("resourceGroup"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ResourceGroupName,
     [property: JsonPropertyName("subscription"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? SubscriptionId,

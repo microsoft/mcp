@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Kusto.Models;
@@ -72,5 +71,5 @@ public sealed class ClusterGetCommand(
         _ => base.GetStatusCode(ex)
     };
 
-    public record ClusterGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] KustoClusterModel Cluster);
+    public record ClusterGetCommandResult(KustoClusterModel Cluster);
 }
