@@ -12,17 +12,17 @@ namespace Azure.Mcp.Tools.AzureBestPractices.Tests;
 public class AzureBestPracticesJsonContextTests()
 {
     [Theory]
-    [InlineData(typeof(BestPracticesCommand.BestPracticesCommandResult), "{\"bestPractices\":null}")]
-    [InlineData(typeof(AIAppBestPracticesCommand.AIAppBestPracticesCommandResult), "{\"bestPractices\":null}")]
-    [InlineData(typeof(BestPracticesCommand.BestPracticesCommandResult), "{\"bestPractices\":[]}")]
-    [InlineData(typeof(AIAppBestPracticesCommand.AIAppBestPracticesCommandResult), "{\"bestPractices\":[]}")]
-    [InlineData(typeof(BestPracticesCommand.BestPracticesCommandResult), "{\"bestPractices\":[\"\",null,\"guidance\"]}")]
-    [InlineData(typeof(AIAppBestPracticesCommand.AIAppBestPracticesCommandResult), "{\"bestPractices\":[\"\",null,\"guidance\"]}")]
-    public void Serialize_PreservesExistingArrayContract(Type resultType, string expected)
+    [InlineData(typeof(BestPracticesCommand.BestPracticesCommandResult), "{\"bestPractices\":null}", "{}")]
+    [InlineData(typeof(AIAppBestPracticesCommand.AIAppBestPracticesCommandResult), "{\"bestPractices\":null}", "{}")]
+    [InlineData(typeof(BestPracticesCommand.BestPracticesCommandResult), "{\"bestPractices\":[]}", "{\"bestPractices\":[]}")]
+    [InlineData(typeof(AIAppBestPracticesCommand.AIAppBestPracticesCommandResult), "{\"bestPractices\":[]}", "{\"bestPractices\":[]}")]
+    [InlineData(typeof(BestPracticesCommand.BestPracticesCommandResult), "{\"bestPractices\":[\"\",null,\"guidance\"]}", "{\"bestPractices\":[\"\",null,\"guidance\"]}")]
+    [InlineData(typeof(AIAppBestPracticesCommand.AIAppBestPracticesCommandResult), "{\"bestPractices\":[\"\",null,\"guidance\"]}", "{\"bestPractices\":[\"\",null,\"guidance\"]}")]
+    public void Serialize_OmitsNullPropertyAndPreservesArrays(Type resultType, string input, string expected)
     {
         var typeInfo = AzureBestPracticesJsonContext.Default.GetTypeInfo(resultType);
         Assert.NotNull(typeInfo);
-        var result = JsonSerializer.Deserialize(expected, typeInfo);
+        var result = JsonSerializer.Deserialize(input, typeInfo);
         Assert.NotNull(result);
 
         Assert.Equal(expected, JsonSerializer.Serialize(result, typeInfo));

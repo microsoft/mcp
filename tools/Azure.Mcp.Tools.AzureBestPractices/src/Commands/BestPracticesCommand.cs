@@ -5,7 +5,6 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Reflection;
 using System.Text;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.AzureBestPractices.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
@@ -165,6 +164,5 @@ public sealed class BestPracticesCommand(ILogger<BestPracticesCommand> logger)
         }
     }
 
-    public sealed record BestPracticesCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string> BestPractices);
+    public sealed record BestPracticesCommandResult(List<string> BestPractices);
 }
