@@ -78,7 +78,7 @@ public sealed class DataAccessRoleListCommand(ILogger<DataAccessRoleListCommand>
     }
 
     public sealed record DataAccessRoleListCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<DataAccessRole> Roles,
+        List<DataAccessRole> Roles,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ContinuationToken,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ContinuationUri);
 }

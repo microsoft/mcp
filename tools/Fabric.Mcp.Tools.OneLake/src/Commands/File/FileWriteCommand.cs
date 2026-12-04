@@ -118,9 +118,9 @@ public sealed class FileWriteCommand(ILogger<FileWriteCommand> logger, IOneLakeS
     }
 
     public sealed record FileWriteCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string FilePath,
+        string FilePath,
         long ContentLength,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+        string Message);
 }
 
 public sealed class FileWriteOptions

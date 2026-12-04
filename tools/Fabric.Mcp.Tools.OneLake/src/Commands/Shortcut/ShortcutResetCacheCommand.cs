@@ -51,6 +51,6 @@ public sealed class ShortcutResetCacheCommand(ILogger<ShortcutResetCacheCommand>
         return context.Response;
     }
 
-    public sealed record ShortcutResetCacheCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    public sealed record ShortcutResetCacheCommandResult(string Message);
 }
 

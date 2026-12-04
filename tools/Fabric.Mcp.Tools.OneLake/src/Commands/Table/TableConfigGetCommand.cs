@@ -65,8 +65,8 @@ public sealed class TableConfigGetCommand(ILogger<TableConfigGetCommand> logger,
     }
 
     public sealed record TableConfigGetCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Workspace,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Item,
+        string Workspace,
+        string Item,
         JsonElement Configuration,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string RawResponse);
+        string RawResponse);
 }

@@ -67,5 +67,5 @@ public sealed class SettingsGetCommand(ILogger<SettingsGetCommand> logger, IOneL
         return context.Response;
     }
 
-    public sealed record SettingsGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] OneLakeSettings Settings);
+    public sealed record SettingsGetCommandResult(OneLakeSettings Settings);
 }

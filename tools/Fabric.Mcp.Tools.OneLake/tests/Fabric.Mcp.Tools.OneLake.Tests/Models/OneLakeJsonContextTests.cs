@@ -120,17 +120,17 @@ public sealed class OneLakeJsonContextTests
     }
 
     [Theory]
-    [InlineData(nameof(OneLakeJsonContext))]
-    [InlineData(nameof(OneLakeWireJsonContext))]
-    public void Workspace_WritesRuntimeNullsForNonNullableReferenceProperties(string contextName)
+    [InlineData(nameof(OneLakeJsonContext), false)]
+    [InlineData(nameof(OneLakeWireJsonContext), true)]
+    public void Workspace_RuntimeNullsForNonNullableProperties_AreOmittedOnlyFromResults(string contextName, bool written)
     {
         var workspace = new Workspace { Id = null!, DisplayName = null!, Type = null! };
 
         var output = JsonSerializer.SerializeToElement(workspace, GetContext(contextName).GetTypeInfo(typeof(Workspace))!);
 
-        Assert.Equal(JsonValueKind.Null, output.GetProperty("id").ValueKind);
-        Assert.Equal(JsonValueKind.Null, output.GetProperty("displayName").ValueKind);
-        Assert.Equal(JsonValueKind.Null, output.GetProperty("type").ValueKind);
+        Assert.Equal(written, output.TryGetProperty("id", out _));
+        Assert.Equal(written, output.TryGetProperty("displayName", out _));
+        Assert.Equal(written, output.TryGetProperty("type", out _));
     }
 
     private static JsonSerializerContext GetContext(string contextName) => contextName switch
@@ -178,18 +178,60 @@ public sealed class OneLakeJsonContextTests
         return objectTypes;
     }
 
-    // Leaves reference and nullable members null and value members at their defaults so null handling is exercised.
-    private static object CreateDefaultInstance(Type type)
+    // Leaves nullable members null and value members at their defaults so null handling is exercised,
+    // while honoring non-nullable reference annotations.
+    private static object CreateDefaultInstance(Type type, int depth = 0)
     {
         var value = RuntimeHelpers.GetUninitializedObject(type);
+        var nullability = new NullabilityInfoContext();
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (property.PropertyType == typeof(JsonElement) && property.CanWrite)
+            if (!property.CanWrite || property.GetIndexParameters().Length > 0)
+            {
+                continue;
+            }
+
+            if (property.PropertyType == typeof(JsonElement))
             {
                 property.SetValue(value, JsonDocument.Parse("{}").RootElement.Clone());
+            }
+            else if (!property.PropertyType.IsValueType
+                && nullability.Create(property).WriteState == NullabilityState.NotNull)
+            {
+                property.SetValue(value, CreateNonNullValue(property.PropertyType, depth));
             }
         }
 
         return value;
+    }
+
+    private static object CreateNonNullValue(Type type, int depth)
+    {
+        if (type == typeof(string))
+        {
+            return string.Empty;
+        }
+
+        if (type.IsArray)
+        {
+            return Array.CreateInstance(type.GetElementType()!, 0);
+        }
+
+        if (type.IsInterface && type.IsGenericType)
+        {
+            var arguments = type.GetGenericArguments();
+            var concrete = arguments.Length == 2
+                ? typeof(Dictionary<,>).MakeGenericType(arguments)
+                : typeof(List<>).MakeGenericType(arguments);
+            return Activator.CreateInstance(concrete)!;
+        }
+
+        if (type.GetConstructor(Type.EmptyTypes) is not null && typeof(System.Collections.IEnumerable).IsAssignableFrom(type))
+        {
+            return Activator.CreateInstance(type)!;
+        }
+
+        Assert.True(depth < 8, $"Unexpected nesting depth while creating {type}.");
+        return CreateDefaultInstance(type, depth + 1);
     }
 }

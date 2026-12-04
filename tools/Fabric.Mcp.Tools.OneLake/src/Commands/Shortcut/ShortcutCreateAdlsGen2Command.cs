@@ -66,5 +66,5 @@ public sealed class ShortcutCreateAdlsGen2Command(ILogger<ShortcutCreateAdlsGen2
         return context.Response;
     }
 
-    public sealed record ShortcutCreateAdlsGen2CommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] OneLakeShortcut Shortcut);
+    public sealed record ShortcutCreateAdlsGen2CommandResult(OneLakeShortcut Shortcut);
 }

@@ -136,7 +136,7 @@ public sealed class BlobGetCommand(
         return context.Response;
     }
 
-    public sealed record BlobGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] BlobGetResult Blob, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    public sealed record BlobGetCommandResult(BlobGetResult Blob, string Message);
 }
 
 public sealed class BlobGetOptions

@@ -75,7 +75,7 @@ public sealed class FileDeleteCommand(ILogger<FileDeleteCommand> logger, IOneLak
         return context.Response;
     }
 
-    public sealed record FileDeleteCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string FilePath, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    public sealed record FileDeleteCommandResult(string FilePath, string Message);
 }
 
 public sealed class FileDeleteOptions

@@ -71,9 +71,9 @@ public sealed class TableListCommand(ILogger<TableListCommand> logger, IOneLakeS
     }
 
     public sealed record TableListCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Workspace,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Item,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Namespace,
+        string Workspace,
+        string Item,
+        string Namespace,
         JsonElement Tables,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string RawResponse);
+        string RawResponse);
 }

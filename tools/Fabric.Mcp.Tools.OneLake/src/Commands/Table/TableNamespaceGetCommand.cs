@@ -71,9 +71,9 @@ public sealed class TableNamespaceGetCommand(ILogger<TableNamespaceGetCommand> l
     }
 
     public sealed record TableNamespaceGetCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Workspace,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Item,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Namespace,
+        string Workspace,
+        string Item,
+        string Namespace,
         JsonElement Definition,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string RawResponse);
+        string RawResponse);
 }

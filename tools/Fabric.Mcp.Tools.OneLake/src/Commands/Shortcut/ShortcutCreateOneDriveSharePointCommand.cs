@@ -67,5 +67,5 @@ public sealed class ShortcutCreateOneDriveSharePointCommand(ILogger<ShortcutCrea
         return context.Response;
     }
 
-    public sealed record ShortcutCreateOneDriveSharePointCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] OneLakeShortcut Shortcut);
+    public sealed record ShortcutCreateOneDriveSharePointCommandResult(OneLakeShortcut Shortcut);
 }

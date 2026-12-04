@@ -79,7 +79,7 @@ public sealed class ShortcutListCommand(ILogger<ShortcutListCommand> logger, IOn
     }
 
     public sealed record ShortcutListCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<OneLakeShortcut> Shortcuts,
+        List<OneLakeShortcut> Shortcuts,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContinuationToken,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContinuationUri);
 }

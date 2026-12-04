@@ -73,5 +73,5 @@ public sealed class DataAccessRoleGetCommand(ILogger<DataAccessRoleGetCommand> l
         return context.Response;
     }
 
-    public sealed record DataAccessRoleGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DataAccessRole Role);
+    public sealed record DataAccessRoleGetCommandResult(DataAccessRole Role);
 }

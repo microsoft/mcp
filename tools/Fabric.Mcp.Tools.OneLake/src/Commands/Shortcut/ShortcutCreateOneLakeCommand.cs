@@ -67,5 +67,5 @@ public sealed class ShortcutCreateOneLakeCommand(ILogger<ShortcutCreateOneLakeCo
         return context.Response;
     }
 
-    public sealed record ShortcutCreateOneLakeCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] OneLakeShortcut Shortcut);
+    public sealed record ShortcutCreateOneLakeCommandResult(OneLakeShortcut Shortcut);
 }

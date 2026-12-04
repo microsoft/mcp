@@ -199,5 +199,5 @@ public sealed class DataAccessRoleCreateOrUpdateCommand(ILogger<DataAccessRoleCr
         return JsonSerializer.Serialize(role, OneLakeWireJsonContext.Default.DataAccessRole);
     }
 
-    public sealed record DataAccessRoleCreateOrUpdateCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DataAccessRole Role);
+    public sealed record DataAccessRoleCreateOrUpdateCommandResult(DataAccessRole Role);
 }

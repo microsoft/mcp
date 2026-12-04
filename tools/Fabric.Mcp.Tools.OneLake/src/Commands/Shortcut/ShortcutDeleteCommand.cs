@@ -51,5 +51,5 @@ public sealed class ShortcutDeleteCommand(ILogger<ShortcutDeleteCommand> logger,
         return context.Response;
     }
 
-    public sealed record ShortcutDeleteCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string ShortcutPath, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string ShortcutName, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    public sealed record ShortcutDeleteCommandResult(string ShortcutPath, string ShortcutName, string Message);
 }

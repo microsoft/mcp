@@ -71,10 +71,10 @@ public sealed class TableGetCommand(ILogger<TableGetCommand> logger, IOneLakeSer
     }
 
     public sealed record TableGetCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Workspace,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Item,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Namespace,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Table,
+        string Workspace,
+        string Item,
+        string Namespace,
+        string Table,
         JsonElement Definition,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string RawResponse);
+        string RawResponse);
 }

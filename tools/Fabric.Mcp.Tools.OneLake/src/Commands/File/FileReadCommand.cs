@@ -164,9 +164,9 @@ public sealed class FileReadCommand(
     }
 
     public sealed record FileReadCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string FilePath,
+        string FilePath,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Content,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message,
+        string Message,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentFilePath,
         bool InlineContentTruncated,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? ContentLength,

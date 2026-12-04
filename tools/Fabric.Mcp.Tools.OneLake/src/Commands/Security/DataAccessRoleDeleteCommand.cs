@@ -69,5 +69,5 @@ public sealed class DataAccessRoleDeleteCommand(ILogger<DataAccessRoleDeleteComm
         return context.Response;
     }
 
-    public sealed record DataAccessRoleDeleteCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string RoleName, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    public sealed record DataAccessRoleDeleteCommandResult(string RoleName, string Message);
 }

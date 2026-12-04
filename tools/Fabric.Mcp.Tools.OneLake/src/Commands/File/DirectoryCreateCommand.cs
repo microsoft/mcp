@@ -91,7 +91,7 @@ public sealed class DirectoryCreateCommand(ILogger<DirectoryCreateCommand> logge
     protected override HttpStatusCode GetStatusCode(Exception ex) =>
         OneLakeCommandValidators.GetStatusCode(ex, base.GetStatusCode);
 
-    public sealed record DirectoryCreateCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string WorkspaceId, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string ItemId, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string DirectoryPath, bool Success, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    public sealed record DirectoryCreateCommandResult(string WorkspaceId, string ItemId, string DirectoryPath, bool Success, string Message);
 }
 
 public sealed class DirectoryCreateOptions

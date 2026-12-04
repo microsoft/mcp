@@ -83,5 +83,5 @@ public sealed class ImmutabilityPolicyModifyCommand(ILogger<ImmutabilityPolicyMo
         return context.Response;
     }
 
-    public sealed record ImmutabilityPolicyModifyCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    public sealed record ImmutabilityPolicyModifyCommandResult(string Message);
 }

@@ -65,5 +65,5 @@ public sealed class ShortcutCreateAmazonS3Command(ILogger<ShortcutCreateAmazonS3
         return context.Response;
     }
 
-    public sealed record ShortcutCreateAmazonS3CommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] OneLakeShortcut Shortcut);
+    public sealed record ShortcutCreateAmazonS3CommandResult(OneLakeShortcut Shortcut);
 }

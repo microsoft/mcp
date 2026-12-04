@@ -79,7 +79,7 @@ public sealed class DirectoryDeleteCommand(ILogger<DirectoryDeleteCommand> logge
         return context.Response;
     }
 
-    public sealed record DirectoryDeleteCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string DirectoryPath, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    public sealed record DirectoryDeleteCommandResult(string DirectoryPath, string Message);
 }
 
 public sealed class DirectoryDeleteOptions

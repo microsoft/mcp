@@ -128,11 +128,11 @@ public sealed class BlobPutCommand(ILogger<BlobPutCommand> logger, IOneLakeServi
     }
 
     public sealed record BlobPutCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string WorkspaceId,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string ItemId,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string BlobPath,
+        string WorkspaceId,
+        string ItemId,
+        string BlobPath,
         long ContentLength,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string ContentType,
+        string ContentType,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ETag,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? LastModified,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RequestId,
@@ -145,7 +145,7 @@ public sealed class BlobPutCommand(ILogger<BlobPutCommand> logger, IOneLakeServi
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? VersionId,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ClientRequestId,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RootActivityId,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+        string Message);
 }
 
 public sealed class BlobPutOptions

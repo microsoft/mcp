@@ -64,5 +64,5 @@ public sealed class TableNamespaceListCommand(ILogger<TableNamespaceListCommand>
         return context.Response;
     }
 
-    public sealed record TableNamespaceListCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Workspace, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Item, JsonElement Namespaces, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string RawResponse);
+    public sealed record TableNamespaceListCommandResult(string Workspace, string Item, JsonElement Namespaces, string RawResponse);
 }

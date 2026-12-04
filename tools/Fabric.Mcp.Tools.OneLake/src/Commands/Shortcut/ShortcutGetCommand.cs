@@ -51,5 +51,5 @@ public sealed class ShortcutGetCommand(ILogger<ShortcutGetCommand> logger, IOneL
         return context.Response;
     }
 
-    public sealed record ShortcutGetCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] OneLakeShortcut Shortcut);
+    public sealed record ShortcutGetCommandResult(OneLakeShortcut Shortcut);
 }

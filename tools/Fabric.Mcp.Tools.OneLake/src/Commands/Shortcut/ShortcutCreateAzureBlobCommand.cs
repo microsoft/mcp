@@ -66,5 +66,5 @@ public sealed class ShortcutCreateAzureBlobCommand(ILogger<ShortcutCreateAzureBl
         return context.Response;
     }
 
-    public sealed record ShortcutCreateAzureBlobCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] OneLakeShortcut Shortcut);
+    public sealed record ShortcutCreateAzureBlobCommandResult(OneLakeShortcut Shortcut);
 }

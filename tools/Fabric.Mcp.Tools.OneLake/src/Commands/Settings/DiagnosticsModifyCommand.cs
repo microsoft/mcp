@@ -116,5 +116,5 @@ public sealed class DiagnosticsModifyCommand(ILogger<DiagnosticsModifyCommand> l
         return context.Response;
     }
 
-    public sealed record DiagnosticsModifyCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Message);
+    public sealed record DiagnosticsModifyCommandResult(string Message);
 }
