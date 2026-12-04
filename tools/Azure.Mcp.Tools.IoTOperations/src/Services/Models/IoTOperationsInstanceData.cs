@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using Azure.Mcp.Tools.IoTOperations.Commands;
 
 namespace Azure.Mcp.Tools.IoTOperations.Services.Models;
 
@@ -29,5 +30,5 @@ internal sealed class IoTOperationsInstanceData
     public IoTOperationsInstanceProperties? Properties { get; set; }
 
     public static IoTOperationsInstanceData? FromJson(JsonElement source) =>
-        JsonSerializer.Deserialize(source, IoTOperationsServiceJsonContext.Default.IoTOperationsInstanceData);
+        JsonSerializer.Deserialize(source, IoTOperationsJsonContext.Default.IoTOperationsInstanceData);
 }
