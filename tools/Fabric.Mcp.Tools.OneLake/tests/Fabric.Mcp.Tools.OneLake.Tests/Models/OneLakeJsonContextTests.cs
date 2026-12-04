@@ -8,6 +8,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Fabric.Mcp.Tools.OneLake.Commands.File;
+using Fabric.Mcp.Tools.OneLake.Commands.Security;
 using Fabric.Mcp.Tools.OneLake.Commands.Settings;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Microsoft.Mcp.Core.Models.Command;
@@ -22,8 +23,28 @@ public sealed class OneLakeJsonContextTests
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver
+        {
+            Modifiers = { OmitPreviouslyIgnoredNulls }
+        }
     };
+
+    // Result-only properties that previously used property-level WhenWritingNull, now covered by the context default.
+    private static void OmitPreviouslyIgnoredNulls(JsonTypeInfo typeInfo)
+    {
+        if (typeInfo.Type != typeof(DataAccessRoleListCommand.DataAccessRoleListCommandResult))
+        {
+            return;
+        }
+
+        foreach (var property in typeInfo.Properties)
+        {
+            if (property.Name is "continuationToken" or "continuationUri")
+            {
+                property.ShouldSerialize = static (_, value) => value is not null;
+            }
+        }
+    }
 
     public static TheoryData<string> ResultContexts => [nameof(OneLakeJsonContext), nameof(MinimalJsonContext)];
 

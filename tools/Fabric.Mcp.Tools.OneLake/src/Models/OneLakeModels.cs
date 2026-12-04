@@ -139,15 +139,15 @@ public sealed record BlobPutResult(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("etag")] string? ETag,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? LastModified,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RequestId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("version")] string? Version = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("requestServerEncrypted")] bool? RequestServerEncrypted = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("contentMd5")] string? ContentMd5 = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("contentCrc64")] string? ContentCrc64 = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("encryptionScope")] string? EncryptionScope = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("encryptionKeySha256")] string? EncryptionKeySha256 = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("versionId")] string? VersionId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("clientRequestId")] string? ClientRequestId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("rootActivityId")] string? RootActivityId = null
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Version = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool? RequestServerEncrypted = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentMd5 = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentCrc64 = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? EncryptionScope = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? EncryptionKeySha256 = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? VersionId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ClientRequestId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RootActivityId = null
 );
 
 public sealed record BlobGetResult(
