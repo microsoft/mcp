@@ -8,16 +8,13 @@ namespace Azure.Mcp.Tools.BicepSchema.Services.ResourceProperties.Entities;
 public class DiscriminatedObjectTypeEntity : ComplexType
 {
     [JsonPropertyName("baseProperties")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<PropertyInfo> BaseProperties { get; init; } = [];
 
 
     [JsonPropertyName("elements")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<ComplexType> Elements { get; init; } = [];
 
     [JsonPropertyName("discriminator")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required string Discriminator { get; init; }
 
     public override bool Equals(object? obj) =>

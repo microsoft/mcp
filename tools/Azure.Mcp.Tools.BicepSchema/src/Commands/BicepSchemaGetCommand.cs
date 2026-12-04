@@ -68,6 +68,5 @@ public sealed class BicepSchemaGetCommand(ILogger<BicepSchemaGetCommand> logger)
 
     public sealed record BicepSchemaGetCommandResult(
         [property: JsonPropertyName("BicepSchemaResult")]
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)]
         List<ComplexType> BicepSchemaResult);
 }
