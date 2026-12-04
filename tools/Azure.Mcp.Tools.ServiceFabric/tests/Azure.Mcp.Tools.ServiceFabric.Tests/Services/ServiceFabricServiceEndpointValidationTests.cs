@@ -4,6 +4,7 @@
 using System.Net;
 using System.Security;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Azure.Core;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tests.Helpers;
@@ -32,10 +33,13 @@ public sealed class ServiceFabricServiceEndpointValidationTests
                 "id": "node-resource-id",
                 "properties": {
                     "Name": "primary_0",
+                    "name": "incorrect",
                     "IpAddressOrFQDN": "10.0.0.4",
                     "Type": "primary",
                     "NodeStatus": 0,
+                    "nodeStatus": 1,
                     "IsSeedNode": false,
+                    "isSeedNode": true,
                     "Id": { "Id": "node-id" },
                     "InfrastructurePlacementID": "placement-id",
                     "NodeDeactivationInfo": {
@@ -262,17 +266,19 @@ public sealed class ServiceFabricServiceEndpointValidationTests
         return azureService;
     }
 
-    private static HttpResponseMessage CreateListResponse(string nodeId, string? nextLink = null) =>
-        new(HttpStatusCode.OK)
+    private static HttpResponseMessage CreateListResponse(string nodeId, string? nextLink = null)
+    {
+        var response = new JsonObject
         {
-            Content = new StringContent(JsonSerializer.Serialize(
-                new ListNodesResponse
-                {
-                    Value = [new ManagedClusterNode { Id = nodeId }],
-                    NextLink = nextLink
-                },
-                ServiceFabricApiJsonContext.Default.ListNodesResponse))
+            ["value"] = new JsonArray(new JsonObject { ["id"] = nodeId })
         };
+        if (nextLink is not null)
+        {
+            response["nextLink"] = nextLink;
+        }
+
+        return new(HttpStatusCode.OK) { Content = new StringContent(response.ToJsonString()) };
+    }
 
     private static ArmEnvironment GetArmEnvironment(string cloud) => cloud switch
     {

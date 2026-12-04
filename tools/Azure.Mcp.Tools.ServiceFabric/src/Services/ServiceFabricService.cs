@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Azure.Core;
 using Azure.Mcp.Core.Services.Azure;
+using Azure.Mcp.Tools.ServiceFabric.Commands;
 using Azure.Mcp.Tools.ServiceFabric.Models;
 using Azure.ResourceManager.Resources;
 using Microsoft.Mcp.Core.Helpers;
@@ -51,7 +52,7 @@ public sealed class ServiceFabricService(IAzureService azureService)
             response.EnsureSuccessStatusCode();
 
             var content = await response.Content.ReadAsStringAsync(cancellationToken);
-            var listResponse = JsonSerializer.Deserialize(content, ServiceFabricApiJsonContext.Default.ListNodesResponse)
+            var listResponse = JsonSerializer.Deserialize(content, ServiceFabricJsonContext.Default.ListNodesResponse)
                 ?? throw new InvalidOperationException("Failed to deserialize the managed cluster nodes response.");
 
             if (listResponse.Value != null)
@@ -98,7 +99,7 @@ public sealed class ServiceFabricService(IAzureService azureService)
         response.EnsureSuccessStatusCode();
 
         var content = await response.Content.ReadAsStringAsync(cancellationToken);
-        return JsonSerializer.Deserialize(content, ServiceFabricApiJsonContext.Default.ManagedClusterNode)
+        return JsonSerializer.Deserialize(content, ServiceFabricJsonContext.Default.ManagedClusterNode)
             ?? throw new InvalidOperationException("Failed to deserialize the managed cluster node response.");
     }
 
@@ -142,7 +143,7 @@ public sealed class ServiceFabricService(IAzureService azureService)
         };
 
         using var jsonContent = new StringContent(
-            JsonSerializer.Serialize(requestBody, ServiceFabricApiJsonContext.Default.RestartNodeRequest),
+            JsonSerializer.Serialize(requestBody, ServiceFabricJsonContext.Default.RestartNodeRequest),
             Encoding.UTF8,
             "application/json");
 
