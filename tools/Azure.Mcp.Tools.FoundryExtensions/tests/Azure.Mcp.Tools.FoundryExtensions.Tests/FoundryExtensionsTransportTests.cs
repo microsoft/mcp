@@ -29,7 +29,7 @@ public sealed class FoundryExtensionsTransportTests()
     [InlineData(null, TransportTypes.Http)]
     [InlineData(StructuredOutputMode.Compact, TransportTypes.Http)]
     [InlineData(StructuredOutputMode.Duplicated, TransportTypes.Http)]
-    public async Task Tools_PreserveLegacyMetadataAndTextResults(StructuredOutputMode? mode, string transport)
+    public async Task Tools_IncludeDefaultValuesInTextResults(StructuredOutputMode? mode, string transport)
     {
         var service = Substitute.For<IFoundryExtensionsService>();
         var resolver = Substitute.For<ISubscriptionResolver>();
@@ -81,8 +81,8 @@ public sealed class FoundryExtensionsTransportTests()
                 ["resource-group"] = "group",
                 ["subscription"] = "subscription"
             }), TestContext.Current.CancellationToken);
-        AssertLegacyResult(modelResult, """
-            {"modelsListResult":{"models":[{"deploymentName":"deployment","modelName":"model","modelVersion":"","capacity":0,"capabilities":{}}],"resourceName":"resource"},"resourceName":"resource"}
+        AssertToolResult(modelResult, """
+            {"modelsListResult":{"models":[{"deploymentName":"deployment","modelName":"model","modelVersion":"","capacity":0,"capabilities":{"completions":false,"embeddings":false,"chatCompletions":false,"fineTuning":false}}],"resourceName":"resource"},"resourceName":"resource"}
             """);
 
         var chatResult = await loader.CallToolHandler(McpTestUtilities.CreateToolCallRequest(
@@ -94,12 +94,12 @@ public sealed class FoundryExtensionsTransportTests()
                 ["deployment"] = "deployment",
                 ["message-array"] = """[{"role":"user","content":"hello"}]"""
             }), TestContext.Current.CancellationToken);
-        AssertLegacyResult(chatResult, """
-            {"result":{"id":"id","object":"chat.completion","model":"model","choices":[{"message":{"role":"assistant","content":""},"finish_reason":"stop"}],"usage":{}},"resourceName":"resource","deploymentName":"deployment"}
+        AssertToolResult(chatResult, """
+            {"result":{"id":"id","object":"chat.completion","created":0,"model":"model","choices":[{"index":0,"message":{"role":"assistant","content":""},"finish_reason":"stop"}],"usage":{"prompt_tokens":0,"completion_tokens":0,"total_tokens":0}},"resourceName":"resource","deploymentName":"deployment"}
             """);
     }
 
-    private static void AssertLegacyResult(CallToolResult result, string expectedJson)
+    private static void AssertToolResult(CallToolResult result, string expectedJson)
     {
         Assert.False(result.IsError);
         Assert.Null(result.StructuredContent);
