@@ -162,9 +162,10 @@ public sealed partial class GetAssessmentStatusCommand(
         }
 
         // A SQL assessment that cannot be read (other than a transient error) or that failed is skipped, not failed.
+        // One that succeeded but has no output link yet is still running, so it is not dropped from the estimate.
         bool sqlDone = sql is null
-            || (sql.HttpStatus is >= 200 and < 300 && AssessmentValidation.IsTerminal(sql.Status))
-            || (sql.HttpStatus is not null && !GetBusinessCaseStatusCommand.IsTransient(sql.HttpStatus));
+            || (sql.HttpStatus is >= 200 and < 300 && AssessmentValidation.IsTerminal(sql.Status) && !IsSucceededWithoutOutput(sql))
+            || (sql.HttpStatus is not null && sql.HttpStatus is not (>= 200 and < 300) && !GetBusinessCaseStatusCommand.IsTransient(sql.HttpStatus));
         if (!machineDone || !sqlDone)
         {
             return Running(ctx, AssessmentStages.Assessment, machineDone ? AssessmentStages.Succeeded : AssessmentStages.Running,
@@ -336,9 +337,13 @@ public sealed partial class GetAssessmentStatusCommand(
     private static bool IsSucceeded(string? status) =>
         string.Equals(status, AssessmentStages.Succeeded, StringComparison.OrdinalIgnoreCase);
 
+    private static bool IsSucceededWithoutOutput(AssessmentOperation sql) =>
+        IsSucceeded(sql.Status) && !AssessmentValidation.IsValidInventorySasUri(sql.OutputUrl);
+
     private static string? SqlStatusOf(AssessmentOperation? sql) => sql switch
     {
         null => AssessmentStages.Skipped,
+        _ when sql.HttpStatus is >= 200 and < 300 && IsSucceededWithoutOutput(sql) => AssessmentStages.Running,
         _ when IsSucceeded(sql.Status) => AssessmentStages.Succeeded,
         _ when AssessmentValidation.IsTerminal(sql.Status) || sql.HttpStatus is not (>= 200 and < 300) => AssessmentStages.Skipped,
         _ => AssessmentStages.Running,

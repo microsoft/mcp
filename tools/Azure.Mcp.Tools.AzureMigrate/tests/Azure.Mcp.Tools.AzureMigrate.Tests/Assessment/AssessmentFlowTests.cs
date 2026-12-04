@@ -258,6 +258,23 @@ public class AssessmentFlowTests
         await _evaluation.ReceivedWithAnyArgs(1).EvaluateHaWithReportsAsync(default!, default!, default!, TestContext.Current.CancellationToken);
     }
 
+    [Theory]
+    [InlineData("Running", null)]
+    [InlineData("Succeeded", null)]
+    public async Task Status_MachineDoneSqlNotReady_KeepsWaitingForSql(string sqlStatus, string? sqlOutput)
+    {
+        Machine(new AssessmentOperation(200, _machineId, "Succeeded", MachineOut, null, null, null));
+        Sql(new AssessmentOperation(200, _sqlId, sqlStatus, sqlOutput, null, null, null));
+
+        AssessmentCommandResult result = await StatusCommand().RunAsync(StatusOptions(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(AssessmentStages.Running, result.Status);
+        Assert.Equal(AssessmentStages.Assessment, result.Stage);
+        Assert.Equal(AssessmentStages.Running, result.SqlStatus);
+        Assert.Equal(_sqlId.ToString("D"), result.NextStatusParameters!.SqlOperationId);
+        await _evaluation.DidNotReceiveWithAnyArgs().GetAssessmentOnPremTcoAsync(default!, default!, default, default!, TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task Status_SqlFailed_SkipsSqlAndEvaluatesMachinesOnly()
     {
