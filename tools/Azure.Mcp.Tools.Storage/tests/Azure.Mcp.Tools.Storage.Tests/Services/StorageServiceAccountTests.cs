@@ -4,8 +4,10 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Azure.Core;
 using Azure.Mcp.Tests.Helpers;
+using Azure.Mcp.Tools.Storage.Commands;
 using Azure.Mcp.Tools.Storage.Services;
 using Azure.Mcp.Tools.Storage.Services.Models;
 using Azure.ResourceManager;
@@ -16,6 +18,40 @@ namespace Azure.Mcp.Tools.Storage.Tests.Services;
 
 public class StorageServiceAccountTests
 {
+    [Fact]
+    public void StorageAccountContent_MatchesPreviousSerializationPolicy()
+    {
+        var content = new StorageAccountCreateOrUpdateContent
+        {
+            Location = "eastus",
+            Sku = new() { Name = "Standard_LRS", Capacity = 0 },
+            Properties = new()
+            {
+                IsHnsEnabled = false,
+                AllowBlobPublicAccess = false,
+                EnableHttpsTrafficOnly = false,
+                CreatedOn = default(DateTimeOffset)
+            }
+        };
+        var previousContext = new StorageJsonContext(new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
+        });
+
+        var previous = JsonSerializer.SerializeToElement(content, previousContext.StorageAccountCreateOrUpdateContent);
+        var current = JsonSerializer.SerializeToElement(content, StorageJsonContext.Default.StorageAccountCreateOrUpdateContent);
+
+        Assert.True(JsonElement.DeepEquals(previous, current));
+        Assert.Equal(0, current.GetProperty("sku").GetProperty("capacity").GetInt32());
+        var properties = current.GetProperty("properties");
+        Assert.False(properties.GetProperty("isHnsEnabled").GetBoolean());
+        Assert.False(properties.GetProperty("allowBlobPublicAccess").GetBoolean());
+        Assert.False(properties.GetProperty("supportsHttpsTrafficOnly").GetBoolean());
+        Assert.Equal(default, properties.GetProperty("creationTime").GetDateTimeOffset());
+        Assert.False(properties.TryGetProperty("accessTier", out _));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

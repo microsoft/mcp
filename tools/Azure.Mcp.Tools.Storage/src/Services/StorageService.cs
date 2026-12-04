@@ -6,6 +6,7 @@ using Azure.Core;
 using Azure.Core.Pipeline;
 using Azure.Data.Tables;
 using Azure.Mcp.Core.Services.Azure;
+using Azure.Mcp.Tools.Storage.Commands;
 using Azure.Mcp.Tools.Storage.Models;
 using Azure.Mcp.Tools.Storage.Services.Models;
 using Azure.ResourceManager;
@@ -130,7 +131,7 @@ public sealed class StorageService(IAzureService azureService)
             accountId,
             location,
             createContent,
-            StorageServiceJsonContext.Default.StorageAccountCreateOrUpdateContent,
+            StorageJsonContext.Default.StorageAccountCreateOrUpdateContent,
             cancellationToken);
         if (!result.HasData)
         {
@@ -156,7 +157,7 @@ public sealed class StorageService(IAzureService azureService)
                 SkuName: result.Data.Sku?.Name,
                 SkuTier: result.Data.Sku?.Tier,
                 Kind: result.Data.Kind,
-                Properties: result.Data.Properties?.ToObjectFromJson(StorageServiceJsonContext.Default.IDictionaryStringObject));
+                Properties: result.Data.Properties?.ToObjectFromJson(StorageJsonContext.Default.IDictionaryStringObject));
         }
     }
 

@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Azure.Mcp.Tools.Storage.Commands;
 using Microsoft.Mcp.Core.Services.Azure.Models;
 
 namespace Azure.Mcp.Tools.Storage.Services.Models;
@@ -34,6 +35,6 @@ internal sealed class StorageAccountData
     // Read the JSON response content and create a model instance from it.
     public static StorageAccountData? FromJson(JsonElement source)
     {
-        return JsonSerializer.Deserialize(source, StorageServiceJsonContext.Default.StorageAccountData);
+        return JsonSerializer.Deserialize(source, StorageJsonContext.Default.StorageAccountData);
     }
 }
