@@ -53,7 +53,7 @@ public sealed class AssessmentService(ILogger<AssessmentService> logger) : IAsse
             w.WriteString("currency", request.Currency);
             if (request.Settings is { } s)
             {
-                WriteSettings(w, s);
+                WriteSettings(w, s, forSql: resource == AssessmentApi.SqlResource);
             }
 
             w.WriteEndObject();
@@ -64,8 +64,11 @@ public sealed class AssessmentService(ILogger<AssessmentService> logger) : IAsse
             $"{resource} create", cancellationToken);
     }
 
-    /// <summary>Writes only the optional settings the user supplied; anything left out uses the assessment's default.</summary>
-    internal static void WriteSettings(System.Text.Json.Utf8JsonWriter w, AssessmentSettings s)
+    /// <summary>
+    /// Writes only the optional settings the user supplied; anything left out uses the assessment's default.
+    /// For SQL, VM-only settings are left out because the SQL API rejects them as unknown fields (400 MalformedRequestBody).
+    /// </summary>
+    internal static void WriteSettings(System.Text.Json.Utf8JsonWriter w, AssessmentSettings s, bool forSql = false)
     {
         void Num(string name, double? v) { if (v is not null) { w.WriteNumber(name, v.Value); } }
         void Str(string name, string? v) { if (v is not null) { w.WriteString(name, v); } }
@@ -78,7 +81,6 @@ public sealed class AssessmentService(ILogger<AssessmentService> logger) : IAsse
         }
 
         Num("scalingFactor", s.ScalingFactor);
-        Num("storageScalingFactor", s.StorageScalingFactor);
         Num("discountPercentage", s.DiscountPercentage);
         Str("environmentType", s.EnvironmentType);
         if (s.LicensingProgram is not null || s.BillingSubscriptionId is not null)
@@ -98,6 +100,25 @@ public sealed class AssessmentService(ILogger<AssessmentService> logger) : IAsse
         }
 
         Str("azureSecurityOfferingType", s.SecurityOfferingType);
+        if (s.ManagementServices is not null)
+        {
+            w.WriteStartArray("azureManagementServices");
+            foreach (string service in s.ManagementServices)
+            {
+                w.WriteStartObject();
+                w.WriteString("serviceName", service);
+                w.WriteEndObject();
+            }
+
+            w.WriteEndArray();
+        }
+
+        if (forSql)
+        {
+            return;
+        }
+
+        Num("storageScalingFactor", s.StorageScalingFactor);
         Arr("azureDiskTypes", s.DiskTypes);
         Str("azurePricingTier", s.PricingTier);
         Str("azureStorageRedundancy", s.StorageRedundancy);
@@ -114,17 +135,5 @@ public sealed class AssessmentService(ILogger<AssessmentService> logger) : IAsse
         }
 
         Arr("azureVmSecurityOptions", s.VmSecurityOptions);
-        if (s.ManagementServices is not null)
-        {
-            w.WriteStartArray("azureManagementServices");
-            foreach (string service in s.ManagementServices)
-            {
-                w.WriteStartObject();
-                w.WriteString("serviceName", service);
-                w.WriteEndObject();
-            }
-
-            w.WriteEndArray();
-        }
     }
 }

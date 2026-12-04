@@ -149,6 +149,45 @@ public class AssessmentCommandTests
     }
 
     [Fact]
+    public void WriteSettings_ForSql_LeavesOutVmOnlySettings()
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter writer = new(stream))
+        {
+            writer.WriteStartObject();
+            AssessmentService.WriteSettings(writer, new AssessmentSettings
+            {
+                ScalingFactor = 1.3,
+                SavingsOption = "RI3Year",
+                EnvironmentType = "Production",
+                AzureHybridBenefit = "Yes",
+                LinuxAzureHybridBenefit = "Yes",
+                StorageScalingFactor = 1.0,
+                DiskTypes = ["Premium"],
+                PricingTier = "Standard",
+                StorageRedundancy = "LocallyRedundant",
+                VmFamilies = ["D_series"],
+                UptimeHoursPerDay = 8,
+                VmSecurityOptions = ["Standard"],
+                ManagementServices = ["Backup"],
+            }, forSql: true);
+            writer.WriteEndObject();
+        }
+
+        using JsonDocument doc = JsonDocument.Parse(stream.ToArray());
+        JsonElement root = doc.RootElement;
+        Assert.Equal(1.3, root.GetProperty("scalingFactor").GetDouble());
+        Assert.Equal("RI3Year", root.GetProperty("savingsSettings").GetProperty("savingsOptions").GetString());
+        Assert.Equal("Production", root.GetProperty("environmentType").GetString());
+        Assert.Equal("Backup", root.GetProperty("azureManagementServices")[0].GetProperty("serviceName").GetString());
+        foreach (string vmOnly in new[] { "azureHybridUseBenefit", "linuxAzureHybridUseBenefit", "storageScalingFactor", "azureDiskTypes",
+            "azurePricingTier", "azureStorageRedundancy", "azureVmFamilies", "vmUptime", "azureVmSecurityOptions" })
+        {
+            Assert.False(root.TryGetProperty(vmOnly, out _), vmOnly);
+        }
+    }
+
+    [Fact]
     public void AssessmentRequest_ToStringDoesNotContainSasUri() =>
         Assert.DoesNotContain("sig=secret", new AssessmentRequest("assess-1", null, SasUri, "eastus", "USD").ToString());
 
