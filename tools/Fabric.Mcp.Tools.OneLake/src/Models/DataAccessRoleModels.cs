@@ -12,13 +12,10 @@ public sealed class DataAccessRole
 {
     public string Name { get; set; } = string.Empty;
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Id { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ETag { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Kind { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
@@ -39,7 +36,6 @@ public sealed class DecisionRule
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<DecisionRuleScope>? Permission { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Constraints? Constraints { get; set; }
 }
 
@@ -48,10 +44,8 @@ public sealed class DecisionRule
 /// </summary>
 public sealed class Constraints
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<ColumnConstraint>? Columns { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<RowConstraint>? Rows { get; set; }
 }
 
@@ -129,7 +123,6 @@ public sealed class MicrosoftEntraMember
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ObjectId { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ObjectType { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
@@ -144,10 +137,8 @@ public sealed class DataAccessRoleListResponse
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<DataAccessRole>? Value { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ContinuationToken { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ContinuationUri { get; set; }
 }
 

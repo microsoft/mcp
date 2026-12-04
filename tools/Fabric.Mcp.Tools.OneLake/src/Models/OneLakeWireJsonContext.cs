@@ -5,7 +5,6 @@ using System.Text.Json.Serialization;
 
 namespace Fabric.Mcp.Tools.OneLake.Models;
 
-// Keep Fabric API payloads independent of MCP result null omission.
 [JsonSerializable(typeof(CreateItemRequest))]
 [JsonSerializable(typeof(OneLakeItem))]
 [JsonSerializable(typeof(Workspace))]
@@ -19,5 +18,5 @@ namespace Fabric.Mcp.Tools.OneLake.Models;
 [JsonSerializable(typeof(OneLakeSettings))]
 [JsonSerializable(typeof(OneLakeDiagnosticSettings))]
 [JsonSerializable(typeof(ImmutabilityPolicy))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal partial class OneLakeWireJsonContext : JsonSerializerContext;

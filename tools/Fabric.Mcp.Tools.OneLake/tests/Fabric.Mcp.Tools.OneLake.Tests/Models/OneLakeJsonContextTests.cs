@@ -29,28 +29,41 @@ public sealed class OneLakeJsonContextTests
         }
     };
 
-    // Result-only properties that previously used property-level WhenWritingNull, now covered by the context default.
+    // Properties that previously used property-level WhenWritingNull, now covered by the context default.
+    private static readonly Dictionary<Type, string[]> s_previouslyOmittedNulls = new()
+    {
+        [typeof(DataAccessRoleListCommand.DataAccessRoleListCommandResult)] = ["continuationToken", "continuationUri"],
+        [typeof(DataAccessRole)] = ["id", "eTag", "kind"],
+        [typeof(DecisionRule)] = ["constraints"],
+        [typeof(Constraints)] = ["columns", "rows"],
+        [typeof(MicrosoftEntraMember)] = ["objectType"],
+        [typeof(DataAccessRoleListResponse)] = ["continuationToken", "continuationUri"],
+        [typeof(ShortcutTarget)] = ["type"],
+        [typeof(OneLakeShortcutTarget)] = ["connectionId"],
+        [typeof(OneLakeDiagnosticSettings)] = ["destination"],
+    };
+
     private static void OmitPreviouslyIgnoredNulls(JsonTypeInfo typeInfo)
     {
-        if (typeInfo.Type != typeof(DataAccessRoleListCommand.DataAccessRoleListCommandResult))
+        if (!s_previouslyOmittedNulls.TryGetValue(typeInfo.Type, out var names))
         {
             return;
         }
 
         foreach (var property in typeInfo.Properties)
         {
-            if (property.Name is "continuationToken" or "continuationUri")
+            if (names.Contains(property.Name))
             {
                 property.ShouldSerialize = static (_, value) => value is not null;
             }
         }
     }
 
-    public static TheoryData<string> ResultContexts => [nameof(OneLakeJsonContext), nameof(MinimalJsonContext)];
+    public static TheoryData<string> Contexts => [nameof(OneLakeJsonContext), nameof(MinimalJsonContext), nameof(OneLakeWireJsonContext)];
 
     [Theory]
-    [MemberData(nameof(ResultContexts))]
-    public void ResultContexts_UseUpdatedSettings(string contextName)
+    [MemberData(nameof(Contexts))]
+    public void Contexts_UseUpdatedSettings(string contextName)
     {
         var options = GetContext(contextName).Options;
 
@@ -59,19 +72,8 @@ public sealed class OneLakeJsonContextTests
         Assert.Equal(JsonIgnoreCondition.WhenWritingNull, options.DefaultIgnoreCondition);
     }
 
-    [Fact]
-    public void WireContext_KeepsPreviousSettings()
-    {
-        var options = OneLakeWireJsonContext.Default.Options;
-
-        Assert.Same(JsonNamingPolicy.CamelCase, options.PropertyNamingPolicy);
-        Assert.True(options.WriteIndented);
-        Assert.Equal(JsonIgnoreCondition.Never, options.DefaultIgnoreCondition);
-    }
-
     [Theory]
-    [MemberData(nameof(ResultContexts))]
-    [InlineData(nameof(OneLakeWireJsonContext))]
+    [MemberData(nameof(Contexts))]
     public void Contexts_PreservePreviousOutputAndSchemaForEveryReachableType(string contextName)
     {
         var context = GetContext(contextName);
@@ -141,17 +143,17 @@ public sealed class OneLakeJsonContextTests
     }
 
     [Theory]
-    [InlineData(nameof(OneLakeJsonContext), false)]
-    [InlineData(nameof(OneLakeWireJsonContext), true)]
-    public void Workspace_RuntimeNullsForNonNullableProperties_AreOmittedOnlyFromResults(string contextName, bool written)
+    [InlineData(nameof(OneLakeJsonContext))]
+    [InlineData(nameof(OneLakeWireJsonContext))]
+    public void Workspace_RuntimeNullsForNonNullableProperties_AreOmitted(string contextName)
     {
         var workspace = new Workspace { Id = null!, DisplayName = null!, Type = null! };
 
         var output = JsonSerializer.SerializeToElement(workspace, GetContext(contextName).GetTypeInfo(typeof(Workspace))!);
 
-        Assert.Equal(written, output.TryGetProperty("id", out _));
-        Assert.Equal(written, output.TryGetProperty("displayName", out _));
-        Assert.Equal(written, output.TryGetProperty("type", out _));
+        Assert.False(output.TryGetProperty("id", out _));
+        Assert.False(output.TryGetProperty("displayName", out _));
+        Assert.False(output.TryGetProperty("type", out _));
     }
 
     private static JsonSerializerContext GetContext(string contextName) => contextName switch

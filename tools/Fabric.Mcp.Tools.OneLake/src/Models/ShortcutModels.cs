@@ -28,7 +28,6 @@ public sealed class ShortcutTarget
     /// <summary>
     /// Discriminator returned by GET responses. Must NOT be sent on create/update requests.
     /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Type { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
@@ -73,7 +72,6 @@ public sealed class OneLakeShortcutTarget
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Path { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ConnectionId { get; set; }
 }
 

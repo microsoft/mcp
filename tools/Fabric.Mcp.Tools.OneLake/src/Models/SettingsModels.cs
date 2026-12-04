@@ -29,7 +29,6 @@ public sealed class OneLakeDiagnosticSettings
     public string? Status { get; set; }
 
     /// <summary>Required when Status == Enabled; omitted when Disabled.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LakehouseDiagnosticDestination? Destination { get; set; }
 }
 
