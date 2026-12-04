@@ -7,6 +7,7 @@ using System.Web;
 using Azure.Core;
 using Azure.Mcp.Tests.Helpers;
 using Azure.Mcp.Tools.Storage.Services;
+using Microsoft.Mcp.Core.Services.Host;
 using NSubstitute;
 using Xunit;
 
@@ -175,7 +176,7 @@ public sealed class StorageServiceBlobListingTests()
     public async Task ListBlobs_EmptyDelimiter_ThrowsBeforeCreatingClient()
     {
         var azureService = AzureServiceTestHelpers.CreateAzureService();
-        var service = new StorageService(azureService);
+        var service = new StorageService(azureService, Substitute.For<IFileSystem>());
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.ListBlobs(
             "testaccount", "container", string.Empty, cancellationToken: TestContext.Current.CancellationToken));
@@ -204,7 +205,7 @@ public sealed class StorageServiceBlobListingTests()
             .Returns(ValueTask.FromResult(new AccessToken("test-token", DateTimeOffset.UtcNow.AddHours(1))));
         azureService.GetTokenCredentialAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(credential);
         azureService.GetClient().Returns(httpClient);
-        return new StorageService(azureService);
+        return new StorageService(azureService, Substitute.For<IFileSystem>());
     }
 
     private static HttpResponseMessage CreateListResponse(string entries, string? nextMarker = null) => new(HttpStatusCode.OK)

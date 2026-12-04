@@ -6,8 +6,11 @@ using System.Text;
 using Azure.Mcp.Tools.ResiliencyAgent.Models;
 using Azure.Mcp.Tools.ResiliencyAgent.Services;
 using Microsoft.Extensions.Logging;
+using Microsoft.Mcp.Core.Areas.Server;
+using Microsoft.Mcp.Core.Services.Host;
 using NSubstitute;
 using Xunit;
+using OptionsFactory = Microsoft.Extensions.Options.Options;
 
 namespace Azure.Mcp.Tools.ResiliencyAgent.Tests.Services;
 
@@ -19,6 +22,7 @@ public sealed class ArtifactWriterTestCollection
 [Collection("ArtifactWriter process directory")]
 public sealed class ArtifactWriterTests : IDisposable
 {
+    private static readonly IFileSystem s_fileSystem = new FileSystem(OptionsFactory.Create(new ServerRuntimeConfiguration()));
     private readonly string _workingDirectory;
     private readonly string _originalDirectory;
     private readonly FixedTimeProvider _timeProvider =
@@ -35,7 +39,20 @@ public sealed class ArtifactWriterTests : IDisposable
         _workingDirectory = Environment.CurrentDirectory;
         _writer = new ArtifactWriter(
             Substitute.For<ILogger<ArtifactWriter>>(),
+            s_fileSystem,
             _timeProvider);
+    }
+
+    [Fact]
+    public void Write_HttpModeDenialIsNotConvertedToInlineFallback()
+    {
+        var writer = new ArtifactWriter(Substitute.For<ILogger<ArtifactWriter>>(),
+            new FileSystem(OptionsFactory.Create(new ServerRuntimeConfiguration { Transport = "http" })),
+            TimeProvider.System);
+        var artifact = new AgentArtifact("main.bicep", null, "text/plain", "content", "bicep");
+
+        Assert.Throws<UnauthorizedAccessException>(() => writer.Write([artifact], "conv-1"));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_workingDirectory));
     }
 
     [Fact]
@@ -286,6 +303,7 @@ public sealed class ArtifactWriterTests : IDisposable
         int createCount = 0;
         var writer = new ArtifactWriter(
             Substitute.For<ILogger<ArtifactWriter>>(),
+            s_fileSystem,
             _ =>
             {
                 createCount++;
@@ -298,6 +316,31 @@ public sealed class ArtifactWriterTests : IDisposable
         Assert.Equal(1, createCount);
         Assert.Equal("main.bicep", result.Name);
         Assert.Null(result.WorkspaceArtifact);
+    }
+
+    [Fact]
+    public void Write_SecondFileFailureRemovesStagedArtifactSet()
+    {
+        int createCount = 0;
+        var writer = new ArtifactWriter(
+            Substitute.For<ILogger<ArtifactWriter>>(),
+            s_fileSystem,
+            path => ++createCount == 1
+                ? s_fileSystem.Open(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)
+                : new ThrowingWriteStream(),
+            _timeProvider);
+        var artifacts = new[]
+        {
+            new AgentArtifact("main.bicep", null, "text/plain", "first", "bicep"),
+            new AgentArtifact("module.bicep", null, "text/plain", "second", "bicep")
+        };
+
+        var results = writer.Write(artifacts, "conv-1");
+
+        Assert.Equal(2, createCount);
+        Assert.Equal(2, results.Count);
+        Assert.All(results, result => Assert.Null(result.WorkspaceArtifact));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(_workingDirectory, "azure-resiliency")));
     }
 
     [Theory]
