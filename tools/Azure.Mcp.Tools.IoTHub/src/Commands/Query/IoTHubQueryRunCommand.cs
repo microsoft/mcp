@@ -145,7 +145,10 @@ public sealed class IoTHubQueryRunCommand(
                 var nextCursor = cursor.Encode(page.ContinuationToken);
                 context.Response.Results = ResponseResult.Create(
                     new IoTHubQueryRunResult(page.Items, page.Items.Count, nextCursor is not null,
-                        $"Showing {page.Items.Count} results from this page.") { NextCursor = nextCursor },
+                        $"Showing {page.Items.Count} results from this page.")
+                    {
+                        NextCursor = nextCursor,
+                    },
                     IoTHubJsonContext.Default.IoTHubQueryRunResult);
                 return context.Response;
             }
