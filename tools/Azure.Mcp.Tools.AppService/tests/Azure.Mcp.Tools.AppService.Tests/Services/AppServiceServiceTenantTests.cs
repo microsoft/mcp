@@ -48,45 +48,6 @@ public sealed class AppServiceServiceTenantTests
         await azureService.DidNotReceive().GetTokenCredentialAsync(TenantName, Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task DiagnoseDetectorAsync_PreservesServiceDatasetDeserialization()
-    {
-        var azureService = CreateAzureService();
-        using var handler = new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new StringContent("""
-                {
-                  "properties": {
-                    "dataset": [{
-                      "Table": {"TableName": "diagnostics"},
-                      "RenderingProperties": null
-                    }],
-                    "metadata": {
-                      "id": "detector-id",
-                      "name": "detector",
-                      "type": "Analysis",
-                      "description": null,
-                      "category": null
-                    }
-                  }
-                }
-                """)
-        });
-        azureService.GetClient(Arg.Any<string?>()).Returns(_ => new HttpClient(handler, disposeHandler: false));
-        var service = new AppServiceService(azureService, NullLogger<AppServiceService>.Instance);
-
-        var result = await service.DiagnoseDetectorAsync(
-            SubscriptionId, "rg", "app", "detector",
-            tenant: TenantName, cancellationToken: TestContext.Current.CancellationToken);
-
-        var dataset = Assert.Single(result.Datasets);
-        Assert.NotNull(dataset.Table);
-        Assert.Equal("diagnostics", dataset.Table.TableName);
-        Assert.Null(dataset.RenderingProperties);
-        Assert.Equal("detector-id", result.Detector.Id);
-        Assert.Single(handler.RequestUris);
-    }
-
     private static IAzureService CreateAzureService()
     {
         var azureService = AzureServiceTestHelpers.CreateAzureService();

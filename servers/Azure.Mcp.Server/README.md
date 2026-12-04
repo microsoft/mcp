@@ -767,6 +767,10 @@ To understand how platform-specific binaries are installed with @azure/mcp, revi
 
 Install the Python package: [msmcp-azure](https://pypi.org/project/msmcp-azure/).
 
+The Python package is a small launcher. On first use, it downloads the matching server version for your OS and architecture from the official `microsoft/mcp` GitHub Release, verifies SHA-256 integrity, and caches the executable and its dependencies. Later runs use the verified cache and can work offline. The first run requires network access to GitHub and a writable cache directory; set `AZURE_MCP_CACHE_DIR` to override the default per-user cache location. See [PyPI launcher documentation](https://github.com/microsoft/mcp/blob/main/eng/pypi/README.md) for cache locations and offline provisioning.
+
+If your organization blocks GitHub downloads, set `AZURE_MCP_DOWNLOAD_BASE_URL` to an organization-approved HTTPS mirror of the unchanged release ZIPs. Version pinning and integrity verification remain enforced. See [download mirror configuration](https://github.com/microsoft/mcp/blob/main/eng/pypi/README.md#download-mirrors) for URL layout, examples, and certificate troubleshooting.
+
 **Run directly without installation (using uvx - recommended):**
 
 ```bash
@@ -1249,6 +1253,8 @@ For customer-hosted ADME instances, pass the resource application ID or App ID U
 * "List all Azure IoT Operations instances in my subscription"
 * "Get details for Azure IoT Operations instance 'my-instance' in resource group 'my-resource-group'"
 
+The instance list response always includes `areResultsTruncated`, indicating whether results were truncated.
+
 ### 🔑 Azure Key Vault
 
 * "List all secrets in my key vault 'my-vault'"
@@ -1488,6 +1494,25 @@ for payloads and completion semantics. The tools use the released
 * "Create a Basic resilience usage plan 'my-plan' in resource group 'my-rg'"
 * "Enroll service group 'my-service-group' into usage plan 'my-plan' in resource group 'my-rg'"
 
+### 🧭 Azure Resiliency Agent
+
+Use the Azure Resiliency Agent for conversational, backend-authoritative resiliency workflows that
+may require interpretation, clarification, prerequisite orchestration, confirmation, or generated
+artifacts. Use the atomic Azure Resilience Management and Azure Backup commands when the requested
+operation is already fully specified and maps directly to one command.
+
+* "Show the zonal-resiliency posture of Service Group 'my-service-group'"
+* "Check the zonal-resiliency prerequisites and blockers for existing resource '<resource-id>' without changing Azure"
+* "Make existing App Service plan '<resource-id>' zone-redundant only after explicit confirmation"
+* "Generate a PowerShell remediation script for existing non-zonal resource '<resource-id>' without running it"
+* "List my saved Azure application discoveries and show the selected application-resource boundary report"
+* "Create a proposed Service Group arrangement from my latest discovery, then execute the persisted arrangement only after confirmation"
+* "Assess Azure Backup protected-versus-unprotected coverage for Service Group 'my-service-group'"
+* "Assess and safely enable Azure VM Backup for '<resource-id>', including compatible vault, policy, and disk choices"
+* "Generate native PowerShell automation to configure Azure VM Backup for '<resource-id>' without executing it"
+* "Compare drill outcomes across my visible Service Groups and explain their readiness blockers"
+* "Compare Recovery Plans and guide me through the missing prerequisites for a confirmed plan configuration"
+
 ### Azure Resource Manager
 
 * Use Azure resource graph to query Azure resources
@@ -1572,7 +1597,7 @@ The Azure MCP Server provides tools for interacting with **45+ Azure service are
 - 🎭 **Azure RBAC** - Access control management
 - 🔴 **Azure Redis Cache** - In-memory data store
 - 🛡️ **Azure Resilience Management** - Resilience goal assignment lifecycle, zonal capacity recommendations, goal resource rediscovery, participation and attestation, usage plans, usage plan enrollments, recovery plans, recovery plan resources, recovery plan readiness checks, recovery jobs, recovery job resources, drills, drill resources, drill runs, drill run resources, recovery operations, and recovery plan failover validation
-- 🧭 **Azure Resiliency Agent** - General Azure resiliency guidance, application architecture assessment, resilient infrastructure-as-code generation, and review of existing Bicep, ARM JSON, and Terraform
+- 🧭 **Azure Resiliency Agent** - Conversational resiliency guidance, architecture and infrastructure-as-code workflows, deployed zonal-resiliency assessment and remediation, Application Discovery, Service Groups, Goals, Usage Plans, Data Resiliency, drills, and Recovery Plans
 - 🏗️ **Azure Resource Groups** - Resource organization
 - 🚌 **Azure Service Bus** - Message queuing
 - 🧵 **Azure Service Fabric** - Managed cluster node operations

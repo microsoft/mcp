@@ -26,6 +26,10 @@ parameters:
   displayName: Build Timeout In Minutes
   type: number
   default: 90
+- name: RunLiveTests
+  displayName: Run live tests
+  type: boolean
+  default: true
 
 trigger: none
 pr: none
@@ -35,7 +39,7 @@ extends:
   parameters:
     ServerName: Template.Mcp.Server
     PublishTarget: ${{ parameters.PublishTarget }}
-    RunLiveTests: true
+    RunLiveTests: ${{ parameters.RunLiveTests }}
     PackageDocker: ${{ parameters.PackageDocker }}
     PackageVSIX: ${{ parameters.PackageVSIX }}
     PackagePyPI: ${{ parameters.PackagePyPI }}

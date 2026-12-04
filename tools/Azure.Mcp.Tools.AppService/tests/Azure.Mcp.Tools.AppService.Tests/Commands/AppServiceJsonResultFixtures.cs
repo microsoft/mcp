@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.AppService.Commands;
 using Azure.Mcp.Tools.AppService.Commands.Database;
@@ -9,7 +10,6 @@ using Azure.Mcp.Tools.AppService.Commands.Webapp.Deployment;
 using Azure.Mcp.Tools.AppService.Commands.Webapp.Diagnostic;
 using Azure.Mcp.Tools.AppService.Commands.Webapp.Settings;
 using Azure.Mcp.Tools.AppService.Models;
-using Azure.ResourceManager.AppService.Models;
 
 namespace Azure.Mcp.Tools.AppService.Tests.Commands;
 
@@ -66,27 +66,14 @@ internal static class AppServiceJsonResultFixtures
             new WebappGetCommand.WebappGetResult(null!));
     }
 
-    private static IList<DiagnosticDataset> CreateDatasets()
-    {
-        var populatedTable = new DataTableResponseObject { TableName = "" };
-        populatedTable.Columns.Add(new DataTableResponseColumn { ColumnName = "column", DataType = null, ColumnType = "" });
-        populatedTable.Columns.Add(new DataTableResponseColumn());
-        populatedTable.Rows.Add(new List<string> { "value", null!, "" });
-        populatedTable.Rows.Add(new List<string>());
+    private static IList<DetectorDataset> CreateDatasets() =>
+    [
+        new(
+            JsonElement("""{"name":"","columns":[{"columnName":"column","dataType":null,"columnType":""},{}],"rows":[["value",null,""],[]]}"""),
+            JsonElement("""{"type":0,"title":null,"description":""}""")),
+        new(JsonElement("""{"name":null,"columns":[],"rows":[]}"""), JsonElement("""{"type":null,"title":"title"}""")),
+        new(null, null)
+    ];
 
-        return
-        [
-            new DiagnosticDataset
-            {
-                Table = populatedTable,
-                RenderingProperties = new DiagnosticDataRendering { RenderingType = (DiagnosticDataRenderingType)0, Title = null, Description = "" }
-            },
-            new DiagnosticDataset
-            {
-                Table = new DataTableResponseObject { TableName = null },
-                RenderingProperties = new DiagnosticDataRendering { RenderingType = null, Title = "title" }
-            },
-            new DiagnosticDataset()
-        ];
-    }
+    private static JsonElement JsonElement(string json) => JsonDocument.Parse(json).RootElement.Clone();
 }

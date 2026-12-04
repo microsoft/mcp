@@ -9,6 +9,48 @@ namespace Azure.Mcp.Tools.ResourceHealth.Tests.ServiceHealthEvents;
 
 public class ServiceHealthEventDeserializationTests
 {
+    [Theory]
+    [InlineData("null", null)]
+    [InlineData("\"https://management.azure.com/next\"", "https://management.azure.com/next")]
+    public void Deserialize_AzureResponse_PreservesNamesNullsImpactAndPagination(string nextLinkJson, string? nextLink)
+    {
+        var json = $$"""
+        {
+            "value": [{
+                "id": "event1",
+                "properties": {
+                    "title": "Active issue",
+                    "description": null,
+                    "eventLevel": "Warning",
+                    "impactMitigationTime": null,
+                    "communicationId": "communication1",
+                    "impact": [{
+                        "impactedService": "Storage",
+                        "impactedRegions": [{"impactedRegion": "East US"}]
+                    }]
+                }
+            }],
+            "nextLink": {{nextLinkJson}}
+        }
+        """;
+
+        var response = JsonSerializer.Deserialize(json, ResourceHealthJsonContext.Default.ServiceHealthEventListResponse);
+
+        Assert.NotNull(response);
+        Assert.Equal(nextLink, response.NextLink);
+        var healthEvent = Assert.Single(Assert.IsType<List<ServiceHealthEventResponse>>(response.Value)).ToServiceHealthEvent("sub1");
+        Assert.Equal("event1", healthEvent.Id);
+        Assert.Equal("Active issue", healthEvent.Title);
+        Assert.Equal("Warning", healthEvent.Level);
+        Assert.Equal("communication1", healthEvent.Communication);
+        Assert.Null(healthEvent.Details);
+        Assert.Null(healthEvent.EndTime);
+        Assert.Null(healthEvent.StartTime);
+        Assert.Equal(["Storage"], healthEvent.AffectedServices);
+        Assert.Equal(["East US"], healthEvent.AffectedRegions);
+        Assert.Equal(["sub1"], healthEvent.AffectedSubscriptions);
+    }
+
     [Fact]
     public void Deserialize_ImpactMitigationTimeWithoutTimezone_DoesNotThrow()
     {

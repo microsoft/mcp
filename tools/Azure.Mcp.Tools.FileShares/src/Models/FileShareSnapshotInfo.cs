@@ -10,12 +10,12 @@ namespace Azure.Mcp.Tools.FileShares.Models;
 /// Lightweight projection of FileShare Snapshot with commonly useful metadata.
 /// </summary>
 public sealed record FileShareSnapshotInfo(
-    [property: JsonPropertyName("id")] string? Id = null,
-    [property: JsonPropertyName("name")] string? Name = null,
-    [property: JsonPropertyName("type")] string? Type = null,
-    [property: JsonPropertyName("snapshotTime")] string? SnapshotTime = null,
-    [property: JsonPropertyName("initiatorId")] string? InitiatorId = null,
-    [property: JsonPropertyName("resourceGroup")] string? ResourceGroup = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Name = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? SnapshotTime = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? InitiatorId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ResourceGroup = null)
 {
     /// <summary>
     /// Default constructor for deserialization.
