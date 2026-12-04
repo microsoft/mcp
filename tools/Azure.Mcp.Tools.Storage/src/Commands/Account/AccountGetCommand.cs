@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
@@ -72,7 +71,5 @@ public sealed class AccountGetCommand(ILogger<AccountGetCommand> logger, IStorag
         _ => base.GetErrorMessage(ex)
     };
 
-    public record AccountGetCommandResult(
-        List<StorageAccountInfo> Accounts,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AreResultsTruncated);
+    public record AccountGetCommandResult(List<StorageAccountInfo> Accounts, bool AreResultsTruncated);
 }

@@ -60,7 +60,7 @@ public class BlobUploadCommandTests : CommandUnitTestsBase<BlobUploadCommand, IS
     }
 
     [Fact]
-    public async Task ExecuteAsync_DefaultTimestampAndNullHash_AreOmitted()
+    public async Task ExecuteAsync_DefaultTimestamp_IsRetainedAndNullHashIsOmitted()
     {
         Service.UploadBlob(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
@@ -74,7 +74,7 @@ public class BlobUploadCommandTests : CommandUnitTestsBase<BlobUploadCommand, IS
         Assert.Equal(HttpStatusCode.OK, response.Status);
         Assert.NotNull(response.Results);
         var payload = JsonSerializer.SerializeToElement(response.Results);
-        Assert.False(payload.TryGetProperty("lastModified", out _));
+        Assert.Equal(default, payload.GetProperty("lastModified").GetDateTimeOffset());
         Assert.Equal("file.txt", payload.GetProperty("uploadedFile").GetString());
         Assert.False(payload.TryGetProperty("md5Hash", out _));
     }

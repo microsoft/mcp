@@ -182,7 +182,7 @@ public class ContainerGetCommandTests : CommandUnitTestsBase<ContainerGetCommand
     }
 
     [Fact]
-    public async Task ExecuteAsync_DefaultValues_MatchPreviousResultShape()
+    public async Task ExecuteAsync_DefaultValues_AreRetainedAndNullsAreOmitted()
     {
         Service.GetContainerDetails(
             "account", "container", Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(),
@@ -196,8 +196,8 @@ public class ContainerGetCommandTests : CommandUnitTestsBase<ContainerGetCommand
         Assert.NotNull(response.Results);
         var payload = JsonSerializer.SerializeToElement(response.Results);
         var container = Assert.Single(payload.GetProperty("containers").EnumerateArray());
-        Assert.False(container.TryGetProperty("lastModified", out _));
-        Assert.False(container.TryGetProperty("hasImmutableStorageWithVersioning", out _));
+        Assert.Equal(default, container.GetProperty("lastModified").GetDateTimeOffset());
+        Assert.False(container.GetProperty("hasImmutableStorageWithVersioning").GetBoolean());
         Assert.False(container.GetProperty("hasImmutabilityPolicy").GetBoolean());
         Assert.Equal(0, container.GetProperty("remainingRetentionDays").GetInt32());
         Assert.False(container.TryGetProperty("eTag", out _));

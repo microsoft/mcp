@@ -19,7 +19,7 @@ public class AccountCreateCommandTests : SubscriptionCommandUnitTestsBase<Accoun
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ExecuteAsync_HasData_MatchesPreviousResultShape(bool hasData)
+    public async Task ExecuteAsync_HasData_IsRetained(bool hasData)
     {
         Service.CreateStorageAccount(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
@@ -34,11 +34,7 @@ public class AccountCreateCommandTests : SubscriptionCommandUnitTestsBase<Accoun
         Assert.Equal(HttpStatusCode.OK, response.Status);
         Assert.NotNull(response.Results);
         var account = JsonSerializer.SerializeToElement(response.Results).GetProperty("account");
-        Assert.Equal(hasData, account.TryGetProperty("hasData", out var value));
-        if (hasData)
-        {
-            Assert.True(value.GetBoolean());
-        }
+        Assert.Equal(hasData, account.GetProperty("hasData").GetBoolean());
         Assert.False(account.TryGetProperty("name", out _));
     }
 
