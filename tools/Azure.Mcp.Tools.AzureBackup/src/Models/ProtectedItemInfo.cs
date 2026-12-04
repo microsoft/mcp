@@ -7,8 +7,8 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 
 public sealed record ProtectedItemInfo(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Id,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string Name,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string VaultType,
+    string Name,
+    string VaultType,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ProtectionStatus,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? DatasourceType,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? DatasourceId,

@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
 using Azure.Mcp.Tools.AzureBackup.Options.RecoveryPoint;
@@ -103,6 +102,5 @@ public sealed class RecoveryPointGetCommand(ILogger<RecoveryPointGetCommand> log
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record RecoveryPointGetCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] List<RecoveryPointInfo> RecoveryPoints);
+    public sealed record RecoveryPointGetCommandResult(List<RecoveryPointInfo> RecoveryPoints);
 }

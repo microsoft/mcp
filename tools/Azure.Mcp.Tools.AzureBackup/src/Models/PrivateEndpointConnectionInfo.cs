@@ -13,7 +13,7 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 /// </summary>
 public sealed record PrivateEndpointConnectionInfo(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Id,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string Name,
+    string Name,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? PrivateEndpointId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] IReadOnlyList<string>? GroupIds,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ProvisioningState,

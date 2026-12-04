@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
 using Azure.Mcp.Tools.AzureBackup.Options.Vault;
@@ -101,6 +100,5 @@ public sealed class VaultCreateCommand(ILogger<VaultCreateCommand> logger, IAzur
         return context.Response;
     }
 
-    public sealed record VaultCreateCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] VaultCreateResult Vault);
+    public sealed record VaultCreateCommandResult(VaultCreateResult Vault);
 }

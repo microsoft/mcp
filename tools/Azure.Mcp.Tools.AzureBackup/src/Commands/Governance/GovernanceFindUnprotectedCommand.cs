@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
@@ -93,6 +92,5 @@ public sealed class GovernanceFindUnprotectedCommand(ILogger<GovernanceFindUnpro
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record GovernanceFindUnprotectedCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] List<UnprotectedResourceInfo> Resources);
+    public sealed record GovernanceFindUnprotectedCommandResult(List<UnprotectedResourceInfo> Resources);
 }

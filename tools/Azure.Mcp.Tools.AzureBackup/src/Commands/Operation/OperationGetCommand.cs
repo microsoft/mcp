@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
@@ -90,6 +89,5 @@ public sealed class OperationGetCommand(
         _ => base.GetStatusCode(ex)
     };
 
-    public sealed record OperationGetCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] BackupOperationInfo Operation);
+    public sealed record OperationGetCommandResult(BackupOperationInfo Operation);
 }

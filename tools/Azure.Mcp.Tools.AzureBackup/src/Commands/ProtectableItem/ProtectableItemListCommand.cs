@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
 using Azure.Mcp.Tools.AzureBackup.Options.ProtectableItem;
@@ -94,6 +93,5 @@ public sealed class ProtectableItemListCommand(ILogger<ProtectableItemListComman
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record ProtectableItemListCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] List<ProtectableItemInfo> Items);
+    public sealed record ProtectableItemListCommandResult(List<ProtectableItemInfo> Items);
 }

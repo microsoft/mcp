@@ -10,7 +10,7 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 /// Properties are populated when supported by the retention schedule frequency.
 /// </summary>
 public sealed record BackupPolicyRetentionSchedule(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string Frequency,
+    string Frequency,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? RetentionScheduleFormatType,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] IReadOnlyList<string>? RetentionTimes,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int? DurationCount,

@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
 using Azure.Mcp.Tools.AzureBackup.Options.Security;
@@ -99,6 +98,5 @@ public sealed class SecurityEnableMuaCommand(ILogger<SecurityEnableMuaCommand> l
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record SecurityEnableMuaCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] OperationResult Result);
+    public sealed record SecurityEnableMuaCommandResult(OperationResult Result);
 }

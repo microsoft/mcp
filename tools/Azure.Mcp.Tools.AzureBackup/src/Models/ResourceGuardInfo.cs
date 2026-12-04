@@ -10,12 +10,12 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 /// backup vaults (both RSV and DPP) via Multi-User Authorization (MUA).
 /// </summary>
 public sealed record ResourceGuardInfo(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string Id,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string Name,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string Location,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string ResourceGroup,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] List<string> VaultCriticalOperationExclusionList,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] List<string> ProtectedOperations,
+    string Id,
+    string Name,
+    string Location,
+    string ResourceGroup,
+    List<string> VaultCriticalOperationExclusionList,
+    List<string> ProtectedOperations,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Dictionary<string, string>? Tags = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ProvisioningState = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Description = null);

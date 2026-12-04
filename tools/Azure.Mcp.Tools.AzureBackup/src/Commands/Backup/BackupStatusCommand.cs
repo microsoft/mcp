@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
@@ -94,6 +93,5 @@ public sealed partial class BackupStatusCommand(ILogger<BackupStatusCommand> log
     [GeneratedRegex(@"namespace '(Microsoft\.[A-Za-z]+)'", RegexOptions.IgnoreCase)]
     private static partial Regex UnregisteredNamespaceRegex();
 
-    public sealed record BackupStatusCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] BackupStatusResult Status);
+    public sealed record BackupStatusCommandResult(BackupStatusResult Status);
 }

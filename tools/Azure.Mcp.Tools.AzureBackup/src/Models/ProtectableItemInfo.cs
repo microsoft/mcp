@@ -7,7 +7,7 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 
 public sealed record ProtectableItemInfo(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Id,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string Name,
+    string Name,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ProtectableItemType,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? WorkloadType,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? FriendlyName,

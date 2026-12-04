@@ -9,7 +9,7 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 /// Details for a Recovery Services vault protection container.
 /// </summary>
 public sealed record BackupContainerInfo(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string Name,
+    string Name,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? FriendlyName,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ContainerType,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? BackupManagementType,

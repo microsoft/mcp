@@ -7,8 +7,8 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 
 public sealed record BackupJobInfo(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Id,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string Name,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string VaultType,
+    string Name,
+    string VaultType,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Operation,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Status,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] DateTimeOffset? StartTime,

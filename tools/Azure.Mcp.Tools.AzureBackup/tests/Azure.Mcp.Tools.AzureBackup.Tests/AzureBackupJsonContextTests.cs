@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.AzureBackup.Commands;
@@ -13,7 +14,7 @@ namespace Azure.Mcp.Tools.AzureBackup.Tests;
 public class AzureBackupJsonContextTests
 {
     [Fact]
-    public void AllResultProperties_PreservePreviousWhenWritingDefaultBehavior()
+    public void ResultProperties_UseWhenWritingDefaultOnlyForNullableProperties()
     {
         var context = AzureBackupJsonContext.Default;
         var rootTypes = typeof(AzureBackupJsonContext)
@@ -25,7 +26,8 @@ public class AzureBackupJsonContextTests
 
         var visited = new HashSet<Type>();
         var pending = new Queue<Type>(rootTypes);
-        var missing = new List<string>();
+        var invalid = new List<string>();
+        var nullability = new NullabilityInfoContext();
         while (pending.TryDequeue(out var type))
         {
             if (!visited.Add(type) || context.GetTypeInfo(type) is not { } typeInfo)
@@ -46,25 +48,25 @@ public class AzureBackupJsonContextTests
             foreach (var property in typeInfo.Properties)
             {
                 pending.Enqueue(property.PropertyType);
-                // Explicit conditions keep prior output and outputSchema "required" behavior independent of the context default.
-                var condition = property.AttributeProvider?
-                    .GetCustomAttributes(typeof(JsonIgnoreAttribute), false)
-                    .Cast<JsonIgnoreAttribute>()
-                    .SingleOrDefault()?.Condition;
-                if (condition is not (JsonIgnoreCondition.WhenWritingDefault or JsonIgnoreCondition.Never))
+                var member = Assert.IsAssignableFrom<PropertyInfo>(property.AttributeProvider);
+                var isNullable = nullability.Create(member).ReadState == NullabilityState.Nullable;
+                var condition = member.GetCustomAttribute<JsonIgnoreAttribute>()?.Condition;
+                var isValid = condition == JsonIgnoreCondition.Never
+                    || (isNullable ? condition == JsonIgnoreCondition.WhenWritingDefault : condition is null);
+                if (!isValid)
                 {
-                    missing.Add($"{type.FullName}.{property.Name}");
+                    invalid.Add($"{type.FullName}.{property.Name} (nullable: {isNullable}, condition: {condition?.ToString() ?? "none"})");
                 }
             }
         }
 
-        Assert.True(missing.Count == 0, string.Join(Environment.NewLine, missing));
+        Assert.True(invalid.Count == 0, string.Join(Environment.NewLine, invalid));
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void ContainerRegistration_OmitsFalseAndNullsAsBefore(bool alreadyRegistered)
+    public void ContainerRegistration_RetainsFalseAndOmitsNulls(bool alreadyRegistered)
     {
         var result = new ContainerRegisterCommand.ContainerRegisterCommandResult(
             new ContainerRegisterResult(
@@ -75,12 +77,7 @@ public class AzureBackupJsonContextTests
         var registration = JsonSerializer.SerializeToElement(result, AzureBackupJsonContext.Default.ContainerRegisterCommandResult)
             .GetProperty("registration");
 
-        Assert.Equal(alreadyRegistered, registration.TryGetProperty("alreadyRegistered", out var value));
-        if (alreadyRegistered)
-        {
-            Assert.True(value.GetBoolean());
-        }
-
+        Assert.Equal(alreadyRegistered, registration.GetProperty("alreadyRegistered").GetBoolean());
         Assert.False(registration.GetProperty("container").TryGetProperty("friendlyName", out _));
     }
 

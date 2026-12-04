@@ -7,8 +7,8 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 
 public sealed record BackupPolicyInfo(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Id,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string Name,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string VaultType,
+    string Name,
+    string VaultType,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] IReadOnlyList<string>? DatasourceTypes,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int? ProtectedItemsCount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ScheduleFrequency,

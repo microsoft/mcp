@@ -46,7 +46,7 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 /// may be <c>null</c>.
 /// </param>
 public sealed record ProtectResult(
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string Status,
+    string Status,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? ProtectedItemName,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? JobId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string? Message,
