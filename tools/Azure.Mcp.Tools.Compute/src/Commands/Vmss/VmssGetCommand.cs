@@ -112,7 +112,7 @@ public sealed class VmssGetCommand(ILogger<VmssGetCommand> logger, IComputeServi
     };
 
     public sealed record VmssGetResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VmssInfo? Vmss,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VmssVmInfo? VmInstance,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<VmssInfo>? VmssList);
+        [property: JsonPropertyName("Vmss")] VmssInfo? Vmss,
+        [property: JsonPropertyName("VmInstance")] VmssVmInfo? VmInstance,
+        [property: JsonPropertyName("VmssList")] List<VmssInfo>? VmssList);
 }
