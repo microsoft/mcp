@@ -214,12 +214,43 @@ public class RuntimeGetCommandTests : SubscriptionCommandUnitTestsBase<RuntimeGe
     }
 
     [Fact]
-    public void ResultSerialization_PreservesNullForNonNullableRuntimes()
+    public void IdentityConverter_PreservesSharedIdentityNullProperties()
+    {
+        var identity = new Models.Identity
+        {
+            ManagedIdentityInfo = new()
+            {
+                SystemAssignedIdentity = new() { Enabled = true, PrincipalId = "system" },
+                UserAssignedIdentities = [new() { PrincipalId = "user" }]
+            }
+        };
+
+        var json = JsonSerializer.Serialize(identity, SignalRJsonContext.Default.Identity);
+
+        Assert.Equal(
+            """{"type":null,"managedIdentityInfo":{"systemAssignedIdentity":{"enabled":true,"tenantId":null,"principalId":"system"},"userAssignedIdentities":[{"clientId":null,"principalId":"user"}]}}""",
+            json);
+
+        var roundTrip = JsonSerializer.Deserialize(json, SignalRJsonContext.Default.Identity);
+        var systemIdentity = roundTrip?.ManagedIdentityInfo?.SystemAssignedIdentity;
+        Assert.NotNull(systemIdentity);
+        Assert.True(systemIdentity.Enabled);
+        Assert.Null(systemIdentity.TenantId);
+        Assert.Equal("system", systemIdentity.PrincipalId);
+        var userIdentities = roundTrip?.ManagedIdentityInfo?.UserAssignedIdentities;
+        Assert.NotNull(userIdentities);
+        var userIdentity = Assert.Single(userIdentities);
+        Assert.Null(userIdentity.ClientId);
+        Assert.Equal("user", userIdentity.PrincipalId);
+    }
+
+    [Fact]
+    public void ResultSerialization_OmitsNullForNonNullableRuntimes()
     {
         var result = JsonSerializer.Deserialize("""{"runtimes":null}""", SignalRJsonContext.Default.RuntimeGetCommandResult);
 
         Assert.NotNull(result);
-        Assert.Equal("""{"runtimes":null}""", JsonSerializer.Serialize(result, SignalRJsonContext.Default.RuntimeGetCommandResult));
+        Assert.Equal("{}", JsonSerializer.Serialize(result, SignalRJsonContext.Default.RuntimeGetCommandResult));
     }
 
     [Fact]

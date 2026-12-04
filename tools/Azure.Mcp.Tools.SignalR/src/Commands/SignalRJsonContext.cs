@@ -3,6 +3,7 @@
 
 using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.SignalR.Commands.Runtime;
+using Microsoft.Mcp.Core.Models.Identity;
 
 namespace Azure.Mcp.Tools.SignalR.Commands;
 
@@ -16,6 +17,7 @@ namespace Azure.Mcp.Tools.SignalR.Commands;
 [JsonSerializable(typeof(Models.Sku))]
 [JsonSerializable(typeof(Models.UpstreamTemplate))]
 [JsonSerializable(typeof(RuntimeGetCommand.RuntimeGetCommandResult))]
+[JsonSerializable(typeof(ManagedIdentityInfo))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
