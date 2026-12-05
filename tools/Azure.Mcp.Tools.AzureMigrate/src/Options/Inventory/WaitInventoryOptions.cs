@@ -1,0 +1,31 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License.
+
+using Microsoft.Mcp.Core.Options;
+
+namespace Azure.Mcp.Tools.AzureMigrate.Options.Inventory;
+
+/// <summary>
+/// Options for the inventory wait command.
+/// </summary>
+public sealed class WaitInventoryOptions
+{
+    /// <summary>
+    /// Gets or sets the inventory session ID.
+    /// </summary>
+    [Option(Description = "Required. ID of the inventory session (sessionId) returned when the inventory was created or updated.")]
+    public string? SessionId { get; set; }
+
+    /// <summary>
+    /// Gets or sets the operation ID.
+    /// </summary>
+    [Option(Description = "Required. ID of the inventory operation (operationId, a GUID) returned when the inventory was created or updated.")]
+    public string? OperationId { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the operation is a text-only change or question from the inventory update tool.
+    /// </summary>
+    [Option(Description = "Optional. Set true when tracking a text-only change or question started by the inventory update tool; " +
+        "omit it for an inventory started from a file.")]
+    public bool? TextOnly { get; set; }
+}
