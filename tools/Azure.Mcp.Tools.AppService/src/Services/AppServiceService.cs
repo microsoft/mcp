@@ -1,7 +1,9 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Globalization;
 using System.Text.Json;
+using Azure;
 using Azure.Core;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.AppService.Commands.Webapp;
@@ -506,11 +508,11 @@ public class AppServiceService(IAzureService azureService, ILogger<AppServiceSer
             // This method is used by both the detector listing and detector diagnose functionality, and those parameters are only relevant for the latter.
             if (endTime != null)
             {
-                uriString += $"&endTime={endTime?.ToString("yyyy-MM-ddThh:mm")}";
+                uriString += $"&endTime={endTime.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)}";
             }
             if (startTime != null)
             {
-                uriString += $"&startTime={startTime?.ToString("yyyy-MM-ddThh:mm")}";
+                uriString += $"&startTime={startTime.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)}";
             }
             if (interval != null)
             {
@@ -538,7 +540,9 @@ public class AppServiceService(IAzureService azureService, ILogger<AppServiceSer
         if (!httpResponse.IsSuccessStatusCode)
         {
             string errorContent = await httpResponse.Content.ReadAsStringAsync(cancellationToken);
-            throw new HttpRequestException($"Request failed with status code {httpResponse.StatusCode}: {errorContent}");
+            throw new RequestFailedException(
+                (int)httpResponse.StatusCode,
+                $"Request failed with status code {httpResponse.StatusCode}: {errorContent}");
         }
 
         using var contentStream = await httpResponse.Content.ReadAsStreamAsync(cancellationToken);
