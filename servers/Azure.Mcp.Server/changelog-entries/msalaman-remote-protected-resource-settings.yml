@@ -1,0 +1,3 @@
+changes:
+  - section: "Features Added"
+    description: "Add configurable MCP Resource and Authorization Servers options to enable support for CIMD auth scenario"
