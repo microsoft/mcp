@@ -1,0 +1,3 @@
+changes:
+  - section: "Features Added"
+    description: "Added opt-in cursor pagination for IoT Hub queries while preserving the default all-pages behavior."
