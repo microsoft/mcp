@@ -8,18 +8,18 @@ using Azure.Mcp.Tools.Speech.Models;
 using Azure.Mcp.Tools.Speech.Models.FastTranscription;
 using Azure.Mcp.Tools.Speech.Models.Realtime;
 
-[JsonSerializable(typeof(RealtimeRecognitionContinuousResult))]
-[JsonSerializable(typeof(RealtimeRecognitionDetailedResult))]
-[JsonSerializable(typeof(RealtimeRecognitionNBestResult))]
-[JsonSerializable(typeof(RealtimeRecognitionWordResult))]
-[JsonSerializable(typeof(RealtimeRecognitionResult))]
-
+[JsonSerializable(typeof(FastTranscriptionCombinedPhrase))]
 [JsonSerializable(typeof(FastTranscriptionDiarization))]
 [JsonSerializable(typeof(FastTranscriptionPhrase))]
 [JsonSerializable(typeof(FastTranscriptionRequest))]
 [JsonSerializable(typeof(FastTranscriptionResult))]
+
 [JsonSerializable(typeof(FastTranscriptionWord))]
-[JsonSerializable(typeof(FastTranscriptionCombinedPhrase))]
+[JsonSerializable(typeof(RealtimeRecognitionContinuousResult))]
+[JsonSerializable(typeof(RealtimeRecognitionDetailedResult))]
+[JsonSerializable(typeof(RealtimeRecognitionNBestResult))]
+[JsonSerializable(typeof(RealtimeRecognitionResult))]
+[JsonSerializable(typeof(RealtimeRecognitionWordResult))]
 
 [JsonSerializable(typeof(RecognizerType))]
 [JsonSerializable(typeof(SpeechRecognitionResult))]

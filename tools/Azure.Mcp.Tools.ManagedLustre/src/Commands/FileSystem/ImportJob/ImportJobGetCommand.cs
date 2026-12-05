@@ -78,6 +78,6 @@ public sealed class ImportJobGetCommand(IManagedLustreService service, ILogger<I
     }
 
     public sealed record ImportJobGetResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Models.ImportJob? Job,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<Models.ImportJob>? Jobs);
+        Models.ImportJob? Job,
+        List<Models.ImportJob>? Jobs);
 }

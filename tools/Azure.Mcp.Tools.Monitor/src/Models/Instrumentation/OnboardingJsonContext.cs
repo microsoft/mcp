@@ -12,9 +12,9 @@ namespace Azure.Mcp.Tools.Monitor.Models.Instrumentation;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(AnalysisTemplate))]
+[JsonSerializable(typeof(BrownfieldFindings))]
 [JsonSerializable(typeof(GeneratorConfig))]
 [JsonSerializable(typeof(InstrumentationData))]
 [JsonSerializable(typeof(OrchestratorResponse))]
-[JsonSerializable(typeof(BrownfieldFindings))]
-[JsonSerializable(typeof(AnalysisTemplate))]
 internal partial class OnboardingJsonContext : JsonSerializerContext;

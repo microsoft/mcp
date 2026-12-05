@@ -9,5 +9,5 @@ namespace Azure.Mcp.Tools.AppService.Models;
 /// Represents diagnoses results after running a Web App detector.
 /// </summary>
 public sealed record DiagnosisResults(
-    [property: JsonPropertyName("datasets")] IList<DetectorDataset> Datasets,
-    [property: JsonPropertyName("detector")] DetectorDetails Detector);
+    IList<DetectorDataset> Datasets,
+    DetectorDetails Detector);

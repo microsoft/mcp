@@ -93,6 +93,6 @@ public sealed class WebTestsGetCommand(ILogger<WebTestsGetCommand> logger, IMoni
     }
 
     public sealed record WebTestsGetCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WebTestDetailedInfo? WebTest,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<WebTestSummaryInfo>? WebTests);
+        WebTestDetailedInfo? WebTest,
+        List<WebTestSummaryInfo>? WebTests);
 }

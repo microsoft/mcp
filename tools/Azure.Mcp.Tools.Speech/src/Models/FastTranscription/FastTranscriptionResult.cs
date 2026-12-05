@@ -13,12 +13,10 @@ public record FastTranscriptionResult
     /// <summary>
     /// The duration of the audio in milliseconds.
     /// </summary>
-    [JsonPropertyName("durationMilliseconds")]
     public int DurationMilliseconds { get; set; }
 
     /// <summary>
     /// The combined phrases containing the transcription results.
     /// </summary>
-    [JsonPropertyName("combinedPhrases")]
     public List<FastTranscriptionCombinedPhrase> CombinedPhrases { get; set; } = new();
 }

@@ -113,5 +113,5 @@ public sealed class AvailabilityStatusGetCommand(ILogger<AvailabilityStatusGetCo
 
     public sealed record AvailabilityStatusGetCommandResult(
         List<Models.AvailabilityStatus> Statuses,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message = null);
+        string? Message = null);
 }

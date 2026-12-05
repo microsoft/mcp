@@ -7,4 +7,4 @@ namespace Azure.Mcp.Tools.Advisor.Models;
 
 /// <summary>Metadata identifying the resource affected by an Azure Advisor recommendation.</summary>
 public sealed record RecommendationResourceMetadata(
-    [property: JsonPropertyName("resourceId")] string? ResourceId);
+    string? ResourceId);

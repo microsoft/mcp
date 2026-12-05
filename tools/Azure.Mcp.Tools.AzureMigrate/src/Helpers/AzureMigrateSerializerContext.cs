@@ -6,10 +6,10 @@ using Azure.Mcp.Tools.AzureMigrate.Models;
 
 namespace Azure.Mcp.Tools.AzureMigrate.Helpers;
 
+[JsonSerializable(typeof(Dictionary<string, object>))]
 [JsonSerializable(typeof(MigrateProjectCreateContent))]
 [JsonSerializable(typeof(MigrateProjectProperties))]
 [JsonSerializable(typeof(MigrateProjectResult))]
-[JsonSerializable(typeof(Dictionary<string, object>))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

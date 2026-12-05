@@ -427,6 +427,7 @@
     "mcpb",
     "mcpexp",
     "mcpg",
+    "mcpjson",
     "mcpsrv",
     "mcptest",
     "mcpteststorage",

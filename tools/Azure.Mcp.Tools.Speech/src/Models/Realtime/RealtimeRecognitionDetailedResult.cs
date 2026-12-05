@@ -7,6 +7,5 @@ namespace Azure.Mcp.Tools.Speech.Models.Realtime;
 
 public record RealtimeRecognitionDetailedResult : RealtimeRecognitionResult
 {
-    [JsonPropertyName("nBest")]
     public List<RealtimeRecognitionNBestResult>? NBest { get; set; }
 }

@@ -20,6 +20,5 @@ internal sealed class TraceQueryRequest
 
     public required TraceQueryOptionsBody Options { get; init; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TraceId { get; init; }
 }

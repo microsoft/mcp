@@ -90,6 +90,6 @@ public sealed class NamespaceGetCommand(ILogger<NamespaceGetCommand> logger, IEv
     }
 
     public sealed record NamespaceGetCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Models.Namespace? Namespace,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<Models.Namespace>? Namespaces);
+        Models.Namespace? Namespace,
+        List<Models.Namespace>? Namespaces);
 }

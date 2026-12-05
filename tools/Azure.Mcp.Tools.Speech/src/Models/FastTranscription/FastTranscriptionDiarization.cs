@@ -13,18 +13,15 @@ public record FastTranscriptionDiarization
     /// <summary>
     /// Whether to enable speaker identification.
     /// </summary>
-    [JsonPropertyName("enabled")]
     public bool Enabled { get; set; }
 
     /// <summary>
     /// The minimum number of speakers.
     /// </summary>
-    [JsonPropertyName("minSpeakers")]
     public int? MinSpeakers { get; set; }
 
     /// <summary>
     /// The maximum number of speakers.
     /// </summary>
-    [JsonPropertyName("maxSpeakers")]
     public int? MaxSpeakers { get; set; }
 }

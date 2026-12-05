@@ -7,15 +7,10 @@ namespace Azure.Mcp.Tools.BicepSchema.Services.ResourceProperties.Entities;
 
 public class ObjectTypeEntity : ComplexType
 {
-    [JsonPropertyName("properties")]
     public List<PropertyInfo> Properties { get; init; } = [];
 
-    [JsonPropertyName("additionalPropertiesType")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? AdditionalPropertiesType { get; init; }
 
-    [JsonPropertyName("sensitive")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Sensitive { get; init; }
 
     public override bool Equals(object? obj) =>

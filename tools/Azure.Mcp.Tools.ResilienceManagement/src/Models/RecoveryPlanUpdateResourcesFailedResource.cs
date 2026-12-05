@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 namespace Azure.Mcp.Tools.ResilienceManagement.Models;
 
 public sealed record RecoveryPlanUpdateResourcesFailedResource(
-    [property: JsonPropertyName("recoveryResourceId")] string RecoveryResourceId,
-    [property: JsonPropertyName("recoveryResourceUniqueId")] string RecoveryResourceUniqueId,
-    [property: JsonPropertyName("azureResourceId")] string? AzureResourceId,
-    [property: JsonPropertyName("error")] RecoveryPlanUpdateResourcesError? Error);
+    string RecoveryResourceId,
+    string RecoveryResourceUniqueId,
+    string? AzureResourceId,
+    RecoveryPlanUpdateResourcesError? Error);

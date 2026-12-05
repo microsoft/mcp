@@ -6,6 +6,6 @@ using Azure.Mcp.Tools.AzureTerraform.Models;
 
 namespace Azure.Mcp.Tools.AzureTerraform.Services;
 
-[JsonSerializable(typeof(List<GitHubRelease>))]
 [JsonSerializable(typeof(GitHubRelease))]
+[JsonSerializable(typeof(List<GitHubRelease>))]
 internal partial class AvmJsonContext : JsonSerializerContext;

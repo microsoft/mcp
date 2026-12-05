@@ -7,7 +7,7 @@ using System.Text.Json.Serialization;
 namespace Fabric.Mcp.Tools.OneLake.Models;
 
 public sealed record TableConfigurationResult(
-    [property: JsonPropertyName("workspace")] string Workspace,
-    [property: JsonPropertyName("item")] string Item,
-    [property: JsonPropertyName("configuration")] JsonElement Configuration,
-    [property: JsonPropertyName("rawResponse")] string RawResponse);
+    string Workspace,
+    string Item,
+    JsonElement Configuration,
+    string RawResponse);

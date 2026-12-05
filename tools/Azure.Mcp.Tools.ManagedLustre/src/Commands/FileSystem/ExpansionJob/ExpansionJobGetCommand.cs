@@ -70,6 +70,6 @@ public sealed class ExpansionJobGetCommand(IManagedLustreService service, ILogge
     }
 
     public sealed record ExpansionJobGetResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Models.ExpansionJob? Job,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<Models.ExpansionJob>? Jobs);
+        Models.ExpansionJob? Job,
+        List<Models.ExpansionJob>? Jobs);
 }

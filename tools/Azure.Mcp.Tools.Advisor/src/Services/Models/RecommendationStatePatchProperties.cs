@@ -7,6 +7,6 @@ using Azure.Mcp.Tools.Advisor.Models;
 namespace Azure.Mcp.Tools.Advisor.Services.Models;
 
 internal sealed record RecommendationStatePatchProperties(
-    [property: JsonPropertyName("recommendationStatus")] RecommendationStatus RecommendationStatus,
-    [property: JsonPropertyName("postponedUntilDateTime")] DateTimeOffset? PostponedUntilDateTime = null,
-    [property: JsonPropertyName("recommendationDismissReason")] RecommendationDismissReason? RecommendationDismissReason = null);
+    RecommendationStatus RecommendationStatus,
+    DateTimeOffset? PostponedUntilDateTime = null,
+    RecommendationDismissReason? RecommendationDismissReason = null);

@@ -17,7 +17,6 @@ internal sealed class AksClusterResourceGraphResponse
     public string? Name { get; set; }
     public string? SubscriptionId { get; set; }
 
-    [JsonPropertyName("resourceGroup")]
     public string? ResourceGroup { get; set; }
 
     public string? Location { get; set; }

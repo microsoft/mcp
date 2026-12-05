@@ -9,5 +9,5 @@ namespace Azure.Mcp.Tools.Advisor.Models;
 /// A short description of an Advisor recommendation type.
 /// </summary>
 public sealed record RecommendationShortDescription(
-    [property: JsonPropertyName("problem")] string? Problem,
-    [property: JsonPropertyName("solution")] string? Solution);
+    string? Problem,
+    string? Solution);

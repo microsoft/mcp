@@ -9,9 +9,9 @@ namespace Azure.Mcp.Tools.Sql.Models;
 /// Represents an Azure SQL Server firewall rule.
 /// </summary>
 public record SqlServerFirewallRule(
-    [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("type")] string Type,
-    [property: JsonPropertyName("startIpAddress")] string? StartIpAddress,
-    [property: JsonPropertyName("endIpAddress")] string? EndIpAddress
+    string Name,
+    string Id,
+    string Type,
+    string? StartIpAddress,
+    string? EndIpAddress
 );

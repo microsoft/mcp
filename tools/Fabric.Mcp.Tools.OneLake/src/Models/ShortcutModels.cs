@@ -10,13 +10,10 @@ namespace Fabric.Mcp.Tools.OneLake.Models;
 /// </summary>
 public sealed class OneLakeShortcut
 {
-    [JsonPropertyName("path")]
     public string? Path { get; set; }
 
-    [JsonPropertyName("name")]
     public string? Name { get; set; }
 
-    [JsonPropertyName("target")]
     public ShortcutTarget? Target { get; set; }
 }
 
@@ -28,35 +25,25 @@ public sealed class ShortcutTarget
     /// <summary>
     /// Discriminator returned by GET responses. Must NOT be sent on create/update requests.
     /// </summary>
-    [JsonPropertyName("type")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Type { get; set; }
 
-    [JsonPropertyName("oneLake")]
     public OneLakeShortcutTarget? OneLake { get; set; }
 
-    [JsonPropertyName("adlsGen2")]
     public AdlsGen2ShortcutTarget? AdlsGen2 { get; set; }
 
-    [JsonPropertyName("amazonS3")]
     public AmazonS3ShortcutTarget? AmazonS3 { get; set; }
 
-    [JsonPropertyName("googleCloudStorage")]
     public GoogleCloudStorageShortcutTarget? GoogleCloudStorage { get; set; }
 
-    [JsonPropertyName("dataverse")]
     public DataverseShortcutTarget? Dataverse { get; set; }
 
-    [JsonPropertyName("s3Compatible")]
     public S3CompatibleShortcutTarget? S3Compatible { get; set; }
 
-    [JsonPropertyName("externalDataShare")]
     public ExternalDataShareShortcutTarget? ExternalDataShare { get; set; }
 
-    [JsonPropertyName("azureBlobStorage")]
     public AzureBlobStorageShortcutTarget? AzureBlobStorage { get; set; }
 
-    [JsonPropertyName("oneDriveSharePoint")]
     public OneDriveSharePointShortcutTarget? OneDriveSharePoint { get; set; }
 }
 
@@ -65,16 +52,12 @@ public sealed class ShortcutTarget
 /// </summary>
 public sealed class OneLakeShortcutTarget
 {
-    [JsonPropertyName("workspaceId")]
     public string? WorkspaceId { get; set; }
 
-    [JsonPropertyName("itemId")]
     public string? ItemId { get; set; }
 
-    [JsonPropertyName("path")]
     public string? Path { get; set; }
 
-    [JsonPropertyName("connectionId")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ConnectionId { get; set; }
 }
@@ -84,13 +67,10 @@ public sealed class OneLakeShortcutTarget
 /// </summary>
 public sealed class AdlsGen2ShortcutTarget
 {
-    [JsonPropertyName("location")]
     public string? Location { get; set; }
 
-    [JsonPropertyName("subpath")]
     public string? Subpath { get; set; }
 
-    [JsonPropertyName("connectionId")]
     public string? ConnectionId { get; set; }
 }
 
@@ -99,13 +79,10 @@ public sealed class AdlsGen2ShortcutTarget
 /// </summary>
 public sealed class AmazonS3ShortcutTarget
 {
-    [JsonPropertyName("location")]
     public string? Location { get; set; }
 
-    [JsonPropertyName("subpath")]
     public string? Subpath { get; set; }
 
-    [JsonPropertyName("connectionId")]
     public string? ConnectionId { get; set; }
 }
 
@@ -114,13 +91,10 @@ public sealed class AmazonS3ShortcutTarget
 /// </summary>
 public sealed class GoogleCloudStorageShortcutTarget
 {
-    [JsonPropertyName("location")]
     public string? Location { get; set; }
 
-    [JsonPropertyName("subpath")]
     public string? Subpath { get; set; }
 
-    [JsonPropertyName("connectionId")]
     public string? ConnectionId { get; set; }
 }
 
@@ -129,13 +103,10 @@ public sealed class GoogleCloudStorageShortcutTarget
 /// </summary>
 public sealed class DataverseShortcutTarget
 {
-    [JsonPropertyName("environmentDomain")]
     public string? EnvironmentDomain { get; set; }
 
-    [JsonPropertyName("deltaLakeFolder")]
     public string? DeltaLakeFolder { get; set; }
 
-    [JsonPropertyName("connectionId")]
     public string? ConnectionId { get; set; }
 }
 
@@ -144,16 +115,12 @@ public sealed class DataverseShortcutTarget
 /// </summary>
 public sealed class S3CompatibleShortcutTarget
 {
-    [JsonPropertyName("location")]
     public string? Location { get; set; }
 
-    [JsonPropertyName("subpath")]
     public string? Subpath { get; set; }
 
-    [JsonPropertyName("connectionId")]
     public string? ConnectionId { get; set; }
 
-    [JsonPropertyName("bucket")]
     public string? Bucket { get; set; }
 }
 
@@ -162,7 +129,6 @@ public sealed class S3CompatibleShortcutTarget
 /// </summary>
 public sealed class ExternalDataShareShortcutTarget
 {
-    [JsonPropertyName("connectionId")]
     public string? ConnectionId { get; set; }
 }
 
@@ -171,13 +137,10 @@ public sealed class ExternalDataShareShortcutTarget
 /// </summary>
 public sealed class AzureBlobStorageShortcutTarget
 {
-    [JsonPropertyName("location")]
     public string? Location { get; set; }
 
-    [JsonPropertyName("subpath")]
     public string? Subpath { get; set; }
 
-    [JsonPropertyName("connectionId")]
     public string? ConnectionId { get; set; }
 }
 
@@ -186,16 +149,12 @@ public sealed class AzureBlobStorageShortcutTarget
 /// </summary>
 public sealed class OneDriveSharePointShortcutTarget
 {
-    [JsonPropertyName("location")]
     public string? Location { get; set; }
 
-    [JsonPropertyName("subpath")]
     public string? Subpath { get; set; }
 
-    [JsonPropertyName("connectionId")]
     public string? ConnectionId { get; set; }
 
-    [JsonPropertyName("updateFabricItemSensitivity")]
     public bool? UpdateFabricItemSensitivity { get; set; }
 }
 
@@ -204,13 +163,10 @@ public sealed class OneDriveSharePointShortcutTarget
 /// </summary>
 public sealed class ShortcutListResponse
 {
-    [JsonPropertyName("value")]
     public List<OneLakeShortcut>? Value { get; set; }
 
-    [JsonPropertyName("continuationToken")]
     public string? ContinuationToken { get; set; }
 
-    [JsonPropertyName("continuationUri")]
     public string? ContinuationUri { get; set; }
 }
 
@@ -219,7 +175,6 @@ public sealed class ShortcutListResponse
 /// </summary>
 public sealed class BulkCreateShortcutsRequest
 {
-    [JsonPropertyName("createShortcutRequests")]
     public List<CreateShortcutWithTransformRequest>? CreateShortcutRequests { get; set; }
 }
 
@@ -228,16 +183,12 @@ public sealed class BulkCreateShortcutsRequest
 /// </summary>
 public sealed class CreateShortcutWithTransformRequest
 {
-    [JsonPropertyName("path")]
     public string? Path { get; set; }
 
-    [JsonPropertyName("name")]
     public string? Name { get; set; }
 
-    [JsonPropertyName("target")]
     public ShortcutTarget? Target { get; set; }
 
-    [JsonPropertyName("transform")]
     public CsvToDeltaTransform? Transform { get; set; }
 }
 
@@ -246,13 +197,10 @@ public sealed class CreateShortcutWithTransformRequest
 /// </summary>
 public sealed class CsvToDeltaTransform
 {
-    [JsonPropertyName("type")]
     public string? Type { get; set; }
 
-    [JsonPropertyName("includeSubfolders")]
     public bool? IncludeSubfolders { get; set; }
 
-    [JsonPropertyName("properties")]
     public CsvToDeltaTransformProperties? Properties { get; set; }
 }
 
@@ -261,13 +209,10 @@ public sealed class CsvToDeltaTransform
 /// </summary>
 public sealed class CsvToDeltaTransformProperties
 {
-    [JsonPropertyName("delimiter")]
     public string? Delimiter { get; set; }
 
-    [JsonPropertyName("skipFilesWithErrors")]
     public bool? SkipFilesWithErrors { get; set; }
 
-    [JsonPropertyName("useFirstRowAsHeader")]
     public bool? UseFirstRowAsHeader { get; set; }
 }
 
@@ -276,7 +221,6 @@ public sealed class CsvToDeltaTransformProperties
 /// </summary>
 public sealed class BulkCreateShortcutResponse
 {
-    [JsonPropertyName("value")]
     public List<CreateShortcutResponse>? Value { get; set; }
 }
 
@@ -285,16 +229,12 @@ public sealed class BulkCreateShortcutResponse
 /// </summary>
 public sealed class CreateShortcutResponse
 {
-    [JsonPropertyName("request")]
     public ShortcutRequestInfo? Request { get; set; }
 
-    [JsonPropertyName("result")]
     public OneLakeShortcut? Result { get; set; }
 
-    [JsonPropertyName("status")]
     public string? Status { get; set; }
 
-    [JsonPropertyName("error")]
     public ShortcutCreateError? Error { get; set; }
 }
 
@@ -303,10 +243,8 @@ public sealed class CreateShortcutResponse
 /// </summary>
 public sealed class ShortcutRequestInfo
 {
-    [JsonPropertyName("name")]
     public string? Name { get; set; }
 
-    [JsonPropertyName("path")]
     public string? Path { get; set; }
 }
 
@@ -315,9 +253,7 @@ public sealed class ShortcutRequestInfo
 /// </summary>
 public sealed class ShortcutCreateError
 {
-    [JsonPropertyName("errorCode")]
     public string? ErrorCode { get; set; }
 
-    [JsonPropertyName("message")]
     public string? Message { get; set; }
 }

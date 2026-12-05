@@ -8,9 +8,9 @@ using Azure.Mcp.Tools.AzureMigrate.Models;
 namespace Azure.Mcp.Tools.AzureMigrate.Commands;
 
 [JsonSerializable(typeof(GetGuidanceCommand.GetGuidanceCommandResult))]
-[JsonSerializable(typeof(RequestCommand.RequestCommandResult))]
-[JsonSerializable(typeof(PlatformLandingZoneParameters))]
 [JsonSerializable(typeof(PlatformLandingZoneGenerationPayload))]
+[JsonSerializable(typeof(PlatformLandingZoneParameters))]
+[JsonSerializable(typeof(RequestCommand.RequestCommandResult))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

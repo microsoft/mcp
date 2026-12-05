@@ -79,6 +79,6 @@ public sealed class AutoimportJobGetCommand(IManagedLustreService service, ILogg
     }
 
     public sealed record AutoimportJobGetResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Models.AutoimportJob? Job,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<Models.AutoimportJob>? Jobs);
+        Models.AutoimportJob? Job,
+        List<Models.AutoimportJob>? Jobs);
 }

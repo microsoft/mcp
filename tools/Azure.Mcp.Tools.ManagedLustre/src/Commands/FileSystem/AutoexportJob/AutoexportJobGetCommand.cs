@@ -78,6 +78,6 @@ public sealed class AutoexportJobGetCommand(IManagedLustreService service, ILogg
     }
 
     public sealed record AutoexportJobGetResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Models.AutoexportJob? Job,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<Models.AutoexportJob>? Jobs);
+        Models.AutoexportJob? Job,
+        List<Models.AutoexportJob>? Jobs);
 }
