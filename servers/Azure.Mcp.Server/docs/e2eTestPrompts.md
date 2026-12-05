@@ -1209,6 +1209,12 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
 | monitor_activitylog_list | List the activity logs of the last month for <resource_name> | none |
+| monitor_healthmodels_build | Create a health model named <health_model_name> in resource group <resource_group> from this CloudHealth manifest: <manifest> | context-required |
+| monitor_healthmodels_build | Set the unhealthy threshold for signal <signal_name> on entity <entity_name> in health model <health_model_name> to <threshold> | none |
+| monitor_healthmodels_build | Rename entity <entity_name> in health model <health_model_name> to <display_name> | none |
+| monitor_healthmodels_build | Delete entity <entity_name> from health model <health_model_name> | none |
+| monitor_healthmodels_build | Move entity <entity_name> in health model <health_model_name> to canvas position <x>, <y> | none |
+| monitor_healthmodels_build | Add tag <tag_name> with value <tag_value> to health model <health_model_name> | none |
 | monitor_healthmodels_get | Show me the health model <health_model_name> in resource group <resource_group> | none |
 | monitor_healthmodels_inspect | Get the signal history of entity <entity_name> in health model <health_model_name> for the last day | none |
 | monitor_healthmodels_inspect | List the entities of health model <health_model_name> and their health history | none |
