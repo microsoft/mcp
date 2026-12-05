@@ -306,7 +306,7 @@ public class RsvPolicyBuilderTests
     }
 
     [Fact]
-    public void Build_AzureFileShareHourly_ProducesV2WithHourlySchedule()
+    public void Build_AzureFileShareHourly_ProducesSimpleScheduleWithHourlySchedule()
     {
         var req = new PolicyCreateRequest
         {
@@ -321,10 +321,11 @@ public class RsvPolicyBuilderTests
 
         var policy = (FileShareProtectionPolicy)RsvPolicyBuilder.Build(req);
 
-        var schedule = Assert.IsType<SimpleSchedulePolicyV2>(policy.SchedulePolicy);
+        var schedule = Assert.IsType<SimpleSchedulePolicy>(policy.SchedulePolicy);
         Assert.Equal(ScheduleRunType.Hourly, schedule.ScheduleRunFrequency);
         Assert.Equal(6, schedule.HourlySchedule!.Interval);
         Assert.Equal(12, schedule.HourlySchedule.ScheduleWindowDuration);
+        Assert.NotNull(schedule.HourlySchedule.ScheduleWindowStartOn);
     }
 
     [Fact]
@@ -351,6 +352,35 @@ public class RsvPolicyBuilderTests
         Assert.Equal(12, retention.WeeklySchedule!.RetentionDuration!.Count);
         Assert.Equal(12, retention.MonthlySchedule!.RetentionDuration!.Count);
         Assert.Equal(5, retention.YearlySchedule!.RetentionDuration!.Count);
+    }
+
+    [Fact]
+    public void Build_AzureFileShareHourlyWithLongTermRetention_ProducesSimpleScheduleAndMultiTierRetention()
+    {
+        var req = new PolicyCreateRequest
+        {
+            Policy = "p",
+            WorkloadType = "AzureFileShare",
+            ScheduleFrequency = "Hourly",
+            HourlyIntervalHours = 4,
+            HourlyWindowStartTime = "08:00",
+            HourlyWindowDurationHours = 12,
+            DailyRetentionDays = "30",
+            WeeklyRetentionWeeks = 12,
+            WeeklyRetentionDaysOfWeek = "Sunday",
+            MonthlyRetentionMonths = 12,
+            MonthlyRetentionDaysOfMonth = "1",
+        };
+
+        var policy = (FileShareProtectionPolicy)RsvPolicyBuilder.Build(req);
+
+        var schedule = Assert.IsType<SimpleSchedulePolicy>(policy.SchedulePolicy);
+        Assert.Equal(ScheduleRunType.Hourly, schedule.ScheduleRunFrequency);
+        Assert.Equal(4, schedule.HourlySchedule!.Interval);
+        var retention = Assert.IsType<LongTermRetentionPolicy>(policy.RetentionPolicy);
+        Assert.Equal(30, retention.DailySchedule!.RetentionDuration!.Count);
+        Assert.Equal(12, retention.WeeklySchedule!.RetentionDuration!.Count);
+        Assert.Equal(12, retention.MonthlySchedule!.RetentionDuration!.Count);
     }
 
     // ===== Parse helpers =====
