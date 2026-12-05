@@ -19,6 +19,10 @@ public sealed class GetBusinessCaseStatusOptions : BusinessCaseHaSettingsOptions
     [Option(Description = "Required. Assessment operation ID (GUID), from 'nextStatusParameters'.")]
     public string? AsOperationId { get; set; }
 
+    /// <summary>Gets or sets the SQL assessment operation id; absent when the inventory has no SQL Server or it could not start.</summary>
+    [Option(Description = "Optional. SQL assessment operation ID (GUID), from 'nextStatusParameters' when present.")]
+    public string? SqlOperationId { get; set; }
+
     /// <summary>Gets or sets the read SAS URL of the collector ZIP.</summary>
     [Option(Description = "Required. Read-only SAS URL of the collector ZIP, from 'nextStatusParameters'.")]
     public string? InventorySasUri { get; set; }

@@ -217,7 +217,14 @@ public sealed class CreateBusinessCaseCommand(
         }
 
         AssessmentRequest request = new(name!, WorkspaceId: null, inventorySasUri!, region, Currency, assessmentSettings);
-        AssessmentOperation operation = await _assessmentService.CreateAssessmentAsync(request, token, cancellationToken);
+        Task<AssessmentOperation> machineTask = _assessmentService.CreateAssessmentAsync(request, token, cancellationToken);
+        Task<AssessmentOperation> sqlTask = _assessmentService.CreateSqlAssessmentAsync(request, token, cancellationToken);
+        await Task.WhenAll(machineTask, sqlTask);
+        AssessmentOperation operation = machineTask.Result;
+        AssessmentOperation? sql = sqlTask.Result;
+
+        // A SQL assessment that cannot start (most often because the inventory has no SQL Server) is left out, not failed.
+        Guid? sqlOperationId = sql is { HttpStatus: >= 200 and < 300 } ? sql.OperationId : null;
         if (operation.HttpStatus is not (>= 200 and < 300) || operation.OperationId is null)
         {
             return new(true, null, BusinessCaseStages.Failed, true, BusinessCaseStages.Assessment, 1, BusinessCaseStages.Total, name,
@@ -230,7 +237,7 @@ public sealed class CreateBusinessCaseCommand(
         Guid operationId = operation.OperationId.Value;
         return new(true, null, BusinessCaseStages.Running, false, BusinessCaseStages.Assessment, 1, BusinessCaseStages.Total, name,
             operationId.ToString("D"), null, null, null, operation.HttpStatus, null, null, null, operation.RetryAfterSeconds ?? 30,
-            BusinessCaseNextStatusParameters.Create(name, operationId, inventorySasUri!, haSettings!),
+            BusinessCaseNextStatusParameters.Create(name, operationId, inventorySasUri!, haSettings!, sqlOperationId: sqlOperationId),
             ReplyFormat.Reply(
                 $"Business case '{name}' started. {BusinessCaseStages.StartedLine(BusinessCaseStages.Assessment)}",
                 "the inventory used (" + inventorySource + ") and the region, plus any setting the user asked for. The full " +

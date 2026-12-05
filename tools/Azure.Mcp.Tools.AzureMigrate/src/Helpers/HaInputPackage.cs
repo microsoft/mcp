@@ -51,7 +51,8 @@ internal static class HaInputPackage
 
     internal const string BusinessCaseLinksSchema = "bc-dataplane-links/1";
 
-    // Business case agent manifest: { schema, inventory.uri, assessments[{type, uri}], onPremTco.manifestUri, ha.manifestUri }.
+    // Business case agent manifest: { schema, inventory.uri, assessments[{type, uri}] (assessedMachines, plus sqlAssessments when
+    // present), onPremTco.manifestUri, ha.manifestUri }.
     private static void WriteBusinessCaseLinks(Utf8JsonWriter writer, HaInput input)
     {
         writer.WriteString("schema", BusinessCaseLinksSchema);
@@ -63,6 +64,14 @@ internal static class HaInputPackage
         writer.WriteString("type", "assessedMachines");
         writer.WriteString("uri", input.AssessmentSasUri);
         writer.WriteEndObject();
+        if (input.SqlAssessmentSasUri is not null)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("type", "sqlAssessments");
+            writer.WriteString("uri", input.SqlAssessmentSasUri);
+            writer.WriteEndObject();
+        }
+
         writer.WriteEndArray();
         if (input.BusinessCaseSasUri is not null)
         {

@@ -62,12 +62,20 @@ public sealed record BusinessCaseNextStatusParameters(
     [property: JsonPropertyName("migration-completion-by-year")] IReadOnlyList<double> MigrationCompletionByYear,
     [property: JsonPropertyName("stage")] string? Stage)
 {
+    /// <summary>The SQL assessment operation ID, run with the machine assessment; null when there is none.</summary>
+    [JsonPropertyName("sql-operation-id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SqlOperationId { get; init; }
+
     internal static BusinessCaseNextStatusParameters Create(
         string? assessmentName, Guid asOperationId, string inventorySasUri, BusinessCaseHaSettings settings,
-        string? dsSessionId = null, string? dsOperationId = null, string stage = BusinessCaseStages.Assessment) =>
+        string? dsSessionId = null, string? dsOperationId = null, string stage = BusinessCaseStages.Assessment, Guid? sqlOperationId = null) =>
         new(assessmentName, asOperationId.ToString("D"), inventorySasUri, dsSessionId, dsOperationId,
             settings.NetworkCostPercentage, settings.IaasLaborCostPercentage, settings.PaasLaborCostPercentage,
-            settings.ManagementLaborCostPercentage, settings.InfrastructureGrowthRate, settings.MigrationCompletionByYear, stage);
+            settings.ManagementLaborCostPercentage, settings.InfrastructureGrowthRate, settings.MigrationCompletionByYear, stage)
+        {
+            SqlOperationId = sqlOperationId?.ToString("D"),
+        };
 
     /// <inheritdoc/>
     public override string ToString() => $"BusinessCaseNextStatusParameters {{ AsOperationId = {AsOperationId}, SAS URL hidden }}";

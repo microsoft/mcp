@@ -20,9 +20,9 @@ public interface IBusinessCaseEvaluationService
     /// <summary>POST /dataplane/onprem-tco on the Business Case Service.</summary>
     Task<EvaluationResult> GetOnPremTcoAsync(string token, string assessedMachinesUri, string inventoryUri, CancellationToken cancellationToken);
 
-    /// <summary>POST /dataplane/ha/evaluate on the HA service.</summary>
+    /// <summary>POST /dataplane/ha/evaluate on the HA service, with the optional SQL assessment and the inventory.</summary>
     Task<EvaluationResult> EvaluateHaAsync(
-        string token, string assessmentsUri, string onPremTcoUri, BusinessCaseHaSettings settings, CancellationToken cancellationToken);
+        string token, HaEvaluateInputs inputs, BusinessCaseHaSettings settings, CancellationToken cancellationToken);
 
     /// <summary>
     /// Reads the HA evaluate result manifest (a read SAS URL, so no token is sent) and returns its business case per migration strategy.
@@ -145,8 +145,8 @@ public sealed class BusinessCaseEvaluationService(ILogger<BusinessCaseEvaluation
 
     /// <inheritdoc/>
     public Task<EvaluationResult> EvaluateHaAsync(
-        string token, string assessmentsUri, string onPremTcoUri, BusinessCaseHaSettings settings, CancellationToken cancellationToken) =>
-        SendAsync($"{HaBaseUrl}/dataplane/ha/evaluate", token, BuildHaEvaluateBody(assessmentsUri, onPremTcoUri, settings), "HA evaluate",
+        string token, HaEvaluateInputs inputs, BusinessCaseHaSettings settings, CancellationToken cancellationToken) =>
+        SendAsync($"{HaBaseUrl}/dataplane/ha/evaluate", token, BuildHaEvaluateBody(inputs, settings), "HA evaluate",
             cancellationToken);
 
     /// <inheritdoc/>
@@ -410,6 +410,16 @@ public sealed class BusinessCaseEvaluationService(ILogger<BusinessCaseEvaluation
         });
 
     internal static string BuildHaEvaluateWithReportsBody(HaEvaluateInputs inputs, BusinessCaseHaSettings settings) =>
+        BuildHaEvaluateBody(inputs, settings, includeReports: true);
+
+    private static void WriteUri(Utf8JsonWriter w, string name, string uri)
+    {
+        w.WriteStartObject(name);
+        w.WriteString("uri", uri);
+        w.WriteEndObject();
+    }
+
+    internal static string BuildHaEvaluateBody(HaEvaluateInputs inputs, BusinessCaseHaSettings settings, bool includeReports = false) =>
         DiscoveryServiceApi.WriteJson(w =>
         {
             w.WriteStartObject("inputs");
@@ -424,30 +434,12 @@ public sealed class BusinessCaseEvaluationService(ILogger<BusinessCaseEvaluation
             w.WriteEndObject();
             w.WriteString("currency", "USD");
             WriteHaSettings(w, settings);
-            w.WriteStartObject("options");
-            w.WriteBoolean("includeReports", true);
-            w.WriteEndObject();
-        });
-
-    private static void WriteUri(Utf8JsonWriter w, string name, string uri)
-    {
-        w.WriteStartObject(name);
-        w.WriteString("uri", uri);
-        w.WriteEndObject();
-    }
-
-    internal static string BuildHaEvaluateBody(string assessmentsUri, string onPremTcoUri, BusinessCaseHaSettings settings) =>
-        DiscoveryServiceApi.WriteJson(w =>
-        {
-            w.WriteStartObject("inputs");
-            w.WriteStartObject("assessments");
-            w.WriteString("uri", assessmentsUri);
-            w.WriteEndObject();
-            w.WriteStartObject("onPremTco");
-            w.WriteString("uri", onPremTcoUri);
-            w.WriteEndObject();
-            w.WriteEndObject();
-            WriteHaSettings(w, settings);
+            if (includeReports)
+            {
+                w.WriteStartObject("options");
+                w.WriteBoolean("includeReports", true);
+                w.WriteEndObject();
+            }
         });
 
     private static void WriteHaSettings(Utf8JsonWriter w, BusinessCaseHaSettings settings)

@@ -267,7 +267,7 @@ public class BusinessCaseCommandTests
         Assert.Equal(1, result.StageNumber);
         Assert.Equal(15, result.RetryAfterSeconds);
         Assert.Null(result.NextStatusParameters!.DsSessionId);
-        await _evaluation.DidNotReceiveWithAnyArgs().GetOnPremTcoAsync(default!, default!, default!, TestContext.Current.CancellationToken);
+        await _evaluation.DidNotReceiveWithAnyArgs().GetAssessmentOnPremTcoAsync(default!, default!, default, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -290,10 +290,95 @@ public class BusinessCaseCommandTests
         Assert.Equal(dsOperationId, result.NextStatusParameters.DsOperationId);
         Assert.Equal(7, result.NextStatusParameters.NetworkCostPercentage);
         Assert.Matches("^bc-[0-9a-f]{16}$", sessionId);
-        await _evaluation.Received(1).GetOnPremTcoAsync("token", OutputUri, SasUri, Arg.Any<CancellationToken>());
-        await _evaluation.Received(1).EvaluateHaAsync("token", OutputUri, TcoUri, Arg.Is<BusinessCaseHaSettings>(s => s.NetworkCostPercentage == 7),
+        await _evaluation.Received(1).GetAssessmentOnPremTcoAsync("token", OutputUri, null, SasUri, Arg.Any<CancellationToken>());
+        await _evaluation.Received(1).EvaluateHaAsync("token", new HaEvaluateInputs(OutputUri, null, TcoUri, SasUri), Arg.Is<BusinessCaseHaSettings>(s => s.NetworkCostPercentage == 7),
             Arg.Any<CancellationToken>());
         await _ha.Received(1).StartInSessionAsync("token", new HaInput(SasUri, OutputUri, TcoUri, HaUri), sessionId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Create_StartsSqlAssessmentAlongsideAndReturnsItsOperationId()
+    {
+        Guid sqlId = Guid.NewGuid();
+        _create.CreateAssessmentAsync(default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
+            new AssessmentOperation(202, _asOperationId, "Running", null, 10, null, null));
+        _create.CreateSqlAssessmentAsync(default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
+            new AssessmentOperation(202, sqlId, "Running", null, 10, null, null));
+
+        var result = await CreateCommand().RunAsync(
+            new() { AssessmentName = "bc-1", AssessmentOperationId = AssessedId, TargetRegion = "eastus", InventorySasUri = SasUri }, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Equal(sqlId.ToString("D"), result.NextStatusParameters!.SqlOperationId);
+        await _create.Received(1).CreateSqlAssessmentAsync(Arg.Is<AssessmentRequest>(r => r.InventorySasUri == SasUri), "token", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Create_SqlAssessmentNotStarted_IsLeftOut()
+    {
+        _create.CreateAssessmentAsync(default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
+            new AssessmentOperation(202, _asOperationId, "Running", null, 10, null, null));
+        _create.CreateSqlAssessmentAsync(default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
+            new AssessmentOperation(400, null, null, null, null, "NoSqlInstances", "none"));
+
+        var result = await CreateCommand().RunAsync(
+            new() { AssessmentName = "bc-1", AssessmentOperationId = AssessedId, TargetRegion = "eastus", InventorySasUri = SasUri }, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Null(result.NextStatusParameters!.SqlOperationId);
+        Assert.DoesNotContain("sql-operation-id", JsonSerializer.Serialize(result.NextStatusParameters));
+    }
+
+    [Fact]
+    public async Task Status_SqlAssessmentRunning_WaitsInStageOne()
+    {
+        Guid sqlId = Guid.NewGuid();
+        AssessmentSucceeded();
+        _asStatus.GetSqlOperationAsync(sqlId, Arg.Any<string?>(), "token", Arg.Any<CancellationToken>())
+            .Returns(new AssessmentOperation(200, sqlId, "Running", null, 20, null, null));
+
+        var result = await StatusCommand().RunAsync(HaStageOptions(o => o.SqlOperationId = sqlId.ToString()), TestContext.Current.CancellationToken);
+
+        Assert.Equal("Running", result.Status);
+        Assert.Equal("Assessment", result.Stage);
+        Assert.Equal(20, result.RetryAfterSeconds);
+        Assert.Equal(sqlId.ToString("D"), result.NextStatusParameters!.SqlOperationId);
+        await _evaluation.DidNotReceiveWithAnyArgs().GetAssessmentOnPremTcoAsync(default!, default!, default, default!, TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData("Succeeded", 200, true)]
+    [InlineData("Failed", 200, false)]
+    [InlineData(null, 404, false)]
+    public async Task Status_SqlAssessmentDone_PassesItsOutputOnlyWhenSucceeded(string? sqlStatus, int httpStatus, bool included)
+    {
+        Guid sqlId = Guid.NewGuid();
+        const string SqlUri = "https://sa.blob.core.windows.net/out/sql.json?sp=r&sig=sql";
+        AssessmentSucceeded();
+        _asStatus.GetSqlOperationAsync(sqlId, Arg.Any<string?>(), "token", Arg.Any<CancellationToken>())
+            .Returns(new AssessmentOperation(httpStatus, sqlId, sqlStatus, sqlStatus == "Succeeded" ? SqlUri : null, null, null, null));
+        Evaluations(new EvaluationResult(200, "Succeeded", TcoUri, null, null, null), new EvaluationResult(200, "Succeeded", HaUri, null, null, null));
+        string sessionId = GetBusinessCaseStatusCommand.SessionIdFor(_asOperationId);
+        _ha.StartInSessionAsync(default!, default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
+            new HaSessionResult(null, 202, sessionId, false, Guid.NewGuid().ToString("D"), "req", null));
+
+        var result = await StatusCommand().RunAsync(HaStageOptions(o => o.SqlOperationId = sqlId.ToString()), TestContext.Current.CancellationToken);
+
+        string? expected = included ? SqlUri : null;
+        Assert.Equal("RoiSummary", result.Stage);
+        await _evaluation.Received(1).GetAssessmentOnPremTcoAsync("token", OutputUri, expected, SasUri, Arg.Any<CancellationToken>());
+        await _evaluation.Received(1).EvaluateHaAsync("token", new HaEvaluateInputs(OutputUri, expected, TcoUri, SasUri),
+            Arg.Any<BusinessCaseHaSettings>(), Arg.Any<CancellationToken>());
+        await _ha.Received(1).StartInSessionAsync("token", new HaInput(SasUri, OutputUri, TcoUri, HaUri, expected), sessionId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Status_InvalidSqlOperationId_IsRejected()
+    {
+        var result = await StatusCommand().RunAsync(StatusOptions(o => o.SqlOperationId = "nope"), TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Contains("sql-operation-id", result.Error);
     }
 
     [Theory]
@@ -310,7 +395,7 @@ public class BusinessCaseCommandTests
         Assert.Equal(expectedStatus, result.Status);
         Assert.Equal(expectedFailedStep, result.FailedStep);
         Assert.Equal(expectedStatus == "Running", result.NextStatusParameters is not null);
-        await _evaluation.DidNotReceiveWithAnyArgs().EvaluateHaAsync(default!, default!, default!, default!, TestContext.Current.CancellationToken);
+        await _evaluation.DidNotReceiveWithAnyArgs().EvaluateHaAsync(default!, default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -409,7 +494,7 @@ public class BusinessCaseCommandTests
         Assert.Equal("HeterogeneousAssessment", result.Stage);
         Assert.False(result.IsCompleted);
         Assert.Contains("'Sizing done.' 'Estimating costs…'", result.Instructions);
-        await _evaluation.DidNotReceiveWithAnyArgs().GetOnPremTcoAsync(default!, default!, default!, TestContext.Current.CancellationToken);
+        await _evaluation.DidNotReceiveWithAnyArgs().GetAssessmentOnPremTcoAsync(default!, default!, default, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -422,7 +507,7 @@ public class BusinessCaseCommandTests
         Assert.Equal(("Running", "HeterogeneousAssessment", 2), (result.Status, result.Stage, result.StageNumber));
         Assert.Equal("HeterogeneousAssessment", result.NextStatusParameters!.Stage);
         Assert.Null(result.NextStatusParameters.DsSessionId);
-        await _evaluation.DidNotReceiveWithAnyArgs().GetOnPremTcoAsync(default!, default!, default!, TestContext.Current.CancellationToken);
+        await _evaluation.DidNotReceiveWithAnyArgs().GetAssessmentOnPremTcoAsync(default!, default!, default, default!, TestContext.Current.CancellationToken);
     }
 
     [Theory]
@@ -561,7 +646,7 @@ public class BusinessCaseCommandTests
     [Fact]
     public void HaEvaluateBody_SendsSettingsAndYearRamp()
     {
-        string body = BusinessCaseEvaluationService.BuildHaEvaluateBody(OutputUri, TcoUri, BusinessCaseHaSettings.Default);
+        string body = BusinessCaseEvaluationService.BuildHaEvaluateBody(new HaEvaluateInputs(OutputUri, null, TcoUri, SasUri), BusinessCaseHaSettings.Default);
 
         using JsonDocument doc = JsonDocument.Parse(body);
         JsonElement settings = doc.RootElement.GetProperty("settings");
@@ -645,6 +730,34 @@ public class BusinessCaseCommandTests
         Assert.False(root.TryGetProperty("inventorySasUri", out _));
     }
 
+    [Fact]
+    public void HaInputPackage_IncludesSqlAssessmentWhenPresent()
+    {
+        const string SqlUri = "https://sa.blob.core.windows.net/out/sql.json?sp=r&sig=sql";
+        byte[] zip = HaInputPackage.Build(new HaInput(SasUri, OutputUri, TcoUri, HaUri, SqlUri));
+
+        using ZipArchive archive = new(new MemoryStream(zip));
+        using JsonDocument manifest = JsonDocument.Parse(archive.Entries.Single().Open());
+        JsonElement[] assessments = manifest.RootElement.GetProperty("assessments").EnumerateArray().ToArray();
+        Assert.Equal(2, assessments.Length);
+        Assert.Equal("sqlAssessments", assessments[1].GetProperty("type").GetString());
+        Assert.Equal(SqlUri, assessments[1].GetProperty("uri").GetString());
+    }
+
+    [Fact]
+    public void HaEvaluateBody_IncludesSqlInventoryAndCurrency()
+    {
+        const string SqlUri = "https://sa.blob.core.windows.net/out/sql.json?sp=r&sig=sql";
+        string body = BusinessCaseEvaluationService.BuildHaEvaluateBody(new HaEvaluateInputs(OutputUri, SqlUri, TcoUri, SasUri), BusinessCaseHaSettings.Default);
+
+        using JsonDocument doc = JsonDocument.Parse(body);
+        JsonElement inputs = doc.RootElement.GetProperty("inputs");
+        Assert.Equal(SqlUri, inputs.GetProperty("sqlAssessments").GetProperty("uri").GetString());
+        Assert.Equal(SasUri, inputs.GetProperty("inventory").GetProperty("uri").GetString());
+        Assert.Equal("USD", doc.RootElement.GetProperty("currency").GetString());
+        Assert.False(doc.RootElement.TryGetProperty("options", out _));
+    }
+
     private void AssessmentStatus(AssessmentOperation operation) =>
         _asStatus.GetOperationAsync(default, default, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(operation);
 
@@ -652,10 +765,10 @@ public class BusinessCaseCommandTests
 
     private void Evaluations(EvaluationResult tco, EvaluationResult? ha)
     {
-        _evaluation.GetOnPremTcoAsync(default!, default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(tco);
+        _evaluation.GetAssessmentOnPremTcoAsync(default!, default!, default, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(tco);
         if (ha is not null)
         {
-            _evaluation.EvaluateHaAsync(default!, default!, default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(ha);
+            _evaluation.EvaluateHaAsync(default!, default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(ha);
         }
     }
 

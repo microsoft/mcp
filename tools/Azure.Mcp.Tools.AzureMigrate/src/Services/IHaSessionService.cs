@@ -50,9 +50,11 @@ public interface IHaSessionService
 
 /// <summary>
 /// Read SAS URLs the HA skill downloads its input from: the user's inventory and the assessment output and, for a business case,
-/// the Business Case Service on-premises TCO manifest and the HA evaluation manifest.
+/// the Business Case Service on-premises TCO manifest, the HA evaluation manifest and the SQL assessment output (null when the
+/// SQL assessment was skipped).
 /// </summary>
-public sealed record HaInput(string InventorySasUri, string AssessmentSasUri, string? BusinessCaseSasUri = null, string? HaSasUri = null)
+public sealed record HaInput(
+    string InventorySasUri, string AssessmentSasUri, string? BusinessCaseSasUri = null, string? HaSasUri = null, string? SqlAssessmentSasUri = null)
 {
     /// <inheritdoc/>
     public override string ToString() => "HaInput { SAS URLs hidden }";

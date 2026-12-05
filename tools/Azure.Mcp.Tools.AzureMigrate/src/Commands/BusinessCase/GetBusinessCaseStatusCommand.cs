@@ -126,6 +126,18 @@ public sealed class GetBusinessCaseStatusCommand(
                 "'ds-session-id' and 'ds-operation-id' must be passed together, unchanged from 'nextStatusParameters'.", name, asOperationIdText);
         }
 
+        string? sqlOperationIdText = string.IsNullOrWhiteSpace(options.SqlOperationId) ? null : options.SqlOperationId.Trim();
+        Guid? sqlOperationId = null;
+        if (sqlOperationIdText is not null)
+        {
+            if (!Guid.TryParse(sqlOperationIdText, out Guid parsedSqlId))
+            {
+                return BusinessCaseStages.Invalid("'sql-operation-id' must be a GUID, unchanged from 'nextStatusParameters'.", name, asOperationIdText);
+            }
+
+            sqlOperationId = parsedSqlId;
+        }
+
         (BusinessCaseHaSettings? settings, string? settingsError) = BusinessCaseHaSettings.Build(options);
         if (settingsError is not null)
         {
@@ -138,7 +150,7 @@ public sealed class GetBusinessCaseStatusCommand(
             return BusinessCaseStages.Invalid(authError, name, asOperationIdText);
         }
 
-        Context ctx = new(name, asOperationId, inventorySasUri!, settings!, BusinessCaseStages.Normalize(options.Stage));
+        Context ctx = new(name, asOperationId, inventorySasUri!, settings!, BusinessCaseStages.Normalize(options.Stage), sqlOperationId);
         return dsSessionId is not null
             ? await CheckHaSkillAsync(ctx, token, dsSessionId, dsOperationId, cancellationToken)
             : await AdvanceAssessmentAsync(ctx, token, cancellationToken);
@@ -236,7 +248,13 @@ public sealed class GetBusinessCaseStatusCommand(
 
     private async Task<BusinessCaseCommandResult> AdvanceAssessmentAsync(Context ctx, string token, CancellationToken cancellationToken)
     {
-        AssessmentOperation operation = await _assessmentService.GetOperationAsync(ctx.AsOperationId, null, token, cancellationToken);
+        Task<AssessmentOperation> machineTask = _assessmentService.GetOperationAsync(ctx.AsOperationId, null, token, cancellationToken);
+        Task<AssessmentOperation?> sqlTask = ctx.SqlOperationId is { } sqlId
+            ? GetSqlAsync(sqlId, token, cancellationToken)
+            : Task.FromResult<AssessmentOperation?>(null);
+        await Task.WhenAll((Task)machineTask, sqlTask);
+        AssessmentOperation operation = machineTask.Result;
+        AssessmentOperation? sql = sqlTask.Result;
         if (operation.HttpStatus is 401 or 403 or 404)
         {
             return Finished(ctx, BusinessCaseStages.Failed, null, null, "assessmentStatus", operation.HttpStatus, operation.ErrorCode,
@@ -261,6 +279,19 @@ public sealed class GetBusinessCaseStatusCommand(
                 ReplyFormat.Failure("Business case stopped: Azure sizing returned no output.", RecreateNextStep));
         }
 
+        // The SQL assessment runs alongside: wait for it, but leave it out (rather than fail the business case) when it failed or
+        // cannot be read for a non-transient reason. One that succeeded without an output link yet is still running.
+        if (!IsSqlDone(sql))
+        {
+            return Running(ctx, BusinessCaseStages.Assessment, null, null, sql!.HttpStatus, sql.RetryAfterSeconds, AssessmentRunningText);
+        }
+
+        string? sqlOutputUrl = sql is not null
+            && string.Equals(sql.Status, BusinessCaseStages.Succeeded, StringComparison.OrdinalIgnoreCase)
+            && AssessmentValidation.IsValidInventorySasUri(sql.OutputUrl)
+                ? sql.OutputUrl
+                : null;
+
         // Report the finished assessment on its own before running the heterogeneous assessment, so that the user sees each stage
         // complete and the next one start; the next check (with the stage from 'nextStatusParameters') runs it.
         if (ctx.Stage is null or BusinessCaseStages.Assessment)
@@ -268,13 +299,15 @@ public sealed class GetBusinessCaseStatusCommand(
             return Running(ctx, BusinessCaseStages.HeterogeneousAssessment, null, null, operation.HttpStatus, 1, HeterogeneousRunningText);
         }
 
-        EvaluationResult tco = await _evaluationService.GetOnPremTcoAsync(token, operation.OutputUrl!, ctx.InventorySasUri, cancellationToken);
+        EvaluationResult tco = await _evaluationService.GetAssessmentOnPremTcoAsync(
+            token, operation.OutputUrl!, sqlOutputUrl, ctx.InventorySasUri, cancellationToken);
         if (CheckEvaluation(ctx, tco, "onPremTco") is { } tcoResult)
         {
             return tcoResult;
         }
 
-        EvaluationResult ha = await _evaluationService.EvaluateHaAsync(token, operation.OutputUrl!, tco.ManifestUri!, ctx.Settings, cancellationToken);
+        EvaluationResult ha = await _evaluationService.EvaluateHaAsync(
+            token, new HaEvaluateInputs(operation.OutputUrl!, sqlOutputUrl, tco.ManifestUri!, ctx.InventorySasUri), ctx.Settings, cancellationToken);
         if (CheckEvaluation(ctx, ha, "haEvaluate") is { } haResult)
         {
             return haResult;
@@ -305,12 +338,36 @@ public sealed class GetBusinessCaseStatusCommand(
                 return Running(ctx, BusinessCaseStages.RoiSummary, started.SessionId, started.OperationId, null, null, FinalStageRunningText);
             }
 
-            return await StartFinalStageAsync(ctx, token, operation.OutputUrl!, tco.ManifestUri!, ha.ManifestUri!, cancellationToken);
+            return await StartFinalStageAsync(ctx, token, operation.OutputUrl!, sqlOutputUrl, tco.ManifestUri!, ha.ManifestUri!, cancellationToken);
         }
         finally
         {
             gate.Release();
         }
+    }
+
+    private async Task<AssessmentOperation?> GetSqlAsync(Guid sqlOperationId, string token, CancellationToken cancellationToken) =>
+        await _assessmentService.GetSqlOperationAsync(sqlOperationId, null, token, cancellationToken);
+
+    /// <summary>
+    /// True when there is no SQL assessment, or it has finished (succeeded with an output link, or failed), or it cannot be read
+    /// for a non-transient reason, so the business case goes on without waiting for it.
+    /// </summary>
+    internal static bool IsSqlDone(AssessmentOperation? sql)
+    {
+        if (sql is null)
+        {
+            return true;
+        }
+
+        if (sql.HttpStatus is >= 200 and < 300)
+        {
+            return AssessmentValidation.IsTerminal(sql.Status)
+                && (!string.Equals(sql.Status, BusinessCaseStages.Succeeded, StringComparison.OrdinalIgnoreCase)
+                    || AssessmentValidation.IsValidInventorySasUri(sql.OutputUrl));
+        }
+
+        return !IsTransient(sql.HttpStatus);
     }
 
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> s_startGates = new();
@@ -338,10 +395,11 @@ public sealed class GetBusinessCaseStatusCommand(
     }
 
     private async Task<BusinessCaseCommandResult> StartFinalStageAsync(
-        Context ctx, string token, string assessmentOutputUrl, string tcoManifestUri, string haManifestUri, CancellationToken cancellationToken)
+        Context ctx, string token, string assessmentOutputUrl, string? sqlOutputUrl, string tcoManifestUri, string haManifestUri,
+        CancellationToken cancellationToken)
     {
         HaSessionResult start = await _haService.StartInSessionAsync(
-            token, new HaInput(ctx.InventorySasUri, assessmentOutputUrl, tcoManifestUri, haManifestUri), SessionIdFor(ctx.AsOperationId),
+            token, new HaInput(ctx.InventorySasUri, assessmentOutputUrl, tcoManifestUri, haManifestUri, sqlOutputUrl), SessionIdFor(ctx.AsOperationId),
             cancellationToken);
         if (start.FailedStep is null && start.SessionId is not null && start.OperationId is not null)
         {
@@ -439,7 +497,8 @@ public sealed class GetBusinessCaseStatusCommand(
         new(true, null, BusinessCaseStages.Running, false, stage, BusinessCaseStages.StageNumber(stage), BusinessCaseStages.Total,
             ctx.AssessmentName, ctx.AsOperationId.ToString("D"), dsSessionId, dsOperationId, null, httpStatus, null, null, null,
             retryAfterSeconds ?? DefaultRetryAfterSeconds,
-            BusinessCaseNextStatusParameters.Create(ctx.AssessmentName, ctx.AsOperationId, ctx.InventorySasUri, ctx.Settings, dsSessionId, dsOperationId, stage),
+            BusinessCaseNextStatusParameters.Create(
+                ctx.AssessmentName, ctx.AsOperationId, ctx.InventorySasUri, ctx.Settings, dsSessionId, dsOperationId, stage, ctx.SqlOperationId),
             instructions + " " + BusinessCaseStages.TrackingInstructions);
 
     private static BusinessCaseCommandResult Finished(
@@ -452,5 +511,6 @@ public sealed class GetBusinessCaseStatusCommand(
             instructions);
     }
 
-    private sealed record Context(string? AssessmentName, Guid AsOperationId, string InventorySasUri, BusinessCaseHaSettings Settings, string? Stage);
+    private sealed record Context(
+        string? AssessmentName, Guid AsOperationId, string InventorySasUri, BusinessCaseHaSettings Settings, string? Stage, Guid? SqlOperationId);
 }
