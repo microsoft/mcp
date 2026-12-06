@@ -1,0 +1,3 @@
+changes:
+  - section: "Bug Fixes"
+    description: "Fixed `pricing get` returning prices outside the requested `--sku`, `--service`, `--region`, `--service-family`, or `--price-type` when `--filter` contains `or`; the raw filter is now parenthesized before it is combined with the other filters."
