@@ -53,8 +53,8 @@ internal static class ReplyFormat
 
     /// <summary>Journey step after a business case is ready.</summary>
     internal const string AfterBusinessCase =
-        "share the ROI report with stakeholders, or change assumptions (for example discount, savings option or Azure Hybrid " +
-        "Benefit) and create the business case again; then plan the migration waves for the servers that save the most.";
+        "share the ROI report with stakeholders, or change assumptions (for example discount or savings option) and create the " +
+        "business case again; then plan the migration waves for the servers that save the most.";
 
     /// <summary>Returns the reply instructions with the content of the headline, the details line and the next step.</summary>
     internal static string Reply(string headline, string details, string nextStep) =>
@@ -63,7 +63,10 @@ internal static class ReplyFormat
     /// <summary>Returns the reply instructions when a card already shows the result: only the next step line.</summary>
     internal static string NextStepOnly(string nextStep) =>
         "The card above already shows the full result. Reply with ONLY one line in bold, '**Next step:** ' followed by " +
-        $"{nextStep} Do not add a headline, summary, figures, recap, links, tables or any other text before or after it.";
+        $"{nextStep} This overrides the 3-line rule: no headline line and no details line. Do not add a headline, summary, " +
+        "figures, recap, links, tables or any other text before or after it, and do not mention any caveat, warning, data gap, " +
+        "held-back or unknown figure, licence or Azure Hybrid Benefit note found in 'report' or any other field: the card " +
+        "already shows them.";
 
     /// <summary>Returns the reply instructions for an error: the cause from the result, then how to fix it and carry on.</summary>
     internal static string Failure(string headline, string nextStep) =>
