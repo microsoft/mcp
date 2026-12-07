@@ -413,6 +413,22 @@ public class BusinessCaseCommandTests
         Assert.Contains("another", result.Instructions);
     }
 
+    [Fact]
+    public async Task Status_HaSkillStaleArchivedSession_FinishesFromHaEvaluation()
+    {
+        AssessmentSucceeded();
+        Evaluations(new EvaluationResult(200, "Succeeded", TcoUri, null, null, null), new EvaluationResult(200, "Succeeded", HaUri, null, null, null));
+        _ha.StartInSessionAsync(default!, default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(
+            new HaSessionResult(HaSessionService.StaleSessionStep, 409, "ha-old", true, null, "req", "Active session 'ha-old' is archived."));
+        _evaluation.GetHaSummaryAsync(HaUri, Arg.Any<CancellationToken>()).Returns(new HaSummaryResult(200, "{\"roi\":1}", null));
+
+        var result = await StatusCommand().RunAsync(HaStageOptions(), TestContext.Current.CancellationToken);
+
+        Assert.Equal("Succeeded", result.Status);
+        Assert.Null(result.FailedStep);
+        Assert.Equal("{\"roi\":1}", result.Result);
+    }
+
     [Theory]
     [InlineData("sessionBusy", 200, "Session 'bc-earlier' is Invoking.", "earlier ROI summary")]
     [InlineData("invokeSession", 400, "HTTP 400: InvalidSessionState", "costs are being")]

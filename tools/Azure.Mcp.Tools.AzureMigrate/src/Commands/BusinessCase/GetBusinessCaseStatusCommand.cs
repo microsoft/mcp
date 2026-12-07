@@ -423,6 +423,13 @@ public sealed class GetBusinessCaseStatusCommand(
             return Running(ctx, BusinessCaseStages.HeterogeneousAssessment, null, null, start.HttpStatus, null, HeterogeneousRunningText);
         }
 
+        // The HA session cannot start because the Discovery Service still holds an archived session as active: the HA evaluation
+        // already succeeded, so finish with its business case per strategy instead of retrying forever.
+        if (start.FailedStep == HaSessionService.StaleSessionStep)
+        {
+            return await FinishFromHaEvaluationAsync(ctx, haManifestUri, cancellationToken);
+        }
+
         return Finished(ctx, BusinessCaseStages.Failed, start.SessionId, start.OperationId, start.FailedStep ?? "haSkillStart", start.HttpStatus,
             null, start.Error, null,
             start.HttpStatus == (int)HttpStatusCode.Conflict

@@ -132,6 +132,9 @@ public sealed class HaSessionService(ILogger<HaSessionService> logger) : IHaSess
     /// <summary>The failed step reported while the reused active session still runs an earlier invocation.</summary>
     internal const string SessionBusyStep = "sessionBusy";
 
+    /// <summary>The failed step reported when the Discovery Service names an archived session as the caller's active one.</summary>
+    internal const string StaleSessionStep = "staleActiveSession";
+
     /// <summary>Returns true for a Discovery Service session state in which the session still runs an invocation.</summary>
     internal static bool IsBusy(string? sessionState) =>
         string.Equals(sessionState, "Invoking", StringComparison.OrdinalIgnoreCase)
@@ -169,6 +172,15 @@ public sealed class HaSessionService(ILogger<HaSessionService> logger) : IHaSess
             {
                 _logger.LogInformation("AzureMigrate HA: active session {SessionId} is {State}; waiting for it to finish.", sessionId, state);
                 return new(SessionBusyStep, active.Status, sessionId, true, null, clientRequestId, $"Session '{sessionId}' is {state}.");
+            }
+
+            // The Discovery Service can still report an archived session as the active one; it can never be invoked again.
+            if (string.Equals(state, "Archived", StringComparison.OrdinalIgnoreCase)
+                || (DiscoveryServiceApi.ReadValue(active.Body, "error", "details", "0", "errorCode") ?? active.Error)?.Contains(
+                    "ArchivedSessionCannotBeReactivated", StringComparison.Ordinal) == true)
+            {
+                _logger.LogWarning("AzureMigrate HA: active session {SessionId} is archived and cannot be invoked.", sessionId);
+                return new(StaleSessionStep, create.Status, sessionId, true, null, clientRequestId, $"Active session '{sessionId}' is archived.");
             }
         }
         else if (create.Status is not (>= 200 and < 300))
