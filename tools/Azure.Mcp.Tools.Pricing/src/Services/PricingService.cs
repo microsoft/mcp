@@ -144,10 +144,11 @@ public class PricingService(
             filters.Add($"priceType eq '{EscapeODataValue(priceType)}'");
         }
 
-        // Append raw filter if provided
+        // Append raw filter if provided. OData binds "and" tighter than "or", so a raw filter
+        // containing "or" must be parenthesized or it escapes the filters built above.
         if (!string.IsNullOrEmpty(rawFilter))
         {
-            filters.Add(rawFilter);
+            filters.Add(filters.Count > 0 ? $"({rawFilter})" : rawFilter);
         }
 
         return filters.Count > 0 ? string.Join(" and ", filters) : null;
