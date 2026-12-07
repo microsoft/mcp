@@ -95,6 +95,7 @@ if (!$OutputPath) {
 $serverDirectories = Get-ChildItem "$RepoRoot/servers" -Directory
 $toolDirectories = Get-ChildItem "$RepoRoot/tools" -Directory
 $coreDirectories = Get-ChildItem "$RepoRoot/core" -Directory
+$analyzerDirectory = "$RepoRoot/eng/analyzers/Microsoft.Mcp.Analyzers"
 
 # Public releases always use the version from the repo without a dynamic prerelease suffix, except for test pipelines
 # which always use a dynamic prerelease suffix to allow for multiple releases from the same commit
@@ -166,17 +167,17 @@ function Get-PathsToTest {
         $projectReferences = (dotnet build $serverProject -getItem:ProjectReference | ConvertFrom-Json).Items.ProjectReference.FullPath
 
         # We can put full paths here because they'll be reduced to relative project directory paths in the "reduce down" step below
-        @() + $serverProject + $projectReferences
+        @() + $serverProject + $projectReferences + $analyzerDirectory
     }
     else {
-        @() + $coreDirectories + $serverDirectories + $toolDirectories
+        @() + $coreDirectories + $serverDirectories + $toolDirectories + $analyzerDirectory
     }
 
     # Reduce down to paths like:
     #   tools/Azure.Mcp.Tools.Storage
     #   core/Fabric.Mcp.Core
     #   servers/Azure.Mcp.Server
-    $projectDirectoryPattern = '^(tools|servers|core)/[^/]+'
+    $projectDirectoryPattern = '^(?:(?:tools|servers|core)/[^/]+|eng/analyzers/[^/]+)'
 
     $normalizedPaths = $paths
     | Get-RepoRelativePath -NormalizeSeparators
@@ -270,8 +271,12 @@ function Get-PathsToTest {
         $testResourcesPath = "$path/tests"
         $rootedTestResourcesPath = "$($using:RepoRoot)/$testResourcesPath"
         $hasTestResources = Test-Path "$rootedTestResourcesPath/test-resources.bicep"
-        $hasTestsProject = Test-Path "$rootedTestResourcesPath/$projectName.Tests/$projectName.Tests.csproj"
-        $testProjectDetails = $hasTestsProject ? (& "$($using:PSScriptRoot)/Get-ProjectProperties.ps1" -Path "$rootedTestResourcesPath/$projectName.Tests/$projectName.Tests.csproj") : $null
+        $testProjectPath = "$rootedTestResourcesPath/$projectName.Tests/$projectName.Tests.csproj"
+        if (!(Test-Path $testProjectPath)) {
+            $testProjectPath = "$rootedTestResourcesPath/$projectName.Tests.csproj"
+        }
+        $hasTestsProject = Test-Path $testProjectPath
+        $testProjectDetails = $hasTestsProject ? (& "$($using:PSScriptRoot)/Get-ProjectProperties.ps1" -Path $testProjectPath) : $null
         $result = $false
         # Need to parse $testProjectDetails.HasLiveTests and HasUnitTests as they're based on JSON values, therefore will not be a PowerShell boolean
         $hasUnitTests = $hasTestsProject -and [bool]::TryParse($testProjectDetails.HasUnitTests, [ref]$result) -and $result
@@ -325,6 +330,7 @@ function Get-TestProjects {
     foreach ($path in $pathsToTest) {
         $projectName = Split-Path $path.path -Leaf
         $knownProjects["$($path.path)/tests/$projectName.Tests/$projectName.Tests.csproj"] = $path
+        $knownProjects["$($path.path)/tests/$projectName.Tests.csproj"] = $path
     }
 
     Get-ChildItem -Path $RepoRoot -Recurse -Filter '*Tests.csproj' -File | ForEach-Object {

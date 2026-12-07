@@ -63,6 +63,13 @@ internal static class JsonContextFixes
         foreach (var listGroup in removals.GroupBy(attribute => (AttributeListSyntax)attribute.Parent!))
         {
             var list = listGroup.Key;
+            if (list.DescendantTrivia(descendIntoTrivia: true).Any(trivia =>
+                list.Span.Contains(trivia.Span) && (trivia.IsDirective
+                    || trivia.IsKind(SyntaxKind.SingleLineCommentTrivia)
+                    || trivia.IsKind(SyntaxKind.MultiLineCommentTrivia))))
+            {
+                throw new InvalidOperationException("Remove attributes containing comments or directives manually.");
+            }
             if (listGroup.Count() == list.Attributes.Count)
             {
                 // Remove an otherwise empty line, but retain documentation/comments and surrounding formatting.

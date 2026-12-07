@@ -61,11 +61,13 @@ including nested/inherited models, arrays, generic collections, nullable wrapper
 explicit `JsonDerivedType` registrations, and models reachable through included
 fields. Field attributes themselves are not diagnosed. Shared properties are reported once,
 with all applicable contexts considered. Cycles are handled. Hidden base
-properties, ignored properties, indexers, static properties, extension data, and
-custom-converter-controlled contracts are excluded. Distinct constructed generic
-models are traversed separately. Infinitely expanding recursive generic graphs
-conservatively disable property rules for the assembly because complete ownership
-cannot be established.
+properties with ambiguous hiding and their reachable graphs, ignored properties,
+indexers, static properties, extension data, and custom-converter-controlled
+contracts are excluded. Inherited interface properties and distinct constructed
+generic models are traversed.
+Repeated generic definitions are followed when their construction gets strictly
+smaller; potentially expanding graphs conservatively disable property rules for
+the assembly because complete ownership cannot be established.
 Non-empty context converter lists conservatively disable property rules for the
 affected graph; converter behavior is not inferred. Dictionary values, not keys,
 are followed as serialized property graphs.
@@ -117,7 +119,8 @@ dotnet run --no-build --project eng\analyzers\Microsoft.Mcp.Analyzers\inventory 
 `--fix` applies semantic source fixes for unsuppressed MSMCPJSON003, MSMCPJSON004,
 MSMCPJSON005, and MSMCPJSON007 diagnostics, preserving surrounding formatting and UTF-8 BOMs.
 It refuses to sort registrations split across files or with comments or directives
-attached to their attribute lists; fix those manually.
+attached to their attribute lists, and refuses to remove attributes with embedded
+comments or directives; fix those manually.
 Review the report and source changes together; a nonzero inventory exit code
 means workspace failures make the report incomplete. The inventory does not
 replace compiler builds or run source generators.

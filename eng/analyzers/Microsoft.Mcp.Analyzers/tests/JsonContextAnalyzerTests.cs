@@ -361,6 +361,81 @@ public sealed class JsonContextAnalyzerTests()
     }
 
     [Fact]
+    public async Task HiddenPropertiesWithDifferentJsonNames_DoNotLoseOwners()
+    {
+        var source = Header + """
+            public class Base {
+                [JsonPropertyName("name")] public string Name { get; set; } = "";
+                [JsonPropertyName("other")] public string Other { get; set; } = "";
+            }
+            public class Derived : Base {
+                [JsonPropertyName("different")] public new string Name { get; set; } = "";
+            }
+            [JsonSerializable(typeof(Base))]
+            """ + Options + Context + """
+            [JsonSerializable(typeof(Derived))]
+            [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.Unspecified)]
+            public abstract class OtherContext() : JsonSerializerContext(null);
+            """;
+        var diagnostics = await Analyze(source);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "MSMCPJSON005");
+    }
+
+    [Fact]
+    public async Task HiddenPropertyGraphs_DoNotProduceDiagnosticsForPossiblyUnreachableModels()
+    {
+        var diagnostics = await Analyze(ModelContext("""
+            public class Base { public Child Value { get; set; } = new(); }
+            public class Model : Base {
+                public new string Value { get; set; } = "";
+                public Child Definite { get; set; } = new();
+                [JsonPropertyName("name")] public string Name { get; set; } = "";
+            }
+            public class Child { [JsonPropertyName("name")] public string Name { get; set; } = ""; }
+            """));
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("P:Model.Name", diagnostic.Properties["SymbolId"]);
+    }
+
+    [Fact]
+    public async Task CyclicHiddenPropertyGraph_DoesNotDisableUnrelatedModels()
+    {
+        var source = Header + """
+            public class Base { public Model? Value { get; set; } }
+            public class Model : Base {
+                public new string? Value { get; set; }
+                [JsonPropertyName("name")] public string? Name { get; set; }
+            }
+            public class Other {
+                [JsonPropertyName("name")] public string? Name { get; set; }
+            }
+            [JsonSerializable(typeof(Model))]
+            [JsonSerializable(typeof(Other))]
+            """ + Options + Context;
+        var diagnostic = Assert.Single(await Analyze(source));
+        Assert.Equal("P:Other.Name", diagnostic.Properties["SymbolId"]);
+    }
+
+    [Fact]
+    public async Task InheritedInterfaceProperties_IncludeAllContextOwners()
+    {
+        var source = Header + """
+            public interface IBase {
+                [JsonPropertyName("name")] string Name { get; }
+            }
+            public interface IMiddle : IBase;
+            public interface IDerived : IMiddle;
+            [JsonSerializable(typeof(IBase))]
+            """ + Options + Context + """
+            [JsonSerializable(typeof(IDerived))]
+            [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.Unspecified)]
+            public abstract class OtherContext() : JsonSerializerContext(null);
+            """;
+        var diagnostics = await Analyze(source);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "MSMCPJSON005");
+    }
+
+    [Fact]
     public async Task TypeConverter_SkipsItsPropertyGraph()
     {
         var diagnostics = await Analyze(ModelContext("""
@@ -411,6 +486,27 @@ public sealed class JsonContextAnalyzerTests()
             """));
         Assert.Equal(2, diagnostics.Count(diagnostic => diagnostic.Id == "MSMCPJSON005"));
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "MSMCPJSON006");
+    }
+
+    [Fact]
+    public async Task FiniteNestedGenericsAndCollections_DoNotDisablePropertyRules()
+    {
+        var diagnostics = await Analyze(ModelContext("""
+            public class Model {
+                public Box<Box<Child>>? Boxes { get; set; }
+                public Items<Items<Other>>? Items { get; set; }
+                [JsonPropertyName("name")] public string Name { get; set; } = "";
+            }
+            public class Box<T> { public T Value { get; set; } = default!; }
+            public abstract class Items<T> : System.Collections.Generic.IEnumerable<T> {
+                public abstract System.Collections.Generic.IEnumerator<T> GetEnumerator();
+                System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+            }
+            public class Child { [JsonPropertyName("value")] public string Value { get; set; } = ""; }
+            public class Other { [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Value { get; set; } }
+            """));
+        Assert.Equal(2, diagnostics.Count(diagnostic => diagnostic.Id == "MSMCPJSON005"));
+        Assert.Single(diagnostics.Where(diagnostic => diagnostic.Id == "MSMCPJSON007"));
     }
 
     [Fact]

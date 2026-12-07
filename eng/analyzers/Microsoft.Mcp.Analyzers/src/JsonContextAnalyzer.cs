@@ -53,6 +53,7 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
             .Where(type => DerivesFrom(type, contextType) && Declaration(type) is not null)
             .OrderBy(type => type.ToDisplayString(), StringComparer.Ordinal).ToArray();
         var owners = new Dictionary<IPropertySymbol, List<INamedTypeSymbol>>(SymbolEqualityComparer.Default);
+        var ambiguousProperties = new HashSet<IPropertySymbol>(SymbolEqualityComparer.Default);
         bool completePropertyGraph = true;
         foreach (var context in contexts)
         {
@@ -87,12 +88,14 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
             }
 
             var visited = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
-            var activeDefinitions = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
+            var ambiguousVisited = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
+            var activeTypes = new List<INamedTypeSymbol>();
             foreach (var registration in registrations)
             {
                 if (Root(registration) is { } root)
                 {
-                    Visit(root, context, visited, activeDefinitions, owners, ref completePropertyGraph);
+                    Visit(root, context, visited, ambiguousVisited, activeTypes, owners, ambiguousProperties,
+                        false, ref completePropertyGraph);
                 }
             }
         }
@@ -105,6 +108,10 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
         foreach (var entry in owners.OrderBy(entry => entry.Key.ToDisplayString(), StringComparer.Ordinal))
         {
             var property = entry.Key;
+            if (ambiguousProperties.Contains(property))
+            {
+                continue;
+            }
             var applicable = entry.Value.Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default).ToArray();
             var options = applicable.Select(context => Attribute(context, "JsonSourceGenerationOptionsAttribute")).ToArray();
             // A context converter can change the contract; its effect on individual properties is unknown.
@@ -149,23 +156,28 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
 
     /// <summary>Associates a context with source-defined serialized properties reachable from a registered root.</summary>
     /// <remarks>
-    /// <paramref name="visited" /> tracks constructed types within one context, while
-    /// <paramref name="activeDefinitions" /> detects recursively expanding generic definitions on the current path.
+    /// <paramref name="visited" /> and <paramref name="ambiguousVisited" /> track constructed types reached
+    /// through definite and ambiguous paths within one context, while
+    /// <paramref name="activeTypes" /> detects potentially expanding generic definitions on the current path.
     /// Arrays, collection elements, dictionary values, explicitly included fields, and registered derived types are
     /// traversed. A graph that cannot be bounded sets <paramref name="completePropertyGraph" /> to false.
     /// </remarks>
     private static void Visit(ITypeSymbol type, INamedTypeSymbol context, HashSet<ITypeSymbol> visited,
-        HashSet<ITypeSymbol> activeDefinitions, Dictionary<IPropertySymbol, List<INamedTypeSymbol>> owners,
+        HashSet<ITypeSymbol> ambiguousVisited, List<INamedTypeSymbol> activeTypes,
+        Dictionary<IPropertySymbol, List<INamedTypeSymbol>> owners, HashSet<IPropertySymbol> ambiguousProperties,
+        bool ambiguousPath,
         ref bool completePropertyGraph)
     {
-        if (!visited.Add(type) || type.TypeKind == TypeKind.Error || Attribute(type, "JsonConverterAttribute") is not null)
+        if (!(ambiguousPath ? ambiguousVisited : visited).Add(type)
+            || type.TypeKind == TypeKind.Error || Attribute(type, "JsonConverterAttribute") is not null)
         {
             return;
         }
 
         if (type is IArrayTypeSymbol array)
         {
-            Visit(array.ElementType, context, visited, activeDefinitions, owners, ref completePropertyGraph);
+            Visit(array.ElementType, context, visited, ambiguousVisited, activeTypes, owners, ambiguousProperties,
+                ambiguousPath, ref completePropertyGraph);
             return;
         }
 
@@ -177,14 +189,15 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
         if (IsCollection(named))
         {
             bool sourceCollection = named.Locations.Any(location => location.IsInSource);
-            if (sourceCollection && !activeDefinitions.Add(named.OriginalDefinition))
+            if (sourceCollection && !EnterType(named, activeTypes))
             {
                 completePropertyGraph = false;
                 return;
             }
             if (named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
             {
-                Visit(named.TypeArguments[0], context, visited, activeDefinitions, owners, ref completePropertyGraph);
+                Visit(named.TypeArguments[0], context, visited, ambiguousVisited, activeTypes, owners, ambiguousProperties,
+                    ambiguousPath, ref completePropertyGraph);
                 return;
             }
             var contracts = named.AllInterfaces.Concat(new[] { named }).ToArray();
@@ -193,21 +206,23 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
                 && item.ContainingNamespace.ToDisplayString() == "System.Collections.Generic");
             if (dictionary is not null)
             {
-                Visit(dictionary.TypeArguments[1], context, visited, activeDefinitions, owners, ref completePropertyGraph);
+                Visit(dictionary.TypeArguments[1], context, visited, ambiguousVisited, activeTypes, owners, ambiguousProperties,
+                    ambiguousPath, ref completePropertyGraph);
                 if (sourceCollection)
                 {
-                    activeDefinitions.Remove(named.OriginalDefinition);
+                    activeTypes.RemoveAt(activeTypes.Count - 1);
                 }
                 return;
             }
             foreach (var enumerable in contracts.Where(item =>
                 item.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T))
             {
-                Visit(enumerable.TypeArguments[0], context, visited, activeDefinitions, owners, ref completePropertyGraph);
+                Visit(enumerable.TypeArguments[0], context, visited, ambiguousVisited, activeTypes, owners, ambiguousProperties,
+                    ambiguousPath, ref completePropertyGraph);
             }
             if (sourceCollection)
             {
-                activeDefinitions.Remove(named.OriginalDefinition);
+                activeTypes.RemoveAt(activeTypes.Count - 1);
             }
             return;
         }
@@ -219,7 +234,7 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
         }
 
         // Expanding recursive generics have no finite owner graph; do not infer attribute redundancy.
-        if (!activeDefinitions.Add(named.OriginalDefinition))
+        if (!EnterType(named, activeTypes))
         {
             completePropertyGraph = false;
             return;
@@ -229,18 +244,23 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
         {
             if (Root(derived) is { } derivedType)
             {
-                Visit(derivedType, context, visited, activeDefinitions, owners, ref completePropertyGraph);
+                Visit(derivedType, context, visited, ambiguousVisited, activeTypes, owners, ambiguousProperties,
+                    ambiguousPath, ref completePropertyGraph);
             }
         }
 
-        // Process derived members first; avoid inferring contracts for hidden base members with the same name.
-        var propertyNames = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var property in Properties(named))
+        var properties = Properties(named).Distinct<IPropertySymbol>(SymbolEqualityComparer.Default).ToArray();
+        foreach (var group in properties.GroupBy(property => property.Name, StringComparer.Ordinal))
         {
-            if (!propertyNames.Add(property.Name))
+            var definitions = group.Select(property => property.OriginalDefinition)
+                .Distinct<IPropertySymbol>(SymbolEqualityComparer.Default).ToArray();
+            if (definitions.Length > 1)
             {
-                continue;
+                ambiguousProperties.UnionWith(definitions);
             }
+        }
+        foreach (var property in properties)
+        {
             if (property.IsStatic || property.IsIndexer || property.GetMethod is null
                 || (property.GetMethod.DeclaredAccessibility != Accessibility.Public && Attribute(property, "JsonIncludeAttribute") is null)
                 || Attribute(property, "JsonConverterAttribute") is not null
@@ -256,13 +276,19 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
             }
 
             var definition = property.OriginalDefinition;
+            bool ambiguousProperty = ambiguousPath || ambiguousProperties.Contains(definition);
+            if (ambiguousProperty)
+            {
+                ambiguousProperties.Add(definition);
+            }
             if (!owners.TryGetValue(definition, out var contexts))
             {
                 contexts = [];
                 owners.Add(definition, contexts);
             }
             contexts.Add(context);
-            Visit(property.Type, context, visited, activeDefinitions, owners, ref completePropertyGraph);
+            Visit(property.Type, context, visited, ambiguousVisited, activeTypes, owners, ambiguousProperties,
+                ambiguousProperty, ref completePropertyGraph);
         }
         foreach (var field in Fields(named))
         {
@@ -280,13 +306,45 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
             {
                 continue;
             }
-            Visit(field.Type, context, visited, activeDefinitions, owners, ref completePropertyGraph);
+            Visit(field.Type, context, visited, ambiguousVisited, activeTypes, owners, ambiguousProperties,
+                ambiguousPath, ref completePropertyGraph);
         }
-        activeDefinitions.Remove(named.OriginalDefinition);
+        activeTypes.RemoveAt(activeTypes.Count - 1);
     }
+
+    private static bool EnterType(INamedTypeSymbol type, List<INamedTypeSymbol> activeTypes)
+    {
+        // Identical types can recur through an ambiguous path. A different construction is safe
+        // only when it is a proper part of each active construction of the same definition.
+        if (activeTypes.Any(active => SymbolEqualityComparer.Default.Equals(active.OriginalDefinition, type.OriginalDefinition)
+            && !SymbolEqualityComparer.Default.Equals(active, type)
+            && !active.TypeArguments.Any(argument => ContainsType(argument, type))))
+        {
+            return false;
+        }
+        activeTypes.Add(type);
+        return true;
+    }
+
+    private static bool ContainsType(ITypeSymbol candidate, ITypeSymbol type) =>
+        SymbolEqualityComparer.Default.Equals(candidate, type)
+        || candidate is IArrayTypeSymbol array && ContainsType(array.ElementType, type)
+        || candidate is INamedTypeSymbol named && named.TypeArguments.Any(argument => ContainsType(argument, type));
 
     private static IEnumerable<IPropertySymbol> Properties(INamedTypeSymbol type)
     {
+        if (type.TypeKind == TypeKind.Interface)
+        {
+            foreach (var current in new[] { type }.Concat(type.AllInterfaces)
+                .Where(interfaceType => interfaceType.Locations.Any(location => location.IsInSource)))
+            {
+                foreach (var property in current.GetMembers().OfType<IPropertySymbol>())
+                {
+                    yield return property;
+                }
+            }
+            yield break;
+        }
         for (var current = type; current is not null && current.Locations.Any(location => location.IsInSource); current = current.BaseType)
         {
             foreach (var property in current.GetMembers().OfType<IPropertySymbol>())

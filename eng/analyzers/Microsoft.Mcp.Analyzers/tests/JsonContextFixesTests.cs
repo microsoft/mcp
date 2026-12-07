@@ -117,6 +117,46 @@ public sealed class JsonContextFixesTests()
         Assert.Empty((await Compile(fixedText)).Diagnostics);
     }
 
+    [Theory]
+    [InlineData("""
+        [JsonPropertyName("name")
+        #if OPTIONAL
+        , JsonPropertyOrder(1)
+        #endif
+        ]
+        """)]
+    [InlineData("""
+        [JsonPropertyName(
+        #if OPTIONAL
+        "name"
+        #else
+        "name"
+        #endif
+        )]
+        """)]
+    [InlineData("""[JsonPropertyName("name"), /* retain */ JsonPropertyOrder(1)]""")]
+    public async Task RemovingAttributesWithEmbeddedCommentsOrDirectives_RequiresManualEdit(string attribute)
+    {
+        string source = $$"""
+            #nullable enable
+            using System.Text.Json.Serialization;
+            public class Model {
+                {{attribute}}
+                public string? Name { get; set; }
+            }
+            [JsonSerializable(typeof(Model))]
+            [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+            public abstract class TestContext() : JsonSerializerContext(null);
+            """;
+        var (compilation, diagnostics) = await Compile(source);
+        Assert.Equal("MSMCPJSON005", Assert.Single(diagnostics).Id);
+        var tree = Assert.Single(compilation.SyntaxTrees);
+        var error = Assert.Throws<InvalidOperationException>(
+            () => JsonContextFixes.FixText(tree, compilation.GetSemanticModel(tree), diagnostics));
+        Assert.Contains("manually", error.Message);
+    }
+
     [Fact]
     public async Task RemovingFirstAttributeFromTargetedList_NormalizesSeparatorWhitespace()
     {
