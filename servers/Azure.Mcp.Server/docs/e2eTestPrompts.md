@@ -418,6 +418,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | azurebackup_governance_soft-delete | Set soft delete state to AlwaysOn with 14 days retention for vault <vault_name> in resource group <resource_group> | investigation-required |
 | azurebackup_job_get | Get backup job <job_id> from vault <vault_name> in resource group <resource_group> | investigation-required |
 | azurebackup_job_get | Show me the status of backup job <job_id> in vault <vault_name> under resource group <resource_group> | investigation-required |
+| azurebackup_job_get | Get the backup job with resource ID <job_resource_id> from vault <vault_name> in resource group <resource_group> | investigation-required |
 | azurebackup_operation_get | Get asynchronous operation <operation_id> at vault scope for Recovery Services vault <vault_name> in resource group <resource_group> and subscription <subscription> | none |
 | azurebackup_operation_get | Check operation <operation_id> for protected item <protected_item> in container <container> and Azure fabric of RSV vault <vault_name>, resource group <resource_group>, subscription <subscription> and tenant <tenant> | none |
 | azurebackup_operation_get | Show the status and actual job IDs, if any, for RSV operation <operation_id> in vault <vault_name>, resource group <resource_group> and subscription <subscription>; do not treat the operation ID as a job | none |
@@ -453,6 +454,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | azurebackup_policy_update | Negative test: request archive mode CopyOnExpiry for RSV VM policy <policy_name> in vault <vault_name> under resource group <resource_group>; expect rejection because update accepts TierAfter or TierRecommended | investigation-required |
 | azurebackup_policy_update | Negative test: switch Daily VM policy <policy_name> with positive daily retention to Weekly on Sunday in RSV vault <vault_name> under resource group <resource_group> without explicit weekly retention weeks and days; expect rejection rather than silent removal of daily retention | investigation-required |
 | azurebackup_policy_update | Negative test: switch Weekly VM policy <policy_name> with no daily retention to Daily at 03:00 in RSV vault <vault_name> under resource group <resource_group> without supplying daily retention; expect rejection | investigation-required |
+| azurebackup_policy_update | Negative test: set instant recovery retention to 10 days on Standard Daily VM policy <policy_name> in RSV vault <vault_name> under resource group <resource_group>; expect rejection explaining Standard policies allow 1-5 days | investigation-required |
 | azurebackup_policy_get | Get backup policy <policy_name> from vault <vault_name> in resource group <resource_group> | investigation-required |
 | azurebackup_policy_get | Show me the details of backup policy <policy_name> in vault <vault_name> under resource group <resource_group> | investigation-required |
 | azurebackup_policy_get | Show the full schedule, retention, and tiering details for backup policy <policy_name> in vault <vault_name> under resource group <resource_group> | investigation-required |
@@ -465,6 +467,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | azurebackup_protecteditem_get | Get protected item details for <item_name> in vault <vault_name> and resource group <resource_group> | investigation-required |
 | azurebackup_protecteditem_get | Show backup status of protected item <item_name> in vault <vault_name> under resource group <resource_group> | investigation-required |
 | azurebackup_protecteditem_get | Show the current workload-specific inclusion or exclusion settings and all protected-item properties for <item_name> in vault <vault_name> and resource group <resource_group> | investigation-required |
+| azurebackup_protecteditem_get | Get the backup protection details for virtual machine <vm_name> in Recovery Services vault <vault_name> and resource group <resource_group> | investigation-required |
 | azurebackup_protecteditem_protect | Enable backup protection for <item_name> using policy <policy_name> in vault <vault_name> and resource group <resource_group> | investigation-required |
 | azurebackup_protecteditem_protect | Start protecting my Azure VM by enabling backup on <item_name> in vault <vault_name> under resource group <resource_group> | investigation-required |
 | azurebackup_protecteditem_protect | Protect AKS cluster <cluster_id> with policy <policy_name> in vault <vault_name> and resource group <resource_group>, including cluster-scoped resources | investigation-required |
@@ -477,6 +480,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | azurebackup_protecteditem_undelete | Undelete the accidentally deleted backup for VM <datasource_id> in vault <vault_name> under resource group <resource_group> | investigation-required |
 | azurebackup_recoverypoint_get | Get recovery points for protected item <item_name> in vault <vault_name> and resource group <resource_group> | investigation-required |
 | azurebackup_recoverypoint_get | List available recovery points for <item_name> in vault <vault_name> under resource group <resource_group> | investigation-required |
+| azurebackup_recoverypoint_get | List recovery points for virtual machine <vm_name> in Recovery Services vault <vault_name> and resource group <resource_group> | investigation-required |
 | azurebackup_resourceguard_create | Create a Resource Guard named <resource_guard> in resource group <resource_group> in region \<location> | investigation-required |
 | azurebackup_resourceguard_create | Set up a new MUA Resource Guard called <resource_guard> in \<location> under resource group <resource_group> excluding operations deleteProtection,updatePolicy | investigation-required |
 | azurebackup_resourceguard_create | Create Resource Guard <resource_guard> in \<location> under resource group <resource_group> with tags env=prod,team=backup | investigation-required |
@@ -500,6 +504,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | azurebackup_vault_create | Create Backup vault <vault_name> with vault-type 'dpp' in <resource_group> in \<location>, rejecting the request if the vault exists | investigation-required |
 | azurebackup_vault_create | Create Recovery Services vault <vault_name> in <resource_group> in \<location> with public network access disabled | investigation-required |
 | azurebackup_vault_create | Create Recovery Services vault <vault_name> in <resource_group> in \<location> and explicitly enable public network access for this test deployment | investigation-required |
+| azurebackup_vault_create | Create Recovery Services vault <vault_name> in <resource_group> in \<location> with locally redundant storage | investigation-required |
 | azurebackup_vault_create | Set up a new backup vault called <vault_name> in \<location> under resource group <resource_group> with vault-type 'dpp' | investigation-required |
 | azurebackup_vault_get | Get details of Recovery Services vault <vault_name> in resource group <resource_group> | investigation-required |
 | azurebackup_vault_get | Show me information about Azure Backup vault <vault_name> in resource group <resource_group> | investigation-required |
@@ -512,6 +517,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | azurebackup_vault_update | Change the identity type of Azure Backup vault <vault_name> in resource group <resource_group> to SystemAssigned | investigation-required |
 | azurebackup_vault_update | Attach user-assigned managed identity <identity_id> to Recovery Services vault <vault_name> in resource group <resource_group> by setting identity type to UserAssigned | investigation-required |
 | azurebackup_vault_update | Disable public network access on Recovery Services vault <vault_name> in resource group <resource_group> | investigation-required |
+| azurebackup_vault_update | Change the storage redundancy of Recovery Services vault <vault_name> in resource group <resource_group> to zone-redundant | investigation-required |
 | azurebackup_vault_privateendpoint_create | Create a Private Endpoint named <pe_name> on Recovery Services vault <vault_name> in resource group <resource_group> using subnet <subnet_id> and auto-approve it | investigation-required |
 | azurebackup_vault_privateendpoint_create | Provision a Private Endpoint <pe_name> for vault <vault_name> in resource group <resource_group> connected to subnet <subnet_id> with group-id AzureBackup | investigation-required |
 | azurebackup_vault_privateendpoint_create | Set up private connectivity for Recovery Services vault <vault_name> in resource group <resource_group> by creating Private Endpoint <pe_name> in subnet <subnet_id> | investigation-required |
@@ -825,6 +831,9 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | deviceprovisioning_onboarding_validate | Check whether enrollment group <enrollment_group_id> is consistently configured with the linked IoT Hubs in DPS <service_name> | none |
 | deviceprovisioning_onboarding_validate | Compare this public device certificate chain with the selected DPS enrollment and explain compatibility limitations | none |
 | deviceprovisioning_onboarding_validate | Validate these 10 X.509 devices against enrollment group <enrollment_group_id> in DPS <service_name> before production rollout | context-required |
+| deviceprovisioning_onboarding_status | Show the current provisioning status of these 10 registration IDs in DPS <service_name> | context-required |
+| deviceprovisioning_onboarding_status | Which devices in this DPS test cohort are assigned, still assigning, failed, or missing? | context-required |
+| deviceprovisioning_onboarding_status | Verify whether this device cohort was assigned to the expected IoT Hub <iot_hub_name> | context-required |
 
 ## Azure Device Registry
 
@@ -1460,7 +1469,8 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | resiliency_recoveryplan_validateforoperation | Check whether recoveryplan <recoveryplan_name> can perform my intended recovery operation in service group <service_group>; ask me to choose Failover, FailoverCommit, Reprotect, TestFailover, or TestFailoverCleanup | clarification-required |
 | resiliency_recoveryplan_resource_update | Include and configure recovery resource <recovery_resource_id> in recoveryplan <recoveryplan_name> in service group <service_group> with selected protection solution type <protection_solution_type> and settings <protection_settings_json> | none |
 | resiliency_recoveryplan_resource_update | Add recovery resource <recovery_resource_id> to recoveryplan <recoveryplan_name> in service group <service_group>. Protect it with CustomRunbook using failover runbook <failover_runbook_resource_id> and reprotect runbook <reprotect_runbook_resource_id> | none |
-| resiliency_recoveryplan_resource_update | Include virtual machine recovery resource <recovery_resource_id> in recoveryplan <recoveryplan_name> in service group <service_group> using AzureSiteRecovery protection settings <protection_settings_json> with disk reprotection, staging storage, and a test failover virtual network | none |
+| resiliency_recoveryplan_resource_update | Include an ASR-protected virtual machine recovery resource <recovery_resource_id> in recoveryplan <recoveryplan_name> in service group <service_group> using AzureSiteRecovery protection settings <protection_settings_json> with disk reprotection and staging storage, without test-failover network parameters | none |
+| resiliency_recoveryplan_resource_update | Re-include ASR-protected virtual machine recovery resource <recovery_resource_id> in recoveryplan <recoveryplan_name> in service group <service_group>, preserving its existing disk reprotection and staging storage settings without requiring a test-failover network | none |
 | resiliency_recoveryplan_resource_update | Include recovery resource <recovery_resource_id> in recoveryplan <recoveryplan_name> in service group <service_group>, but I have not chosen CustomRunbook or AzureSiteRecovery protection settings | clarification-required |
 | resiliency_recoveryplan_resource_update | Keep recovery resource <recovery_resource_id> in recoveryplan <recoveryplan_name> in service group <service_group>, but exclude it from recovery operations | none |
 | resiliency_recoveryplan_resource_update | Update recoveryplan <recoveryplan_name> in service group <service_group> by removing recovery resource <recovery_resource_id> from its resource membership while retaining the recoveryplan and its other recovery resources | none |
@@ -1514,7 +1524,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | resiliencyagent_architecture_assess | Use the attached architecture diagram to identify availability-zone resiliency gaps before deployment | context-required |
 | resiliencyagent_architecture_assess | Assess this application architecture for resiliency; the target region has not been selected yet | clarification-required |
 | resiliencyagent_iac_generate | Generate zone-resilient Bicep for an App Service API with PostgreSQL and Redis in East US 2 | context-required |
-| resiliencyagent_iac_generate | Generate an ARM JSON template for a zone-resilient Azure Container Registry in East US 2 | context-required |
+| resiliencyagent_iac_generate | Create a new zone-resilient Azure Container Registry from scratch in East US 2 and generate ARM JSON | context-required |
 | resiliencyagent_iac_generate | Generate resilient infrastructure-as-code for this architecture; ask me which format to use | clarification-required |
 | resiliencyagent_bicep_review | Review this Bicep for availability-zone resiliency while preserving the resource name: `resource plan 'Microsoft.Web/serverfarms@2024-11-01' = { name: 'contoso-plan' location: 'eastus2' sku: { name: 'P1v3' } properties: { zoneRedundant: false } }` | none |
 | resiliencyagent_bicep_review | Review the attached `main.bicep`, parameter file, and local modules for availability-zone resiliency | context-required |
@@ -1525,6 +1535,70 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | resiliencyagent_terraform_review | Review this Terraform for availability-zone resiliency while preserving the resource address: `resource "azurerm_service_plan" "api" { name = "contoso-plan" location = "East US 2" resource_group_name = "contoso-rg" os_type = "Linux" sku_name = "P1v3" zone_balancing_enabled = false }` | none |
 | resiliencyagent_terraform_review | Review the attached Terraform root module and local child modules for zone resiliency | context-required |
 | resiliencyagent_terraform_review | Correct the attached Terraform while preserving resource addresses, variables, and provider constraints | context-required |
+| resiliencyagent_goals_get | Show the zonal-resiliency goal assignment for Service Group `ContosoAppFleetSG` | context-required |
+| resiliencyagent_goals_get | List the resources included in or excluded from the goal for Service Group `ContosoAppFleetSG` | context-required |
+| resiliencyagent_goals_get | Show which visible Service Groups have a zonal-resiliency goal assigned | none |
+| resiliencyagent_goals_manage | Assign a zonal-resiliency goal to Service Group `ContosoAppFleetSG` and ask for confirmation before changing Azure | none |
+| resiliencyagent_goals_manage | Exclude storage account `<storage-account-name>` from the goal for Service Group `ContosoAppFleetSG` with the reason that a custom resiliency solution is used | none |
+| resiliencyagent_usageplan_get | List the available Standard Azure Resilience Management Usage Plans | none |
+| resiliencyagent_usageplan_get | Check whether Service Group `ContosoAppFleetSG` is enrolled in a Standard Usage Plan | context-required |
+| resiliencyagent_usageplan_manage | Create a Standard Azure Resilience Management Usage Plan and ask me for every required value before confirmation | clarification-required |
+| resiliencyagent_usageplan_manage | Attach an existing Standard Usage Plan to Service Group `ContosoAppFleetSG` only after explicit confirmation | none |
+| resiliencyagent_servicegroup_get | List the members of Azure Service Group `ContosoAppFleetSG` | context-required |
+| resiliencyagent_servicegroup_get | Show the parent, criticality, and resource-type summary for Service Group `ContosoAppFleetSG` | context-required |
+| resiliencyagent_servicegroup_manage | Create a nested Azure Service Group under `ContosoAppFleetSG` and ask for confirmation before writing | none |
+| resiliencyagent_servicegroup_manage | Add resource group `contoso-rg` as a direct scope member of Service Group `ContosoAppFleetSG` | none |
+| resiliencyagent_zonalresiliency_get | Show the zonal-resiliency posture of Service Group `ContosoAppFleetSG` | context-required |
+| resiliencyagent_zonalresiliency_get | Check the zonal-resiliency prerequisites and blockers for Azure resource `<resource-id>` without making changes | context-required |
+| resiliencyagent_zonalresiliency_manage | Enable zone redundancy on Azure resource `<resource-id>` only after explicit confirmation | none |
+| resiliencyagent_zonalresiliency_manage | Make existing App Service plan `<resource-id>` zone-redundant only after explicit confirmation | none |
+| resiliencyagent_zonalresiliency_generate | Generate a PowerShell script to enable zone redundancy on existing Azure resource `<resource-id>` | context-required |
+| resiliencyagent_zonalresiliency_generate | Generate a Bicep replacement scaffold for existing non-zonal NAT Gateway `<resource-id>` | context-required |
+| resiliencyagent_discovery_get | List the previous saved Azure application discoveries for subscription `<subscription-id>` without running discovery again | context-required |
+| resiliencyagent_discovery_get | Show the selected application-resource boundary report from my saved discovery | context-required |
+| resiliencyagent_discovery_get | Display the current unchanged automatic-Discovery arrangement preview for Plan Group `<plan-group-id>` revision `<revision>` without applying it | context-required |
+| resiliencyagent_discovery_get | List the available Discovery Agents for subscription `<subscription-id>` | context-required |
+| resiliencyagent_discovery_get | Check whether Discovery Agent `<agent-name>` has Reader access for resource group `<resource-group-name>` without assigning access | context-required |
+| resiliencyagent_discovery_manage | Create a Discovery Agent for subscription `<subscription-id>` and ask for confirmation before creating it | context-required |
+| resiliencyagent_discovery_manage | Assign Reader access to Discovery Agent `<agent-name>` for resource group `<resource-group-name>` only after confirmation | context-required |
+| resiliencyagent_discovery_manage | The Discovery Agent is already configured; run a fresh application discovery for subscription `<subscription-id>` | context-required |
+| resiliencyagent_discovery_manage | Create a Service Group arrangement from my latest saved application discovery | context-required |
+| resiliencyagent_discovery_manage | Rename and regroup the proposed automatic-Discovery Service Group arrangement, then show the updated preview | context-required |
+| resiliencyagent_discovery_manage | Undo the last change to my saved Discovery arrangement | context-required |
+| resiliencyagent_discovery_execute | Execute the latest persisted Discovery Service Group arrangement and ask for explicit confirmation before writing | context-required |
+| resiliencyagent_discovery_execute | Apply Plan Group `<plan-group-id>` revision `<revision>` only after showing the exact arrangement and receiving confirmation | context-required |
+| resiliencyagent_dataresiliency_get | Assess Azure Backup protected-versus-unprotected coverage for Service Group `ContosoAppFleetSG` and attach the complete posture report and chart | context-required |
+| resiliencyagent_dataresiliency_get | Analyze why Azure Backup jobs are failing across subscription `<subscription-id>` in the last 7 days and recommend only evidence-backed next steps | context-required |
+| resiliencyagent_dataresiliency_get | Evaluate Azure VM Backup eligibility for resources `<resource-id-1>` and `<resource-id-2>` without changing Azure | context-required |
+| resiliencyagent_dataresiliency_get | Explain the restore options and provide the verified recovery portal route for protected resource `<resource-id>` without performing a restore | context-required |
+| resiliencyagent_dataresiliency_get | Help me configure Azure Site Recovery for VM `<resource-id>` using the supported portal guidance; do not execute ASR configuration | context-required |
+| resiliencyagent_dataresiliency_get | Help me enable Azure Files Backup for storage account `<resource-id>` using the supported portal workflow; do not perform unsupported native enablement | context-required |
+| resiliencyagent_dataresiliency_manage | Assess and safely enable Azure VM Backup for `<resource-id>` by guiding vault, policy, disk selection, confirmation, protection, and verification | none |
+| resiliencyagent_dataresiliency_manage | Enable Backup for VM `<resource-id>` using existing vault `<vault-name>`, policy `<policy-name>`, and all disks, while still validating eligibility and asking for confirmation | none |
+| resiliencyagent_dataresiliency_manage | Improve the Azure Backup security posture of vault `<vault-name>` through the minimum supported confirmed changes | none |
+| resiliencyagent_dataresiliency_manage | Guide me through creating the right Recovery Services vault and VM Backup policy for resources `<resource-id-1>` and `<resource-id-2>` | none |
+| resiliencyagent_dataresiliency_generate | Generate an Azure CLI script to configure Azure VM Backup for `<resource-id>` without changing Azure | context-required |
+| resiliencyagent_dataresiliency_generate | Generate a native PowerShell script to configure Azure VM Backup for `<resource-id>` without executing it | context-required |
+| resiliencyagent_dataresiliency_generate | Generate a validated REST script to configure Azure VM Backup for `<resource-id>` | context-required |
+| resiliencyagent_dataresiliency_generate | Generate ARM JSON, Bicep, and Terraform Azure VM Backup automation as separate authoritative artifacts | context-required |
+| resiliencyagent_dataresiliency_generate | Generate the confirmed customer-run PowerShell script for deleting Recovery Services vault `<vault-name>` after showing its impact | context-required |
+| resiliencyagent_dataresiliency_generate | Generate one PowerShell script to retrigger the selected failed Azure Backup jobs | context-required |
+| resiliencyagent_drills_get | Compare several drills across my visible Service Groups and explain their different readiness blockers, monitoring dependencies, Recovery Plan relationships, and recent outcomes | context-required |
+| resiliencyagent_drills_get | Analyze the recent runs of drill `<drill-name>`, compare their outcomes and failed resources, and attach the complete supporting list | context-required |
+| resiliencyagent_drills_get | Correlate drill `<drill-name>` readiness observations, monitoring evidence, failed resources, and historical runs into one diagnosis | context-required |
+| resiliencyagent_drills_get | Compare the failed-resource patterns across drills `<drill-name-1>` and `<drill-name-2>` and explain the evidence behind their different outcomes | context-required |
+| resiliencyagent_drills_manage | Guide me through setting up a drill for Service Group `<service-group>` when its zonal goal, Standard Usage Plan, Recovery Plan, and monitoring choices are not yet settled | none |
+| resiliencyagent_drills_manage | Discover the missing prerequisites for a new drill on `<service-group>`, explain their dependencies, and keep one conversation through the final confirmed proposal | none |
+| resiliencyagent_drills_manage | Help me choose between SLI and health-model monitoring, resolve the required Recovery Plan and usage enrollment, and then propose the complete drill setup for confirmation | none |
+| resiliencyagent_drills_manage | Coordinate the goal, enrollment, Recovery Plan, monitoring, identity, and resource decisions needed before creating the drill for `<service-group>` | none |
+| resiliencyagent_recoveryplans_get | Compare several Recovery Plans across my visible Service Groups and explain their different blockers, protection choices, recovery groups, and job outcomes | context-required |
+| resiliencyagent_recoveryplans_get | Compare the recent recovery outcomes and failed-resource patterns of plans `<recoveryplan-name-1>` and `<recoveryplan-name-2>` and attach the complete supporting list | context-required |
+| resiliencyagent_recoveryplans_get | Correlate the protection choices, recovery order, failed resources, drill relationships, and historical outcomes of plans `<recoveryplan-name-1>` and `<recoveryplan-name-2>` | context-required |
+| resiliencyagent_recoveryplans_get | Compare plans `<recoveryplan-name-1>` and `<recoveryplan-name-2>` and explain why their resource blockers and recovery outcomes differ | context-required |
+| resiliencyagent_recoveryplans_manage | Guide me through setting up recovery for Service Group `<service-group>` when its zonal goal, Standard Usage Plan, protection choices, groups, and resources are not yet settled | none |
+| resiliencyagent_recoveryplans_manage | Discover the missing prerequisites and supported protection choices for a new Recovery Plan, then keep one conversation through the confirmed proposal | none |
+| resiliencyagent_recoveryplans_manage | Help me design recovery groups, settle protection for several resources, resolve enrollment dependencies, and present one complete plan proposal for confirmation | none |
+| resiliencyagent_recoveryplans_manage | Coordinate the goal, enrollment, protection, recovery-group, runbook, and resource decisions needed before creating a Recovery Plan for `<service-group>` | none |
 
 ## Azure Resource Health
 
@@ -1731,7 +1805,10 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | storage_blob_get | List all blobs in the blob container \<container> in the storage account \<account> | none |
 | storage_blob_get | List all blobs in the blob container \<container> in the storage account \<account> with prefix \<prefix> | none |
 | storage_blob_get | Show me the blobs in the blob container \<container> in the storage account \<account> | none |
-| storage_blob_get | Get the next page of blobs using nextCursor \<cursor> with the same storage account, container, and prefix | context-required |
+| storage_blob_get | Get the next page of blobs using nextCursor \<cursor> with the same storage account, container, prefix, and delimiter | context-required |
+| storage_blob_get | Browse the top-level blobs and virtual folders in container \<container> in storage account \<account> using / as the delimiter and at most 100 results | none |
+| storage_blob_get | Show blobs and subfolders directly under datasets/ in container \<container> in storage account \<account>, using / as the delimiter | none |
+| storage_blob_get | Get the next page of blobs and virtual folders under datasets/ using the same account, container, prefix, delimiter, and nextCursor \<cursor> | context-required |
 | storage_blob_upload | Upload file \<local-file-path> to storage blob \<blob> in container \<container> in storage account \<account> | none |
 | storage_disk_diagnose | Diagnose disk performance and throttling for virtual machine \<vm-resource-id> | none |
 | storage_disk_diagnose | Diagnose disks attached to virtual machine scale set instance \<vmss-instance-resource-id> | none |

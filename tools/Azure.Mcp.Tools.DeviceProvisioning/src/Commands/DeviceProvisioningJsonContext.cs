@@ -26,6 +26,12 @@ namespace Azure.Mcp.Tools.DeviceProvisioning.Commands;
 [JsonSerializable(typeof(List<OnboardingDeviceValidationResult>))]
 [JsonSerializable(typeof(OnboardingValidationResult))]
 [JsonSerializable(typeof(DeviceProvisioningOnboardingValidateCommand.DeviceProvisioningOnboardingValidateCommandResult))]
+[JsonSerializable(typeof(OnboardingDeviceStatusResult))]
+[JsonSerializable(typeof(List<OnboardingDeviceStatusResult>))]
+[JsonSerializable(typeof(OnboardingHubDistribution))]
+[JsonSerializable(typeof(List<OnboardingHubDistribution>))]
+[JsonSerializable(typeof(OnboardingStatusResult))]
+[JsonSerializable(typeof(DeviceProvisioningOnboardingStatusCommand.DeviceProvisioningOnboardingStatusCommandResult))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

@@ -1,0 +1,3 @@
+changes:
+  - section: Bugs Fixed
+    description: "Resilience Management results now omit only null-valued properties instead of all default values, so `false` and `0` values such as `isValid`, `success`, and `orderId` are returned. Completion flags and Azure request payloads are unchanged."

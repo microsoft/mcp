@@ -20,7 +20,26 @@ public class DeviceProvisioningCommandTests(
     public override List<BodyKeySanitizer> BodyKeySanitizers =>
     [
         ..base.BodyKeySanitizers,
-        new(new BodyKeySanitizerBody("$..resourcegroup"))
+        new(new BodyKeySanitizerBody("$..resourcegroup")),
+        new(new BodyKeySanitizerBody("$..trackingId") { Value = "Sanitized" }),
+        new(new BodyKeySanitizerBody("$..idScope") { Value = "0ne00000000" })
+    ];
+
+    public override List<HeaderRegexSanitizer> HeaderRegexSanitizers =>
+    [
+        ..base.HeaderRegexSanitizers,
+        new(new HeaderRegexSanitizerBody("x-ms-correlation-request-id")
+        {
+            Value = "Sanitized"
+        }),
+        new(new HeaderRegexSanitizerBody("x-ms-routing-request-id")
+        {
+            Value = "Sanitized"
+        }),
+        new(new HeaderRegexSanitizerBody("X-MSEdge-Ref")
+        {
+            Value = "Sanitized"
+        })
     ];
 
     public override List<BodyRegexSanitizer> BodyRegexSanitizers =>
@@ -93,6 +112,32 @@ public class DeviceProvisioningCommandTests(
             "missing-onboarding-enrollment",
             validation.AssertProperty("targetId").GetString());
         Assert.True(validation.AssertProperty("blockerCount").GetInt32() > 0);
+
+        var areResultsTruncated = payload.AssertProperty("areResultsTruncated");
+        Assert.False(areResultsTruncated.GetBoolean());
+    }
+
+    [Fact]
+    public async Task ShouldReportMissingOnboardingStatus()
+    {
+        var result = await CallToolAsync(
+            "deviceprovisioning_onboarding_status",
+            new()
+            {
+                { "service", Settings.ResourceBaseName },
+                { "resource-group", Settings.ResourceGroupName },
+                { "subscription", Settings.SubscriptionId },
+                { "tenant", Settings.TenantId },
+                { "registration-ids", new[] { "missing-onboarding-registration" } }
+            });
+
+        Assert.NotNull(result);
+
+        var payload = result.Value;
+        var status = payload.AssertProperty("status");
+        Assert.Equal("inProgress", status.AssertProperty("overallStatus").GetString());
+        Assert.Equal(1, status.AssertProperty("missingCount").GetInt32());
+        Assert.Equal(1, status.AssertProperty("requestedDeviceCount").GetInt32());
 
         var areResultsTruncated = payload.AssertProperty("areResultsTruncated");
         Assert.False(areResultsTruncated.GetBoolean());

@@ -12,6 +12,9 @@ namespace Azure.Mcp.Tools.Compute.Commands;
 /// <summary>
 /// JSON serialization context for Compute commands.
 /// </summary>
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(DiskCreateCommand.DiskCreateCommandResult))]
 [JsonSerializable(typeof(DiskDeleteCommand.DiskDeleteCommandResult))]
 [JsonSerializable(typeof(DiskGetCommand.DiskGetCommandResult))]

@@ -10,13 +10,13 @@ namespace Azure.Mcp.Tools.StorageSync.Models;
 /// Data transfer object for Storage Sync service information.
 /// </summary>
 public sealed record StorageSyncServiceDataSchema(
-    [property: JsonPropertyName("id")] string? Id = null,
-    [property: JsonPropertyName("name")] string? Name = null,
-    [property: JsonPropertyName("type")] string? Type = null,
-    [property: JsonPropertyName("location")] string? Location = null,
-    [property: JsonPropertyName("tags")] Dictionary<string, string>? Tags = null,
-    [property: JsonPropertyName("identity")] StorageSyncServiceIdentitySchema? Identity = null,
-    [property: JsonPropertyName("properties")] StorageSyncServicePropertiesSchema? Properties = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Name = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Location = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] Dictionary<string, string>? Tags = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] StorageSyncServiceIdentitySchema? Identity = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] StorageSyncServicePropertiesSchema? Properties = null)
 {
     /// <summary>
     /// Default constructor for deserialization.
@@ -53,9 +53,9 @@ public sealed record StorageSyncServiceDataSchema(
 /// Storage Sync service identity.
 /// </summary>
 public sealed record StorageSyncServiceIdentitySchema(
-    [property: JsonPropertyName("type")] string? Type = null,
-    [property: JsonPropertyName("principalId")] string? PrincipalId = null,
-    [property: JsonPropertyName("tenantId")] string? TenantId = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PrincipalId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? TenantId = null)
 {
     /// <summary>
     /// Creates a StorageSyncServiceIdentitySchema from a ManagedServiceIdentity.
@@ -74,12 +74,12 @@ public sealed record StorageSyncServiceIdentitySchema(
 /// Storage Sync service properties.
 /// </summary>
 public sealed record StorageSyncServicePropertiesSchema(
-    [property: JsonPropertyName("incomingTrafficPolicy")] string? IncomingTrafficPolicy = null,
-    [property: JsonPropertyName("storageSyncServiceStatus")] int? StorageSyncServiceStatus = null,
-    [property: JsonPropertyName("storageSyncServiceUid")] string? StorageSyncServiceUid = null,
-    [property: JsonPropertyName("provisioningState")] string? ProvisioningState = null,
-    [property: JsonPropertyName("useIdentity")] bool? UseIdentity = null,
-    [property: JsonPropertyName("lastWorkflowId")] string? LastWorkflowId = null,
-    [property: JsonPropertyName("lastOperationName")] string? LastOperationName = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? IncomingTrafficPolicy = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? StorageSyncServiceStatus = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? StorageSyncServiceUid = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool? UseIdentity = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LastWorkflowId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LastOperationName = null)
 {
 }

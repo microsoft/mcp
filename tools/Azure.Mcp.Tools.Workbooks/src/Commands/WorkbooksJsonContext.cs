@@ -7,6 +7,9 @@ using Azure.Mcp.Tools.Workbooks.Models;
 
 namespace Azure.Mcp.Tools.Workbooks.Commands;
 
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(object))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(WorkbookInfo))]

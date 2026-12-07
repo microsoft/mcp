@@ -7,11 +7,11 @@ namespace Azure.Mcp.Tools.Compute.Models;
 
 public sealed record VmssUpdateResult(
     [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("id")] string? Id,
-    [property: JsonPropertyName("location")] string? Location,
-    [property: JsonPropertyName("vmSize")] string? VmSize,
-    [property: JsonPropertyName("provisioningState")] string? ProvisioningState,
-    [property: JsonPropertyName("capacity")] int? Capacity,
-    [property: JsonPropertyName("upgradePolicy")] string? UpgradePolicy,
-    [property: JsonPropertyName("zones")] IReadOnlyList<string>? Zones,
-    [property: JsonPropertyName("tags")] IReadOnlyDictionary<string, string>? Tags);
+    [property: JsonPropertyName("id"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id,
+    [property: JsonPropertyName("location"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Location,
+    [property: JsonPropertyName("vmSize"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? VmSize,
+    [property: JsonPropertyName("provisioningState"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState,
+    [property: JsonPropertyName("capacity"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? Capacity,
+    [property: JsonPropertyName("upgradePolicy"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? UpgradePolicy,
+    [property: JsonPropertyName("zones"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<string>? Zones,
+    [property: JsonPropertyName("tags"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyDictionary<string, string>? Tags);

@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
+
 namespace Azure.Mcp.Core.Areas.Subscription.Models;
 
 /// <summary>
@@ -14,6 +16,6 @@ namespace Azure.Mcp.Core.Areas.Subscription.Models;
 public sealed record SubscriptionInfo(
     string SubscriptionId,
     string DisplayName,
-    string? State,
-    string? TenantId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? State,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? TenantId,
     bool IsDefault);

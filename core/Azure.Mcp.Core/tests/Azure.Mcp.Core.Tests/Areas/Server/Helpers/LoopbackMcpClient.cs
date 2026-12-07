@@ -20,7 +20,7 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Helpers;
 /// supply a responder that answers <c>tools/list</c>, <c>tools/call</c>, etc.
 /// </para>
 /// <para>
-/// The client is forced onto the legacy <c>2025-11-25</c> protocol version so the connection
+/// By default the client uses the legacy <c>2025-11-25</c> protocol version so the connection
 /// completes with the stable <c>initialize</c> handshake instead of the <c>server/discover</c>
 /// negotiation path.
 /// </para>
@@ -40,8 +40,9 @@ internal static class LoopbackMcpClient
     /// <see cref="JsonRpcResponse"/>. Return <see langword="null"/> to fall back to an empty
     /// success result for unrecognized methods.
     /// </param>
-    public static McpClient Create(Func<JsonRpcRequest, JsonRpcResponse?> responder)
-        => Create(responder, throwOnDispose: false, out _);
+    /// <param name="includeServerInfo">Whether to include server identity; otherwise use discovery without identity metadata.</param>
+    public static McpClient Create(Func<JsonRpcRequest, JsonRpcResponse?> responder, bool includeServerInfo = true)
+        => Create(responder, throwOnDispose: false, out _, includeServerInfo);
 
     /// <summary>
     /// Creates a real <see cref="McpClient"/> and returns a <see cref="LoopbackDisposeTracker"/>
@@ -60,13 +61,13 @@ internal static class LoopbackMcpClient
     public static McpClient CreateThrowingOnDispose(Func<JsonRpcRequest, JsonRpcResponse?> responder, out LoopbackDisposeTracker tracker)
         => Create(responder, throwOnDispose: true, out tracker);
 
-    private static McpClient Create(Func<JsonRpcRequest, JsonRpcResponse?> responder, bool throwOnDispose, out LoopbackDisposeTracker tracker)
+    private static McpClient Create(Func<JsonRpcRequest, JsonRpcResponse?> responder, bool throwOnDispose, out LoopbackDisposeTracker tracker, bool includeServerInfo = true)
     {
         var disposeTracker = new LoopbackDisposeTracker();
         var transport = new LoopbackClientTransport(request => Respond(request, responder), disposeTracker, throwOnDispose);
         var options = new McpClientOptions
         {
-            ProtocolVersion = LegacyProtocolVersion,
+            ProtocolVersion = includeServerInfo ? LegacyProtocolVersion : "2026-07-28",
             ClientInfo = new Implementation { Name = "loopback-test-client", Version = "1.0.0" }
         };
 
@@ -78,6 +79,21 @@ internal static class LoopbackMcpClient
 
     private static JsonRpcMessage? Respond(JsonRpcRequest request, Func<JsonRpcRequest, JsonRpcResponse?> responder)
     {
+        if (string.Equals(request.Method, RequestMethods.ServerDiscover, StringComparison.Ordinal))
+        {
+            return new JsonRpcResponse
+            {
+                Id = request.Id,
+                Result = new JsonObject
+                {
+                    ["supportedVersions"] = new JsonArray("2026-07-28"),
+                    ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
+                    ["ttlMs"] = 0,
+                    ["cacheScope"] = "private"
+                }
+            };
+        }
+
         if (string.Equals(request.Method, RequestMethods.Initialize, StringComparison.Ordinal))
         {
             return new JsonRpcResponse

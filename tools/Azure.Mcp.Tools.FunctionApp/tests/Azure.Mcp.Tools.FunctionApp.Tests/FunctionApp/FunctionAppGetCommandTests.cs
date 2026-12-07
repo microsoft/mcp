@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Schema;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.FunctionApp.Commands;
 using Azure.Mcp.Tools.FunctionApp.Commands.FunctionApp;
@@ -15,6 +17,74 @@ namespace Azure.Mcp.Tools.FunctionApp.Tests.FunctionApp;
 
 public sealed class FunctionAppGetCommandTests : SubscriptionCommandUnitTestsBase<FunctionAppGetCommand, IFunctionAppService>
 {
+    [Theory]
+    [InlineData("--subscription sub123")]
+    [InlineData("--subscription sub123 --resource-group rg1 --function-app app1")]
+    public async Task ExecuteAsync_SerializesCamelCaseAndPreservesNullProperties(string args)
+    {
+        Service.GetFunctionApp(
+            Arg.Any<string>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns([new("app1", null, null, null, null, null, null)]);
+
+        var response = await ExecuteCommandAsync(args);
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var output = JsonSerializer.SerializeToElement(response.Results);
+        Assert.Equal(["functionApps"], output.EnumerateObject().Select(static property => property.Name));
+        var app = Assert.Single(output.GetProperty("functionApps").EnumerateArray());
+        Assert.Equal(["name", "resourceGroupName", "location", "appServicePlanName", "status", "defaultHostName", "tags"],
+            app.EnumerateObject().Select(static property => property.Name));
+        Assert.Equal("app1", app.GetProperty("name").GetString());
+        Assert.All(app.EnumerateObject().Skip(1), static property => Assert.Equal(JsonValueKind.Null, property.Value.ValueKind));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SerializationPreservesExplicitNamesAndEmptyValues()
+    {
+        Service.GetFunctionApp(
+            Arg.Any<string>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns([
+                new("app1", "rg1", "eastus", "plan1", "Running", "", new Dictionary<string, string>()),
+                new("app2", "rg2", "westus", "plan2", "Stopped", "app2.azurewebsites.net",
+                    new Dictionary<string, string> { ["Environment"] = "Production" })
+            ]);
+
+        var response = await ExecuteCommandAsync("--subscription sub123");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var apps = JsonSerializer.SerializeToElement(response.Results).GetProperty("functionApps");
+        var app = apps[0];
+        Assert.Equal(["name", "resourceGroupName", "location", "appServicePlanName", "status", "defaultHostName", "tags"],
+            app.EnumerateObject().Select(static property => property.Name));
+        Assert.Equal("rg1", app.GetProperty("resourceGroupName").GetString());
+        Assert.Equal("plan1", app.GetProperty("appServicePlanName").GetString());
+        Assert.Equal("", app.GetProperty("defaultHostName").GetString());
+        Assert.Empty(app.GetProperty("tags").EnumerateObject());
+        Assert.Equal("Production", apps[1].GetProperty("tags").GetProperty("Environment").GetString());
+    }
+
+    [Fact]
+    public void ResultSchema_PreservesCamelCaseAndExplicitPropertyNames()
+    {
+        var schema = FunctionAppJsonContext.Default.FunctionAppGetCommandResult.GetJsonSchemaAsNode();
+
+        var properties = schema["properties"]!.AsObject();
+        Assert.Equal(["functionApps"], properties.Select(static property => property.Key));
+        var appProperties = properties["functionApps"]!["items"]!["properties"]!.AsObject();
+        Assert.Equal(["name", "resourceGroupName", "location", "appServicePlanName", "status", "defaultHostName", "tags"],
+            appProperties.Select(static property => property.Key));
+    }
+
     [Theory]
     [InlineData("--subscription sub123", true)]
     [InlineData("--subscription sub123 --tenant tenant123", true)]
@@ -114,6 +184,8 @@ public sealed class FunctionAppGetCommandTests : SubscriptionCommandUnitTestsBas
         var result = ValidateAndDeserializeResponse(response, FunctionAppJsonContext.Default.FunctionAppGetCommandResult);
 
         Assert.Empty(result.FunctionApps);
+        var output = JsonSerializer.SerializeToElement(response.Results);
+        Assert.Empty(output.GetProperty("functionApps").EnumerateArray());
     }
 
     [Fact]

@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tests.Helpers;
 using Azure.Mcp.Tools.ConfidentialLedger.Commands.Entries;
@@ -14,6 +16,26 @@ namespace Azure.Mcp.Tools.ConfidentialLedger.Tests;
 
 public sealed class LedgerEntryGetCommandTests : CommandUnitTestsBase<LedgerEntryGetCommand, IConfidentialLedgerService>
 {
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("{\"isEnabled\":false,\"count\":0,\"explicit_name\":null}")]
+    public async Task Execute_SerializesResult_PreservesNullAndEmptyContents(string? contents)
+    {
+        Service.GetLedgerEntryAsync("ledger1", "2.199", null, Arg.Any<CancellationToken>())
+            .Returns(new LedgerEntryGetResult("ledger1", "2.199", contents));
+
+        var response = await ExecuteCommandAsync("--ledger", "ledger1", "--transaction-id", "2.199");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        Assert.Equal(["ledgerName", "transactionId", "contents"], payload.EnumerateObject().Select(static property => property.Name));
+        Assert.Equal("ledger1", payload.GetProperty("ledgerName").GetString());
+        Assert.Equal("2.199", payload.GetProperty("transactionId").GetString());
+        Assert.Equal(contents, payload.GetProperty("contents").GetString());
+    }
+
     [Fact]
     public async Task Execute_WithTransactionId_Success_ReturnsResult()
     {

@@ -9,6 +9,7 @@ This repository ships CLI tools. Specifically, multiple combinations of `tools` 
 - **CLI and Servers** – MCP ships multiple CLI-like toolsets that can run under the MCP server host. Commands typically interact with Azure resources.
 - **Test Harness** – Live tests inherit from [`CommandTestsBase`](https://github.com/microsoft/mcp/blob/main/core/Microsoft.Mcp.Core/tests/Microsoft.Mcp.Tests/Client/CommandTestsBase.cs). **Recorded** tests inherit from [`RecordedCommandTestsBase`](https://github.com/microsoft/mcp/blob/main/core/Microsoft.Mcp.Core/tests/Microsoft.Mcp.Tests/Client/RecordedCommandTestsBase.cs) The harness:
   - Auto-downloads the Test Proxy into the repo at `.proxy/Azure.Sdk.Tools.TestProxy.exe` (Windows) or `.proxy/Azure.Sdk.Tools.TestProxy` for unix platforms.
+  - Uses the version pinned in [`eng/test-proxy-version.txt`](https://github.com/microsoft/mcp/blob/main/eng/test-proxy-version.txt), falling back to `eng/common/testproxy/target_version.txt` when the repository override is absent. Update the repository override to change versions without modifying shared engineering files.
   - Handles start/stop of the proxy as necessary
   - Registers any behavior changes from default for the auto-started proxy
   - Manages recording state (`Record`, `Playback`, `Live`) based on `.testsettings.json`.
@@ -53,6 +54,17 @@ test executable's `SourcePath` assembly metadata. Keep `.testsettings.json`,
 `assets.json`, and recordings in their existing test project locations, not in
 the shared runtime directory. NPX-based stdio tests do not require a local server
 executable.
+
+Azure Core unit tests use local command and registry fixtures and do not reference
+the Azure server or tool projects. Tests that exercise the server's registered tools,
+embedded resources, executable, and recorded client behavior live in
+`servers/Azure.Mcp.Server/tests/Azure.Mcp.Server.Tests/CoreIntegration`. The moved
+recorded tests retain their original names and use `LegacyCoreRecordingPathResolver`
+to read the existing Core recording paths and `assets.json` from the unchanged assets
+tag. Keeping this metadata at its original path also preserves the test proxy's sparse
+checkout selection without republishing recordings. The server project's own
+`assets.json` enables recorded-test discovery and is reserved for new server
+recordings; the migrated classes explicitly use the legacy Core metadata.
 
 ## Migration Guide (Live ➜ Recorded)
 
