@@ -128,5 +128,5 @@ namespace Fabric.Mcp.Tools.OneLake.Models;
 // Long running operation types
 [JsonSerializable(typeof(OperationState))]
 [JsonSerializable(typeof(OperationError))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal partial class OneLakeJsonContext : JsonSerializerContext;
