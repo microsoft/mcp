@@ -4319,9 +4319,9 @@ azmcp monitor webtests get --subscription <subscription> \
 #### Traces
 
 > [!NOTE]
-> Azure Monitor Trace Store is in **private preview**. These commands only work against an Azure
+> Azure Monitor Trace Store is in **private preview**. Data-query commands require an Azure
 > Monitor Workspace that has been onboarded to Trace Store — `monitor traces account list` lists
-> only onboarded workspaces, and the other commands fail if the workspace publishes no trace query
+> only onboarded workspaces, and the data-query commands fail if the workspace publishes no trace query
 > endpoint. Reach out to the Azure Monitor team for the onboarding guide.
 > These commands support Azure public cloud only; Azure China and Azure US Government are not supported.
 
@@ -4332,7 +4332,7 @@ The field, query, and cancel commands require
 to a resource group; these commands look up that workspace directly rather than searching the
 subscription or accepting a Log Analytics customer-ID GUID or full ARM resource ID.
 Like `monitor workspace list`, account listing uses an optional `--resource-group` filter.
-All commands use the shared `--subscription` ID/name resolver, including its default CLI-profile
+Data-query and account commands use the shared `--subscription` ID/name resolver, including its default CLI-profile
 and environment fallback behavior.
 
 `query run` requires `--query` and submits a new query. `query resume` requires `--operation-id`
@@ -4345,6 +4345,25 @@ Requested row limits are approximate; responses preserve truncation and partial-
 For critical-path analysis, `--max-results` defaults to 10 and is clamped to 1-1000 requested rows.
 For top-attributes analysis, it defaults to 10000 and is clamped to 1-10000 sampled traces.
 Consolidated mode exposes resume as `resume_azure_monitor_trace_query` because each call advances the results.
+
+The `portal` commands build links offline for the public Azure Portal. They take a full AMW ARM
+`--resource-id` instead of `--subscription`, `--resource-group`, and `--workspace`, and do not
+authenticate, query Azure, verify a deployed view, or grant access. Recipients still need access;
+share resource IDs and filter values only with intended recipients.
+
+Use `portal explorer get` for an investigation window and observed filters. Service, operation and
+error conditions match the **same span**, not chosen-root identity or whole-trace health;
+`--has-error false` selects non-Error spans, not error-free traces. `--min-duration-ms` is a strict
+trace-duration lower bound with explicit ms/ns units; sub-nanosecond precision is floored. The returned
+`scopeNotice` describes these limits. Arbitrary query predicates cannot be represented.
+
+Use `portal details get` once per relevant example trace, using its actual `start_time_unix_nano`
+converted to UTC and observed nonzero 32-hex `trace_id`, not the investigation start or current time.
+Optional `--event-id` is a unique telemetry record ID from Portal critical-path results, **not span_id**.
+Use `portal metrics get` for the built-in trace-metrics RED Service Health dashboard. Optional filters
+are exact observed `trace.service.name`, `trace.name`, and `trace.status` labels (`ok` or `error`);
+omitted filters mean All. It uses millisecond precision, not arbitrary PromQL or duration cohorts.
+Chart rounding may differ from query totals. All timestamps must explicitly specify UTC.
 
 ```bash
 # List distributed-trace accounts (Azure Monitor Workspaces with Trace Store enabled) in a subscription
@@ -4374,6 +4393,28 @@ azmcp monitor traces query analyze-critical-path --subscription <subscription> \
 azmcp monitor traces field list --subscription <subscription> \
                                 --resource-group <resource-group> \
                                 --workspace <workspace>
+
+# Build an observed trace transaction Details link without querying Azure
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp monitor traces portal details get --resource-id <amw-arm-resource-id> \
+                                        --trace-id <32-hex-trace-id> \
+                                        --start-time <actual-trace-start-utc> \
+                                        [--event-id <telemetry-event-id>]
+
+# Build a filtered native Trace Explorer link
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp monitor traces portal explorer get --resource-id <amw-arm-resource-id> \
+                                         --start-time <utc-iso-8601> \
+                                         --end-time <utc-iso-8601> \
+                                         [--service <service>] [--operation <operation>] \
+                                         [--min-duration-ms <milliseconds>] [--has-error <true|false>]
+
+# Build the trace-metrics RED Service Health dashboard link
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp monitor traces portal metrics get --resource-id <amw-arm-resource-id> \
+                                        --start-time <utc-iso-8601> \
+                                        --end-time <utc-iso-8601> \
+                                        [--service <service>] [--operation <operation>] [--status <ok|error>]
 
 # Resume polling an existing query without submitting a new one
 # ❌ Destructive | ❌ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired

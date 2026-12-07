@@ -1313,7 +1313,11 @@ with the same subscription, tenant, and listing options. Stop when `nextCursor` 
 * "Resume polling trace query operation '<operation-id>' for workspace 'my-trace-workspace' in resource group 'my-rg'"
 * "Cancel the running distributed trace query with operation id '<operation-id>' for workspace 'my-trace-workspace' in resource group 'my-rg'"
 
-_Distributed trace commands require an Azure Monitor Workspace onboarded to Trace Store, which is in private preview._
+* "Build an Azure Portal Trace Explorer link for workspace resource '<resource-id>' from '<start-time>' to '<end-time>' with service 'checkout'"
+* "Build a transaction Details portal link for trace '<trace-id>' starting at '<actual-trace-start>' in workspace resource '<resource-id>'"
+* "Build a trace-metrics RED dashboard portal link for workspace resource '<resource-id>' from '<start-time>' to '<end-time>'"
+
+_Distributed trace queries require an Azure Monitor Workspace onboarded to Trace Store, which is in private preview. Portal link builders work offline; they do not query or verify access._
 
 ### 🧭 Azure Monitor Instrumentation (under Azure Monitor)
 

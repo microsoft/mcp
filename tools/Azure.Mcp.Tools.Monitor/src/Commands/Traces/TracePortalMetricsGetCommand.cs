@@ -1,0 +1,56 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License.
+
+using System.Text.Json.Serialization.Metadata;
+using Azure.Mcp.Tools.Monitor.Models.Traces;
+using Azure.Mcp.Tools.Monitor.Options.Traces;
+using Microsoft.Extensions.Logging;
+using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Models.Command;
+
+namespace Azure.Mcp.Tools.Monitor.Commands.Traces;
+
+[CommandMetadata(
+    Id = "120a2db4-c114-4e29-926d-0f5dd0f6f795",
+    Name = "get",
+    Title = "Get Trace Metrics Portal Link",
+    Description = """
+        Build an Azure Portal trace-metrics RED Service Health dashboard link for a workspace ARM ID and
+        UTC window. Service/operation/status are exact metric labels, not arbitrary PromQL or duration
+        cohorts. Returns view, url and scopeNotice; builds offline without querying or verifying access.
+        """,
+    OperationPlane = ToolOperationPlane.NotApplicable,
+    Destructive = false, Idempotent = true, OpenWorld = false, ReadOnly = true, Secret = false, LocalRequired = false)]
+public sealed class TracePortalMetricsGetCommand(ILogger<TracePortalMetricsGetCommand> logger)
+    : BaseCommand<TracePortalMetricsGetOptions, TracePortalLinkResult>
+{
+    public override JsonTypeInfo<TracePortalLinkResult> ResultTypeInfo => MonitorJsonContext.Default.TracePortalLinkResult;
+
+    public override void ValidateOptions(TracePortalMetricsGetOptions options, ValidationResult validationResult)
+    {
+        base.ValidateOptions(options, validationResult);
+        TracePortalLinkBuilder.ValidateResourceAndTime(options.ResourceId, options.StartTime, validationResult);
+        TracePortalLinkBuilder.ValidateWindow(options.StartTime, options.EndTime, validationResult, milliseconds: true);
+        TracePortalLinkBuilder.ValidateOptionalText(options.Service, "--service", validationResult);
+        TracePortalLinkBuilder.ValidateOptionalText(options.Operation, "--operation", validationResult);
+        if (options.Status is not (null or "ok" or "error"))
+        {
+            const string message = "--status must be ok or error when supplied.";
+            validationResult.AddError(message, message);
+        }
+    }
+
+    public override Task<CommandResponse> ExecuteAsync(CommandContext context, TracePortalMetricsGetOptions options, CancellationToken cancellationToken)
+    {
+        try
+        {
+            SetResult(context, TracePortalLinkBuilder.Metrics(options));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error building trace metrics portal link.");
+            HandleException(context, ex);
+        }
+        return Task.FromResult(context.Response);
+    }
+}

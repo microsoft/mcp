@@ -73,6 +73,7 @@ namespace Azure.Mcp.Tools.Monitor.Commands;
 [JsonSerializable(typeof(TraceAccountListCommand.TraceAccountListCommandResult))]
 [JsonSerializable(typeof(TraceFieldListCommand.TraceFieldListCommandResult))]
 [JsonSerializable(typeof(TraceQueryCommandResult))]
+[JsonSerializable(typeof(TracePortalLinkResult))]
 [JsonSerializable(typeof(TraceQueryCancelCommand.TraceQueryCancelCommandResult))]
 [JsonSerializable(typeof(TraceAccountInfo))]
 [JsonSerializable(typeof(List<TraceAccountInfo>))]
