@@ -12,5 +12,5 @@ public sealed record DrillResourceInfo(
     [property: JsonPropertyName("type")] string? ResourceType = null,
     [property: JsonPropertyName("location")] string? Location = null,
     [property: JsonPropertyName("tags")] IReadOnlyDictionary<string, string>? Tags = null,
-    [property: JsonPropertyName("properties")] JsonElement Properties = default,
-    [property: JsonPropertyName("systemData")] JsonElement SystemData = default);
+    [property: JsonPropertyName("properties")] JsonElement? Properties = null,
+    [property: JsonPropertyName("systemData")] JsonElement? SystemData = null);

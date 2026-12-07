@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.Redis.Commands;
 using Azure.Mcp.Tools.Redis.Models.CacheForRedis;
@@ -23,6 +24,7 @@ public class ResourceListCommandTests : SubscriptionCommandUnitTestsBase<Resourc
         Assert.Equal("list", command.Name);
         Assert.NotNull(command.Description);
         Assert.NotEmpty(command.Description);
+        Assert.Null(Command.ResultTypeInfo);
     }
 
     [Theory]
@@ -61,6 +63,27 @@ public class ResourceListCommandTests : SubscriptionCommandUnitTestsBase<Resourc
         Assert.Collection(result.Resources,
             item => Assert.Equal("cache1", item.Name),
             item => Assert.Equal("cache2", item.Name));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_SerializesIdentityEnabled(bool enabled)
+    {
+        Service.ListResourcesAsync("sub123", Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns([new CacheModel { Identity = new() { SystemAssignedIdentity = new() { Enabled = enabled } } }]);
+
+        var response = await ExecuteCommandAsync("--subscription", "sub123");
+        Assert.NotNull(response.Results);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            response.Results.Write(writer);
+        }
+        using var json = JsonDocument.Parse(stream.ToArray());
+        var identity = json.RootElement.GetProperty("resources")[0].GetProperty("identity").GetProperty("systemAssignedIdentity");
+        Assert.Equal(enabled, identity.GetProperty("enabled").GetBoolean());
+        Assert.False(identity.TryGetProperty("tenantId", out _));
     }
 
     [Fact]

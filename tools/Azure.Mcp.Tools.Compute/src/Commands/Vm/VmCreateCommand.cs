@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Compute.Models;
@@ -130,5 +131,5 @@ public sealed class VmCreateCommand(ILogger<VmCreateCommand> logger, IComputeSer
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmCreateCommandResult(VmCreateResult Vm);
+    public sealed record VmCreateCommandResult([property: JsonPropertyName("Vm")] VmCreateResult Vm);
 }

@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.ServiceFabric.Options.ManagedCluster;
@@ -79,5 +80,6 @@ public sealed class ManagedClusterNodeGetCommand(ILogger<ManagedClusterNodeGetCo
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record ManagedClusterNodeGetCommandResult(List<Models.ManagedClusterNode> Nodes);
+    public sealed record ManagedClusterNodeGetCommandResult(
+        [property: JsonPropertyName("Nodes")] List<Models.ManagedClusterNode> Nodes);
 }
