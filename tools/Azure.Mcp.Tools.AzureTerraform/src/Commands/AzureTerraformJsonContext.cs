@@ -26,4 +26,6 @@ namespace Azure.Mcp.Tools.AzureTerraform.Commands;
 [JsonSerializable(typeof(List<InstallationMethod>))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+#pragma warning disable MCPJSON002 // Existing JSON contract; remove when migrated.
 internal partial class AzureTerraformJsonContext : JsonSerializerContext;
+#pragma warning restore MCPJSON002

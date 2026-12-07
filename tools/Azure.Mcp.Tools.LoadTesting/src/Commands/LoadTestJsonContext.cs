@@ -17,4 +17,6 @@ namespace Azure.Mcp.Tools.LoadTesting.Commands;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+#pragma warning disable MCPJSON002 // Existing JSON contract; remove when migrated.
 internal sealed partial class LoadTestJsonContext : JsonSerializerContext;
+#pragma warning restore MCPJSON002

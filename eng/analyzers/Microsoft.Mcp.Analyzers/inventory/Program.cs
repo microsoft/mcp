@@ -3,9 +3,9 @@
 
 using Microsoft.Build.Locator;
 
-if (args.Length < 2 || args.Length > 3 || (args.Length == 3 && args[2] is not ("--write-baseline" or "--fix")))
+if (args.Length < 2 || args.Length > 3 || (args.Length == 3 && args[2] != "--fix"))
 {
-    Console.Error.WriteLine("Usage: inventory <repository-root> <report-path> [--write-baseline|--fix]");
+    Console.Error.WriteLine("Usage: inventory <repository-root> <report-path> [--fix]");
     return 1;
 }
 

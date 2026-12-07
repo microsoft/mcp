@@ -13,4 +13,6 @@ namespace Fabric.Mcp.Tools.Core.Models;
     MaxDepth = 8)]
 [JsonSerializable(typeof(FabricItemDefinition))]
 [JsonSerializable(typeof(FabricItemDefinitionFile[]))]
+#pragma warning disable MCPJSON001, MCPJSON002 // Existing JSON contract; remove when migrated.
 internal partial class FabricItemDefinitionInputJsonContext : JsonSerializerContext;
+#pragma warning restore MCPJSON001, MCPJSON002

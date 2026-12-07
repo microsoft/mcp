@@ -13,4 +13,6 @@ namespace Fabric.Mcp.Tools.OneLake.Models;
 [JsonSerializable(typeof(OneLakeFileInfo))]
 [JsonSerializable(typeof(PathListCommand.PathListResult))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]
+#pragma warning disable MCPJSON001, MCPJSON002 // Existing JSON contract; remove when migrated.
 internal partial class MinimalJsonContext : JsonSerializerContext;
+#pragma warning restore MCPJSON001, MCPJSON002

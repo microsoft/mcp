@@ -583,7 +583,7 @@ Guidelines:
 
 Production tool/server builds enforce the reliably detectable conventions with
 [JSON context analyzers](https://github.com/microsoft/mcp/blob/main/eng/analyzers/Microsoft.Mcp.Analyzers/README.md).
-Remove resolved engineering-owned baseline suppressions when migrating an existing
+Remove resolved inline pragma suppressions when migrating an existing
 context. Intentional API contract differences require a justified exemption; the
 analyzer does not enforce top-level-result-only registrations.
 

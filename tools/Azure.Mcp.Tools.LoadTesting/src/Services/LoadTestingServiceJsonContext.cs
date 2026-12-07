@@ -12,4 +12,6 @@ namespace Azure.Mcp.Tools.LoadTesting.Services;
 [JsonSerializable(typeof(TestRequestPayload))]
 [JsonSerializable(typeof(TestRun))]
 [JsonSerializable(typeof(TestRunRequest))]
+#pragma warning disable MCPJSON001, MCPJSON002 // Existing JSON contract; remove when migrated.
 internal sealed partial class LoadTestingServiceJsonContext : JsonSerializerContext;
+#pragma warning restore MCPJSON001, MCPJSON002

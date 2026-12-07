@@ -16,7 +16,6 @@ internal static class Inventory
         using var workspace = MSBuildWorkspace.Create(new Dictionary<string, string>
         {
             ["EnableJsonContextAnalyzers"] = "false",
-            ["UseJsonContextBaseline"] = "false",
             ["BuildProjectReferences"] = "false",
         });
         workspace.LoadMetadataForReferencedProjects = false;
@@ -41,14 +40,17 @@ internal static class Inventory
         }
         var solution = workspace.CurrentSolution;
         var report = new StringBuilder("# JSON context diagnostic inventory\n\n")
-            .AppendLine("Baseline excluded. Counts are actual analyzer diagnostics, not text matches.")
+            .AppendLine("Suppressed diagnostics are included. Counts are actual analyzer diagnostics, not text matches.")
             .AppendLine()
             .AppendLine("| Assembly | Context | Diagnostics |")
             .AppendLine("| --- | --- | --- |");
         var totals = new Dictionary<string, int>(StringComparer.Ordinal);
-        var baselineEntries = new Dictionary<string, Diagnostic[]>();
         var fixes = new Dictionary<string, (string Content, string? Rename)>(StringComparer.OrdinalIgnoreCase);
+        var analyzerOptions = new CompilationWithAnalyzersOptions(
+            new AnalyzerOptions([]), onAnalyzerException: null, concurrentAnalysis: true,
+            logAnalyzerExecutionTime: false, reportSuppressedDiagnostics: true);
         int assemblies = 0;
+        int suppressedCount = 0;
         foreach (var project in solution.Projects.OrderBy(project => project.Name, StringComparer.Ordinal))
         {
             if (project.FilePath is null || !IsProduction(root, project.FilePath))
@@ -58,7 +60,7 @@ internal static class Inventory
             Console.WriteLine($"Analyzing {project.Name}");
             var compilation = await project.GetCompilationAsync()
                 ?? throw new InvalidOperationException($"Compilation unavailable: {project.FilePath}");
-            var diagnostics = await compilation.WithAnalyzers([new JsonContextAnalyzer()]).GetAnalyzerDiagnosticsAsync();
+            var diagnostics = await compilation.WithAnalyzers([new JsonContextAnalyzer()], analyzerOptions).GetAnalyzerDiagnosticsAsync();
             var analyzerErrors = diagnostics.Where(diagnostic => diagnostic.Id == "AD0001").ToArray();
             if (analyzerErrors.Length != 0)
             {
@@ -67,13 +69,10 @@ internal static class Inventory
             var violations = diagnostics.Where(diagnostic => diagnostic.Id.StartsWith("MCPJSON", StringComparison.Ordinal)).ToArray();
             if (violations.Length == 0)
             {
-                if (operation == "--write-baseline")
-                {
-                    baselineEntries.Add(project.Name, []);
-                }
                 continue;
             }
             assemblies++;
+            suppressedCount += violations.Count(diagnostic => diagnostic.IsSuppressed);
             foreach (var group in violations.GroupBy(diagnostic => diagnostic.Id))
             {
                 totals[group.Key] = totals.GetValueOrDefault(group.Key) + group.Count();
@@ -84,16 +83,12 @@ internal static class Inventory
             {
                 var counts = violations.Where(diagnostic => diagnostic.Properties["Contexts"]!.Split(';').Contains(context))
                     .GroupBy(diagnostic => diagnostic.Id).OrderBy(group => group.Key)
-                    .Select(group => $"{group.Key}: {group.Count()}");
+                    .Select(group => $"{group.Key}: {group.Count()} ({group.Count(diagnostic => diagnostic.IsSuppressed)} suppressed)");
                 report.AppendLine($"| {project.Name} | {context} | {string.Join(", ", counts)} |");
-            }
-            if (operation == "--write-baseline")
-            {
-                baselineEntries.Add(project.Name, violations.Where(diagnostic => diagnostic.Id is "MCPJSON001" or "MCPJSON002" or "MCPJSON006").ToArray());
             }
             if (operation == "--fix")
             {
-                foreach (var group in violations.Where(diagnostic => JsonContextFixes.CanFix(diagnostic.Id))
+                foreach (var group in violations.Where(JsonContextFixes.CanFix)
                     .GroupBy(diagnostic => diagnostic.Location.SourceTree!))
                 {
                     var tree = group.Key;
@@ -103,6 +98,7 @@ internal static class Inventory
             }
         }
         report.AppendLine().AppendLine($"Violating assemblies: {assemblies}. Total diagnostics: {totals.Values.Sum()}.");
+        report.AppendLine($"Suppressed diagnostics: {suppressedCount}. Active diagnostics: {totals.Values.Sum() - suppressedCount}.");
         foreach (var total in totals.OrderBy(entry => entry.Key))
         {
             report.AppendLine($"- {total.Key}: {total.Value}");
@@ -129,10 +125,6 @@ internal static class Inventory
                     File.Move(fix.Key, Path.Combine(Path.GetDirectoryName(fix.Key)!, name));
                 }
             }
-            foreach (var entry in baselineEntries)
-            {
-                WriteBaseline(root, entry.Key, entry.Value);
-            }
         }
         Console.WriteLine($"Report: {reportPath}; {totals.Values.Sum()} diagnostics; {failures.Count} workspace failures.");
         return failures.Count == 0 ? 0 : 1;
@@ -143,36 +135,5 @@ internal static class Inventory
         var relative = Path.GetRelativePath(root, projectPath).Replace('\\', '/');
         return (relative.StartsWith("tools/", StringComparison.Ordinal) || relative.StartsWith("servers/", StringComparison.Ordinal))
             && relative.Contains("/src/", StringComparison.Ordinal);
-    }
-
-    private static void WriteBaseline(string root, string assembly, IEnumerable<Diagnostic> diagnostics)
-    {
-        var entries = diagnostics.ToArray();
-        string path = Path.Combine(root, "eng", "analyzers", "Microsoft.Mcp.Analyzers", "baselines");
-        Directory.CreateDirectory(path);
-        string file = Path.Combine(path, assembly + ".cs");
-        if (entries.Length == 0)
-        {
-            if (File.Exists(file))
-            {
-                File.Delete(file);
-            }
-            return;
-        }
-        var content = new StringBuilder("""
-            // Copyright (c) Microsoft Corporation.
-            // Licensed under the MIT License.
-            // Generated by Microsoft.Mcp.Analyzers.Inventory. Remove entries as migrations resolve them.
-            // Existing violations only; do not regenerate to accept new violations.
-            // cspell:disable
-
-            """);
-        foreach (var entry in entries.Select(diagnostic => (diagnostic.Id, Symbol: diagnostic.Properties["SuppressionId"]!))
-            .Distinct().OrderBy(entry => entry.Symbol, StringComparer.Ordinal).ThenBy(entry => entry.Id, StringComparer.Ordinal))
-        {
-            string scope = entry.Symbol.StartsWith("T:", StringComparison.Ordinal) ? "type" : "member";
-            content.AppendLine($"[assembly: System.Diagnostics.CodeAnalysis.SuppressMessage(\"Serialization\", \"{entry.Id}\", Scope = \"{scope}\", Target = \"~{entry.Symbol}\", Justification = \"Existing JSON contract; remove after migration.\")]");
-        }
-        File.WriteAllText(file, content.ToString());
     }
 }

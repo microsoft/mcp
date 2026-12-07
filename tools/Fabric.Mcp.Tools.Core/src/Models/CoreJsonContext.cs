@@ -103,8 +103,10 @@ namespace Fabric.Mcp.Tools.Core.Models;
 [JsonSerializable(typeof(WorkspaceRoleAssignmentUpdateCommandResult))]
 [JsonSerializable(typeof(WorkspaceUpdateCommandResult))]
 [JsonSerializable(typeof(WorkspaceUpdateResponse))]
+#pragma warning disable MCPJSON002 // Existing JSON contract; remove when migrated.
 public partial class CoreJsonContext : JsonSerializerContext
 {
 }
+#pragma warning restore MCPJSON002
 
 public sealed record CatalogSearchCommandResult(CatalogSearchResponse Results);

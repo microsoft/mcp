@@ -174,11 +174,11 @@ public sealed class JsonContextAnalyzerTests()
     }
 
     [Fact]
-    public async Task BaselineSuppressesOnlyTheNamedSymbolAndRule()
+    public async Task SuppressMessageSuppressesOnlyTheNamedSymbolAndRule()
     {
         var source = Header + """
             [assembly: System.Diagnostics.CodeAnalysis.SuppressMessage("Serialization", "MCPJSON005",
-                Scope = "member", Target = "~P:Model.Name", Justification = "Existing baseline")]
+                Scope = "member", Target = "~P:Model.Name", Justification = "Existing contract")]
             public class Model {
                 [JsonPropertyName("name")] public string Name { get; set; } = "";
                 [JsonPropertyName("other")] public string Other { get; set; } = "";
@@ -193,6 +193,67 @@ public sealed class JsonContextAnalyzerTests()
     {
         Assert.Empty(await Analyze(Header + "#pragma warning disable MCPJSON001\n" + Context));
         Assert.Empty(await Analyze(Header + Context, suppressed: "MCPJSON001"));
+    }
+
+    [Fact]
+    public async Task ScopedPragmasSuppressOnlyTheEnclosedContext()
+    {
+        var source = Header + """
+            #pragma warning disable MCPJSON001, MCPJSON002
+            public abstract class TestContext() : JsonSerializerContext(null);
+            #pragma warning restore MCPJSON001, MCPJSON002
+            public abstract class OtherContext() : JsonSerializerContext(null);
+            """;
+
+        var active = await Analyze(source, "Wrong.cs");
+        var contextWarnings = active.Where(diagnostic => diagnostic.Id is "MCPJSON001" or "MCPJSON002").ToArray();
+        Assert.Equal(2, contextWarnings.Length);
+        Assert.All(contextWarnings, diagnostic => Assert.Equal("T:OtherContext", diagnostic.Properties["SymbolId"]));
+        Assert.Contains(active, diagnostic => diagnostic.Id == "MCPJSON003"
+            && diagnostic.Properties["SymbolId"] == "T:TestContext");
+
+        var all = (await Analyze(source, "Wrong.cs", includeSuppressed: true)).Where(diagnostic => diagnostic.Id is "MCPJSON001" or "MCPJSON002").ToArray();
+        Assert.Equal(4, all.Length);
+        Assert.Equal(2, all.Count(diagnostic => diagnostic.IsSuppressed));
+        Assert.All(all.Where(diagnostic => diagnostic.IsSuppressed),
+            diagnostic => Assert.Equal("T:TestContext", diagnostic.Properties["SymbolId"]));
+    }
+
+    [Fact]
+    public async Task ScopedPragmaSuppressesOnlyTheEnclosedRecordProperty()
+    {
+        var source = ModelContext("""
+            public record Model(
+            #pragma warning disable MCPJSON006
+                [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Deleted,
+            #pragma warning restore MCPJSON006
+                [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool StillFlagged);
+            """);
+
+        var active = Assert.Single(await Analyze(source));
+        Assert.Equal("P:Model.StillFlagged", active.Properties["SymbolId"]);
+
+        var all = await Analyze(source, includeSuppressed: true);
+        Assert.Equal(2, all.Length);
+        var suppressed = Assert.Single(all.Where(diagnostic => diagnostic.IsSuppressed));
+        Assert.Equal("P:Model.Deleted", suppressed.Properties["SymbolId"]);
+    }
+
+    [Fact]
+    public async Task FixEligibilityRespectsPragmaSuppression()
+    {
+        var source = ModelContext("""
+            public class Model {
+            #pragma warning disable MCPJSON005
+                [JsonPropertyName("name")] public string Name { get; set; } = "";
+            #pragma warning restore MCPJSON005
+                [JsonPropertyName("other")] public string Other { get; set; } = "";
+            }
+            """);
+
+        var diagnostics = await Analyze(source, includeSuppressed: true);
+        Assert.False(JsonContextFixes.CanFix(Assert.Single(diagnostics.Where(diagnostic => diagnostic.IsSuppressed))));
+        Assert.True(JsonContextFixes.CanFix(Assert.Single(diagnostics.Where(diagnostic => !diagnostic.IsSuppressed))));
     }
 
     [Fact]
@@ -394,7 +455,8 @@ public sealed class JsonContextAnalyzerTests()
     private static string ModelContext(string models) =>
         Header + models + "[JsonSerializable(typeof(Model))]" + Options + Context;
 
-    private static async Task<ImmutableArray<Diagnostic>> Analyze(string source, string filename = "TestContext.cs", string? suppressed = null)
+    private static async Task<ImmutableArray<Diagnostic>> Analyze(
+        string source, string filename = "TestContext.cs", string? suppressed = null, bool includeSuppressed = false)
     {
         var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary);
         if (suppressed is not null)
@@ -406,6 +468,10 @@ public sealed class JsonContextAnalyzerTests()
             [CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview), filename)], References, options);
         var errors = compilation.GetDiagnostics(TestContext.Current.CancellationToken).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToArray();
         Assert.Empty(errors);
-        return await compilation.WithAnalyzers([new JsonContextAnalyzer()]).GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
+        var analyzerOptions = new CompilationWithAnalyzersOptions(
+            new AnalyzerOptions([]), onAnalyzerException: null, concurrentAnalysis: true,
+            logAnalyzerExecutionTime: false, reportSuppressedDiagnostics: includeSuppressed);
+        return await compilation.WithAnalyzers([new JsonContextAnalyzer()], analyzerOptions)
+            .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
     }
 }

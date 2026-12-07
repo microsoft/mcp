@@ -10,4 +10,6 @@ public sealed record GoalAssignmentOperationResult(
     string GoalAssignment,
     string? OperationId,
     string Status,
+#pragma warning disable MCPJSON006 // Existing JSON contract; remove when migrated.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool HasCompleted);
+#pragma warning restore MCPJSON006

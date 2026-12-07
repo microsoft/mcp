@@ -49,42 +49,26 @@ It checks source-generation declarations, not every runtime serialization call.
 Non-nullable reference annotations describe the intended contract, not a guarantee
 that a reference can never be null at runtime.
 
-## Existing-violation baseline
+## Existing-violation suppressions
 
-`baselines/<project-name>.cs` contains assembly-level `SuppressMessage` entries
-for existing diagnostic IDs and exact context/property symbols. Build integration
-includes only the corresponding project's file. These files deliberately leave
-existing MCPJSON001, MCPJSON002, and MCPJSON006 exceptions in place while
-independent migrations are underway. Existing MCPJSON003, MCPJSON004, MCPJSON005,
+Existing MCPJSON001, MCPJSON002, and MCPJSON006 exceptions use scoped
+`#pragma warning disable` and `#pragma warning restore` directives at the
+affected context or property. Existing MCPJSON003, MCPJSON004, MCPJSON005,
 and MCPJSON007 issues are fixed rather than suppressed.
 
-Remove the corresponding entries as each migration resolves violations. Baselines
-are **per-symbol/per-rule**, not source fingerprints: another violation of the same
-rule on an already-suppressed symbol remains suppressed until its entry is removed.
-For positional record properties, suppression targets the containing record type:
-Roslyn associates the attribute's source location with the constructor parameter,
-so a synthesized-property target does not suppress the compiler diagnostic.
-New symbols and other diagnostic IDs remain enforced. Do not regenerate baselines
-merely to accept new violations.
-
-To inspect a project's current violations without its baseline:
-
-```powershell
-dotnet build tools\Azure.Mcp.Tools.Storage\src -m:2 -p:UseJsonContextBaseline=false
-```
-
-For intentional API/request-contract differences (for example an auxiliary
-request context), use a justified `SuppressMessage` attribute, a local
-`#pragma warning disable MCPJSON001` / `restore`, or a narrowly scoped
-`.editorconfig` severity override. Context-count exceptions may need suppression
-on each context reported by MCPJSON002. Never change an external API's JSON shape
-solely to satisfy a convention.
+Keep each pragma scoped to the affected declaration and rule, and remove both
+directives when a migration resolves the violation. This leaves diagnostics
+elsewhere and other rules enabled. For intentional API/request-contract differences
+(for example an auxiliary request context), document the reason next to the pragma.
+Context-count exceptions may need suppression on each context reported by MCPJSON002.
+Never change an external API's JSON shape solely to satisfy a convention.
 
 ## Inventory
 
 The inventory executable loads the root solution's production projects through
-`MSBuildWorkspace` and runs the same semantic analyzer, excluding baselines.
-Restore first. It writes per-context counts, totals by rule, and workspace failures.
+`MSBuildWorkspace` and runs the same semantic analyzer, including diagnostics
+suppressed by pragmas. Restore first. It writes per-context counts, active and
+suppressed totals, totals by rule, and workspace failures.
 Model diagnostics shared by contexts appear in each context's row but count once
 in the total.
 
@@ -95,12 +79,10 @@ dotnet run --no-build --project eng\analyzers\Microsoft.Mcp.Analyzers\inventory 
     "$PWD" "$env:TEMP\json-context-inventory.md"
 ```
 
-Only an intentional initial baseline refresh should add `--write-baseline`;
-this only records MCPJSON001, MCPJSON002, and MCPJSON006.
-`--fix` instead applies semantic source fixes for MCPJSON003, MCPJSON004,
-MCPJSON005, and MCPJSON007, preserving surrounding formatting and UTF-8 BOMs.
+`--fix` applies semantic source fixes for unsuppressed MCPJSON003, MCPJSON004,
+MCPJSON005, and MCPJSON007 diagnostics, preserving surrounding formatting and UTF-8 BOMs.
 It refuses to sort registrations split across files; fix those manually.
-Review the report and generated entries together; a nonzero inventory exit code
+Review the report and source changes together; a nonzero inventory exit code
 means workspace failures make the report incomplete. The inventory does not
 replace compiler builds or run source generators.
 

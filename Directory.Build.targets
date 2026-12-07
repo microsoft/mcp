@@ -6,8 +6,6 @@
     <ProjectReference Include="$(RepoRoot)eng\analyzers\Microsoft.Mcp.Analyzers\src\Microsoft.Mcp.Analyzers.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false"
                       GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishTrimmed;PublishAot;BuildNative" />
-    <Compile Include="$(RepoRoot)eng\analyzers\Microsoft.Mcp.Analyzers\baselines\$(MSBuildProjectName).cs"
-             Condition="'$(UseJsonContextBaseline)' != 'false' and Exists('$(RepoRoot)eng\analyzers\Microsoft.Mcp.Analyzers\baselines\$(MSBuildProjectName).cs')" />
   </ItemGroup>
   <ItemGroup Condition="'$(IsTestProject)' == 'true' or '$(IsPerfProject)' == 'true' or '$(IsStressProject)' == 'true'">
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">

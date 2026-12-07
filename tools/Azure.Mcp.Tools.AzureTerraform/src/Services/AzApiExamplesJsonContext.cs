@@ -8,4 +8,6 @@ namespace Azure.Mcp.Tools.AzureTerraform.Services;
 
 [JsonSerializable(typeof(List<TerraformSampleEntry>))]
 [JsonSerializable(typeof(RemarksJson))]
+#pragma warning disable MCPJSON001, MCPJSON002 // Existing JSON contract; remove when migrated.
 internal sealed partial class AzApiExamplesJsonContext : JsonSerializerContext;
+#pragma warning restore MCPJSON001, MCPJSON002

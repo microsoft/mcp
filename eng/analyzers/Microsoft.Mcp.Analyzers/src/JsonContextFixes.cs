@@ -12,7 +12,8 @@ namespace Microsoft.Mcp.Analyzers;
 
 internal static class JsonContextFixes
 {
-    internal static bool CanFix(string id) => id is "MCPJSON003" or "MCPJSON004" or "MCPJSON005" or "MCPJSON007";
+    internal static bool CanFix(Diagnostic diagnostic) =>
+        !diagnostic.IsSuppressed && diagnostic.Id is "MCPJSON003" or "MCPJSON004" or "MCPJSON005" or "MCPJSON007";
 
     internal static SourceText FixText(SyntaxTree tree, SemanticModel model, IEnumerable<Diagnostic> diagnostics)
     {
