@@ -582,7 +582,7 @@ Guidelines:
 - Use `{Toolset}JsonContext.Default.{CommandResult}` as `ResultTypeInfo` and use `SetResult` for successful results — never `JsonSerializer.Deserialize<T>()` without a context
 
 Production tool/server builds enforce the reliably detectable conventions with
-[JSON context analyzers](../../../eng/analyzers/Microsoft.Mcp.Analyzers/README.md).
+[JSON context analyzers](https://github.com/microsoft/mcp/blob/main/eng/analyzers/Microsoft.Mcp.Analyzers/README.md).
 Remove resolved engineering-owned baseline suppressions when migrating an existing
 context. Intentional API contract differences require a justified exemption; the
 analyzer does not enforce top-level-result-only registrations.
