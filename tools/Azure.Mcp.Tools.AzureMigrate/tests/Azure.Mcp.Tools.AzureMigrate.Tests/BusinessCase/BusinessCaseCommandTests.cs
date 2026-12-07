@@ -750,6 +750,25 @@ public class BusinessCaseCommandTests
     }
 
     [Fact]
+    public void BuildHaSummary_PrefersFullCostEstimate()
+    {
+        const string manifest = """
+            {"summary":{"currency":"USD","strategies":{
+              "LiftAndShift":{"businessCase":{"status":"Incomplete"},"fullCost":{"status":"Complete","currentOnPremAnnual":8315541.43,
+                "azureAnnual":1831321.25,"savingsAnnual":2799172.89,"finance":{"roi":18.59,"npv":4746531.75,"paybackMonths":12,
+                "yearly":[{"year":1,"current":8731318.5,"future":8143492.2,"savings":587826.3}]}}}}}}
+            """;
+
+        string? summary = BusinessCaseEvaluationService.BuildHaSummary(manifest);
+
+        Assert.Equal(
+            "{\"currency\":\"USD\",\"strategies\":[{\"strategy\":\"LiftAndShift\",\"status\":\"Complete\",\"annualSavings\":2799172.89," +
+            "\"roiPercent\":18.59,\"npv\":4746531.75,\"paybackMonths\":12,\"azureAnnualCost\":1831321.25,\"onPremisesAnnualCost\":8315541.43," +
+            "\"yearOnYear\":[{\"year\":1,\"onPremisesCost\":8731318.5,\"futureCost\":8143492.2,\"savings\":587826.3}]}]}",
+            summary);
+    }
+
+    [Fact]
     public void HaInputPackage_IncludesBusinessCaseManifests()
     {
         byte[] zip = HaInputPackage.Build(new HaInput(SasUri, OutputUri, TcoUri, HaUri));

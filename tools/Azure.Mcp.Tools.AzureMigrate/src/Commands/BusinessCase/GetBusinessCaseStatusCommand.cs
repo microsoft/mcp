@@ -465,9 +465,9 @@ public sealed class GetBusinessCaseStatusCommand(
             return Finished(ctx, BusinessCaseStages.Succeeded, null, null, null, summary.HttpStatus, null, null, summary.Summary,
                 ReplyFormat.Reply(
                     "'Business case ready:' followed by the annual savings and payback period of the strategy with the highest " +
-                    "savings from 'result', in 'currency', quoting the figures exactly.",
-                    "the ROI and total Azure versus on-premises cost of that strategy from 'result', in 'currency'; do not list " +
-                    "the other strategies.",
+                    "annual savings from 'result', in 'currency', quoting the figures exactly.",
+                    "the ROI, NPV and annual Azure versus on-premises cost of that strategy from 'result', in 'currency'; do not " +
+                    "list the other strategies.",
                     ReplyFormat.AfterBusinessCase), BusinessCaseStages.RoiSummary);
         }
 

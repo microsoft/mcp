@@ -288,8 +288,10 @@ public sealed class BusinessCaseEvaluationService(ILogger<BusinessCaseEvaluation
     }
 
     /// <summary>
-    /// Returns { currency, strategies: [ { strategy, status, annualSavings, paybackPeriodYears, azureTotalCost, onPremisesTotalCost,
-    /// yearOnYear } or { strategy, unavailableReason } ] } from 'summary' of an HA evaluate manifest, or null when it has none.
+    /// Returns { currency, strategies: [ { strategy, status, annualSavings, roiPercent, npv, paybackMonths, azureAnnualCost,
+    /// onPremisesAnnualCost, yearOnYear } from the full-cost estimate, else { strategy, status, annualSavings, paybackPeriodYears,
+    /// azureTotalCost, onPremisesTotalCost, yearOnYear } from the business case, or { strategy, unavailableReason } ] } from 'summary'
+    /// of an HA evaluate manifest, or null when it has none.
     /// </summary>
     internal static string? BuildHaSummary(string manifestJson)
     {
@@ -325,6 +327,34 @@ public sealed class BusinessCaseEvaluationService(ILogger<BusinessCaseEvaluation
                 w.WriteStartObject();
                 w.WriteString("strategy", strategy.Name);
                 if (strategy.Value.ValueKind == JsonValueKind.Object
+                    && strategy.Value.TryGetProperty("fullCost", out JsonElement fc) && fc.ValueKind == JsonValueKind.Object
+                    && fc.TryGetProperty("savingsAnnual", out JsonElement savings) && savings.ValueKind == JsonValueKind.Number)
+                {
+                    WriteString(w, "status", fc, "status");
+                    WriteRounded(w, "annualSavings", fc, "savingsAnnual");
+                    WriteRounded(w, "roiPercent", fc, "finance", "roi");
+                    WriteRounded(w, "npv", fc, "finance", "npv");
+                    WriteRounded(w, "paybackMonths", fc, "finance", "paybackMonths");
+                    WriteRounded(w, "azureAnnualCost", fc, "azureAnnual");
+                    WriteRounded(w, "onPremisesAnnualCost", fc, "currentOnPremAnnual");
+                    if (fc.TryGetProperty("finance", out JsonElement finance) && finance.ValueKind == JsonValueKind.Object
+                        && finance.TryGetProperty("yearly", out JsonElement yearly) && yearly.ValueKind == JsonValueKind.Array)
+                    {
+                        w.WriteStartArray("yearOnYear");
+                        foreach (JsonElement year in yearly.EnumerateArray().Where(y => y.ValueKind == JsonValueKind.Object))
+                        {
+                            w.WriteStartObject();
+                            WriteRounded(w, "year", year, "year");
+                            WriteRounded(w, "onPremisesCost", year, "current");
+                            WriteRounded(w, "futureCost", year, "future");
+                            WriteRounded(w, "savings", year, "savings");
+                            w.WriteEndObject();
+                        }
+
+                        w.WriteEndArray();
+                    }
+                }
+                else if (strategy.Value.ValueKind == JsonValueKind.Object
                     && strategy.Value.TryGetProperty("businessCase", out JsonElement bc) && bc.ValueKind == JsonValueKind.Object)
                 {
                     WriteString(w, "status", bc, "status");
