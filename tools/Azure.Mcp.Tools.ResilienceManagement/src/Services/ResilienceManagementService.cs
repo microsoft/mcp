@@ -1736,9 +1736,9 @@ public sealed partial class ResilienceManagementService(IAzureService azureServi
             ResourceType: root.TryGetProperty("type", out JsonElement typeElement) ? typeElement.GetString() : null,
             Location: root.TryGetProperty("location", out JsonElement locationElement) ? locationElement.GetString() : null,
             Tags: GetTagsOrNull(root),
-            Properties: root.TryGetProperty("properties", out JsonElement propertiesElement) ? propertiesElement.Clone() : default,
-            SystemData: root.TryGetProperty("systemData", out JsonElement systemDataElement) ? systemDataElement.Clone() : default,
-            Identity: root.TryGetProperty("identity", out JsonElement identityElement) ? identityElement.Clone() : default);
+            Properties: root.TryGetProperty("properties", out JsonElement propertiesElement) ? propertiesElement.Clone() : null,
+            SystemData: root.TryGetProperty("systemData", out JsonElement systemDataElement) ? systemDataElement.Clone() : null,
+            Identity: root.TryGetProperty("identity", out JsonElement identityElement) ? identityElement.Clone() : null);
 
     public async Task<DrillInfo> CreateDrillAsync(string serviceGroup, string drill, string subscription, string region, string? resourceGroup, DrillKind drillType, DrillRbacSetupMode rbacSetupMode, DrillProperties? properties = null, ManagedServiceIdentity? identity = null, string? tenant = null, CancellationToken cancellationToken = default)
     {
@@ -2006,8 +2006,8 @@ public sealed partial class ResilienceManagementService(IAzureService azureServi
             ResourceType: root.TryGetProperty("type", out JsonElement typeElement) ? typeElement.GetString() : null,
             Location: root.TryGetProperty("location", out JsonElement locationElement) ? locationElement.GetString() : null,
             Tags: GetTagsOrNull(root),
-            Properties: root.TryGetProperty("properties", out JsonElement propertiesElement) ? propertiesElement.Clone() : default,
-            SystemData: root.TryGetProperty("systemData", out JsonElement systemDataElement) ? systemDataElement.Clone() : default);
+            Properties: root.TryGetProperty("properties", out JsonElement propertiesElement) ? propertiesElement.Clone() : null,
+            SystemData: root.TryGetProperty("systemData", out JsonElement systemDataElement) ? systemDataElement.Clone() : null);
     }
 
     public async Task<IEnumerable<ResourceSummary>> ListDrillRunsAsync(string serviceGroup, string drill, string? tenant = null, CancellationToken cancellationToken = default)

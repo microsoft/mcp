@@ -68,6 +68,7 @@ namespace Azure.Mcp.Tools.SreAgent.Commands;
 [JsonSerializable(typeof(List<ThreadHookInfo>))]
 [JsonSerializable(typeof(Dictionary<string, object>))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
+[JsonSerializable(typeof(List<object>))]
 [JsonSerializable(typeof(string[]))]
 
 // Threads + ScheduledTasks (sub-agent C)

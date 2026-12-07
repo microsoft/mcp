@@ -61,12 +61,9 @@ public sealed class DeviceProvisioningOnboardingValidateCommand(
         ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
-
-        if (!IsValidServiceName(options.Service))
-        {
-            validationResult.Errors.Add(
-                "--service must be 3-64 characters long, contain only letters, numbers, or hyphens, and start and end with a letter or number.");
-        }
+        DeviceProvisioningInputValidator.ValidateServiceName(
+            options.Service,
+            validationResult);
 
         var hasEnrollmentId = !string.IsNullOrWhiteSpace(options.EnrollmentId);
         var hasEnrollmentGroupId = !string.IsNullOrWhiteSpace(options.EnrollmentGroupId);
@@ -76,9 +73,18 @@ public sealed class DeviceProvisioningOnboardingValidateCommand(
                 "Specify exactly one of --enrollment-id or --enrollment-group-id.");
         }
 
-        ValidateIdentifier("--enrollment-id", options.EnrollmentId, validationResult);
-        ValidateIdentifier("--enrollment-group-id", options.EnrollmentGroupId, validationResult);
-        ValidateIdentifier("--registration-id", options.RegistrationId, validationResult);
+        DeviceProvisioningInputValidator.ValidateOptionalIdentifier(
+            "--enrollment-id",
+            options.EnrollmentId,
+            validationResult);
+        DeviceProvisioningInputValidator.ValidateOptionalIdentifier(
+            "--enrollment-group-id",
+            options.EnrollmentGroupId,
+            validationResult);
+        DeviceProvisioningInputValidator.ValidateOptionalIdentifier(
+            "--registration-id",
+            options.RegistrationId,
+            validationResult);
         if (hasEnrollmentId &&
             !string.IsNullOrWhiteSpace(options.RegistrationId) &&
             !string.Equals(
@@ -235,43 +241,6 @@ public sealed class DeviceProvisioningOnboardingValidateCommand(
         };
     }
 
-    private static void ValidateIdentifier(
-        string optionName,
-        string? value,
-        ValidationResult validationResult)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return;
-        }
-
-        if (value.Length > 128 ||
-            !IsAlphaNumeric(value[0]) ||
-            !IsAlphaNumeric(value[^1]) ||
-            value.Any(ch =>
-                !IsAlphaNumeric(ch) &&
-                ch is not '.' and not '_' and not '-' and not ':'))
-        {
-            validationResult.Errors.Add(
-                $"{optionName} must be at most 128 characters, use letters, numbers, '.', '_', '-', or ':', and start and end with a letter or number.");
-        }
-    }
-
-    private static bool IsAlphaNumeric(char value) =>
-        char.IsAsciiLetterOrDigit(value);
-
-    private static bool IsValidServiceName(string value)
-    {
-        if (value.Length is < 3 or > 64 ||
-            value[0] == '-' ||
-            value[^1] == '-')
-        {
-            return false;
-        }
-
-        return value.All(ch => IsAlphaNumeric(ch) || ch == '-');
-    }
-
     private static void ValidateDeviceManifest(
         DeviceProvisioningOnboardingValidateOptions options,
         ValidationResult validationResult)
@@ -353,7 +322,7 @@ public sealed class DeviceProvisioningOnboardingValidateCommand(
                 continue;
             }
 
-            ValidateIdentifier(
+            DeviceProvisioningInputValidator.ValidateRequiredIdentifier(
                 "--device-manifest registrationId",
                 device.RegistrationId,
                 validationResult);

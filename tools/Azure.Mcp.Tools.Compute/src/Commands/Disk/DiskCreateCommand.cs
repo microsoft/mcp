@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Security;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Compute.Models;
@@ -137,5 +138,5 @@ public sealed class DiskCreateCommand(ILogger<DiskCreateCommand> logger, IComput
     /// <summary>
     /// Result record for the disk create command.
     /// </summary>
-    public record DiskCreateCommandResult(DiskInfo Disk);
+    public record DiskCreateCommandResult([property: JsonPropertyName("Disk")] DiskInfo Disk);
 }

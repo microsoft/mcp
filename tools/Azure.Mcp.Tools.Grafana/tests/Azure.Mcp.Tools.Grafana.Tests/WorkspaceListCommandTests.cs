@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Schema;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.Grafana.Commands;
@@ -23,6 +25,7 @@ public sealed class WorkspaceListCommandTests : SubscriptionCommandUnitTestsBase
         Assert.Equal("List Grafana Workspaces", Command.Title);
         Assert.NotNull(Command.Description);
         Assert.NotEmpty(Command.Description);
+        Assert.Null(Command.ResultTypeInfo);
     }
 
     [Fact]
@@ -88,6 +91,128 @@ public sealed class WorkspaceListCommandTests : SubscriptionCommandUnitTestsBase
         // Assert
         var result = ValidateAndDeserializeResponse(response, GrafanaJsonContext.Default.WorkspaceListCommandResult);
         Assert.Empty(result.Workspaces);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_SerializesTruncationFlag_WhenNoWorkspacesExist(bool areResultsTruncated)
+    {
+        Service.ListWorkspacesAsync("sub123", Arg.Any<string?>(), null, Arg.Any<CancellationToken>())
+            .Returns(new ResourceQueryResults<GrafanaWorkspace>([], areResultsTruncated));
+
+        var response = await ExecuteCommandAsync("--subscription", "sub123");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            response.Results.Write(writer);
+        }
+
+        using var document = JsonDocument.Parse(stream.ToArray());
+        var result = document.RootElement;
+        Assert.Equal(["workspaces", "areResultsTruncated"], result.EnumerateObject().Select(property => property.Name));
+        Assert.Empty(result.GetProperty("workspaces").EnumerateArray());
+        Assert.Equal(areResultsTruncated, result.GetProperty("areResultsTruncated").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PreservesFalseAndOmitsNullWorkspaceProperties()
+    {
+        GrafanaWorkspace workspace = new(
+            Name: "grafana-workspace",
+            ResourceGroupName: null,
+            SubscriptionId: "sub123",
+            Location: null,
+            Sku: null,
+            ProvisioningState: null,
+            Endpoint: null,
+            ZoneRedundancy: null,
+            PublicNetworkAccess: null,
+            GrafanaVersion: null,
+            Identity: new() { SystemAssignedIdentity = new() { Enabled = false } },
+            Tags: null);
+        Service.ListWorkspacesAsync("sub123", Arg.Any<string?>(), null, Arg.Any<CancellationToken>())
+            .Returns(new ResourceQueryResults<GrafanaWorkspace>([workspace], false));
+
+        var response = await ExecuteCommandAsync("--subscription", "sub123");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            response.Results.Write(writer);
+        }
+
+        using var document = JsonDocument.Parse(stream.ToArray());
+        Assert.Equal(
+            """{"workspaces":[{"name":"grafana-workspace","subscriptionId":"sub123","identity":{"systemAssignedIdentity":{"enabled":false}}}],"areResultsTruncated":false}""",
+            document.RootElement.GetRawText());
+        var result = Assert.Single(document.RootElement.GetProperty("workspaces").EnumerateArray());
+        Assert.Equal(["name", "subscriptionId", "identity"], result.EnumerateObject().Select(property => property.Name));
+        var identity = result.GetProperty("identity");
+        Assert.Equal(["systemAssignedIdentity"], identity.EnumerateObject().Select(property => property.Name));
+        var systemAssignedIdentity = identity.GetProperty("systemAssignedIdentity");
+        Assert.Equal(["enabled"], systemAssignedIdentity.EnumerateObject().Select(property => property.Name));
+        Assert.False(systemAssignedIdentity.GetProperty("enabled").GetBoolean());
+    }
+
+    [Fact]
+    public void WorkspaceIdentity_PreservesFalseEmptyStringsAndEmptyArrays()
+    {
+        GrafanaWorkspace workspace = new(
+            Name: "grafana-workspace",
+            ResourceGroupName: null,
+            SubscriptionId: null,
+            Location: null,
+            Sku: null,
+            ProvisioningState: null,
+            Endpoint: null,
+            ZoneRedundancy: null,
+            PublicNetworkAccess: null,
+            GrafanaVersion: null,
+            Identity: new()
+            {
+                SystemAssignedIdentity = new() { Enabled = false, TenantId = "", PrincipalId = null },
+                UserAssignedIdentities = [new() { ClientId = "", PrincipalId = null }]
+            },
+            Tags: null);
+
+        var json = JsonSerializer.Serialize(workspace, GrafanaJsonContext.Default.GrafanaWorkspace);
+
+        Assert.Equal(
+            """{"name":"grafana-workspace","identity":{"systemAssignedIdentity":{"enabled":false,"tenantId":""},"userAssignedIdentities":[{"clientId":""}]}}""",
+            json);
+        var roundTripped = JsonSerializer.Deserialize(json, GrafanaJsonContext.Default.GrafanaWorkspace);
+        Assert.NotNull(roundTripped?.Identity?.SystemAssignedIdentity);
+        Assert.False(roundTripped.Identity.SystemAssignedIdentity.Enabled);
+        Assert.Equal("", roundTripped.Identity.SystemAssignedIdentity.TenantId);
+        Assert.Equal("", Assert.Single(roundTripped.Identity.UserAssignedIdentities!).ClientId);
+
+        GrafanaWorkspace withEmptyUserIdentities = workspace with
+        {
+            Identity = new() { UserAssignedIdentities = [] }
+        };
+        var emptyArrayJson = JsonSerializer.Serialize(withEmptyUserIdentities, GrafanaJsonContext.Default.GrafanaWorkspace);
+        Assert.Equal(
+            """{"name":"grafana-workspace","identity":{"userAssignedIdentities":[]}}""",
+            emptyArrayJson);
+    }
+
+    [Fact]
+    public void ResultSchema_UsesCamelCaseAndIncludesTruncationFlag()
+    {
+        var schema = GrafanaJsonContext.Default.WorkspaceListCommandResult.GetJsonSchemaAsNode();
+        var properties = schema["properties"]!.AsObject();
+
+        Assert.Equal(["workspaces", "areResultsTruncated"], properties.Select(property => property.Key));
+        Assert.Equal("boolean", properties["areResultsTruncated"]!["type"]!.GetValue<string>());
+        var workspaceProperties = properties["workspaces"]!["items"]!["properties"]!.AsObject();
+        Assert.Contains("resourceGroupName", workspaceProperties.Select(property => property.Key));
+        Assert.Contains("subscriptionId", workspaceProperties.Select(property => property.Key));
     }
 
     [Fact]

@@ -115,7 +115,7 @@ public sealed class VmGetCommand(ILogger<VmGetCommand> logger, IComputeService c
     };
 
     public sealed record VmGetResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VmInfo? Vm,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VmInstanceView? InstanceView,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<VmInfo>? Vms);
+        [property: JsonPropertyName("Vm")] VmInfo? Vm,
+        [property: JsonPropertyName("InstanceView")] VmInstanceView? InstanceView,
+        [property: JsonPropertyName("Vms")] List<VmInfo>? Vms);
 }

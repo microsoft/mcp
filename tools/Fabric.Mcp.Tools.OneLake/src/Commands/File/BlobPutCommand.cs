@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Text;
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -134,18 +135,18 @@ public sealed class BlobPutCommand(ILogger<BlobPutCommand> logger, IOneLakeServi
         string BlobPath,
         long ContentLength,
         string ContentType,
-        string? ETag,
-        DateTimeOffset? LastModified,
-        string? RequestId,
-        string? Version,
-        bool? RequestServerEncrypted,
-        string? ContentMd5,
-        string? ContentCrc64,
-        string? EncryptionScope,
-        string? EncryptionKeySha256,
-        string? VersionId,
-        string? ClientRequestId,
-        string? RootActivityId,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ETag,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? LastModified,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RequestId,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Version,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool? RequestServerEncrypted,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentMd5,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentCrc64,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? EncryptionScope,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? EncryptionKeySha256,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? VersionId,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ClientRequestId,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RootActivityId,
         string Message);
 }
 

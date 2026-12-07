@@ -14,6 +14,7 @@ public class ResourceFunctionTypeEntity : ComplexType
     public required string ApiVersion { get; init; }
 
     [JsonPropertyName("inputType")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? InputType { get; init; }
 
     [JsonPropertyName("outputType")]

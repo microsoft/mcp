@@ -170,7 +170,7 @@ public sealed class RegistryToolLoader(
         var toolId = McpHelper.GetToolIdFromMeta(kvp.Tool.Meta);
         activity?.SetTag(TagName.ToolArea, kvp.ServerName)
             .SetTag(TagName.ToolName, kvp.Tool.Name)
-            .SetTag(TagName.ToolSource, "external." + kvp.Client.ServerInfo.Name)
+            .SetTag(TagName.ToolSource, "external." + (kvp.Client.ServerInfo?.Name ?? kvp.ServerName))
             .SetTag(TagName.ToolId, toolId)
             .SetTag(TagName.ToolAnnotations, McpHelper.CreateToolAnnotationTelemetry(kvp.Tool));
 

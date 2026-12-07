@@ -13,5 +13,6 @@ namespace Azure.Mcp.Tools.Communication;
 [JsonSerializable(typeof(EmailSendResult))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     GenerationMode = JsonSourceGenerationMode.Metadata)]
 internal partial class CommunicationJsonContext : JsonSerializerContext;
