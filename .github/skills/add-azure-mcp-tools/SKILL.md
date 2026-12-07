@@ -581,9 +581,10 @@ Guidelines:
 - Filename must match class name (`{Toolset}JsonContext.cs`)
 - Use `{Toolset}JsonContext.Default.{CommandResult}` as `ResultTypeInfo` and use `SetResult` for successful results — never `JsonSerializer.Deserialize<T>()` without a context
 
-Production tool/server builds enforce the reliably detectable conventions with
+Production tool/server builds include disabled-by-default
 [JSON context analyzers](https://github.com/microsoft/mcp/blob/main/eng/analyzers/Microsoft.Mcp.Analyzers/README.md).
-Remove resolved inline pragma suppressions when migrating an existing
+Enable individual rule IDs in the tool area's `.editorconfig` as each convention
+is adopted. Remove resolved inline pragma suppressions when migrating an existing
 context. Intentional API contract differences require a justified exemption; the
 analyzer does not enforce top-level-result-only registrations.
 

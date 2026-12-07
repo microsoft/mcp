@@ -20,6 +20,16 @@ public sealed class JsonContextAnalyzerTests()
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
         """;
     private const string Context = "public abstract partial class TestContext() : JsonSerializerContext(null);";
+    private const string NonconformingContexts = Header + """
+        public class Z;
+        public class A {
+            [JsonPropertyName("name")] public string? Name { get; set; }
+            [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public bool Deleted { get; set; }
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Optional { get; set; }
+        }
+        [JsonSerializable(typeof(Z))]
+        [JsonSerializable(typeof(A))]
+        """ + Options + Context + "public abstract class OtherContext() : JsonSerializerContext(null);";
 
     private static readonly ImmutableArray<MetadataReference> References =
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
@@ -41,6 +51,27 @@ public sealed class JsonContextAnalyzerTests()
     public async Task StandardContext_HasNoDiagnostics()
     {
         Assert.Empty(await Analyze(Header + Options + Context));
+    }
+
+    [Fact]
+    public async Task RulesNotEnabled_DoNotReportExistingViolations()
+    {
+        Assert.Empty(await Analyze(NonconformingContexts, "Wrong.cs", enabledRules: []));
+    }
+
+    [Theory]
+    [InlineData("MSMCPJSON001")]
+    [InlineData("MSMCPJSON002")]
+    [InlineData("MSMCPJSON003")]
+    [InlineData("MSMCPJSON004")]
+    [InlineData("MSMCPJSON005")]
+    [InlineData("MSMCPJSON006")]
+    [InlineData("MSMCPJSON007")]
+    public async Task EnablingOneRule_LeavesOtherRulesDisabled(string rule)
+    {
+        var diagnostics = await Analyze(NonconformingContexts, "Wrong.cs", enabledRules: [rule]);
+        Assert.NotEmpty(diagnostics);
+        Assert.All(diagnostics, diagnostic => Assert.Equal(rule, diagnostic.Id));
     }
 
     [Theory]
@@ -488,14 +519,17 @@ public sealed class JsonContextAnalyzerTests()
         Header + models + "[JsonSerializable(typeof(Model))]" + Options + Context;
 
     private static async Task<ImmutableArray<Diagnostic>> Analyze(
-        string source, string filename = "TestContext.cs", string? suppressed = null, bool includeSuppressed = false)
+        string source, string filename = "TestContext.cs", string? suppressed = null, bool includeSuppressed = false,
+        IEnumerable<string>? enabledRules = null)
     {
-        var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary);
+        var diagnosticOptions = (enabledRules ?? JsonContextRules.All.Select(rule => rule.Id))
+            .ToImmutableDictionary(id => id, _ => ReportDiagnostic.Warn);
         if (suppressed is not null)
         {
-            options = options.WithSpecificDiagnosticOptions(
-                new Dictionary<string, ReportDiagnostic> { [suppressed] = ReportDiagnostic.Suppress });
+            diagnosticOptions = diagnosticOptions.SetItem(suppressed, ReportDiagnostic.Suppress);
         }
+        var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+            .WithSpecificDiagnosticOptions(diagnosticOptions);
         var compilation = CSharpCompilation.Create("AnalyzerTests",
             [CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview), filename)], References, options);
         var errors = compilation.GetDiagnostics(TestContext.Current.CancellationToken).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToArray();

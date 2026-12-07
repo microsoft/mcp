@@ -40,6 +40,7 @@ internal static class Inventory
         }
         var solution = workspace.CurrentSolution;
         var report = new StringBuilder("# JSON context diagnostic inventory\n\n")
+            .AppendLine("All rules are explicitly enabled for this audit, independently of their disabled build defaults.")
             .AppendLine("Suppressed diagnostics are included. Counts are actual analyzer diagnostics, not text matches.")
             .AppendLine()
             .AppendLine("| Assembly | Context | Diagnostics |")
@@ -60,6 +61,9 @@ internal static class Inventory
             Console.WriteLine($"Analyzing {project.Name}");
             var compilation = await project.GetCompilationAsync()
                 ?? throw new InvalidOperationException($"Compilation unavailable: {project.FilePath}");
+            compilation = compilation.WithOptions(compilation.Options.WithSpecificDiagnosticOptions(
+                compilation.Options.SpecificDiagnosticOptions.SetItems(JsonContextRules.All.Select(rule =>
+                    new KeyValuePair<string, ReportDiagnostic>(rule.Id, ReportDiagnostic.Warn)))));
             var diagnostics = await compilation.WithAnalyzers([new JsonContextAnalyzer()], analyzerOptions).GetAnalyzerDiagnosticsAsync();
             var analyzerErrors = diagnostics.Where(diagnostic => diagnostic.Id == "AD0001").ToArray();
             if (analyzerErrors.Length != 0)

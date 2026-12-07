@@ -7,8 +7,10 @@ engineering projects are excluded. The analyzer targets `netstandard2.0`.
 
 ## Rules
 
-All rules default to **Warning**; the repository's `TreatWarningsAsErrors` makes
-new, unsuppressed violations build failures. Each diagnostic includes a rule-specific
+All rules are **disabled by default**. Each tool area opts into individual rules
+as it migrates; this foundation does not enable any area automatically. Once a
+rule is enabled as a warning, the repository's `TreatWarningsAsErrors` makes
+unsuppressed violations build failures. Each diagnostic includes a rule-specific
 description and a help link to this guide.
 
 | ID | Requirement |
@@ -20,6 +22,37 @@ description and a help link to this guide.
 | MSMCPJSON005 | Remove a `JsonPropertyName` that repeats the property's camel-case name, except on names containing consecutive uppercase characters. |
 | MSMCPJSON006 | Remove `JsonIgnore(Condition = Never)` on non-nullable value properties when it does not override other ignore settings. |
 | MSMCPJSON007 | Remove property-level `JsonIgnore(Condition = WhenWritingNull)` that repeats every applicable context's default. |
+
+## Incremental adoption
+
+Add an `.editorconfig` in the tool area's root, for example
+`tools\Azure.Mcp.Tools.Storage\.editorconfig`, and list only the rules that area is
+ready to enforce:
+
+```ini
+[*.cs]
+dotnet_diagnostic.MSMCPJSON003.severity = warning
+dotnet_diagnostic.MSMCPJSON004.severity = warning
+```
+
+This example enables filename and registration-order checks only in that area.
+All other rules and areas remain disabled. Add further rule IDs as their
+migrations are completed; use `none` to turn a previously enabled rule off.
+Do not set `root = true` in the area's file: it must inherit the repository's
+other formatting and analyzer settings.
+
+Scope property rules (MSMCPJSON005 through MSMCPJSON007) to both context and model
+files, not just the `Commands` directory, because diagnostics are reported at the
+property attribute. Use explicit `dotnet_diagnostic.<ID>.severity` entries for
+opt-in rather than a category-wide setting.
+
+`EnableJsonContextAnalyzers` controls whether the compiler loads the analyzer,
+not whether its rules are enabled. Its existing production default remains
+`true` so area-level EditorConfig opt-in needs no project changes. Setting the
+MSBuild property to `false` removes the analyzer entirely, even when rules are
+enabled in EditorConfig.
+
+## Analysis boundaries
 
 Sorting uses names including containing types and generic arguments, without
 namespaces or nullable-reference annotations; built-in types use C# keywords.
@@ -71,9 +104,11 @@ Never change an external API's JSON shape solely to satisfy a convention.
 ## Inventory
 
 The inventory executable loads the root solution's production projects through
-`MSBuildWorkspace` and runs the same semantic analyzer, including diagnostics
-suppressed by pragmas. Restore first. It writes per-context counts, active and
-suppressed totals, totals by rule, and workspace failures.
+`MSBuildWorkspace` and explicitly enables all seven rules for an adoption audit,
+including diagnostics suppressed by pragmas. Disabled build defaults therefore
+do not hide outstanding migration work. Restore first. It writes per-context
+counts, active and suppressed totals, totals by rule, and workspace failures.
+An active inventory diagnostic is not necessarily enabled in that area's build.
 Model diagnostics shared by contexts appear in each context's row but count once
 in the total.
 
@@ -102,4 +137,6 @@ Pop-Location
 ```
 
 Tests use real Roslyn compilations and platform JSON attributes, including
-suppression and source-fix behavior. IDE code-fix providers are not included.
+disabled defaults, individual rule opt-in, suppression, and source-fix behavior.
+Behavior and source-fix tests explicitly enable the rules they exercise.
+IDE code-fix providers are not included.

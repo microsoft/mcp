@@ -166,7 +166,8 @@ public sealed class JsonContextFixesTests()
     {
         var compilation = CSharpCompilation.Create("FixTests",
             [CSharpSyntaxTree.ParseText(source, path: "TestContext.cs")], References,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithSpecificDiagnosticOptions(
+                JsonContextRules.All.ToImmutableDictionary(rule => rule.Id, _ => ReportDiagnostic.Warn)));
         Assert.Empty(compilation.GetDiagnostics(TestContext.Current.CancellationToken).Where(item => item.Severity == DiagnosticSeverity.Error));
         var diagnostics = await compilation.WithAnalyzers([new JsonContextAnalyzer()]).GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
         return (compilation, diagnostics);

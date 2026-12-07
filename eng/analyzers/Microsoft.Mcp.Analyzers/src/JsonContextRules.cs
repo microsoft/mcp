@@ -7,7 +7,10 @@ using Microsoft.CodeAnalysis;
 namespace Microsoft.Mcp.Analyzers;
 
 /// <summary>Defines the diagnostic IDs and metadata used by builds, suppressions, and inventory tooling.</summary>
-/// <remarks>Add new descriptors to <see cref="All" /> and the analyzer release notes.</remarks>
+/// <remarks>
+/// Rules are disabled by default so each area can enable individual IDs through EditorConfig as it migrates.
+/// Add new descriptors to <see cref="All" /> and the analyzer release notes.
+/// </remarks>
 internal static class JsonContextRules
 {
     internal const string Category = "Serialization";
@@ -39,6 +42,6 @@ internal static class JsonContextRules
         [Options, Count, FileName, Order, PropertyName, Never, Null];
 
     private static DiagnosticDescriptor Create(string id, string title, string message, string description) =>
-        new(id, title, message, Category, DiagnosticSeverity.Warning, isEnabledByDefault: true,
+        new(id, title, message, Category, DiagnosticSeverity.Warning, isEnabledByDefault: false,
             description: description, helpLinkUri: DocumentationUrl);
 }
