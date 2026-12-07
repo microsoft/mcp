@@ -8,11 +8,14 @@ namespace Fabric.Mcp.Tools.OneLake.Models;
 /// <summary>GET /workspaces/{id}/onelake/settings response (swagger: GetOneLakeSettingsResponse).</summary>
 public sealed class OneLakeSettings
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public OneLakeDiagnosticSettings? Diagnostics { get; set; }
 
     /// <summary>Swagger field is plural "immutabilityPolicies" and is an array.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<ImmutabilityPolicy>? ImmutabilityPolicies { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public LifecycleSettings? Lifecycle { get; set; }
 }
 
@@ -22,10 +25,10 @@ public sealed class OneLakeSettings
 /// </summary>
 public sealed class OneLakeDiagnosticSettings
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Status { get; set; }
 
     /// <summary>Required when Status == Enabled; omitted when Disabled.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LakehouseDiagnosticDestination? Destination { get; set; }
 }
 
@@ -37,6 +40,7 @@ public sealed class LakehouseDiagnosticDestination
 {
     public string Type { get; set; } = "Lakehouse";
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public ItemReferenceById? Lakehouse { get; set; }
 }
 
@@ -45,8 +49,10 @@ public sealed class ItemReferenceById
 {
     public string ReferenceType { get; set; } = "ById";
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ItemId { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? WorkspaceId { get; set; }
 }
 
@@ -56,15 +62,19 @@ public sealed class ItemReferenceById
 /// </summary>
 public sealed class ImmutabilityPolicy
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Scope { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public int? RetentionDays { get; set; }
 }
 
 /// <summary>Lifecycle management settings for a workspace.</summary>
 public sealed class LifecycleSettings
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? DefaultTier { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Policy { get; set; }
 }

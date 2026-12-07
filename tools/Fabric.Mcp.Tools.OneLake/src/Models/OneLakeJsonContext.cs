@@ -123,7 +123,5 @@ namespace Fabric.Mcp.Tools.OneLake.Models;
 [JsonSerializable(typeof(WorkspaceMetadata))]
 [JsonSerializable(typeof(WorkspaceProperties))]
 [JsonSerializable(typeof(WorkspacesResponse))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]
-#pragma warning disable MSMCPJSON001, MSMCPJSON002 // Existing JSON contract; remove when migrated.
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal partial class OneLakeJsonContext : JsonSerializerContext;
-#pragma warning restore MSMCPJSON001, MSMCPJSON002

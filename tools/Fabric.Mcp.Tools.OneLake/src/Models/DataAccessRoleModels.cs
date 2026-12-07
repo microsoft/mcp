@@ -12,18 +12,17 @@ public sealed class DataAccessRole
 {
     public string Name { get; set; } = string.Empty;
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Id { get; set; }
 
     [JsonPropertyName("eTag")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ETag { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Kind { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<DecisionRule>? DecisionRules { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public DataAccessRoleMembers? Members { get; set; }
 }
 
@@ -32,11 +31,12 @@ public sealed class DataAccessRole
 /// </summary>
 public sealed class DecisionRule
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Effect { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<DecisionRuleScope>? Permission { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Constraints? Constraints { get; set; }
 }
 
@@ -45,10 +45,8 @@ public sealed class DecisionRule
 /// </summary>
 public sealed class Constraints
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<ColumnConstraint>? Columns { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<RowConstraint>? Rows { get; set; }
 }
 
@@ -57,12 +55,16 @@ public sealed class Constraints
 /// </summary>
 public sealed class ColumnConstraint
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? TablePath { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<string>? ColumnNames { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ColumnEffect { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<string>? ColumnAction { get; set; }
 }
 
@@ -71,8 +73,10 @@ public sealed class ColumnConstraint
 /// </summary>
 public sealed class RowConstraint
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? TablePath { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Value { get; set; }
 }
 
@@ -81,8 +85,10 @@ public sealed class RowConstraint
 /// </summary>
 public sealed class DecisionRuleScope
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? AttributeName { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<string>? AttributeValueIncludedIn { get; set; }
 }
 
@@ -91,8 +97,10 @@ public sealed class DecisionRuleScope
 /// </summary>
 public sealed class DataAccessRoleMembers
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<FabricItemMember>? FabricItemMembers { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<MicrosoftEntraMember>? MicrosoftEntraMembers { get; set; }
 }
 
@@ -101,8 +109,10 @@ public sealed class DataAccessRoleMembers
 /// </summary>
 public sealed class FabricItemMember
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? SourcePath { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<string>? ItemAccess { get; set; }
 }
 
@@ -111,11 +121,12 @@ public sealed class FabricItemMember
 /// </summary>
 public sealed class MicrosoftEntraMember
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ObjectId { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ObjectType { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? TenantId { get; set; }
 }
 
@@ -124,12 +135,11 @@ public sealed class MicrosoftEntraMember
 /// </summary>
 public sealed class DataAccessRoleListResponse
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<DataAccessRole>? Value { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ContinuationToken { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ContinuationUri { get; set; }
 }
 

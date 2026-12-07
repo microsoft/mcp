@@ -10,10 +10,13 @@ namespace Fabric.Mcp.Tools.OneLake.Models;
 /// </summary>
 public sealed class OneLakeShortcut
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Path { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Name { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public ShortcutTarget? Target { get; set; }
 }
 
@@ -25,25 +28,33 @@ public sealed class ShortcutTarget
     /// <summary>
     /// Discriminator returned by GET responses. Must NOT be sent on create/update requests.
     /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Type { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public OneLakeShortcutTarget? OneLake { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public AdlsGen2ShortcutTarget? AdlsGen2 { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public AmazonS3ShortcutTarget? AmazonS3 { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public GoogleCloudStorageShortcutTarget? GoogleCloudStorage { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public DataverseShortcutTarget? Dataverse { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public S3CompatibleShortcutTarget? S3Compatible { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public ExternalDataShareShortcutTarget? ExternalDataShare { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public AzureBlobStorageShortcutTarget? AzureBlobStorage { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public OneDriveSharePointShortcutTarget? OneDriveSharePoint { get; set; }
 }
 
@@ -52,13 +63,15 @@ public sealed class ShortcutTarget
 /// </summary>
 public sealed class OneLakeShortcutTarget
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? WorkspaceId { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ItemId { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Path { get; set; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ConnectionId { get; set; }
 }
 
@@ -67,10 +80,13 @@ public sealed class OneLakeShortcutTarget
 /// </summary>
 public sealed class AdlsGen2ShortcutTarget
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Location { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Subpath { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ConnectionId { get; set; }
 }
 
@@ -79,10 +95,13 @@ public sealed class AdlsGen2ShortcutTarget
 /// </summary>
 public sealed class AmazonS3ShortcutTarget
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Location { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Subpath { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ConnectionId { get; set; }
 }
 
@@ -91,10 +110,13 @@ public sealed class AmazonS3ShortcutTarget
 /// </summary>
 public sealed class GoogleCloudStorageShortcutTarget
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Location { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Subpath { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ConnectionId { get; set; }
 }
 
@@ -103,10 +125,13 @@ public sealed class GoogleCloudStorageShortcutTarget
 /// </summary>
 public sealed class DataverseShortcutTarget
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? EnvironmentDomain { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? DeltaLakeFolder { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ConnectionId { get; set; }
 }
 
@@ -115,12 +140,16 @@ public sealed class DataverseShortcutTarget
 /// </summary>
 public sealed class S3CompatibleShortcutTarget
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Location { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Subpath { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ConnectionId { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Bucket { get; set; }
 }
 
@@ -129,6 +158,7 @@ public sealed class S3CompatibleShortcutTarget
 /// </summary>
 public sealed class ExternalDataShareShortcutTarget
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ConnectionId { get; set; }
 }
 
@@ -137,10 +167,13 @@ public sealed class ExternalDataShareShortcutTarget
 /// </summary>
 public sealed class AzureBlobStorageShortcutTarget
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Location { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Subpath { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ConnectionId { get; set; }
 }
 
@@ -149,12 +182,16 @@ public sealed class AzureBlobStorageShortcutTarget
 /// </summary>
 public sealed class OneDriveSharePointShortcutTarget
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Location { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Subpath { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ConnectionId { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public bool? UpdateFabricItemSensitivity { get; set; }
 }
 
@@ -163,10 +200,13 @@ public sealed class OneDriveSharePointShortcutTarget
 /// </summary>
 public sealed class ShortcutListResponse
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<OneLakeShortcut>? Value { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ContinuationToken { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ContinuationUri { get; set; }
 }
 
@@ -175,6 +215,7 @@ public sealed class ShortcutListResponse
 /// </summary>
 public sealed class BulkCreateShortcutsRequest
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<CreateShortcutWithTransformRequest>? CreateShortcutRequests { get; set; }
 }
 
@@ -183,12 +224,16 @@ public sealed class BulkCreateShortcutsRequest
 /// </summary>
 public sealed class CreateShortcutWithTransformRequest
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Path { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Name { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public ShortcutTarget? Target { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public CsvToDeltaTransform? Transform { get; set; }
 }
 
@@ -197,10 +242,13 @@ public sealed class CreateShortcutWithTransformRequest
 /// </summary>
 public sealed class CsvToDeltaTransform
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Type { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public bool? IncludeSubfolders { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public CsvToDeltaTransformProperties? Properties { get; set; }
 }
 
@@ -209,10 +257,13 @@ public sealed class CsvToDeltaTransform
 /// </summary>
 public sealed class CsvToDeltaTransformProperties
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Delimiter { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public bool? SkipFilesWithErrors { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public bool? UseFirstRowAsHeader { get; set; }
 }
 
@@ -221,6 +272,7 @@ public sealed class CsvToDeltaTransformProperties
 /// </summary>
 public sealed class BulkCreateShortcutResponse
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<CreateShortcutResponse>? Value { get; set; }
 }
 
@@ -229,12 +281,16 @@ public sealed class BulkCreateShortcutResponse
 /// </summary>
 public sealed class CreateShortcutResponse
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public ShortcutRequestInfo? Request { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public OneLakeShortcut? Result { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Status { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public ShortcutCreateError? Error { get; set; }
 }
 
@@ -243,8 +299,10 @@ public sealed class CreateShortcutResponse
 /// </summary>
 public sealed class ShortcutRequestInfo
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Name { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Path { get; set; }
 }
 
@@ -253,7 +311,9 @@ public sealed class ShortcutRequestInfo
 /// </summary>
 public sealed class ShortcutCreateError
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ErrorCode { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Message { get; set; }
 }
