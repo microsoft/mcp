@@ -8,17 +8,18 @@ engineering projects are excluded. The analyzer targets `netstandard2.0`.
 ## Rules
 
 All rules default to **Warning**; the repository's `TreatWarningsAsErrors` makes
-new, unsuppressed violations build failures.
+new, unsuppressed violations build failures. Each diagnostic includes a rule-specific
+description and a help link to this guide.
 
 | ID | Requirement |
 | --- | --- |
-| MCPJSON001 | Declare `JsonSourceGenerationOptions` with `CamelCase` naming and `WhenWritingNull` omission. |
-| MCPJSON002 | Use at most one distinct `JsonSerializerContext` subclass per assembly. An assembly without a context is allowed. |
-| MCPJSON003 | Match the hand-authored context filename to its class name. |
-| MCPJSON004 | Sort `JsonSerializable` registrations by ordinal resolved type name. |
-| MCPJSON005 | Remove a `JsonPropertyName` that repeats the property's camel-case name. |
-| MCPJSON006 | Remove `JsonIgnore(Condition = Never)` on provably non-nullable properties when it does not override other ignore settings. |
-| MCPJSON007 | Remove property-level `JsonIgnore(Condition = WhenWritingNull)` that repeats every applicable context's default. |
+| MSMCPJSON001 | Declare `JsonSourceGenerationOptions` with `CamelCase` naming and `WhenWritingNull` omission. |
+| MSMCPJSON002 | Use at most one distinct `JsonSerializerContext` subclass per assembly. An assembly without a context is allowed. |
+| MSMCPJSON003 | Match the hand-authored context filename to its class name. |
+| MSMCPJSON004 | Sort `JsonSerializable` registrations by ordinal resolved type name. |
+| MSMCPJSON005 | Remove a `JsonPropertyName` that repeats the property's camel-case name. |
+| MSMCPJSON006 | Remove `JsonIgnore(Condition = Never)` on provably non-nullable properties when it does not override other ignore settings. |
+| MSMCPJSON007 | Remove property-level `JsonIgnore(Condition = WhenWritingNull)` that repeats every applicable context's default. |
 
 Sorting uses names including containing types and generic arguments, without
 namespaces or nullable-reference annotations; built-in types use C# keywords.
@@ -51,16 +52,16 @@ that a reference can never be null at runtime.
 
 ## Existing-violation suppressions
 
-Existing MCPJSON001, MCPJSON002, and MCPJSON006 exceptions use scoped
+Existing MSMCPJSON001, MSMCPJSON002, and MSMCPJSON006 exceptions use scoped
 `#pragma warning disable` and `#pragma warning restore` directives at the
-affected context or property. Existing MCPJSON003, MCPJSON004, MCPJSON005,
-and MCPJSON007 issues are fixed rather than suppressed.
+affected context or property. Existing MSMCPJSON003, MSMCPJSON004, MSMCPJSON005,
+and MSMCPJSON007 issues are fixed rather than suppressed.
 
 Keep each pragma scoped to the affected declaration and rule, and remove both
 directives when a migration resolves the violation. This leaves diagnostics
 elsewhere and other rules enabled. For intentional API/request-contract differences
 (for example an auxiliary request context), document the reason next to the pragma.
-Context-count exceptions may need suppression on each context reported by MCPJSON002.
+Context-count exceptions may need suppression on each context reported by MSMCPJSON002.
 Never change an external API's JSON shape solely to satisfy a convention.
 
 ## Inventory
@@ -79,8 +80,8 @@ dotnet run --no-build --project eng\analyzers\Microsoft.Mcp.Analyzers\inventory 
     "$PWD" "$env:TEMP\json-context-inventory.md"
 ```
 
-`--fix` applies semantic source fixes for unsuppressed MCPJSON003, MCPJSON004,
-MCPJSON005, and MCPJSON007 diagnostics, preserving surrounding formatting and UTF-8 BOMs.
+`--fix` applies semantic source fixes for unsuppressed MSMCPJSON003, MSMCPJSON004,
+MSMCPJSON005, and MSMCPJSON007 diagnostics, preserving surrounding formatting and UTF-8 BOMs.
 It refuses to sort registrations split across files; fix those manually.
 Review the report and source changes together; a nonzero inventory exit code
 means workspace failures make the report incomplete. The inventory does not

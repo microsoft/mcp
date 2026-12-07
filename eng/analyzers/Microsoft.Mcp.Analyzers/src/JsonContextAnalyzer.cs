@@ -12,13 +12,22 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Microsoft.Mcp.Analyzers;
 
+/// <summary>
+/// Checks source-generated JSON contexts and their reachable models against the repository's serialization conventions.
+/// </summary>
+/// <remarks>
+/// Context rules run once per compilation. Property rules report an attribute only when every known context that
+/// serializes the property makes it redundant; uncertain contracts are excluded rather than guessed.
+/// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
 {
     private const string Serialization = "System.Text.Json.Serialization.";
 
+    /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => JsonContextRules.All;
 
+    /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
@@ -35,6 +44,13 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
         });
     }
 
+    /// <summary>
+    /// Checks each hand-authored context and collects the contexts that can reach each serializable property.
+    /// </summary>
+    /// <remarks>
+    /// Shared properties are reported once after all owners have been collected. If traversal cannot establish a
+    /// complete property graph, property diagnostics are skipped, but the independent context diagnostics remain valid.
+    /// </remarks>
     private static void Analyze(CompilationAnalysisContext analysis, INamedTypeSymbol contextType)
     {
         var contexts = SourceTypes(analysis.Compilation.Assembly.GlobalNamespace)
@@ -95,6 +111,7 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
             var property = entry.Key;
             var applicable = entry.Value.Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default).ToArray();
             var options = applicable.Select(context => Attribute(context, "JsonSourceGenerationOptionsAttribute")).ToArray();
+            // A context converter can change the contract; its effect on individual properties is unknown.
             if (options.Any(option => option?.NamedArguments.Any(argument =>
                 argument.Key == "Converters" && argument.Value.Kind == TypedConstantKind.Array
                 && !argument.Value.Values.IsDefaultOrEmpty) == true))
@@ -133,6 +150,13 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
         }
     }
 
+    /// <summary>Associates a context with source-defined serialized properties reachable from a registered root.</summary>
+    /// <remarks>
+    /// <paramref name="visited" /> tracks constructed types within one context, while
+    /// <paramref name="activeDefinitions" /> detects recursively expanding generic definitions on the current path.
+    /// Arrays, collection elements, dictionary values, explicitly included fields, and registered derived types are
+    /// traversed. A graph that cannot be bounded sets <paramref name="completePropertyGraph" /> to false.
+    /// </remarks>
     private static void Visit(ITypeSymbol type, INamedTypeSymbol context, HashSet<ITypeSymbol> visited,
         HashSet<ITypeSymbol> activeDefinitions, Dictionary<IPropertySymbol, List<INamedTypeSymbol>> owners,
         ref bool completePropertyGraph)
@@ -212,6 +236,7 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
             }
         }
 
+        // Process derived members first; avoid inferring contracts for hidden base members with the same name.
         var propertyNames = new HashSet<string>(StringComparer.Ordinal);
         foreach (var property in Properties(named))
         {
@@ -274,6 +299,11 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
         }
     }
 
+    /// <summary>Determines whether the declared property contract is provably non-nullable.</summary>
+    /// <remarks>
+    /// Nullable value types, unknown or nullable references, dynamic types, type parameters, and
+    /// <c>MaybeNull</c> annotations are excluded. Reference annotations describe intent, not a runtime guarantee.
+    /// </remarks>
     private static bool IsNonNullable(IPropertySymbol property) =>
         property.Type.TypeKind is not (TypeKind.TypeParameter or TypeKind.Dynamic) && (property.Type.IsValueType
             ? property.Type is INamedTypeSymbol named && named.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T
@@ -330,6 +360,8 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
         return false;
     }
 
+    /// <summary>Chooses a deterministic hand-authored declaration for diagnostics on a possibly partial context.</summary>
+    /// <remarks>Generated files are excluded, then declarations are ordered by file path and source position.</remarks>
     private static TypeDeclarationSyntax? Declaration(INamedTypeSymbol type) =>
         type.DeclaringSyntaxReferences.Select(reference => reference.GetSyntax())
             .OfType<TypeDeclarationSyntax>()
@@ -357,6 +389,8 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
     private static Location AttributeLocation(AttributeData attribute) =>
         attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? Location.None;
 
+    /// <summary>Applies the leading-acronym camel-case rule used by <c>System.Text.Json</c>.</summary>
+    /// <remarks>For example, <c>URLValue</c> becomes <c>urlValue</c>, not <c>uRLValue</c>.</remarks>
     private static string CamelCase(string name)
     {
         var chars = name.ToCharArray();
@@ -371,6 +405,11 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
         return new string(chars);
     }
 
+    /// <summary>Reports a diagnostic with the affected symbol and owning contexts for inventory tooling.</summary>
+    /// <remarks>
+    /// A positional record attribute is located on a constructor parameter, so its suppression target is the
+    /// containing record rather than the synthesized property.
+    /// </remarks>
     private static void Report(CompilationAnalysisContext analysis, DiagnosticDescriptor rule, ISymbol symbol,
         Location location, IEnumerable<INamedTypeSymbol> contexts, params object[] arguments)
     {

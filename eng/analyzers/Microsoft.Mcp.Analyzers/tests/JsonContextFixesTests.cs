@@ -58,7 +58,7 @@ public sealed class JsonContextFixesTests()
             public abstract class TestContext() : JsonSerializerContext(null);
             """;
         var (compilation, diagnostics) = await Compile(source);
-        Assert.Equal("MCPJSON004", Assert.Single(diagnostics).Id);
+        Assert.Equal("MSMCPJSON004", Assert.Single(diagnostics).Id);
         var tree = Assert.Single(compilation.SyntaxTrees);
         var fixedText = JsonContextFixes.FixText(tree, compilation.GetSemanticModel(tree), diagnostics).ToString();
         Assert.Equal(source.Replace("typeof(Z)", "typeof(Temporary)").Replace("typeof(A)", "typeof(Z)").Replace("typeof(Temporary)", "typeof(A)"), fixedText);
@@ -106,7 +106,7 @@ public sealed class JsonContextFixesTests()
         var fixedText = JsonContextFixes.FixText(tree, compilation.GetSemanticModel(tree), diagnostics).ToString();
         Assert.Contains("    [property: JsonPropertyOrder(1)] string? Id);", fixedText);
         Assert.DoesNotContain("JsonPropertyName(\"id\")", fixedText);
-        Assert.Empty((await Compile(fixedText)).Diagnostics.Where(diagnostic => diagnostic.Id == "MCPJSON005"));
+        Assert.Empty((await Compile(fixedText)).Diagnostics.Where(diagnostic => diagnostic.Id == "MSMCPJSON005"));
     }
 
     private static async Task<(CSharpCompilation Compilation, ImmutableArray<Diagnostic> Diagnostics)> Compile(string source)

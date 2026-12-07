@@ -11,6 +11,6 @@ namespace Fabric.Mcp.Tools.Core.Models;
     RespectRequiredConstructorParameters = true,
     AllowDuplicateProperties = false)]
 [JsonSerializable(typeof(FabricSensitivityLabelSettings))]
-#pragma warning disable MCPJSON001, MCPJSON002 // Existing JSON contract; remove when migrated.
+#pragma warning disable MSMCPJSON001, MSMCPJSON002 // Existing JSON contract; remove when migrated.
 internal partial class FabricItemCreateInputJsonContext : JsonSerializerContext;
-#pragma warning restore MCPJSON001, MCPJSON002
+#pragma warning restore MSMCPJSON001, MSMCPJSON002

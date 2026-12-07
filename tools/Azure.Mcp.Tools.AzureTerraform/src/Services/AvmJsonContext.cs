@@ -8,6 +8,6 @@ namespace Azure.Mcp.Tools.AzureTerraform.Services;
 
 [JsonSerializable(typeof(GitHubRelease))]
 [JsonSerializable(typeof(List<GitHubRelease>))]
-#pragma warning disable MCPJSON001, MCPJSON002 // Existing JSON contract; remove when migrated.
+#pragma warning disable MSMCPJSON001, MSMCPJSON002 // Existing JSON contract; remove when migrated.
 internal partial class AvmJsonContext : JsonSerializerContext;
-#pragma warning restore MCPJSON001, MCPJSON002
+#pragma warning restore MSMCPJSON001, MSMCPJSON002

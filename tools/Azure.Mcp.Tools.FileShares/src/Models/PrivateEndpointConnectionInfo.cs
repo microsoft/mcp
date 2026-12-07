@@ -10,10 +10,10 @@ namespace Azure.Mcp.Tools.FileShares.Models;
 /// Lightweight projection of Private Endpoint Connection data.
 /// </summary>
 public sealed record PrivateEndpointConnectionInfo(
-#pragma warning disable MCPJSON006 // Existing JSON contract; remove when migrated.
+#pragma warning disable MSMCPJSON006 // Existing JSON contract; remove when migrated.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Id,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Name,
-#pragma warning restore MCPJSON006
+#pragma warning restore MSMCPJSON006
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PrivateEndpointId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ConnectionState,

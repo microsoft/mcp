@@ -10,16 +10,20 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace Microsoft.Mcp.Analyzers;
 
+/// <summary>Applies opt-in inventory fixes; this is not an IDE code-fix provider.</summary>
 internal static class JsonContextFixes
 {
+    /// <summary>Identifies supported diagnostics while preserving explicit suppressions.</summary>
     internal static bool CanFix(Diagnostic diagnostic) =>
-        !diagnostic.IsSuppressed && diagnostic.Id is "MCPJSON003" or "MCPJSON004" or "MCPJSON005" or "MCPJSON007";
+        !diagnostic.IsSuppressed && diagnostic.Id is "MSMCPJSON003" or "MSMCPJSON004" or "MSMCPJSON005" or "MSMCPJSON007";
 
+    /// <summary>Applies registration-order and redundant-attribute edits to one source tree.</summary>
+    /// <remarks>Registrations split across source trees require a manual sort; filename changes are handled separately.</remarks>
     internal static SourceText FixText(SyntaxTree tree, SemanticModel model, IEnumerable<Diagnostic> diagnostics)
     {
         var root = tree.GetRoot();
         var changes = new List<TextChange>();
-        foreach (var diagnostic in diagnostics.Where(diagnostic => diagnostic.Id == "MCPJSON004"))
+        foreach (var diagnostic in diagnostics.Where(diagnostic => diagnostic.Id == "MSMCPJSON004"))
         {
             var declaration = root.FindToken(diagnostic.Location.SourceSpan.Start).Parent!
                 .AncestorsAndSelf().OfType<TypeDeclarationSyntax>().First();
@@ -41,7 +45,7 @@ internal static class JsonContextFixes
             }
         }
 
-        var removals = diagnostics.Where(diagnostic => diagnostic.Id is "MCPJSON005" or "MCPJSON007")
+        var removals = diagnostics.Where(diagnostic => diagnostic.Id is "MSMCPJSON005" or "MSMCPJSON007")
             .Select(diagnostic => root.FindNode(diagnostic.Location.SourceSpan).AncestorsAndSelf().OfType<AttributeSyntax>().First())
             .Distinct().ToArray();
         foreach (var listGroup in removals.GroupBy(attribute => (AttributeListSyntax)attribute.Parent!))
@@ -74,9 +78,10 @@ internal static class JsonContextFixes
         return tree.GetText().WithChanges(changes);
     }
 
+    /// <summary>Returns the expected context filename when the tree has a filename diagnostic.</summary>
     internal static string? RenamedFile(SyntaxTree tree, IEnumerable<Diagnostic> diagnostics)
     {
-        var mismatch = diagnostics.FirstOrDefault(diagnostic => diagnostic.Id == "MCPJSON003");
+        var mismatch = diagnostics.FirstOrDefault(diagnostic => diagnostic.Id == "MSMCPJSON003");
         return mismatch is null ? null : tree.GetRoot().FindToken(mismatch.Location.SourceSpan.Start).ValueText + ".cs";
     }
 }

@@ -14,6 +14,6 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
-#pragma warning disable MCPJSON002 // Existing JSON contract; remove when migrated.
+#pragma warning disable MSMCPJSON002 // Existing JSON contract; remove when migrated.
 internal partial class AzureMigrateJsonContext : JsonSerializerContext;
-#pragma warning restore MCPJSON002
+#pragma warning restore MSMCPJSON002

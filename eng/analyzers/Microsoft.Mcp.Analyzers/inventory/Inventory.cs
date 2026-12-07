@@ -66,7 +66,7 @@ internal static class Inventory
             {
                 throw new InvalidOperationException(string.Join(Environment.NewLine, analyzerErrors.Select(item => item.ToString())));
             }
-            var violations = diagnostics.Where(diagnostic => diagnostic.Id.StartsWith("MCPJSON", StringComparison.Ordinal)).ToArray();
+            var violations = diagnostics.Where(diagnostic => diagnostic.Id.StartsWith("MSMCPJSON", StringComparison.Ordinal)).ToArray();
             if (violations.Length == 0)
             {
                 continue;

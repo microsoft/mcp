@@ -49,7 +49,7 @@ public sealed class GoalAssignmentDeleteCommand(
 
     public sealed record GoalAssignmentDeleteCommandResult(
         string ServiceGroup, string GoalAssignment,
-#pragma warning disable MCPJSON006 // Existing JSON contract; remove when migrated.
+#pragma warning disable MSMCPJSON006 // Existing JSON contract; remove when migrated.
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Deleted);
-#pragma warning restore MCPJSON006
+#pragma warning restore MSMCPJSON006
 }

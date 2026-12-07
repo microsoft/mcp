@@ -17,6 +17,6 @@ namespace Azure.Mcp.Tools.Monitor.Models.Instrumentation;
 [JsonSerializable(typeof(GeneratorConfig))]
 [JsonSerializable(typeof(InstrumentationData))]
 [JsonSerializable(typeof(OrchestratorResponse))]
-#pragma warning disable MCPJSON002 // Existing JSON contract; remove when migrated.
+#pragma warning disable MSMCPJSON002 // Existing JSON contract; remove when migrated.
 internal partial class OnboardingJsonContext : JsonSerializerContext;
-#pragma warning restore MCPJSON002
+#pragma warning restore MSMCPJSON002
