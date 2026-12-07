@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed OneLake DFS continuation requests and added the shared cursor to item path listings."

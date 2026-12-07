@@ -2,11 +2,13 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Core.Options;
 
@@ -19,7 +21,7 @@ namespace Fabric.Mcp.Tools.OneLake.Commands.Item;
     Id = "8925d0c4-becf-4b5a-8af1-3e998c1058ec",
     Name = "list-items-dfs",
     Title = "List OneLake Items (Data API)",
-    Description = "List OneLake items in a workspace using the OneLake DFS (Data Lake File System) data API.",
+    Description = "List one page of OneLake items in a workspace using the OneLake DFS (Data Lake File System) API. Pass nextCursor with the same workspace and recursive option to continue.",
     OperationPlane = ToolOperationPlane.Data,
     Destructive = false,
     Idempotent = true,
@@ -40,6 +42,11 @@ public sealed class OneLakeItemDataListCommand(ILogger<OneLakeItemDataListComman
         {
             validationResult.Errors.Add("Workspace identifier is required. Provide --workspace or --workspace-id.");
         }
+
+        if (options.Cursor is not null && options.ContinuationToken is not null)
+        {
+            validationResult.Errors.Add("Provide either --cursor or --continuation-token, not both.");
+        }
     }
 
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, OneLakeItemDataListOptions options, CancellationToken cancellationToken)
@@ -50,13 +57,23 @@ public sealed class OneLakeItemDataListCommand(ILogger<OneLakeItemDataListComman
                 ? options.WorkspaceId
                 : options.Workspace!;
 
-            var jsonResponse = await _oneLakeService.ListOneLakeItemsDfsJsonAsync(
+            var cursor = new PaginationCursor(Id, workspaceIdentifier, options.Recursive ? "true" : "false");
+            var page = await _oneLakeService.ListOneLakeItemPathsPageAsync(
                 workspaceIdentifier,
                 recursive: options.Recursive,
-                continuationToken: options.ContinuationToken,
+                continuationToken: cursor.Decode(options.Cursor) ?? options.ContinuationToken,
                 cancellationToken);
 
-            context.Response.Results = ResponseResult.Create(new(jsonResponse), OneLakeJsonContext.Default.OneLakeItemDataListCommandResult);
+            context.Response.Results = ResponseResult.Create(
+                new OneLakeItemDataListCommandResult(page.JsonResponse)
+                {
+                    NextCursor = cursor.Encode(page.ContinuationToken),
+                },
+                OneLakeJsonContext.Default.OneLakeItemDataListCommandResult);
+        }
+        catch (CommandValidationException ex)
+        {
+            HandleException(context, ex);
         }
         catch (Exception ex)
         {
@@ -73,11 +90,19 @@ public sealed class OneLakeItemDataListCommand(ILogger<OneLakeItemDataListComman
     protected override HttpStatusCode GetStatusCode(Exception ex) =>
         OneLakeCommandValidators.GetStatusCode(ex, base.GetStatusCode);
 
-    public sealed record OneLakeItemDataListCommandResult(string? JsonResponse);
+    public sealed record OneLakeItemDataListCommandResult(string? JsonResponse)
+    {
+        [JsonPropertyName("nextCursor")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? NextCursor { get; init; }
+    }
 }
 
-public sealed class OneLakeItemDataListOptions
+public sealed class OneLakeItemDataListOptions : ICursorOption
 {
+    [Option(Description = ICursorOption.CursorDescription)]
+    public string? Cursor { get; set; }
+
     [Option(Description = OneLakeOptionDescriptions.WorkspaceId)]
     public string? WorkspaceId { get; set; }
 
