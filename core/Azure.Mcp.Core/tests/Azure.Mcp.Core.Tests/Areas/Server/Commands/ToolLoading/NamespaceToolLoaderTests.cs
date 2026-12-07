@@ -1419,25 +1419,24 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
     [Fact]
     public async Task GetChildToolList_WithIsHttpOption_DoesNotReturnLocalRequiredTools()
     {
-        // Arrange
+        _commandFactory.AllCommands["storage_account_create"].Command.Metadata.Returns(
+            new ToolMetadata { Destructive = false, LocalRequired = true });
         var configuration = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration
         {
             Transport = TransportTypes.Http
         });
 
-        var loader = new NamespaceToolLoader(new CommandContextAccessor(), _commandFactory, configuration, _logger);
+        var stdioLoader = new NamespaceToolLoader(new CommandContextAccessor(), _commandFactory, _configuration, _logger);
+        var httpLoader = new NamespaceToolLoader(new CommandContextAccessor(), _commandFactory, configuration, _logger);
         var request = McpTestUtilities.CreateToolCallRequest("storage");
 
-        // Act
-        var tools = loader.GetChildToolList(request, "storage");
+        var stdioTools = stdioLoader.GetChildToolList(request, "storage");
+        var httpTools = httpLoader.GetChildToolList(request, "storage");
 
-        // Assert
-        Assert.NotNull(tools);
-        Assert.All(tools, tool =>
-        {
-            Assert.False(McpHelper.HasHint(tool, McpHelper.LocalRequiredHintMetaKey),
-                $"Tool '{tool.Name}' should have LocalRequiredHint = false when HTTP mode is enabled");
-        });
+        Assert.Contains(stdioTools, tool => tool.Name == "storage_account_create");
+        Assert.DoesNotContain(httpTools, tool => tool.Name == "storage_account_create");
+        Assert.Contains(httpTools, tool => tool.Name == "storage_account_get");
+        Assert.All(httpTools, tool => Assert.False(McpHelper.HasHint(tool, McpHelper.LocalRequiredHintMetaKey)));
     }
 
     // Telemetry tests

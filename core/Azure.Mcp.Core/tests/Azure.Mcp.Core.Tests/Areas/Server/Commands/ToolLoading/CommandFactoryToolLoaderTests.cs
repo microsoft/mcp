@@ -134,23 +134,23 @@ public class CommandFactoryToolLoaderTests
     [Fact]
     public async Task ListToolsHandler_WithIsHttpOption_DoesNotReturnLocalRequiredTools()
     {
-        var configuration = new ServerRuntimeConfiguration { Transport = TransportTypes.Http };
-        var (toolLoader, _) = CreateToolLoader(configuration);
+        var (stdioLoader, commandFactory) = CreateToolLoader();
+        commandFactory.AllCommands["storage_account_create"].Command.Metadata.Returns(
+            new ToolMetadata { Destructive = false, LocalRequired = true });
+        var httpLoader = new CommandFactoryToolLoader(
+            new CommandContextAccessor(),
+            commandFactory,
+            Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration { Transport = TransportTypes.Http }),
+            Substitute.For<ILogger<CommandFactoryToolLoader>>());
         var request = McpTestUtilities.CreateToolListRequest();
 
-        var result = await toolLoader.ListToolsHandler(request, TestContext.Current.CancellationToken);
+        var stdioResult = await stdioLoader.ListToolsHandler(request, TestContext.Current.CancellationToken);
+        var httpResult = await httpLoader.ListToolsHandler(request, TestContext.Current.CancellationToken);
 
-        // Verify basic structure
-        Assert.NotNull(result);
-        Assert.NotNull(result.Tools);
-
-        // When HTTP mode is enabled, only tools with LocalRequiredHint = false should be returned
-        // This may result in fewer tools or potentially no tools if all are marked as local required
-        foreach (var tool in result.Tools)
-        {
-            Assert.False(McpHelper.HasHint(tool, McpHelper.LocalRequiredHintMetaKey),
-                $"Tool '{tool.Name}' should have LocalRequiredHint = false when HTTP mode is enabled");
-        }
+        Assert.Contains(stdioResult.Tools, tool => tool.Name == "storage_account_create");
+        Assert.DoesNotContain(httpResult.Tools, tool => tool.Name == "storage_account_create");
+        Assert.Contains(httpResult.Tools, tool => tool.Name == "storage_account_get");
+        Assert.All(httpResult.Tools, tool => Assert.False(McpHelper.HasHint(tool, McpHelper.LocalRequiredHintMetaKey)));
     }
 
     [Fact]
