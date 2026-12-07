@@ -6,9 +6,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using Azure.Mcp.Tools.AppConfig.Commands.KeyValue;
-using Azure.Mcp.Tools.AppConfig.Commands.KeyValue.Lock;
-using Azure.Mcp.Tools.ResilienceManagement.Commands.Recovery.Plans;
 using Microsoft.Mcp.Core.Areas.Server.Commands;
 using Xunit;
 
@@ -227,30 +224,6 @@ public class OptionSchemaGeneratorTests
     }
 
     [Fact]
-    public void CreateOutputSchema_KeyValueSetWithoutLabel_MatchesSerializedPayload()
-    {
-        AssertOmittedLabelConforms(
-            new KeyValueSetCommand.KeyValueSetCommandResult("mykey", "value", null),
-            OutputSchemaTestJsonContext.Default.KeyValueSetCommandResult);
-    }
-
-    [Fact]
-    public void CreateOutputSchema_KeyValueDeleteWithoutLabel_MatchesSerializedPayload()
-    {
-        AssertOmittedLabelConforms(
-            new KeyValueDeleteCommand.KeyValueDeleteCommandResult("mykey", null, true, "Deleted."),
-            OutputSchemaTestJsonContext.Default.KeyValueDeleteCommandResult);
-    }
-
-    [Fact]
-    public void CreateOutputSchema_KeyValueLockSetWithoutLabel_MatchesSerializedPayload()
-    {
-        AssertOmittedLabelConforms(
-            new KeyValueLockSetCommand.KeyValueLockSetCommandResult("mykey", null, true),
-            OutputSchemaTestJsonContext.Default.KeyValueLockSetCommandResult);
-    }
-
-    [Fact]
     public void CreateOutputSchema_PerPropertyWhenWritingNull_MatchesSerializedPayload()
     {
         var result = new IgnoreWhenNullSample(null, []);
@@ -269,20 +242,6 @@ public class OptionSchemaGeneratorTests
         var alternatePayload = JsonSerializer.SerializeToElement(new IgnoreWhenNullSample("value", null), typeInfo);
         Assert.Equal("value", alternatePayload.GetProperty("text").GetString());
         Assert.False(alternatePayload.TryGetProperty("items", out _));
-    }
-
-    [Fact]
-    public void CreateOutputSchema_PerPropertyNever_OverridesDefaultIgnoreCondition()
-    {
-        var result = new RecoveryPlanDeleteCommand.RecoveryPlanDeleteCommandResult(false, "plan");
-        var typeInfo = DefaultIgnoreJsonContext.Default.RecoveryPlanDeleteCommandResult;
-        var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo);
-        var payload = JsonSerializer.SerializeToElement(result, typeInfo);
-
-        Assert.False(payload.GetProperty("deleted").GetBoolean());
-        var required = Assert.IsType<JsonArray>(schema["required"]);
-        Assert.Contains(required, property => (string?)property == "deleted");
-        AssertRequiredPropertiesArePresent(schema, payload);
     }
 
     [Fact]
@@ -313,6 +272,19 @@ public class OptionSchemaGeneratorTests
     }
 
     [Fact]
+    public void CreateOutputSchema_PerPropertyNever_OverridesDefaultIgnoreCondition()
+    {
+        var typeInfo = DefaultIgnoreJsonContext.Default.IgnoreConditionSample;
+        var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo);
+        var payload = JsonSerializer.SerializeToElement(CreateIgnoreConditionSample(), typeInfo);
+
+        Assert.False(payload.GetProperty("neverIgnored").GetBoolean());
+        var required = Assert.IsType<JsonArray>(schema["required"]);
+        Assert.Contains(required, property => (string?)property == "neverIgnored");
+        AssertRequiredPropertiesArePresent(schema, payload);
+    }
+
+    [Fact]
     public void CreateOutputSchema_NestedPropertyIgnoreConditions_MatchSerializedPayload()
     {
         var result = new NestedIgnoreConditionSample(CreateIgnoreConditionSample());
@@ -334,15 +306,6 @@ public class OptionSchemaGeneratorTests
             DefaultValue: 0,
             NullValue: null,
             NeverIgnored: false);
-
-    private static void AssertOmittedLabelConforms<T>(T result, JsonTypeInfo<T> typeInfo)
-    {
-        var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo);
-        var payload = JsonSerializer.SerializeToElement(result, typeInfo);
-
-        Assert.False(payload.TryGetProperty("label", out _));
-        AssertRequiredPropertiesArePresent(schema, payload);
-    }
 
     private static void AssertRequiredPropertiesArePresent(JsonObject schema, JsonElement payload)
     {
@@ -383,9 +346,6 @@ public class OptionSchemaGeneratorTests
 internal sealed record OutputSchemaSampleResult(string Name, int Count);
 
 [JsonSerializable(typeof(OutputSchemaSampleResult))]
-[JsonSerializable(typeof(KeyValueSetCommand.KeyValueSetCommandResult))]
-[JsonSerializable(typeof(KeyValueDeleteCommand.KeyValueDeleteCommandResult))]
-[JsonSerializable(typeof(KeyValueLockSetCommand.KeyValueLockSetCommandResult))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(int))]

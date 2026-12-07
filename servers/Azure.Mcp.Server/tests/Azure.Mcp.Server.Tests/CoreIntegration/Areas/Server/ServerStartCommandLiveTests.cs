@@ -8,7 +8,7 @@ using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Xunit;
 
-namespace Azure.Mcp.Core.Tests.Areas.Server;
+namespace Azure.Mcp.Server.Tests.CoreIntegration.Areas.Server;
 
 /// <summary>
 /// Live integration tests for Azure MCP Server that validate tool loading behavior across different modes.

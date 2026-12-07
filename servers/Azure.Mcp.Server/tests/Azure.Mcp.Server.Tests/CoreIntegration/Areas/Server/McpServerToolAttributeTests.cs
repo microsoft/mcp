@@ -5,7 +5,7 @@ using System.Reflection;
 using ModelContextProtocol.Server;
 using Xunit;
 
-namespace Azure.Mcp.Core.Tests.Areas.Server;
+namespace Azure.Mcp.Server.Tests.CoreIntegration.Areas.Server;
 
 public class McpServerToolAttributeTests
 {

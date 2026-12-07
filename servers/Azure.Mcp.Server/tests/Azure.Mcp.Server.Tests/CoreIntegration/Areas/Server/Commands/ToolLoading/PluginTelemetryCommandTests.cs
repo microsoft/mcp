@@ -16,7 +16,7 @@ using Microsoft.Mcp.Core.Services.Telemetry;
 using NSubstitute;
 using Xunit;
 
-namespace Azure.Mcp.Core.Tests.Areas.Server.Commands.ToolLoading;
+namespace Azure.Mcp.Server.Tests.CoreIntegration.Areas.Server.Commands.ToolLoading;
 
 public class PluginTelemetryCommandTests
 {
