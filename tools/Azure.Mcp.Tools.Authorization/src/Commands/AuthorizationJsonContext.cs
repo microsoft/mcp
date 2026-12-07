@@ -6,8 +6,8 @@ using Azure.Mcp.Tools.Authorization.Services.Models;
 
 namespace Azure.Mcp.Tools.Authorization.Commands;
 
-[JsonSerializable(typeof(RoleAssignmentData))]
 [JsonSerializable(typeof(RoleAssignmentListCommand.RoleAssignmentListCommandResult))]
+[JsonSerializable(typeof(RoleAssignmentData))]
 [JsonSerializable(typeof(RoleAssignmentProperties))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,

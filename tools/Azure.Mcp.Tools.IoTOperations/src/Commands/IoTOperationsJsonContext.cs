@@ -10,8 +10,8 @@ namespace Azure.Mcp.Tools.IoTOperations.Commands;
 
 [JsonSerializable(typeof(InstanceGetCommand.InstanceGetCommandResult))]
 [JsonSerializable(typeof(InstanceListCommand.InstanceListCommandResult))]
-[JsonSerializable(typeof(IoTOperationsInstanceData))]
 [JsonSerializable(typeof(IoTOperationsInstanceInfo))]
+[JsonSerializable(typeof(IoTOperationsInstanceData))]
 [JsonSerializable(typeof(IoTOperationsInstanceProperties))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal sealed partial class IoTOperationsJsonContext : JsonSerializerContext;

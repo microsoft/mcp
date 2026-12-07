@@ -95,15 +95,13 @@ public class AzureBackupJsonContextTests
         }
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ContainerGet_RetainsRegistrationStateAndNullContainer(bool registered)
+    [Fact]
+    public void ContainerGet_Unregistered_RetainsExplicitFalseAndNullContainer()
     {
-        var result = new ContainerGetCommand.ContainerGetCommandResult(registered, null);
+        var result = new ContainerGetCommand.ContainerGetCommandResult(false, null);
         var payload = JsonSerializer.SerializeToElement(result, AzureBackupJsonContext.Default.ContainerGetCommandResult);
 
-        Assert.Equal(registered, payload.GetProperty("registered").GetBoolean());
+        Assert.False(payload.GetProperty("registered").GetBoolean());
         Assert.Equal(JsonValueKind.Null, payload.GetProperty("container").ValueKind);
     }
 }

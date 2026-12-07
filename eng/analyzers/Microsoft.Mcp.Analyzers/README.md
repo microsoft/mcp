@@ -1,16 +1,17 @@
 <!-- cspell:ignore netstandard -->
 # JSON context analyzers
 
-Production projects under `core`, `tools`, and `servers` receive
-`Microsoft.Mcp.Analyzers` as a compiler analyzer, not a runtime dependency.
-Test, performance, stress, and engineering projects are excluded. The analyzer
+Projects that set the `EnableJsonContextAnalyzers` MSBuild property to `true`
+receive `Microsoft.Mcp.Analyzers` as a compiler analyzer, not a runtime
+dependency, with all seven rules enabled as warnings. Core production projects
+default to `true`; every other project defaults to `false`. The analyzer
 targets `netstandard2.0`.
 
 ## Rules
 
-All rules are **disabled by default** in the analyzer. Core libraries enable all
-seven rules through `core\.editorconfig`; each tool or server area opts into
-individual rules as it migrates. Once a rule is enabled as a warning, the
+All rules are **disabled by default** in the analyzer. `EnableJsonContextAnalyzers`
+imports `JsonContextRules.globalconfig`, which enables all seven rules. Once a
+rule is enabled as a warning, the
 repository's `TreatWarningsAsErrors` makes unsuppressed violations build
 failures. Each diagnostic includes a rule-specific description and a help link
 to this guide.
@@ -27,33 +28,25 @@ to this guide.
 
 ## Incremental adoption
 
-Add an `.editorconfig` in the tool area's root, for example
-`tools\Azure.Mcp.Tools.Storage\.editorconfig`, and list only the rules that area is
-ready to enforce:
+Each tool or server area opts in with a single property in its production
+project file, for example
+`tools\Azure.Mcp.Tools.Storage\src\Azure.Mcp.Tools.Storage.csproj`:
 
-```ini
-[*.cs]
-dotnet_diagnostic.MSMCPJSON003.severity = warning
-dotnet_diagnostic.MSMCPJSON004.severity = warning
+```xml
+<PropertyGroup>
+  <EnableJsonContextAnalyzers>true</EnableJsonContextAnalyzers>
+</PropertyGroup>
 ```
 
-This example enables filename and registration-order checks only in that area.
-Other rules in that area and rules in other tool and server areas remain
-disabled until explicitly enabled. Add further rule IDs as their migrations are
-completed; use `none` to turn a previously enabled rule off.
-Do not set `root = true` in the area's file: it must inherit the repository's
-other formatting and analyzer settings.
+This loads the analyzer and enables all seven rules for that project only. Set
+the property to `false` to opt a project out, including a Core project.
+Projects that leave the property unset and are outside Core load no analyzer and
+report no `MSMCPJSON` diagnostics.
 
-Scope property rules (MSMCPJSON005 through MSMCPJSON007) to both context and model
-files, not just the `Commands` directory, because diagnostics are reported at the
-property attribute. Use explicit `dotnet_diagnostic.<ID>.severity` entries for
-opt-in rather than a category-wide setting.
-
-`EnableJsonContextAnalyzers` controls whether the compiler loads the analyzer,
-not whether its rules are enabled. Its existing production default remains
-`true` so area-level EditorConfig opt-in needs no project changes. Setting the
-MSBuild property to `false` removes the analyzer entirely, even when rules are
-enabled in EditorConfig.
+`JsonContextRules.globalconfig` is a global analyzer config, so a nearer
+`.editorconfig` can still override an individual rule's severity when an area
+needs a temporary exception. Prefer fixing violations or using the inline
+suppressions described below.
 
 ## Analysis boundaries
 

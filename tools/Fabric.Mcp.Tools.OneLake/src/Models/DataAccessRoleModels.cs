@@ -14,7 +14,6 @@ public sealed class DataAccessRole
 
     public string? Id { get; set; }
 
-    [JsonPropertyName("eTag")]
     public string? ETag { get; set; }
 
     public string? Kind { get; set; }

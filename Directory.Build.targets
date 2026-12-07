@@ -1,11 +1,14 @@
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
-    <EnableJsonContextAnalyzers Condition="'$(EnableJsonContextAnalyzers)' == '' and ((($(_RelativeProjectDir.StartsWith('core')) or $(_RelativeProjectDir.StartsWith('tools'))) and $(_RelativeProjectDir.EndsWith('src'))) or '$(IsServerProject)' == 'true') and '$(IsTestProject)' != 'true' and '$(IsPerfProject)' != 'true' and '$(IsStressProject)' != 'true'">true</EnableJsonContextAnalyzers>
+    <!-- Single switch for the MSMCPJSON rules: Core production projects are on by default; other projects opt in by setting this to true. -->
+    <EnableJsonContextAnalyzers Condition="'$(EnableJsonContextAnalyzers)' == '' and $(_RelativeProjectDir.StartsWith('core')) and $(_RelativeProjectDir.EndsWith('src')) and '$(IsTestProject)' != 'true' and '$(IsPerfProject)' != 'true' and '$(IsStressProject)' != 'true'">true</EnableJsonContextAnalyzers>
   </PropertyGroup>
-  <ItemGroup Condition="'$(EnableJsonContextAnalyzers)' == 'true'">
+  <ItemGroup Condition="'$(EnableJsonContextAnalyzers)' == 'true' and '$(MSBuildProjectName)' != 'Microsoft.Mcp.Analyzers'">
     <ProjectReference Include="$(RepoRoot)eng\analyzers\Microsoft.Mcp.Analyzers\src\Microsoft.Mcp.Analyzers.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false"
                       GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishTrimmed;PublishAot;BuildNative" />
+    <!-- Added to EditorConfigFiles directly: the SDK projects GlobalAnalyzerConfigFiles into EditorConfigFiles before this file is imported. -->
+    <EditorConfigFiles Include="$(RepoRoot)eng\analyzers\Microsoft.Mcp.Analyzers\JsonContextRules.globalconfig" />
   </ItemGroup>
   <ItemGroup Condition="'$(IsTestProject)' == 'true' or '$(IsPerfProject)' == 'true' or '$(IsStressProject)' == 'true'">
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">

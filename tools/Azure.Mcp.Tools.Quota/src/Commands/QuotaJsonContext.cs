@@ -13,8 +13,8 @@ namespace Azure.Mcp.Tools.Quota.Commands;
     PropertyNameCaseInsensitive = true,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
 )]
-[JsonSerializable(typeof(AvailabilityListCommand.RegionCheckCommandResult))]
 [JsonSerializable(typeof(CheckCommand.UsageCheckCommandResult))]
-[JsonSerializable(typeof(Dictionary<string, List<UsageInfo>>))]
+[JsonSerializable(typeof(AvailabilityListCommand.RegionCheckCommandResult))]
 [JsonSerializable(typeof(UsageInfo))]
+[JsonSerializable(typeof(Dictionary<string, List<UsageInfo>>))]
 internal sealed partial class QuotaJsonContext : JsonSerializerContext;

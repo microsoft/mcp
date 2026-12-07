@@ -13,7 +13,7 @@ namespace Azure.Mcp.Tools.Deploy.Commands;
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
 )]
 [JsonSerializable(typeof(AppTopology))]
-[JsonSerializable(typeof(List<string>))]
-[JsonSerializable(typeof(MermaidConfig))]
 [JsonSerializable(typeof(MermaidData))]
+[JsonSerializable(typeof(MermaidConfig))]
+[JsonSerializable(typeof(List<string>))]
 internal sealed partial class DeployJsonContext : JsonSerializerContext;

@@ -372,6 +372,7 @@
     "gethealth",
     "ghsa",
     "gitdir",
+    "globalconfig",
     "globalroot",
     "grpcio",
     "gzrs",

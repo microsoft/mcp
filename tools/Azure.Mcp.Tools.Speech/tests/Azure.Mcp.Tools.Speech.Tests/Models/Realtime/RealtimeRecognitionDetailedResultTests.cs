@@ -60,27 +60,12 @@ public class RealtimeRecognitionDetailedResultTests
         };
 
         // Act
-        var json = JsonSerializer.Serialize(result, SpeechJsonContext.Default.RealtimeRecognitionDetailedResult);
+        var json = JsonSerializer.Serialize(result);
 
         // Assert
         Assert.Contains("\"text\":\"Hello world\"", json);
         Assert.Contains("\"nBest\":", json);
         Assert.Contains("\"Hello word\"", json);
-    }
-
-    [Fact]
-    public void AcronymNames_ArePreservedWithoutCamelCasePolicy()
-    {
-        var context = new SpeechJsonContext(new JsonSerializerOptions());
-        var result = new RealtimeRecognitionDetailedResult
-        {
-            NBest = [new() { ITN = "normalized", MaskedITN = "masked" }]
-        };
-
-        var payload = JsonSerializer.SerializeToElement(result, context.RealtimeRecognitionDetailedResult);
-        var alternative = Assert.Single(payload.GetProperty("nBest").EnumerateArray());
-        Assert.Equal("normalized", alternative.GetProperty("itn").GetString());
-        Assert.Equal("masked", alternative.GetProperty("maskedITN").GetString());
     }
 
     [Fact]

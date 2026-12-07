@@ -12,11 +12,9 @@ namespace Azure.Mcp.Tools.Monitor.Models.Instrumentation;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     PropertyNameCaseInsensitive = true)]
-[JsonSerializable(typeof(AnalysisTemplate))]
-[JsonSerializable(typeof(BrownfieldFindings))]
 [JsonSerializable(typeof(GeneratorConfig))]
 [JsonSerializable(typeof(InstrumentationData))]
 [JsonSerializable(typeof(OrchestratorResponse))]
-#pragma warning disable MSMCPJSON002 // Existing JSON contract; remove when migrated.
+[JsonSerializable(typeof(BrownfieldFindings))]
+[JsonSerializable(typeof(AnalysisTemplate))]
 internal partial class OnboardingJsonContext : JsonSerializerContext;
-#pragma warning restore MSMCPJSON002

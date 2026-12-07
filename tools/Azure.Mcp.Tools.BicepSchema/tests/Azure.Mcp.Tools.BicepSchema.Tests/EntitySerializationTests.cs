@@ -10,9 +10,6 @@ namespace Azure.Mcp.Tools.BicepSchema.Tests;
 
 public class EntitySerializationTests
 {
-    private static readonly BicepSchemaJsonContext IndentedJsonContext = new(
-        new JsonSerializerOptions(BicepSchemaJsonContext.Default.Options) { WriteIndented = true });
-
     [Fact]
     public void ResourceTypeEntity_ShouldDeserializeAndSerialize_FromTypeLoader()
     {
@@ -105,7 +102,7 @@ public class EntitySerializationTests
         Assert.Equal(10, bodyEntity.Properties.Count);
 
         // Serialize
-        string serialized = JsonSerializer.Serialize(result, IndentedJsonContext.ComplexType);
+        string serialized = JsonSerializer.Serialize(result, new JsonSerializerOptions() { WriteIndented = true });
         Assert.Equal(expectedJson, serialized);
     }
 
@@ -195,7 +192,7 @@ public class EntitySerializationTests
         Assert.IsType<ResourceTypeEntity>(deserialized);
 
         // Assert deserialized object
-        string serialized = JsonSerializer.Serialize(deserialized, IndentedJsonContext.ComplexType);
+        string serialized = JsonSerializer.Serialize(deserialized, new JsonSerializerOptions() { WriteIndented = true });
 
         Assert.Equal(expected, serialized);
     }
@@ -271,7 +268,7 @@ public class EntitySerializationTests
 
 
         // Assert deserialized object
-        string serialized = JsonSerializer.Serialize(deserialized, IndentedJsonContext.ComplexType);
+        string serialized = JsonSerializer.Serialize(deserialized, new JsonSerializerOptions() { WriteIndented = true });
 
         Assert.Equal(expected, serialized);
     }
@@ -322,12 +319,11 @@ public class EntitySerializationTests
           """;
 
         // Deserialize
-        List<ComplexType>? deserialized = JsonSerializer.Deserialize(input, BicepSchemaJsonContext.Default.ListComplexType);
-        Assert.NotNull(deserialized);
-        Assert.All(deserialized, item => Assert.IsType<ResourceFunctionTypeEntity>(item));
+        ComplexType[]? deserialized = JsonSerializer.Deserialize<ResourceFunctionTypeEntity[]>(input);
+        Assert.IsType<ResourceFunctionTypeEntity[]>(deserialized);
 
         // Assert deserialized object
-        string serialized = JsonSerializer.Serialize(deserialized, IndentedJsonContext.ListComplexType);
+        string serialized = JsonSerializer.Serialize(deserialized, new JsonSerializerOptions() { WriteIndented = true });
 
         Assert.Equal(expected, serialized);
     }
@@ -488,7 +484,7 @@ public class EntitySerializationTests
         Assert.IsType<DiscriminatedObjectTypeEntity>(deserialized);
 
         // Assert deserialized object
-        string serialized = JsonSerializer.Serialize(deserialized, IndentedJsonContext.ComplexType);
+        string serialized = JsonSerializer.Serialize(deserialized, new JsonSerializerOptions() { WriteIndented = true });
 
         Assert.Equal(expected, serialized);
     }

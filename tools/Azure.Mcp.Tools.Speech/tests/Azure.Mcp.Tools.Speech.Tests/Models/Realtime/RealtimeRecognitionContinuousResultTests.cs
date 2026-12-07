@@ -78,7 +78,7 @@ public class RealtimeRecognitionContinuousResultTests
         };
 
         // Act
-        var json = JsonSerializer.Serialize(result, SpeechJsonContext.Default.RealtimeRecognitionContinuousResult);
+        var json = JsonSerializer.Serialize(result);
 
         // Assert
         Assert.Contains("\"fullText\":\"Hello world test\"", json);

@@ -8,9 +8,9 @@ using Azure.Mcp.Tools.ApplicationInsights.Models;
 
 namespace Azure.Mcp.Tools.ApplicationInsights.Commands;
 
-[JsonSerializable(typeof(BulkAppsPostBody))]
-[JsonSerializable(typeof(IEnumerable<JsonNode>))]
 [JsonSerializable(typeof(RecommendationListCommand.RecommendationListCommandResult))]
+[JsonSerializable(typeof(IEnumerable<JsonNode>))]
+[JsonSerializable(typeof(BulkAppsPostBody))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

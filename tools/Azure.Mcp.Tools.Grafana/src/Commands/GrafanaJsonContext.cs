@@ -8,9 +8,9 @@ using Azure.Mcp.Tools.Grafana.Services.Models;
 
 namespace Azure.Mcp.Tools.Grafana.Commands;
 
-[JsonSerializable(typeof(GrafanaWorkspace))]
-[JsonSerializable(typeof(ManagedGrafanaData))]
 [JsonSerializable(typeof(WorkspaceListCommand.WorkspaceListCommandResult))]
+[JsonSerializable(typeof(ManagedGrafanaData))]
+[JsonSerializable(typeof(GrafanaWorkspace))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

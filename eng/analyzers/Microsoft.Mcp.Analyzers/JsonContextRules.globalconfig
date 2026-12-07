@@ -1,4 +1,6 @@
-[**/src/**.cs]
+is_global = true
+
+# Imported by Directory.Build.targets when a project sets EnableJsonContextAnalyzers=true.
 dotnet_diagnostic.MSMCPJSON001.severity = warning
 dotnet_diagnostic.MSMCPJSON002.severity = warning
 dotnet_diagnostic.MSMCPJSON003.severity = warning

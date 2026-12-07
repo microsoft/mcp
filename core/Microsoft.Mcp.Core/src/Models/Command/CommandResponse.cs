@@ -10,14 +10,11 @@ using ModelContextProtocol.Protocol;
 
 namespace Microsoft.Mcp.Core.Models.Command;
 
-#pragma warning disable MSMCPJSON005 // Explicit names preserve the public JSON contract with caller-supplied options.
 public class CommandResponse
 {
-    [JsonPropertyName("status")]
     [JsonConverter(typeof(HttpStatusCodeConverter))]
     public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
 
-    [JsonPropertyName("message")]
     public string Message { get; set; } = string.Empty;
 
     /// <summary>
@@ -28,11 +25,9 @@ public class CommandResponse
     [JsonIgnore]
     public string? TelemetryFailureMessage { get; set; }
 
-    [JsonPropertyName("results")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ResponseResult? Results { get; set; }
 
-    [JsonPropertyName("duration")]
     public long Duration { get; set; }
 
     /// <summary>
@@ -42,7 +37,6 @@ public class CommandResponse
     [JsonIgnore]
     public IList<ContentBlock>? McpContent { get; set; }
 }
-#pragma warning restore MSMCPJSON005
 
 [JsonConverter(typeof(ResultConverter))]
 public sealed class ResponseResult(object? result, JsonTypeInfo typeInfo)
