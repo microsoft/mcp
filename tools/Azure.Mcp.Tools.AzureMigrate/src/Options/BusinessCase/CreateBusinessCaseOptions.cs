@@ -58,14 +58,6 @@ public sealed class CreateBusinessCaseOptions : BusinessCaseHaSettingsOptions
     [Option(Description = "Optional. Savings option: 'None', 'RI1Year', 'RI3Year', 'SavingsPlan1Year' or 'SavingsPlan3Year'. Default 'RI3Year'.")]
     public string? SavingsOption { get; set; }
 
-    /// <summary>Gets or sets the Azure Hybrid Benefit for Windows.</summary>
-    [Option(Description = "Optional. Azure Hybrid Benefit for Windows: 'Yes' or 'No'. Default 'Yes'.")]
-    public string? AzureHybridBenefit { get; set; }
-
-    /// <summary>Gets or sets the Azure Hybrid Benefit for Linux.</summary>
-    [Option(Description = "Optional. Azure Hybrid Benefit for Linux: 'Yes' or 'No'. Default 'Yes'.")]
-    public string? LinuxAzureHybridBenefit { get; set; }
-
     /// <summary>Gets or sets the storage scaling factor.</summary>
     [Option(Description = "Optional. Storage scaling factor between 1 and 2. Default 1.")]
     public double? StorageScalingFactor { get; set; }

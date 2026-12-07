@@ -35,4 +35,12 @@ public class BusinessCaseHaSettingsOptions
     [Option(Description = "Optional. Percentage of the estate migrated by the end of each year, exactly 4 values for Year0 to Year3, " +
         "each 0 to 100. Default [0, 20, 50, 100].")]
     public double[]? MigrationCompletionByYear { get; set; }
+
+    /// <summary>Gets or sets the Azure Hybrid Benefit for Windows, also applied to SQL Server licences.</summary>
+    [Option(Description = "Optional. Azure Hybrid Benefit for Windows and SQL Server licences: 'Yes' or 'No'. Default 'Yes'.")]
+    public string? AzureHybridBenefit { get; set; }
+
+    /// <summary>Gets or sets the Azure Hybrid Benefit for Linux.</summary>
+    [Option(Description = "Optional. Azure Hybrid Benefit for Linux: 'Yes' or 'No'. Default 'Yes'.")]
+    public string? LinuxAzureHybridBenefit { get; set; }
 }

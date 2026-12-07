@@ -173,6 +173,12 @@ public sealed class CreateBusinessCaseCommand(
             return BusinessCaseStages.Invalid(string.Join(" ", new[] { assessmentError, haError }.Where(e => e is not null)), name);
         }
 
+        haSettings = haSettings! with
+        {
+            WindowsHybridBenefit = assessmentSettings!.AzureHybridBenefit ?? BusinessCaseHaSettings.DefaultHybridBenefit,
+            LinuxHybridBenefit = assessmentSettings.LinuxAzureHybridBenefit ?? BusinessCaseHaSettings.DefaultHybridBenefit,
+        };
+
         (string? token, string? authError) = DiscoveryServiceApi.GetBearerToken(_httpContextAccessor);
         if (token is null)
         {

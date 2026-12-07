@@ -457,6 +457,11 @@ public sealed class BusinessCaseEvaluationService(ILogger<BusinessCaseEvaluation
         }
 
         w.WriteEndObject();
+        w.WriteStartObject("azureHybridBenefit");
+        w.WriteString("windows", settings.WindowsHybridBenefit);
+        w.WriteString("linux", settings.LinuxHybridBenefit);
+        w.WriteString("sql", settings.WindowsHybridBenefit);
+        w.WriteEndObject();
         w.WriteEndObject();
     }
 

@@ -67,6 +67,14 @@ public sealed record BusinessCaseNextStatusParameters(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SqlOperationId { get; init; }
 
+    /// <summary>Azure Hybrid Benefit for Windows and SQL Server licences.</summary>
+    [JsonPropertyName("azure-hybrid-benefit")]
+    public string? AzureHybridBenefit { get; init; }
+
+    /// <summary>Azure Hybrid Benefit for Linux.</summary>
+    [JsonPropertyName("linux-azure-hybrid-benefit")]
+    public string? LinuxAzureHybridBenefit { get; init; }
+
     internal static BusinessCaseNextStatusParameters Create(
         string? assessmentName, Guid asOperationId, string inventorySasUri, BusinessCaseHaSettings settings,
         string? dsSessionId = null, string? dsOperationId = null, string stage = BusinessCaseStages.Assessment, Guid? sqlOperationId = null) =>
@@ -75,6 +83,8 @@ public sealed record BusinessCaseNextStatusParameters(
             settings.ManagementLaborCostPercentage, settings.InfrastructureGrowthRate, settings.MigrationCompletionByYear, stage)
         {
             SqlOperationId = sqlOperationId?.ToString("D"),
+            AzureHybridBenefit = settings.WindowsHybridBenefit,
+            LinuxAzureHybridBenefit = settings.LinuxHybridBenefit,
         };
 
     /// <inheritdoc/>

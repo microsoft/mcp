@@ -670,6 +670,27 @@ public class BusinessCaseCommandTests
         Assert.Equal(TcoUri, doc.RootElement.GetProperty("inputs").GetProperty("onPremTco").GetProperty("uri").GetString());
         Assert.Equal(75, settings.GetProperty("iaasLaborCostPercentage").GetDouble());
         Assert.Equal(50, settings.GetProperty("perYearMigrationCompletionPercentage").GetProperty("Year2").GetDouble());
+        Assert.Equal("Yes", settings.GetProperty("azureHybridBenefit").GetProperty("sql").GetString());
+    }
+
+    [Fact]
+    public void HaEvaluateBody_AppliesWindowsHybridBenefitToSql()
+    {
+        BusinessCaseHaSettings ha = BusinessCaseHaSettings.Default with { WindowsHybridBenefit = "No", LinuxHybridBenefit = "Yes" };
+        string body = BusinessCaseEvaluationService.BuildHaEvaluateBody(new HaEvaluateInputs(OutputUri, null, TcoUri, SasUri), ha);
+
+        using JsonDocument doc = JsonDocument.Parse(body);
+        JsonElement ahb = doc.RootElement.GetProperty("settings").GetProperty("azureHybridBenefit");
+        Assert.Equal(("No", "Yes", "No"), (ahb.GetProperty("windows").GetString(), ahb.GetProperty("linux").GetString(), ahb.GetProperty("sql").GetString()));
+    }
+
+    [Fact]
+    public void HaSettingsBuild_RejectsInvalidHybridBenefit()
+    {
+        (BusinessCaseHaSettings? settings, string? error) = BusinessCaseHaSettings.Build(new GetBusinessCaseStatusOptions { AzureHybridBenefit = "Maybe" });
+
+        Assert.Null(settings);
+        Assert.Contains("azure-hybrid-benefit", error);
     }
 
     [Fact]

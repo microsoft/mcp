@@ -115,6 +115,8 @@ public sealed class AssessmentService(ILogger<AssessmentService> logger) : IAsse
 
         if (forSql)
         {
+            // SQL Server licences follow the Windows Azure Hybrid Benefit.
+            Str("sqlServerLicense", s.AzureHybridBenefit);
             return;
         }
 

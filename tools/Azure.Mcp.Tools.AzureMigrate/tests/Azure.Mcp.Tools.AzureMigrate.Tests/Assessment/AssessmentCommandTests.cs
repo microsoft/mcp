@@ -180,6 +180,7 @@ public class AssessmentCommandTests
         Assert.Equal("RI3Year", root.GetProperty("savingsSettings").GetProperty("savingsOptions").GetString());
         Assert.Equal("Production", root.GetProperty("environmentType").GetString());
         Assert.Equal("Backup", root.GetProperty("azureManagementServices")[0].GetProperty("serviceName").GetString());
+        Assert.Equal("Yes", root.GetProperty("sqlServerLicense").GetString());
         foreach (string vmOnly in new[] { "azureHybridUseBenefit", "linuxAzureHybridUseBenefit", "storageScalingFactor", "azureDiskTypes",
             "azurePricingTier", "azureStorageRedundancy", "azureVmFamilies", "vmUptime", "azureVmSecurityOptions" })
         {

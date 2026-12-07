@@ -22,6 +22,14 @@ public sealed record BusinessCaseHaSettings(
 
     internal const int MigrationYears = 4;
 
+    internal const string DefaultHybridBenefit = "Yes";
+
+    /// <summary>Azure Hybrid Benefit for Windows and SQL Server licences, 'Yes' or 'No'.</summary>
+    public string WindowsHybridBenefit { get; init; } = DefaultHybridBenefit;
+
+    /// <summary>Azure Hybrid Benefit for Linux, 'Yes' or 'No'.</summary>
+    public string LinuxHybridBenefit { get; init; } = DefaultHybridBenefit;
+
     /// <summary>Applies the HA defaults to settings left out and validates the rest.</summary>
     internal static (BusinessCaseHaSettings? Settings, string? Error) Build(BusinessCaseHaSettingsOptions o)
     {
@@ -59,7 +67,33 @@ public sealed record BusinessCaseHaSettings(
             Percentage("paas-labor-cost-percentage", o.PaasLaborCostPercentage, Default.PaasLaborCostPercentage),
             Percentage("management-labor-cost-percentage", o.ManagementLaborCostPercentage, Default.ManagementLaborCostPercentage),
             Percentage("infrastructure-growth-rate", o.InfrastructureGrowthRate, Default.InfrastructureGrowthRate),
-            ramp);
+            ramp)
+        {
+            WindowsHybridBenefit = HybridBenefit("azure-hybrid-benefit", o.AzureHybridBenefit),
+            LinuxHybridBenefit = HybridBenefit("linux-azure-hybrid-benefit", o.LinuxAzureHybridBenefit),
+        };
+
+        string HybridBenefit(string option, string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return DefaultHybridBenefit;
+            }
+
+            string trimmed = value.Trim();
+            if (string.Equals(trimmed, "Yes", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Yes";
+            }
+
+            if (string.Equals(trimmed, "No", StringComparison.OrdinalIgnoreCase))
+            {
+                return "No";
+            }
+
+            errors.Add($"'{option}' must be 'Yes' or 'No'.");
+            return trimmed;
+        }
 
         return errors.Count > 0 ? (null, string.Join(" ", errors)) : (settings, null);
     }
