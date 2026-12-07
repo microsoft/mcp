@@ -756,7 +756,7 @@ public class BusinessCaseCommandTests
             {"summary":{"currency":"USD","strategies":{
               "LiftAndShift":{"businessCase":{"status":"Incomplete"},"fullCost":{"status":"Complete","currentOnPremAnnual":8315541.43,
                 "azureAnnual":1831321.25,"savingsAnnual":2799172.89,"finance":{"roi":18.59,"npv":4746531.75,"paybackMonths":12,
-                "yearly":[{"year":1,"current":8731318.5,"future":8143492.2,"savings":587826.3}]}}}}}}
+                "yearly":[{"year":1,"current":8731318.6,"future":8143492.2,"savings":587826.3}]}}}}}}
             """;
 
         string? summary = BusinessCaseEvaluationService.BuildHaSummary(manifest);
@@ -764,8 +764,17 @@ public class BusinessCaseCommandTests
         Assert.Equal(
             "{\"currency\":\"USD\",\"strategies\":[{\"strategy\":\"LiftAndShift\",\"status\":\"Complete\",\"annualSavings\":2799172.89," +
             "\"roiPercent\":18.59,\"npv\":4746531.75,\"paybackMonths\":12,\"azureAnnualCost\":1831321.25,\"onPremisesAnnualCost\":8315541.43," +
-            "\"yearOnYear\":[{\"year\":1,\"onPremisesCost\":8731318.5,\"futureCost\":8143492.2,\"savings\":587826.3}]}]}",
+            "\"yearOnYear\":[{\"year\":1,\"onPremisesCost\":8731318.6,\"futureCost\":8143492.2,\"savings\":587826.3}]}]}",
             summary);
+
+        string? report = BusinessCaseEvaluationService.BuildHaReport(summary!);
+        Assert.NotNull(report);
+        Assert.Contains("# ROI business case: Lift and shift", report);
+        Assert.Contains("| Annual savings | **$2,799,173** |", report);
+        Assert.Contains("| Return on investment | 18.59% |", report);
+        Assert.Contains("| Net present value | $4,746,532 |", report);
+        Assert.Contains("| Payback | 12 months |", report);
+        Assert.Contains("| Year 1 | $8,731,319 | $8,143,492 | $587,826 |", report);
     }
 
     [Fact]

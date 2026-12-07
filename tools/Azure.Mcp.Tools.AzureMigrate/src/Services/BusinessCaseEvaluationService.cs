@@ -1,9 +1,11 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 using Microsoft.Extensions.Logging;
 using Azure.Mcp.Tools.AzureMigrate.Models;
@@ -285,6 +287,74 @@ public sealed class BusinessCaseEvaluationService(ILogger<BusinessCaseEvaluation
             _logger.LogWarning("AzureMigrate business case: HA manifest {Location} failed: {Error}.", location, ex.Message);
             return new(null, null, $"Reading the HA evaluation result failed: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// Returns a markdown ROI report for the strategy with the highest annual savings in an HA summary from
+    /// <see cref="BuildHaSummary"/>, or null when no strategy has figures.
+    /// </summary>
+    internal static string? BuildHaReport(string summaryJson)
+    {
+        using JsonDocument doc = JsonDocument.Parse(summaryJson);
+        JsonElement root = doc.RootElement;
+        string currency = root.TryGetProperty("currency", out JsonElement c) && c.ValueKind == JsonValueKind.String ? c.GetString()! : "USD";
+        JsonElement? best = null;
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("strategies", out JsonElement strategies) || strategies.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        foreach (JsonElement s in strategies.EnumerateArray().Where(s => s.ValueKind == JsonValueKind.Object))
+        {
+            if (Number(s, "annualSavings") is double v && (best is null || v > Number(best.Value, "annualSavings")))
+            {
+                best = s;
+            }
+        }
+
+        if (best is not JsonElement b)
+        {
+            return null;
+        }
+
+        string Money(double? v) => v is null ? "n/a"
+            : (v < 0 ? "-" : string.Empty) + (currency == "USD" ? "$" : currency + " ") + Math.Abs(v.Value).ToString("N0", CultureInfo.InvariantCulture);
+        string name = Regex.Replace(b.GetProperty("strategy").GetString() ?? string.Empty, "(?<=[a-z])[A-Z]", m => " " + m.Value.ToLowerInvariant());
+        double? payback = Number(b, "paybackMonths") ?? (Number(b, "paybackPeriodYears") is double y ? y * 12 : null);
+        StringBuilder md = new();
+        md.Append("# ROI business case: ").AppendLine(name).AppendLine();
+        md.AppendLine("| Measure | Value |").AppendLine("|---|---|");
+        md.Append("| Annual savings | **").Append(Money(Number(b, "annualSavings"))).AppendLine("** |");
+        if (Number(b, "roiPercent") is double roi)
+        {
+            md.Append("| Return on investment | ").Append(roi.ToString("0.##", CultureInfo.InvariantCulture)).AppendLine("% |");
+        }
+
+        if (Number(b, "npv") is double npv)
+        {
+            md.Append("| Net present value | ").Append(Money(npv)).AppendLine(" |");
+        }
+
+        md.Append("| Payback | ").Append(payback is double p ? $"{p.ToString("0", CultureInfo.InvariantCulture)} months" : "No payback").AppendLine(" |");
+        md.Append("| Azure cost per year | ").Append(Money(Number(b, "azureAnnualCost") ?? Number(b, "azureTotalCost"))).AppendLine(" |");
+        md.Append("| On-premises cost per year | ").Append(Money(Number(b, "onPremisesAnnualCost") ?? Number(b, "onPremisesTotalCost"))).AppendLine(" |");
+        if (b.TryGetProperty("yearOnYear", out JsonElement years) && years.ValueKind == JsonValueKind.Array && years.GetArrayLength() > 0)
+        {
+            md.AppendLine().AppendLine("## Year on year").AppendLine();
+            md.AppendLine("| Year | On-premises | With Azure | Savings |").AppendLine("|---|---|---|---|");
+            foreach (JsonElement yr in years.EnumerateArray())
+            {
+                string label = yr.TryGetProperty("year", out JsonElement l) ? (l.ValueKind == JsonValueKind.Number ? $"Year {l.GetRawText()}" : l.GetString() ?? string.Empty) : string.Empty;
+                md.Append("| ").Append(label).Append(" | ").Append(Money(Number(yr, "onPremisesCost")))
+                    .Append(" | ").Append(Money(Number(yr, "futureCost") ?? Number(yr, "azureCost")))
+                    .Append(" | ").Append(Money(Number(yr, "savings"))).AppendLine(" |");
+            }
+        }
+
+        return md.ToString();
+
+        static double? Number(JsonElement e, string name) =>
+            e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
     }
 
     /// <summary>

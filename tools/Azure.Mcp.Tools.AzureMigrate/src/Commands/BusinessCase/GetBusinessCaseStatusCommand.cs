@@ -468,7 +468,7 @@ public sealed class GetBusinessCaseStatusCommand(
                     "annual savings from 'result', in 'currency', quoting the figures exactly.",
                     "the ROI, NPV and annual Azure versus on-premises cost of that strategy from 'result', in 'currency'; do not " +
                     "list the other strategies.",
-                    ReplyFormat.AfterBusinessCase), BusinessCaseStages.RoiSummary);
+                    ReplyFormat.AfterBusinessCase), BusinessCaseStages.RoiSummary) with { Report = BusinessCaseEvaluationService.BuildHaReport(summary.Summary) };
         }
 
         if (IsTransient(summary.HttpStatus))
