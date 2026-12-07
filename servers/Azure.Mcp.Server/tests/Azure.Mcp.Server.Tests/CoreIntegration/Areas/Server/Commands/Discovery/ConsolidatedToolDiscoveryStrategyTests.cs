@@ -10,7 +10,7 @@ using Microsoft.Mcp.Core.Configuration;
 using NSubstitute;
 using Xunit;
 
-namespace Azure.Mcp.Core.Tests.Areas.Server.Commands.Discovery;
+namespace Azure.Mcp.Server.Tests.CoreIntegration.Areas.Server.Commands.Discovery;
 
 public class ConsolidatedToolDiscoveryStrategyTests
 {

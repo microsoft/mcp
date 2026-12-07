@@ -6,7 +6,7 @@ using Microsoft.Mcp.Tests.Client.Helpers;
 using Microsoft.Mcp.Tests.Helpers;
 using Xunit;
 
-namespace Azure.Mcp.Core.Tests.RecordingFramework;
+namespace Azure.Mcp.Server.Tests.CoreIntegration.RecordingFramework;
 
 /// <summary>
 /// Harness for testing RecordedCommandTestsBase functionality. Intended for proper abstraction of livetest settings etc to allow both record and playback modes in the same test for full roundtrip testing.

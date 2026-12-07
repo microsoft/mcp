@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using Azure.Mcp.Server.Tests.CoreIntegration;
 using Microsoft.Mcp.Tests;
 using Microsoft.Mcp.Tests.Client;
 using Microsoft.Mcp.Tests.Client.Helpers;
@@ -11,7 +12,7 @@ using Xunit;
 namespace Azure.Mcp.Core.Tests;
 
 public class CommandTests(ITestOutputHelper output, TestProxyFixture testProxyFixture, LiveServerFixture liveServerFixture)
-    : RecordedCommandTestsBase(output, testProxyFixture, liveServerFixture)
+    : RecordedCommandTestsBase(output, LegacyCoreRecordingPathResolver.Configure(testProxyFixture), liveServerFixture)
 {
     [Fact]
     public async Task Should_list_groups_by_subscription()

@@ -14,7 +14,7 @@ using NSubstitute;
 using Xunit;
 using Xunit.v3;
 
-namespace Azure.Mcp.Core.Tests.RecordingFramework;
+namespace Azure.Mcp.Server.Tests.CoreIntegration.RecordingFramework;
 
 internal sealed class TemporaryAssetsPathResolver : IRecordingPathResolver, IDisposable
 {

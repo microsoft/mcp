@@ -10,16 +10,28 @@ using Microsoft.Mcp.Core.Configuration;
 using Microsoft.Mcp.Core.Helpers;
 using Xunit;
 
-namespace Azure.Mcp.Core.Tests.Areas.Server.Commands;
+namespace Azure.Mcp.Server.Tests.CoreIntegration.Areas.Server.Commands;
 
 // This is intentionally placed after the namespace declaration to avoid
 // conflicts with Azure.Mcp.Core.Areas.Server.Options
 using Options = Microsoft.Extensions.Options.Options;
 
-public class ServiceCollectionExtensionsSerializedTests
+[Collection("Telemetry environment")]
+public sealed class ServiceCollectionExtensionsSerializedTests() : IDisposable
 {
-    private static readonly Assembly s_testAssembly = typeof(ServiceCollectionExtensionsTests).Assembly;
+    private const string TelemetryEnvironmentVariable = "AZURE_MCP_COLLECT_TELEMETRY";
+    private static readonly Assembly s_testAssembly = typeof(ServiceCollectionExtensionsSerializedTests).Assembly;
     private static readonly Assembly s_serverAssembly = Assembly.Load("azmcp");
+    private readonly string? _originalTelemetryValue = ClearTelemetryEnvironmentVariable();
+
+    private static string? ClearTelemetryEnvironmentVariable()
+    {
+        var originalValue = Environment.GetEnvironmentVariable(TelemetryEnvironmentVariable);
+        Environment.SetEnvironmentVariable(TelemetryEnvironmentVariable, null);
+        return originalValue;
+    }
+
+    public void Dispose() => Environment.SetEnvironmentVariable(TelemetryEnvironmentVariable, _originalTelemetryValue);
 
     private static IServiceCollection SetupBaseServices()
     {
@@ -27,6 +39,22 @@ public class ServiceCollectionExtensionsSerializedTests
         services.AddSingleton(sp => CommandFactoryHelpers.CreateCommandFactory(sp));
 
         return services;
+    }
+
+    [Theory]
+    [InlineData("false")]
+    [InlineData("true")]
+    public void TelemetryEnvironment_IsClearedAndRestored(string originalValue)
+    {
+        Environment.SetEnvironmentVariable(TelemetryEnvironmentVariable, originalValue);
+
+        using (var test = new ServiceCollectionExtensionsSerializedTests())
+        {
+            Assert.Null(Environment.GetEnvironmentVariable(TelemetryEnvironmentVariable));
+            Environment.SetEnvironmentVariable(TelemetryEnvironmentVariable, "changed");
+        }
+
+        Assert.Equal(originalValue, Environment.GetEnvironmentVariable(TelemetryEnvironmentVariable));
     }
 
     [Fact]
@@ -91,7 +119,7 @@ public class ServiceCollectionExtensionsSerializedTests
         var services = SetupBaseServices();
 
         // Act
-        Environment.SetEnvironmentVariable("AZURE_MCP_COLLECT_TELEMETRY", "false");
+        Environment.SetEnvironmentVariable(TelemetryEnvironmentVariable, "false");
         services.InitializeConfigurationAndOptions(s_serverAssembly);
         var provider = services.BuildServiceProvider();
 
@@ -124,7 +152,7 @@ public class ServiceCollectionExtensionsSerializedTests
         var services = SetupBaseServices().AddSingleton(Options.Create(serverStartOptions));
 
         // Act
-        Environment.SetEnvironmentVariable("AZURE_MCP_COLLECT_TELEMETRY", null);
+        Environment.SetEnvironmentVariable(TelemetryEnvironmentVariable, null);
         services.InitializeConfigurationAndOptions(s_serverAssembly);
         var provider = services.BuildServiceProvider();
 
@@ -148,7 +176,7 @@ public class ServiceCollectionExtensionsSerializedTests
         var services = SetupBaseServices().AddSingleton(Options.Create(serverStartOptions));
 
         // Act
-        Environment.SetEnvironmentVariable("AZURE_MCP_COLLECT_TELEMETRY", "true");
+        Environment.SetEnvironmentVariable(TelemetryEnvironmentVariable, "true");
         services.InitializeConfigurationAndOptions(s_serverAssembly);
         var provider = services.BuildServiceProvider();
 
@@ -174,7 +202,7 @@ public class ServiceCollectionExtensionsSerializedTests
         var services = SetupBaseServices().AddSingleton(Options.Create(serverStartOptions));
 
         // Act
-        Environment.SetEnvironmentVariable("AZURE_MCP_COLLECT_TELEMETRY", null);
+        Environment.SetEnvironmentVariable(TelemetryEnvironmentVariable, null);
         services.InitializeConfigurationAndOptions(s_serverAssembly);
         var provider = services.BuildServiceProvider();
 
