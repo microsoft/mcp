@@ -12,7 +12,7 @@ public sealed class TraceCompareOptions()
     [Option(Description = "Required current population KQL. For statistics, use matching named aggregations and grouping keys in both queries.")]
     public required string Query { get; set; }
 
-    [Option(Description = "Current population start time, UTC ISO 8601. Each window must be 1 minute to 1 day and cannot start in the future.")]
+    [Option(Description = "Current population start time, UTC ISO 8601. Each window must be positive and at most 1 day.")]
     public required string StartTime { get; set; }
 
     [Option(Description = "Current population end time, UTC ISO 8601.")]
