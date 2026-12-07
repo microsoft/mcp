@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
+
 namespace Azure.Mcp.Tools.ResilienceManagement.Models;
 
 public sealed record GoalAssignmentOperationResult(
@@ -8,4 +10,4 @@ public sealed record GoalAssignmentOperationResult(
     string GoalAssignment,
     string? OperationId,
     string Status,
-    bool HasCompleted);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool HasCompleted);

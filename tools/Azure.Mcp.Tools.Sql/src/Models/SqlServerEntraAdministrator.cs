@@ -9,12 +9,12 @@ namespace Azure.Mcp.Tools.Sql.Models;
 /// Represents an Azure SQL Server Microsoft Entra ID administrator.
 /// </summary>
 public record SqlServerEntraAdministrator(
-    string Name,
-    string Id,
-    string Type,
-    string? AdministratorType,
-    string? Login,
-    string? Sid,
-    string? TenantId,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("administratorType")] string? AdministratorType,
+    [property: JsonPropertyName("login")] string? Login,
+    [property: JsonPropertyName("sid")] string? Sid,
+    [property: JsonPropertyName("tenantId")] string? TenantId,
     [property: JsonPropertyName("azureADOnlyAuthentication")] bool? AzureADOnlyAuthentication
 );

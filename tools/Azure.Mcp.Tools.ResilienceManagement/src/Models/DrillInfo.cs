@@ -7,11 +7,11 @@ using System.Text.Json.Serialization;
 namespace Azure.Mcp.Tools.ResilienceManagement.Models;
 
 public sealed record DrillInfo(
-    string Id,
-    string Name,
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("type")] string? ResourceType = null,
-    string? Location = null,
-    IReadOnlyDictionary<string, string>? Tags = null,
-    JsonElement? Properties = null,
-    JsonElement? SystemData = null,
-    JsonElement? Identity = null);
+    [property: JsonPropertyName("location")] string? Location = null,
+    [property: JsonPropertyName("tags")] IReadOnlyDictionary<string, string>? Tags = null,
+    [property: JsonPropertyName("properties")] JsonElement? Properties = null,
+    [property: JsonPropertyName("systemData")] JsonElement? SystemData = null,
+    [property: JsonPropertyName("identity")] JsonElement? Identity = null);

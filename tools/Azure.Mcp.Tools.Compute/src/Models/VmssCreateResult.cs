@@ -6,13 +6,13 @@ using System.Text.Json.Serialization;
 namespace Azure.Mcp.Tools.Compute.Models;
 
 public sealed record VmssCreateResult(
-    string Name,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Location,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? VmSize,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? OsType,
-    int Capacity,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? UpgradePolicy,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<string>? Zones,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyDictionary<string, string>? Tags);
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("id"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id,
+    [property: JsonPropertyName("location"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Location,
+    [property: JsonPropertyName("vmSize"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? VmSize,
+    [property: JsonPropertyName("provisioningState"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState,
+    [property: JsonPropertyName("osType"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? OsType,
+    [property: JsonPropertyName("capacity")] int Capacity,
+    [property: JsonPropertyName("upgradePolicy"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? UpgradePolicy,
+    [property: JsonPropertyName("zones"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<string>? Zones,
+    [property: JsonPropertyName("tags"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyDictionary<string, string>? Tags);

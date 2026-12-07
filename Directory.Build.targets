@@ -1,6 +1,6 @@
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
-    <EnableJsonContextAnalyzers Condition="'$(EnableJsonContextAnalyzers)' == '' and (($(_RelativeProjectDir.StartsWith('tools')) and $(_RelativeProjectDir.EndsWith('src'))) or '$(IsServerProject)' == 'true') and '$(IsTestProject)' != 'true' and '$(IsPerfProject)' != 'true' and '$(IsStressProject)' != 'true'">true</EnableJsonContextAnalyzers>
+    <EnableJsonContextAnalyzers Condition="'$(EnableJsonContextAnalyzers)' == '' and ((($(_RelativeProjectDir.StartsWith('core')) or $(_RelativeProjectDir.StartsWith('tools'))) and $(_RelativeProjectDir.EndsWith('src'))) or '$(IsServerProject)' == 'true') and '$(IsTestProject)' != 'true' and '$(IsPerfProject)' != 'true' and '$(IsStressProject)' != 'true'">true</EnableJsonContextAnalyzers>
   </PropertyGroup>
   <ItemGroup Condition="'$(EnableJsonContextAnalyzers)' == 'true'">
     <ProjectReference Include="$(RepoRoot)eng\analyzers\Microsoft.Mcp.Analyzers\src\Microsoft.Mcp.Analyzers.csproj"

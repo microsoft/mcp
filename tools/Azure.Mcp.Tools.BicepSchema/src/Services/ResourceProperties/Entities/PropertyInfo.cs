@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Diagnostics;
+using System.Text.Json.Serialization;
 using Azure.Bicep.Types.Concrete;
 using Azure.Mcp.Tools.BicepSchema.Services.Support;
 
@@ -19,11 +20,15 @@ public record PropertyInfo
         Modifiers = modifiers;
     }
 
+    [JsonPropertyName("name")]
     public string Name { get; init; }
 
+    [JsonPropertyName("type")]
     public string Type { get; init; }
 
     private string? _description;
+    [JsonPropertyName("description")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Description
     {
         get => _description.NullIfEmptyOrWhitespace();
@@ -31,6 +36,8 @@ public record PropertyInfo
     }
 
     private string? _flags;
+    [JsonPropertyName("flags")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Flags
     {
         get
@@ -47,6 +54,8 @@ public record PropertyInfo
     }
 
     private string? _modifiers;
+    [JsonPropertyName("modifiers")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Modifiers
     {
         get => _modifiers.NullIfEmptyOrWhitespace();

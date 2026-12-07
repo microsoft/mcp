@@ -4,7 +4,6 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using static Microsoft.Mcp.Core.Services.ProcessExecution.ProcessExtensions;
 
@@ -226,9 +225,7 @@ public class ExternalProcessService(ILogger<ExternalProcessService> logger) : IE
         string Error,
         string Command);
 
-    internal record ParseOutput(
-        [property: JsonPropertyName("output")]
-        string Output);
+    internal record ParseOutput(string Output);
 
     private static TimeSpan ValidateTimeout(int operationTimeoutSeconds)
     {

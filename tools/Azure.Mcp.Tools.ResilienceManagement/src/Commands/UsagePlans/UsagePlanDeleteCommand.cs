@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.ResilienceManagement.Options.UsagePlans;
@@ -88,5 +89,7 @@ public sealed class UsagePlanDeleteCommand(
         ? HttpStatusCode.GatewayTimeout
         : base.GetStatusCode(ex);
 
-    public sealed record UsagePlanDeleteCommandResult(bool Deleted, string UsagePlan);
+    public sealed record UsagePlanDeleteCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Deleted,
+        string UsagePlan);
 }

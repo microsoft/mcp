@@ -16,16 +16,19 @@ public record SpeechRecognitionResult
     /// <summary>
     /// Result from real-time continuous recognition, if applicable.
     /// </summary>
+    [JsonPropertyName("realtimeContinuousResult")]
     public RealtimeRecognitionContinuousResult? RealtimeContinuousResult { get; set; }
 
     /// <summary>
     /// Result from fast transcription, if applicable.
     /// </summary>
+    [JsonPropertyName("fastTranscriptionResult")]
     public FastTranscriptionResult? FastTranscriptionResult { get; set; }
 
     /// <summary>
     /// The type of recognizer that produced this result.
     /// </summary>
+    [JsonPropertyName("recognizerType")]
     public RecognizerType RecognizerType { get; set; }
 
     /// <summary>

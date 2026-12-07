@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.Advisor.Services.Models;
 
@@ -38,6 +39,7 @@ internal sealed class RecommendationProperties
     public DateTimeOffset? CreatedTime { get; set; }
 
     /// <summary> The time the recommendation was last updated. </summary>
+    [JsonPropertyName("lastUpdated")]
     public DateTimeOffset? LastUpdated { get; set; }
 
     /// <summary> The time Advisor last refreshed the recommendation evaluation. </summary>

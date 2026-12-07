@@ -1,24 +1,32 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
+
 namespace Azure.Mcp.Tools.Sql.Models;
 
 public record SqlDatabase(
-    string Name,
-    string Id,
-    string Type,
-    string? Location,
-    DatabaseSku? Sku,
-    string? Status,
-    string? Collation,
-    DateTimeOffset? CreationDate,
-    long? MaxSizeBytes,
-    string? ServiceLevelObjective,
-    string? Edition,
-    string? ElasticPoolName,
-    DateTimeOffset? EarliestRestoreDate,
-    string? ReadScale,
-    bool? ZoneRedundant
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("location")] string? Location,
+    [property: JsonPropertyName("sku")] DatabaseSku? Sku,
+    [property: JsonPropertyName("status")] string? Status,
+    [property: JsonPropertyName("collation")] string? Collation,
+    [property: JsonPropertyName("creationDate")] DateTimeOffset? CreationDate,
+    [property: JsonPropertyName("maxSizeBytes")] long? MaxSizeBytes,
+    [property: JsonPropertyName("serviceLevelObjective")] string? ServiceLevelObjective,
+    [property: JsonPropertyName("edition")] string? Edition,
+    [property: JsonPropertyName("elasticPoolName")] string? ElasticPoolName,
+    [property: JsonPropertyName("earliestRestoreDate")] DateTimeOffset? EarliestRestoreDate,
+    [property: JsonPropertyName("readScale")] string? ReadScale,
+    [property: JsonPropertyName("zoneRedundant")] bool? ZoneRedundant
 );
 
-public record DatabaseSku(string? Name, string? Tier, int? Capacity, string? Family, string? Size);
+public record DatabaseSku(
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("tier")] string? Tier,
+    [property: JsonPropertyName("capacity")] int? Capacity,
+    [property: JsonPropertyName("family")] string? Family,
+    [property: JsonPropertyName("size")] string? Size
+);

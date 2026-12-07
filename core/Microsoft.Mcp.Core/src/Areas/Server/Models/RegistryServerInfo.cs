@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace Microsoft.Mcp.Core.Areas.Server.Models;
 
+#pragma warning disable MSMCPJSON005 // Explicit names preserve the public JSON contract with caller-supplied options.
 /// <summary>
 /// Contains configuration information for an MCP server defined in the registry.
 /// Supports command-based (stdio) transport mechanism.
@@ -106,3 +107,4 @@ public sealed class RegistryServerInfo
     [JsonPropertyName("toolPrefix")]
     public string? ToolPrefix { get; init; }
 }
+#pragma warning restore MSMCPJSON005

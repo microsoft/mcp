@@ -137,7 +137,9 @@ internal static class Inventory
     private static bool IsProduction(string root, string projectPath)
     {
         var relative = Path.GetRelativePath(root, projectPath).Replace('\\', '/');
-        return (relative.StartsWith("tools/", StringComparison.Ordinal) || relative.StartsWith("servers/", StringComparison.Ordinal))
+        return (relative.StartsWith("core/", StringComparison.Ordinal)
+                || relative.StartsWith("tools/", StringComparison.Ordinal)
+                || relative.StartsWith("servers/", StringComparison.Ordinal))
             && relative.Contains("/src/", StringComparison.Ordinal);
     }
 }

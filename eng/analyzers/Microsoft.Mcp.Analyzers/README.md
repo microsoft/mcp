@@ -1,17 +1,19 @@
 <!-- cspell:ignore netstandard -->
 # JSON context analyzers
 
-Production projects under `tools` and `servers` receive `Microsoft.Mcp.Analyzers`
-as a compiler analyzer, not a runtime dependency. Test, performance, core, and
-engineering projects are excluded. The analyzer targets `netstandard2.0`.
+Production projects under `core`, `tools`, and `servers` receive
+`Microsoft.Mcp.Analyzers` as a compiler analyzer, not a runtime dependency.
+Test, performance, stress, and engineering projects are excluded. The analyzer
+targets `netstandard2.0`.
 
 ## Rules
 
-All rules are **disabled by default**. Each tool area opts into individual rules
-as it migrates; this foundation does not enable any area automatically. Once a
-rule is enabled as a warning, the repository's `TreatWarningsAsErrors` makes
-unsuppressed violations build failures. Each diagnostic includes a rule-specific
-description and a help link to this guide.
+All rules are **disabled by default** in the analyzer. Core libraries enable all
+seven rules through `core\.editorconfig`; each tool or server area opts into
+individual rules as it migrates. Once a rule is enabled as a warning, the
+repository's `TreatWarningsAsErrors` makes unsuppressed violations build
+failures. Each diagnostic includes a rule-specific description and a help link
+to this guide.
 
 | ID | Requirement |
 | --- | --- |
@@ -36,8 +38,9 @@ dotnet_diagnostic.MSMCPJSON004.severity = warning
 ```
 
 This example enables filename and registration-order checks only in that area.
-All other rules and areas remain disabled. Add further rule IDs as their
-migrations are completed; use `none` to turn a previously enabled rule off.
+Other rules in that area and rules in other tool and server areas remain
+disabled until explicitly enabled. Add further rule IDs as their migrations are
+completed; use `none` to turn a previously enabled rule off.
 Do not set `root = true` in the area's file: it must inherit the repository's
 other formatting and analyzer settings.
 
@@ -87,12 +90,10 @@ that a reference can never be null at runtime.
 
 ## Existing-violation suppressions
 
-Existing MSMCPJSON001 and MSMCPJSON002 exceptions use scoped
-`#pragma warning disable` and `#pragma warning restore` directives at the
-affected context. Existing MSMCPJSON003 through MSMCPJSON005 and MSMCPJSON007
-issues are fixed rather than suppressed. A narrowly scoped MSMCPJSON006
-suppression preserves a `Never` override needed by a context in another
-assembly; such contexts are outside the analyzer's view.
+Intentional exceptions use scoped `#pragma warning disable` and
+`#pragma warning restore` directives at the affected declaration. Other
+violations may appear in the inventory even when the rules are disabled for
+their tool or server area.
 
 Keep each pragma scoped to the affected declaration and rule, and remove both
 directives when a migration resolves the violation. This leaves diagnostics
@@ -103,10 +104,11 @@ Never change an external API's JSON shape solely to satisfy a convention.
 
 ## Inventory
 
-The inventory executable loads the root solution's production projects through
-`MSBuildWorkspace` and explicitly enables all seven rules for an adoption audit,
-including diagnostics suppressed by pragmas. Disabled build defaults therefore
-do not hide outstanding migration work. Restore first. It writes per-context
+The inventory executable loads the root solution's core, tool, and server
+production projects through `MSBuildWorkspace` and explicitly enables all seven
+rules for an adoption audit, including diagnostics suppressed by pragmas.
+Disabled build defaults therefore do not hide outstanding migration work.
+Restore first. It writes per-context
 counts, active and suppressed totals, totals by rule, and workspace failures.
 An active inventory diagnostic is not necessarily enabled in that area's build.
 Model diagnostics shared by contexts appear in each context's row but count once

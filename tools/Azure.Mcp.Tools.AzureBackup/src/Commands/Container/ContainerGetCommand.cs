@@ -149,6 +149,6 @@ public sealed class ContainerGetCommand(ILogger<ContainerGetCommand> logger, IAz
     };
 
     public sealed record ContainerGetCommandResult(
-        bool Registered,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Registered,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] BackupContainerInfo? Container);
 }

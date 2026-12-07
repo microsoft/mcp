@@ -78,8 +78,6 @@ public sealed class RecoveryPlanDeleteCommand(ILogger<RecoveryPlanDeleteCommand>
         : base.GetStatusCode(ex);
 
     public sealed record RecoveryPlanDeleteCommandResult(
-#pragma warning disable MSMCPJSON006 // Other serialization contexts must retain false.
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Deleted,
-#pragma warning restore MSMCPJSON006
         string RecoveryPlan);
 }

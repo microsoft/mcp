@@ -1,0 +1,8 @@
+[**/src/**.cs]
+dotnet_diagnostic.MSMCPJSON001.severity = warning
+dotnet_diagnostic.MSMCPJSON002.severity = warning
+dotnet_diagnostic.MSMCPJSON003.severity = warning
+dotnet_diagnostic.MSMCPJSON004.severity = warning
+dotnet_diagnostic.MSMCPJSON005.severity = warning
+dotnet_diagnostic.MSMCPJSON006.severity = warning
+dotnet_diagnostic.MSMCPJSON007.severity = warning

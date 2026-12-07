@@ -6,6 +6,7 @@ using Microsoft.Mcp.Core.Commands;
 
 namespace Microsoft.Mcp.Core.Areas.Server.Models;
 
+#pragma warning disable MSMCPJSON005 // Explicit names preserve the public JSON contract with caller-supplied options.
 /// <summary>
 /// Represents a composite tool definition that groups multiple related operations together.
 /// Used to create consolidated tools from the *_mcp_consolidated_tools JSON configuration.
@@ -36,3 +37,4 @@ public sealed class ConsolidatedToolDefinition
     [JsonPropertyName("mappedToolList")]
     public required HashSet<string> MappedToolList { get; init; }
 }
+#pragma warning restore MSMCPJSON005
