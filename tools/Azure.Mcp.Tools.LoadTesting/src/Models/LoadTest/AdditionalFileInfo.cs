@@ -11,6 +11,7 @@ public class AdditionalFileInfo
     /// Gets or sets the URL where the additional file can be accessed or downloaded.
     /// </summary>
     [JsonPropertyName("url")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Url { get; set; } = string.Empty;
 
     /// <summary>
@@ -18,6 +19,7 @@ public class AdditionalFileInfo
     /// This should be the original filename as uploaded to the load testing service.
     /// </summary>
     [JsonPropertyName("fileName")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? FileName { get; set; } = string.Empty;
 
     /// <summary>
@@ -25,6 +27,7 @@ public class AdditionalFileInfo
     /// This indicates how the file will be used during test execution.
     /// </summary>
     [JsonPropertyName("fileType")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? FileType { get; set; } = string.Empty;
 
     /// <summary>
@@ -32,6 +35,7 @@ public class AdditionalFileInfo
     /// After this time, the URL will no longer be accessible. 
     /// </summary>
     [JsonPropertyName("expireDateTime")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public DateTimeOffset? ExpireDateTime { get; set; }
 
     /// <summary>
@@ -39,5 +43,6 @@ public class AdditionalFileInfo
     /// This indicates whether the file has been successfully validated by the load testing service.\
     /// </summary>
     [JsonPropertyName("validationStatus")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ValidationStatus { get; set; } = string.Empty;
 }

@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Tools.AppLens.Commands.Resource;
 using Azure.Mcp.Tools.AppLens.Models;
 using Azure.Mcp.Tools.AppLens.Services;
@@ -15,6 +16,37 @@ namespace Azure.Mcp.Tools.AppLens.Tests.Resource;
 
 public class ResourceDiagnoseCommandTests : CommandUnitTestsBase<ResourceDiagnoseCommand, IAppLensService>
 {
+    [Fact]
+    public void ResultTypeInfo_RemainsUnset()
+    {
+        Assert.Null(Command.ResultTypeInfo);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_OmitsNullResultProperties_AndPreservesEmptyCollections()
+    {
+        // Exercise incomplete service data without weakening the non-null model contract.
+        Service.DiagnoseResourceAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns(new DiagnosticResult([], [], null!, null!));
+
+        var response = await ExecuteCommandAsync("--question", "Why is my app slow?", "--resource", "myapp");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(response.Results));
+        var result = document.RootElement.GetProperty("result");
+        Assert.Equal(["insights", "solutions"], result.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(0, result.GetProperty("insights").GetArrayLength());
+        Assert.Equal(0, result.GetProperty("solutions").GetArrayLength());
+    }
+
     [Fact]
     public async Task ExecuteAsync_ReturnsDiagnosticResult_WhenAllParametersProvided()
     {
@@ -53,6 +85,16 @@ public class ResourceDiagnoseCommandTests : CommandUnitTestsBase<ResourceDiagnos
         Assert.Equal("Solution 1", result.Result.Solutions[0]);
         Assert.Equal("/subscriptions/sub123/resourceGroups/rg1/providers/Microsoft.Web/sites/myapp", result.Result.ResourceId);
         Assert.Equal("Microsoft.Web/sites", result.Result.ResourceType);
+
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(response.Results));
+        var payload = document.RootElement.GetProperty("result");
+        Assert.Equal(
+            ["insights", "solutions", "resourceId", "resourceType"],
+            payload.EnumerateObject().Select(property => property.Name));
+        Assert.Equal("Insight 1", payload.GetProperty("insights")[0].GetString());
+        Assert.Equal("Solution 1", payload.GetProperty("solutions")[0].GetString());
+        Assert.Equal(expectedResult.ResourceId, payload.GetProperty("resourceId").GetString());
+        Assert.Equal(expectedResult.ResourceType, payload.GetProperty("resourceType").GetString());
     }
 
     [Fact]

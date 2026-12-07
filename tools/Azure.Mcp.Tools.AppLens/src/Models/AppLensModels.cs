@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.AppLens.Models;
 
@@ -167,6 +168,7 @@ public class ChatMessageRequestBody
 {
     public required string SessionId { get; set; }
     public required string ResourceId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ResourceKind { get; set; }
     public required string UserId { get; set; }
     public required string Message { get; set; }
@@ -175,8 +177,11 @@ public class ChatMessageRequestBody
     public required string EndTime { get; set; }
     public bool IsDiagnosticsCall { get; set; } = false;
     public bool IsCaseSubmission { get; set; } = false;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? WorkflowUserInputs { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ClientName { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? UserPreferredLocale { get; set; }
 }
 

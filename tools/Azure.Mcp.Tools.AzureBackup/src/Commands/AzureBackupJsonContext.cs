@@ -67,6 +67,8 @@ namespace Azure.Mcp.Tools.AzureBackup.Commands;
 [JsonSerializable(typeof(BackupPolicyDetails))]
 [JsonSerializable(typeof(BackupPolicyDppDetails))]
 [JsonSerializable(typeof(BackupJobInfo))]
+[JsonSerializable(typeof(BackupJobErrorInfo))]
+[JsonSerializable(typeof(BackupJobTaskInfo))]
 [JsonSerializable(typeof(RecoveryPointInfo))]
 [JsonSerializable(typeof(ProtectableItemInfo))]
 [JsonSerializable(typeof(ProtectableContainerInfo))]
@@ -78,7 +80,7 @@ namespace Azure.Mcp.Tools.AzureBackup.Commands;
 [JsonSerializable(typeof(BackupStatusResult))]
 [JsonSerializable(typeof(UnprotectedResourceInfo))]
 [JsonSerializable(typeof(JsonElement))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal sealed partial class AzureBackupJsonContext : JsonSerializerContext
 {
 }

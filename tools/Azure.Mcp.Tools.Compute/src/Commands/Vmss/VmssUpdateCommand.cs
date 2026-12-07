@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Compute.Models;
@@ -100,5 +101,5 @@ public sealed class VmssUpdateCommand(ILogger<VmssUpdateCommand> logger, IComput
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmssUpdateCommandResult(VmssUpdateResult Vmss);
+    public sealed record VmssUpdateCommandResult([property: JsonPropertyName("Vmss")] VmssUpdateResult Vmss);
 }

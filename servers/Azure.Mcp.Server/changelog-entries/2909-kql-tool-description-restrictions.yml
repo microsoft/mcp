@@ -1,0 +1,3 @@
+changes:
+  - section: Bugs Fixed
+    description: Document KQL query safety restrictions in the Kusto and Monitor tool descriptions.
