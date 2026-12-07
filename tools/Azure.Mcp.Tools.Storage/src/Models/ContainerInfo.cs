@@ -10,7 +10,7 @@ namespace Azure.Mcp.Tools.Storage.Models;
 public sealed record ContainerInfo(
     string Name,
     DateTimeOffset LastModified,
-    string? ETag,
+    [property: JsonPropertyName("eTag")] string? ETag,
     IDictionary<string, string> Metadata,
     string? LeaseStatus,
     string? LeaseState,

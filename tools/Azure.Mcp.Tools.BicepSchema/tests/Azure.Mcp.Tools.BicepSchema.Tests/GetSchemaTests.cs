@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Azure.Bicep.Types;
+using Azure.Mcp.Tools.BicepSchema.Commands;
 using Azure.Mcp.Tools.BicepSchema.Services;
 using Azure.Mcp.Tools.BicepSchema.Services.ResourceProperties;
 using Azure.Mcp.Tools.BicepSchema.Services.ResourceProperties.Entities;
@@ -329,12 +330,13 @@ public class GetSchemaTests(ITestOutputHelper output)
 
     private string GetSerializedResponse(List<ComplexType> allComplexTypesResult, bool compactFormat)
     {
+        var context = new BicepSchemaJsonContext(new JsonSerializerOptions(BicepSchemaJsonContext.Default.Options)
+        {
+            WriteIndented = !compactFormat
+        });
         return JsonSerializer.Serialize(
-                allComplexTypesResult,
-                new JsonSerializerOptions
-                {
-                    WriteIndented = !compactFormat
-                });
+            allComplexTypesResult,
+            context.ListComplexType);
     }
 
 #if false

@@ -17,7 +17,7 @@ description and a help link to this guide.
 | MSMCPJSON002 | Use at most one distinct `JsonSerializerContext` subclass per assembly. An assembly without a context is allowed. |
 | MSMCPJSON003 | Match the hand-authored context filename to its class name. |
 | MSMCPJSON004 | Sort `JsonSerializable` registrations by ordinal resolved type name. |
-| MSMCPJSON005 | Remove a `JsonPropertyName` that repeats the property's camel-case name. |
+| MSMCPJSON005 | Remove a `JsonPropertyName` that repeats the property's camel-case name, except on names containing consecutive uppercase characters. |
 | MSMCPJSON006 | Remove `JsonIgnore(Condition = Never)` on non-nullable value properties when it does not override other ignore settings. |
 | MSMCPJSON007 | Remove property-level `JsonIgnore(Condition = WhenWritingNull)` that repeats every applicable context's default. |
 
@@ -41,7 +41,9 @@ Non-empty context converter lists conservatively disable property rules for the
 affected graph; converter behavior is not inferred. Dictionary values, not keys,
 are followed as serialized property graphs.
 MSMCPJSON006 does not diagnose reference types, dynamic properties, nullable
-value types, or type parameters.
+value types, or type parameters. MSMCPJSON005 preserves explicit names on
+properties such as `URLValue`, `ETag`, and `MaskedITN`, where acronym casing can
+be ambiguous.
 
 The analyzer does **not** require registrations to contain only top-level result
 types. It cannot prove runtime serializer-option mutations, dynamically discovered
@@ -54,8 +56,10 @@ that a reference can never be null at runtime.
 
 Existing MSMCPJSON001 and MSMCPJSON002 exceptions use scoped
 `#pragma warning disable` and `#pragma warning restore` directives at the
-affected context. Existing MSMCPJSON003 through MSMCPJSON007 issues are fixed
-rather than suppressed.
+affected context. Existing MSMCPJSON003 through MSMCPJSON005 and MSMCPJSON007
+issues are fixed rather than suppressed. A narrowly scoped MSMCPJSON006
+suppression preserves a `Never` override needed by a context in another
+assembly; such contexts are outside the analyzer's view.
 
 Keep each pragma scoped to the affected declaration and rule, and remove both
 directives when a migration resolves the violation. This leaves diagnostics
@@ -82,7 +86,8 @@ dotnet run --no-build --project eng\analyzers\Microsoft.Mcp.Analyzers\inventory 
 
 `--fix` applies semantic source fixes for unsuppressed MSMCPJSON003, MSMCPJSON004,
 MSMCPJSON005, and MSMCPJSON007 diagnostics, preserving surrounding formatting and UTF-8 BOMs.
-It refuses to sort registrations split across files; fix those manually.
+It refuses to sort registrations split across files or with comments or directives
+attached to their attribute lists; fix those manually.
 Review the report and source changes together; a nonzero inventory exit code
 means workspace failures make the report incomplete. The inventory does not
 replace compiler builds or run source generators.

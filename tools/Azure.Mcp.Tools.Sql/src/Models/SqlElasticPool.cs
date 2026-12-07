@@ -20,18 +20,9 @@ public record SqlElasticPool(
     int? DatabaseDtuMin,
     int? DatabaseDtuMax,
     int? Dtu,
-    int? StorageMB
+    [property: JsonPropertyName("storageMB")] int? StorageMB
 );
 
-public record ElasticPoolSku(
-    string? Name,
-    string? Tier,
-    int? Capacity,
-    string? Family,
-    string? Size
-);
+public record ElasticPoolSku(string? Name, string? Tier, int? Capacity, string? Family, string? Size);
 
-public record ElasticPoolPerDatabaseSettings(
-    double? MinCapacity,
-    double? MaxCapacity
-);
+public record ElasticPoolPerDatabaseSettings(double? MinCapacity, double? MaxCapacity);

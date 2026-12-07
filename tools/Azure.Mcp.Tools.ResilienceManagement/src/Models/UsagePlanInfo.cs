@@ -1,8 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.ResilienceManagement.Models;
 
 public sealed record UsagePlanInfo(
@@ -14,9 +12,7 @@ public sealed record UsagePlanInfo(
     UsagePlanInfoProperties? Properties = null,
     UsagePlanInfoSystemData? SystemData = null);
 
-public sealed record UsagePlanInfoProperties(
-    string PlanType,
-    string ProvisioningState);
+public sealed record UsagePlanInfoProperties(string PlanType, string ProvisioningState);
 
 public sealed record UsagePlanInfoSystemData(
     string CreatedAt,

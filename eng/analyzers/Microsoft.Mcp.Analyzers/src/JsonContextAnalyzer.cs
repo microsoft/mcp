@@ -1,11 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System;
-using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.IO;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -120,6 +116,7 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
             }
             var name = Attribute(property, "JsonPropertyNameAttribute");
             if (name?.ConstructorArguments.FirstOrDefault().Value is string explicitName
+                && !ContainsConsecutiveUppercase(property.Name)
                 && explicitName == CamelCase(property.Name)
                 && options.All(option => HasValue(option, "PropertyNamingPolicy", 1)))
             {
@@ -385,6 +382,19 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
 
     private static Location AttributeLocation(AttributeData attribute) =>
         attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? Location.None;
+
+    /// <summary>Keeps explicit JSON names for properties with potentially ambiguous acronym spelling.</summary>
+    private static bool ContainsConsecutiveUppercase(string name)
+    {
+        for (int index = 1; index < name.Length; index++)
+        {
+            if (char.IsUpper(name[index - 1]) && char.IsUpper(name[index]))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /// <summary>Applies the leading-acronym camel-case rule used by <c>System.Text.Json</c>.</summary>
     /// <remarks>For example, <c>URLValue</c> becomes <c>urlValue</c>, not <c>uRLValue</c>.</remarks>

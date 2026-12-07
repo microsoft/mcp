@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Commands.File;
 using Fabric.Mcp.Tools.OneLake.Commands.Item;
@@ -64,7 +63,6 @@ namespace Fabric.Mcp.Tools.OneLake.Models;
 [JsonSerializable(typeof(ItemsResponse))]
 [JsonSerializable(typeof(Lakehouse))]
 [JsonSerializable(typeof(LakehouseDiagnosticDestination))]
-// Data Access Security types
 [JsonSerializable(typeof(LakehousesResponse))]
 [JsonSerializable(typeof(LifecycleSettings))]
 [JsonSerializable(typeof(List<DecisionRuleScope>))]
@@ -81,7 +79,6 @@ namespace Fabric.Mcp.Tools.OneLake.Models;
 [JsonSerializable(typeof(OneLakeFileInfo))]
 [JsonSerializable(typeof(OneLakeItem))]
 [JsonSerializable(typeof(OneLakeItemDataListCommand.OneLakeItemDataListCommandResult))]
-// Shortcut types
 [JsonSerializable(typeof(OneLakeItemListCommand.OneLakeItemListCommandResult))]
 [JsonSerializable(typeof(OneLakeItemListDfsCommand.OneLakeItemListDfsCommandResult))]
 [JsonSerializable(typeof(OneLakeItemMetadata))]
@@ -116,7 +113,6 @@ namespace Fabric.Mcp.Tools.OneLake.Models;
 [JsonSerializable(typeof(TableGetCommand.TableGetCommandResult))]
 [JsonSerializable(typeof(TableGetResult))]
 [JsonSerializable(typeof(TableListCommand.TableListCommandResult))]
-// Settings types
 [JsonSerializable(typeof(TableListResult))]
 [JsonSerializable(typeof(TableNamespaceGetCommand.TableNamespaceGetCommandResult))]
 [JsonSerializable(typeof(TableNamespaceGetResult))]
@@ -125,7 +121,6 @@ namespace Fabric.Mcp.Tools.OneLake.Models;
 [JsonSerializable(typeof(UpdateItemRequest))]
 [JsonSerializable(typeof(Workspace))]
 [JsonSerializable(typeof(WorkspaceMetadata))]
-// Long running operation types
 [JsonSerializable(typeof(WorkspaceProperties))]
 [JsonSerializable(typeof(WorkspacesResponse))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]

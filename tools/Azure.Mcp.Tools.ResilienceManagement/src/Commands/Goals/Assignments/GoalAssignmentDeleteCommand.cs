@@ -46,7 +46,5 @@ public sealed class GoalAssignmentDeleteCommand(
         return context.Response;
     }
 
-    public sealed record GoalAssignmentDeleteCommandResult(
-        string ServiceGroup, string GoalAssignment,
-        bool Deleted);
+    public sealed record GoalAssignmentDeleteCommandResult(string ServiceGroup, string GoalAssignment, bool Deleted);
 }

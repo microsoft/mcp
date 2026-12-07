@@ -100,6 +100,7 @@ public class NodePool
     public string? OsType { get; set; }
 
     /// <summary> OS SKU (e.g., Ubuntu, CBLMariner). </summary>
+    [System.Text.Json.Serialization.JsonPropertyName("osSKU")]
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? OsSKU { get; set; }
 
@@ -167,6 +168,7 @@ public sealed class NodePoolPowerState
 
 public sealed class NodePoolSecurityProfile
 {
+    [System.Text.Json.Serialization.JsonPropertyName("enableVTPM")]
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public bool? EnableVTPM { get; set; }
 
@@ -194,6 +196,7 @@ public sealed class NodePoolNetworkProfile
     public IList<PortRange>? AllowedHostPorts { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public IList<string>? ApplicationSecurityGroups { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("nodePublicIPTags")]
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public IList<IPTag>? NodePublicIPTags { get; set; }
 }

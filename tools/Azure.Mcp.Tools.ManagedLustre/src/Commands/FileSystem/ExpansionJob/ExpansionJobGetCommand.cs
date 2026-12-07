@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.ManagedLustre.Options.FileSystem.ExpansionJob;
@@ -69,7 +68,5 @@ public sealed class ExpansionJobGetCommand(IManagedLustreService service, ILogge
         return context.Response;
     }
 
-    public sealed record ExpansionJobGetResult(
-        Models.ExpansionJob? Job,
-        List<Models.ExpansionJob>? Jobs);
+    public sealed record ExpansionJobGetResult(Models.ExpansionJob? Job, List<Models.ExpansionJob>? Jobs);
 }

@@ -89,8 +89,5 @@ public sealed class UsagePlanEnrollmentDeleteCommand(
         ? HttpStatusCode.GatewayTimeout
         : base.GetStatusCode(ex);
 
-    public sealed record UsagePlanEnrollmentDeleteCommandResult(
-        bool Deleted,
-        string UsagePlan,
-        string Enrollment);
+    public sealed record UsagePlanEnrollmentDeleteCommandResult(bool Deleted, string UsagePlan, string Enrollment);
 }

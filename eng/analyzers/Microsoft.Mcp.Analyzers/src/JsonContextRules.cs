@@ -27,7 +27,7 @@ internal static class JsonContextRules
         "Sort registrations by ordinal resolved type name, including containing types and generic arguments but excluding namespaces.");
     internal static readonly DiagnosticDescriptor PropertyName = Create("MSMCPJSON005", "Remove redundant JSON property name",
         "JsonPropertyName on '{0}' repeats the context's camel-case naming",
-        "A property name attribute is redundant when it matches the camel-case name and every context that serializes the property uses that naming policy.");
+        "A property name attribute is redundant when it matches the camel-case name and every context that serializes the property uses that naming policy. Properties containing consecutive uppercase characters are exempt.");
     internal static readonly DiagnosticDescriptor Never = Create("MSMCPJSON006", "Remove redundant Never condition",
         "JsonIgnore(Never) on non-nullable value property '{0}' does not change omission",
         "Never is redundant for a non-nullable value property when every owning context omits nulls and does not ignore read-only properties.");

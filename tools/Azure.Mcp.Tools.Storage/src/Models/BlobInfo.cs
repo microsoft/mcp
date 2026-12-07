@@ -10,7 +10,7 @@ namespace Azure.Mcp.Tools.Storage.Models;
 public sealed record BlobInfo(
     string Name,
     DateTimeOffset? LastModified,
-    string? ETag,
+    [property: JsonPropertyName("eTag")] string? ETag,
     long? ContentLength,
     string ContentType,
     byte[]? ContentHash,

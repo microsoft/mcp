@@ -1,10 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
@@ -35,6 +33,20 @@ internal static class JsonContextFixes
             if (attributes.Any(attribute => attribute.ApplicationSyntaxReference?.SyntaxTree != tree))
             {
                 throw new InvalidOperationException($"Sort split registration declarations manually: {symbol.Name}");
+            }
+            var first = attributes[0].ApplicationSyntaxReference!.GetSyntax();
+            var last = attributes[attributes.Length - 1].ApplicationSyntaxReference!.GetSyntax();
+            var firstList = (AttributeListSyntax)first.Parent!;
+            var lastList = (AttributeListSyntax)last.Parent!;
+            var registrationSpan = TextSpan.FromBounds(firstList.FullSpan.Start, lastList.FullSpan.End);
+            if (root.DescendantTrivia(registrationSpan, descendIntoTrivia: true).Any(trivia =>
+                trivia.IsDirective
+                || trivia.IsKind(SyntaxKind.SingleLineCommentTrivia)
+                || trivia.IsKind(SyntaxKind.MultiLineCommentTrivia)
+                || trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia)
+                || trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia)))
+            {
+                throw new InvalidOperationException($"Sort registrations with comments or directives manually: {symbol.Name}");
             }
             var sorted = attributes.OrderBy(attribute => JsonTypeNames.SortKey((ITypeSymbol)attribute.ConstructorArguments[0].Value!), StringComparer.Ordinal).ToArray();
             for (int index = 0; index < attributes.Length; index++)

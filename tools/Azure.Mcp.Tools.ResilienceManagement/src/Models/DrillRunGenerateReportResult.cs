@@ -3,7 +3,4 @@
 
 namespace Azure.Mcp.Tools.ResilienceManagement.Models;
 
-public sealed record DrillRunGenerateReportResult(
-    string OperationId,
-    bool HasCompleted,
-    DrillRunReportInfo? Report);
+public sealed record DrillRunGenerateReportResult(string OperationId, bool HasCompleted, DrillRunReportInfo? Report);

@@ -33,5 +33,4 @@ public sealed record ChatCompletionUsageInfo(
     [property: JsonPropertyName("completion_tokens")] int CompletionTokens,
     [property: JsonPropertyName("total_tokens")] int TotalTokens);
 
-public sealed record ChatCompletionCreateResult(
-    ChatCompletionResult Result);
+public sealed record ChatCompletionCreateResult(ChatCompletionResult Result);

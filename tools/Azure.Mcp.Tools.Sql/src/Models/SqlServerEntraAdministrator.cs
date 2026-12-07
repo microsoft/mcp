@@ -16,5 +16,5 @@ public record SqlServerEntraAdministrator(
     string? Login,
     string? Sid,
     string? TenantId,
-    bool? AzureADOnlyAuthentication
+    [property: JsonPropertyName("azureADOnlyAuthentication")] bool? AzureADOnlyAuthentication
 );

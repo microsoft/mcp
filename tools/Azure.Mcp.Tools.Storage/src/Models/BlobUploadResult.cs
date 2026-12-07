@@ -10,6 +10,6 @@ public sealed record BlobUploadResult(
     string Container,
     string UploadedFile,
     DateTimeOffset LastModified,
-    string ETag,
+    [property: JsonPropertyName("eTag")] string ETag,
     [property: JsonPropertyName("md5Hash")] string? MD5Hash
 );

@@ -105,10 +105,16 @@ public sealed class JsonContextAnalyzerTests()
 
     [Theory]
     [InlineData("Name", "name", true)]
-    [InlineData("URLValue", "urlValue", true)]
-    [InlineData("URL", "url", true)]
+    [InlineData("VmId", "vmId", true)]
+    [InlineData("URLValue", "urlValue", false)]
+    [InlineData("URL", "url", false)]
+    [InlineData("ETag", "eTag", false)]
+    [InlineData("NBest", "nBest", false)]
+    [InlineData("MaskedITN", "maskedITN", false)]
+    [InlineData("NodePublicIPTags", "nodePublicIPTags", false)]
+    [InlineData("\u00C9Tag", "\u00E9Tag", false)]
     [InlineData("Name", "renamed", false)]
-    public async Task PropertyNames_UseSystemTextJsonCamelCase(string name, string jsonName, bool violation)
+    public async Task PropertyNames_PreserveAcronymsAndOtherwiseUseCamelCase(string name, string jsonName, bool violation)
     {
         var diagnostics = await Analyze(ModelContext($$"""
             public class Model { [JsonPropertyName("{{jsonName}}")] public string {{name}} { get; set; } = ""; }

@@ -14,7 +14,6 @@ namespace Azure.Mcp.Tools.SreAgent.Commands;
 [JsonSerializable(typeof(AgentConnector))]
 [JsonSerializable(typeof(AgentConnectorEnvelope))]
 [JsonSerializable(typeof(AgentsCreateCommand.AgentsCreateCommandResult))]
-// Agents + Skills (sub-agent A)
 [JsonSerializable(typeof(AgentsDeleteCommand.AgentsDeleteCommandResult))]
 [JsonSerializable(typeof(AgentsGetCommand.AgentsGetCommandResult))]
 [JsonSerializable(typeof(AgentsListCommand.AgentsListCommandResult))]
@@ -39,7 +38,6 @@ namespace Azure.Mcp.Tools.SreAgent.Commands;
 [JsonSerializable(typeof(HookEnvelope))]
 [JsonSerializable(typeof(HookSpec))]
 [JsonSerializable(typeof(HooksDeleteCommand.HooksDeleteCommandResult))]
-// Connectors + Hooks (sub-agent B)
 [JsonSerializable(typeof(HooksGetCommand.HooksGetCommandResult))]
 [JsonSerializable(typeof(HooksListCommand.HooksListCommandResult))]
 [JsonSerializable(typeof(HooksThreadActivateCommand.HooksThreadActivateCommandResult))]
@@ -70,8 +68,6 @@ namespace Azure.Mcp.Tools.SreAgent.Commands;
 [JsonSerializable(typeof(List<ThreadHookInfo>))]
 [JsonSerializable(typeof(List<ThreadListItem>))]
 [JsonSerializable(typeof(List<object>))]
-
-// Threads + ScheduledTasks (sub-agent C)
 [JsonSerializable(typeof(MemorySearchResult))]
 [JsonSerializable(typeof(ScheduledTasksDeleteCommand.ScheduledTaskOperationResult))]
 [JsonSerializable(typeof(ScheduledTasksGetCommand.ScheduledTasksGetCommandResult))]
@@ -95,8 +91,6 @@ namespace Azure.Mcp.Tools.SreAgent.Commands;
 [JsonSerializable(typeof(SreAgentThreadIncidentStatus))]
 [JsonSerializable(typeof(SreAgentThreadMessage))]
 [JsonSerializable(typeof(SreAgentThreadMessageRequest))]
-
-// Incidents + Workflows + Docs + Architecture (sub-agent D)
 [JsonSerializable(typeof(SreAgentThreadOperationResult))]
 [JsonSerializable(typeof(SreAgentThreadStatus))]
 [JsonSerializable(typeof(SreAgentTool))]

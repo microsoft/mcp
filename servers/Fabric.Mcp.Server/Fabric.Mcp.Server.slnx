@@ -13,6 +13,15 @@
     <Project Path="../../core/Microsoft.Mcp.Core/tests/Microsoft.Mcp.Tests/Microsoft.Mcp.Tests.csproj" />
     <Project Path="../../core/Microsoft.Mcp.Core/tests/TrimmedOptionContainerApp/TrimmedOptionContainerApp.csproj" />
   </Folder>
+  <Folder Name="/eng/" />
+  <Folder Name="/eng/analyzers/" />
+  <Folder Name="/eng/analyzers/Microsoft.Mcp.Analyzers/" />
+  <Folder Name="/eng/analyzers/Microsoft.Mcp.Analyzers/src/">
+    <Project Path="../../eng/analyzers/Microsoft.Mcp.Analyzers/src/Microsoft.Mcp.Analyzers.csproj" />
+  </Folder>
+  <Folder Name="/eng/analyzers/Microsoft.Mcp.Analyzers/tests/">
+    <Project Path="../../eng/analyzers/Microsoft.Mcp.Analyzers/tests/Microsoft.Mcp.Analyzers.Tests.csproj" />
+  </Folder>
   <Folder Name="/servers/" />
   <Folder Name="/servers/Fabric.Mcp.Server/" />
   <Folder Name="/servers/Fabric.Mcp.Server/src/">

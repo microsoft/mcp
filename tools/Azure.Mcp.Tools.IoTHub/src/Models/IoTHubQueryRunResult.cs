@@ -2,12 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.IoTHub.Models;
 
-public record IoTHubQueryRunResult(
-    List<JsonElement> Items,
-    int Count,
-    bool HasMore,
-    string? Message);
+public record IoTHubQueryRunResult(List<JsonElement> Items, int Count, bool HasMore, string? Message);

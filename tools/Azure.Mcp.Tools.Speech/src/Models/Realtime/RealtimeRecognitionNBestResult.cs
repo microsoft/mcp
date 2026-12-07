@@ -11,8 +11,10 @@ public record RealtimeRecognitionNBestResult
 
     public string? Lexical { get; set; }
 
+    [JsonPropertyName("itn")]
     public string? ITN { get; set; }
 
+    [JsonPropertyName("maskedITN")]
     public string? MaskedITN { get; set; }
 
     public string? Display { get; set; }

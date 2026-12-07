@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Microsoft.Mcp.Core.Models.Identity;
 
 namespace Azure.Mcp.Tools.Grafana.Models;

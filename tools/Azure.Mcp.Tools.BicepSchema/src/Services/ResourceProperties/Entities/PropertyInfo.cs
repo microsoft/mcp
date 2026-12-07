@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Diagnostics;
-using System.Text.Json.Serialization;
 using Azure.Bicep.Types.Concrete;
 using Azure.Mcp.Tools.BicepSchema.Services.Support;
 

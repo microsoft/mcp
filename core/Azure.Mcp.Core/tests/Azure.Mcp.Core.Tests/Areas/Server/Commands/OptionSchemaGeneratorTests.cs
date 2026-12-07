@@ -8,7 +8,6 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.AppConfig.Commands.KeyValue;
 using Azure.Mcp.Tools.AppConfig.Commands.KeyValue.Lock;
-using Azure.Mcp.Tools.Compute.Commands.Vm;
 using Azure.Mcp.Tools.ResilienceManagement.Commands.Recovery.Plans;
 using Microsoft.Mcp.Core.Areas.Server.Commands;
 using Xunit;
@@ -254,16 +253,22 @@ public class OptionSchemaGeneratorTests
     [Fact]
     public void CreateOutputSchema_PerPropertyWhenWritingNull_MatchesSerializedPayload()
     {
-        var result = new VmGetCommand.VmGetResult(null, null, []);
-        var typeInfo = PerPropertyIgnoreJsonContext.Default.VmGetResult;
+        var result = new PerPropertyNullOmissionSample(null, null, []);
+        var typeInfo = PerPropertyIgnoreJsonContext.Default.PerPropertyNullOmissionSample;
         var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo);
         var payload = JsonSerializer.SerializeToElement(result, typeInfo);
 
-        Assert.False(payload.TryGetProperty("vm", out _));
-        Assert.False(payload.TryGetProperty("instanceView", out _));
-        Assert.True(payload.TryGetProperty("vms", out _));
+        Assert.False(payload.TryGetProperty("first", out _));
+        Assert.False(payload.TryGetProperty("second", out _));
+        Assert.True(payload.TryGetProperty("values", out _));
         Assert.False(schema.ContainsKey("required"));
         AssertRequiredPropertiesArePresent(schema, payload);
+
+        var included = JsonSerializer.SerializeToElement(new PerPropertyNullOmissionSample("first", "second", null), typeInfo);
+        Assert.Equal("first", included.GetProperty("first").GetString());
+        Assert.Equal("second", included.GetProperty("second").GetString());
+        Assert.False(included.TryGetProperty("values", out _));
+        AssertRequiredPropertiesArePresent(schema, included);
     }
 
     [Fact]

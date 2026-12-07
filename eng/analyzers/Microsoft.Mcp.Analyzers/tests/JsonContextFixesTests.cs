@@ -47,10 +47,10 @@ public sealed class JsonContextFixesTests()
     public async Task SortingChangesOnlyAttributeContents()
     {
         const string source = """
+            // Keep the file documentation.
             using System.Text.Json.Serialization;
             public class Z;
             public class A;
-            // Keep the context documentation.
             [JsonSerializable(typeof(Z))]
             [JsonSerializable(typeof(A))]
             [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
@@ -63,6 +63,35 @@ public sealed class JsonContextFixesTests()
         var fixedText = JsonContextFixes.FixText(tree, compilation.GetSemanticModel(tree), diagnostics).ToString();
         Assert.Equal(source.Replace("typeof(Z)", "typeof(Temporary)").Replace("typeof(A)", "typeof(Z)").Replace("typeof(Temporary)", "typeof(A)"), fixedText);
         Assert.Empty((await Compile(fixedText)).Diagnostics);
+    }
+
+    [Theory]
+    [InlineData("// A note about Z.", "", "", "")]
+    [InlineData("", "// A note about the registrations.", "", "")]
+    [InlineData("", "#if true", "#endif", "")]
+    [InlineData("", "", "", " // A note about A.")]
+    public async Task SortingRegistrationsWithCommentsOrDirectives_RequiresManualSort(
+        string beforeFirst, string beforeSecond, string afterSecond, string trailingComment)
+    {
+        string source = $$"""
+            using System.Text.Json.Serialization;
+            public class Z;
+            public class A;
+            {{beforeFirst}}
+            [JsonSerializable(typeof(Z))]
+            {{beforeSecond}}
+            [JsonSerializable(typeof(A))]{{trailingComment}}
+            {{afterSecond}}
+            [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+            public abstract class TestContext() : JsonSerializerContext(null);
+            """;
+        var (compilation, diagnostics) = await Compile(source);
+        Assert.Equal("MSMCPJSON004", Assert.Single(diagnostics).Id);
+        var tree = Assert.Single(compilation.SyntaxTrees);
+        var error = Assert.Throws<InvalidOperationException>(
+            () => JsonContextFixes.FixText(tree, compilation.GetSemanticModel(tree), diagnostics));
+        Assert.Contains("manually", error.Message);
     }
 
     [Fact]
@@ -107,6 +136,30 @@ public sealed class JsonContextFixesTests()
         Assert.Contains("    [property: JsonPropertyOrder(1)] string? Id);", fixedText);
         Assert.DoesNotContain("JsonPropertyName(\"id\")", fixedText);
         Assert.Empty((await Compile(fixedText)).Diagnostics.Where(diagnostic => diagnostic.Id == "MSMCPJSON005"));
+    }
+
+    [Fact]
+    public async Task FixingRecordPropertyNames_PreservesAcronyms()
+    {
+        const string source = """
+            using System.Text.Json.Serialization;
+            public sealed record Model(
+                [property: JsonPropertyName("name")] string Name,
+                [property: JsonPropertyName("eTag")] string ETag,
+                [property: JsonPropertyName("maskedITN")] string MaskedITN);
+            [JsonSerializable(typeof(Model))]
+            [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+            public abstract class TestContext() : JsonSerializerContext(null);
+            """;
+        var (compilation, diagnostics) = await Compile(source);
+        Assert.Equal("MSMCPJSON005", Assert.Single(diagnostics).Id);
+        var tree = Assert.Single(compilation.SyntaxTrees);
+        var fixedText = JsonContextFixes.FixText(tree, compilation.GetSemanticModel(tree), diagnostics).ToString();
+        Assert.DoesNotContain("JsonPropertyName(\"name\")", fixedText);
+        Assert.Contains("[property: JsonPropertyName(\"eTag\")] string ETag", fixedText);
+        Assert.Contains("[property: JsonPropertyName(\"maskedITN\")] string MaskedITN", fixedText);
+        Assert.Empty((await Compile(fixedText)).Diagnostics);
     }
 
     private static async Task<(CSharpCompilation Compilation, ImmutableArray<Diagnostic> Diagnostics)> Compile(string source)

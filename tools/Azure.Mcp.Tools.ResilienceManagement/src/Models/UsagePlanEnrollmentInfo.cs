@@ -1,8 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.ResilienceManagement.Models;
 
 public sealed record UsagePlanEnrollmentInfo(
@@ -16,9 +14,7 @@ public sealed record UsagePlanEnrollmentInfoProperties(
     string ProvisioningState,
     UsagePlanEnrollmentInfoErrorDetails? ErrorDetails = null);
 
-public sealed record UsagePlanEnrollmentInfoErrorDetails(
-    string Code,
-    string Message);
+public sealed record UsagePlanEnrollmentInfoErrorDetails(string Code, string Message);
 
 public sealed record UsagePlanEnrollmentInfoSystemData(
     string CreatedAt,

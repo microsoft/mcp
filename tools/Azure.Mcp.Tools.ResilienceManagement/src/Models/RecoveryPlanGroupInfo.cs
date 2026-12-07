@@ -1,11 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.ResilienceManagement.Models;
 
-public sealed record RecoveryPlanGroupInfo(
-    string GroupUniqueId,
-    int OrderId,
-    string Description);
+public sealed record RecoveryPlanGroupInfo(string GroupUniqueId, int OrderId, string Description);
