@@ -253,22 +253,24 @@ public class OptionSchemaGeneratorTests
     [Fact]
     public void CreateOutputSchema_PerPropertyWhenWritingNull_MatchesSerializedPayload()
     {
-        var result = new PerPropertyNullOmissionSample(null, null, []);
-        var typeInfo = PerPropertyIgnoreJsonContext.Default.PerPropertyNullOmissionSample;
+        var result = new IgnoreWhenNullSample(null, []);
+        var typeInfo = PerPropertyIgnoreJsonContext.Default.IgnoreWhenNullSample;
         var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo);
         var payload = JsonSerializer.SerializeToElement(result, typeInfo);
 
-        Assert.False(payload.TryGetProperty("first", out _));
-        Assert.False(payload.TryGetProperty("second", out _));
-        Assert.True(payload.TryGetProperty("values", out _));
+        Assert.False(payload.TryGetProperty("text", out _));
+        Assert.True(payload.TryGetProperty("items", out _));
+
+        var properties = Assert.IsType<JsonObject>(schema["properties"]);
+        Assert.True(properties.ContainsKey("text"));
+        Assert.True(properties.ContainsKey("items"));
         Assert.False(schema.ContainsKey("required"));
         AssertRequiredPropertiesArePresent(schema, payload);
 
-        var included = JsonSerializer.SerializeToElement(new PerPropertyNullOmissionSample("first", "second", null), typeInfo);
-        Assert.Equal("first", included.GetProperty("first").GetString());
-        Assert.Equal("second", included.GetProperty("second").GetString());
-        Assert.False(included.TryGetProperty("values", out _));
-        AssertRequiredPropertiesArePresent(schema, included);
+        var alternatePayload = JsonSerializer.SerializeToElement(new IgnoreWhenNullSample("value", null), typeInfo);
+        Assert.Equal("value", alternatePayload.GetProperty("text").GetString());
+        Assert.False(alternatePayload.TryGetProperty("items", out _));
+        AssertRequiredPropertiesArePresent(schema, alternatePayload);
     }
 
     [Fact]
