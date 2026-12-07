@@ -12,7 +12,7 @@ using Microsoft.Mcp.Tests.Client.Helpers;
 using Microsoft.Mcp.Tests.Helpers;
 using Xunit;
 
-namespace Azure.Mcp.Core.Tests.Services.Azure.Authentication;
+namespace Azure.Mcp.Server.Tests.CoreIntegration.Services.Azure.Authentication;
 
 /// <summary>
 /// Integration tests for HTTP authentication behavior.
@@ -188,6 +188,7 @@ public class HttpAuthenticationIntegrationTests(ITestOutputHelper output) : IAsy
         _output.WriteLine("Testing request with expired-looking bearer token...");
 
         // This is a malformed/expired token that will fail JWT validation
+        // cspell:disable-next-line
         var expiredToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyLCJleHAiOjF9.invalid";
 
         _httpClient!.DefaultRequestHeaders.Authorization =

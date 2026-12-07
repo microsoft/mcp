@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Text.Json;
+using Azure.Mcp.Server.Tests.CoreIntegration;
 using Microsoft.Mcp.Tests;
 using Microsoft.Mcp.Tests.Client;
 using Microsoft.Mcp.Tests.Client.Helpers;
@@ -14,7 +15,7 @@ using Xunit;
 namespace Azure.Mcp.Core.Tests;
 
 public class ClientToolTests(ITestOutputHelper output, TestProxyFixture testProxyFixture, LiveServerFixture liveServerFixture)
-    : RecordedCommandTestsBase(output, testProxyFixture, liveServerFixture)
+    : RecordedCommandTestsBase(output, LegacyCoreRecordingPathResolver.Configure(testProxyFixture), liveServerFixture)
 {
     private const string StatelessProtocolVersion = "2026-07-28";
 

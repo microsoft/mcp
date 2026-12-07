@@ -10,7 +10,7 @@ using Microsoft.Mcp.Core.Configuration;
 using Microsoft.Mcp.Core.Helpers;
 using Xunit;
 
-namespace Azure.Mcp.Core.Tests.Areas.Server.Commands;
+namespace Azure.Mcp.Server.Tests.CoreIntegration.Areas.Server.Commands;
 
 // This is intentionally placed after the namespace declaration to avoid
 // conflicts with Azure.Mcp.Core.Areas.Server.Options
@@ -18,7 +18,7 @@ using Options = Microsoft.Extensions.Options.Options;
 
 public class ServiceCollectionExtensionsSerializedTests
 {
-    private static readonly Assembly s_testAssembly = typeof(ServiceCollectionExtensionsTests).Assembly;
+    private static readonly Assembly s_testAssembly = typeof(ServiceCollectionExtensionsSerializedTests).Assembly;
     private static readonly Assembly s_serverAssembly = Assembly.Load("azmcp");
 
     private static IServiceCollection SetupBaseServices()

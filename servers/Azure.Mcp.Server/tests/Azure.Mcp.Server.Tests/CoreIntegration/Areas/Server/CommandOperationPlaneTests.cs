@@ -4,7 +4,7 @@
 using Microsoft.Mcp.Core.Commands;
 using Xunit;
 
-namespace Azure.Mcp.Core.Tests.Areas.Server;
+namespace Azure.Mcp.Server.Tests.CoreIntegration.Areas.Server;
 
 /// <summary>
 /// Enforces that every registered tool declares an operation plane.

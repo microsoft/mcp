@@ -19,7 +19,7 @@ using Microsoft.Mcp.Tests;
 using NSubstitute;
 using Xunit;
 
-namespace Azure.Mcp.Core.Tests.Services.Azure.Authentication;
+namespace Azure.Mcp.Server.Tests.CoreIntegration.Services.Azure.Authentication;
 
 public class AuthenticationIntegrationTests : IAsyncLifetime
 {

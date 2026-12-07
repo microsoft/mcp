@@ -6,7 +6,7 @@ using Microsoft.Mcp.Tests.Attributes;
 using Microsoft.Mcp.Tests.Client.Helpers;
 using Xunit;
 
-namespace Azure.Mcp.Core.Tests;
+namespace Azure.Mcp.Server.Tests.CoreIntegration;
 
 [Trait("TestType", "Live")]
 public class NpxTests

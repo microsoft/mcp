@@ -32,7 +32,8 @@ public class ToolsListCommandTests
     public ToolsListCommandTests()
     {
         _serviceProvider = Substitute.For<IServiceProvider>();
-        _serviceProvider.GetService(typeof(ICommandFactory)).Returns(CommandFactoryHelpers.CreateCommandFactory());
+        var commandFactory = CommandFactoryHelpers.CreateCommandFactory();
+        _serviceProvider.GetService(typeof(ICommandFactory)).Returns(commandFactory);
 
         _logger = Substitute.For<ILogger<ToolsListCommand>>();
         _command = new(_serviceProvider, _logger);

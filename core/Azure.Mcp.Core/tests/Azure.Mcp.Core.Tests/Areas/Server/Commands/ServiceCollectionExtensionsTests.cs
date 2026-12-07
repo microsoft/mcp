@@ -141,7 +141,7 @@ public class ServiceCollectionExtensionsTests
         var services = CommandFactoryHelpers.SetupCommonServices();
         services.AddSingleton(sp => CommandFactoryHelpers.CreateCommandFactory(sp));
         services.AddSingleIdentityTokenCredentialProvider();
-        services.AddRegistryRoot(typeof(Azure.Mcp.Server.Program).Assembly, "Azure.Mcp.Server.Resources.registry.json");
+        services.AddSingleton<Microsoft.Mcp.Core.Areas.Server.Models.IRegistryRoot>(RegistryDiscoveryStrategyHelper.CreateRegistry());
 
         var serverConfiguration = new McpServerConfiguration
         {
@@ -521,7 +521,6 @@ public class ServiceCollectionExtensionsTests
         Assert.NotNull(mcpServerOptions);
         Assert.Null(mcpServerOptions.ServerInstructions);
     }
-
 
     [Fact]
     public void AddAzureMcpServer_WithProvider_ConfiguresServerInstructions()
