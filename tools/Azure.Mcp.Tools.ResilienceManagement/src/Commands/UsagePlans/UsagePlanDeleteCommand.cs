@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.ResilienceManagement.Options.UsagePlans;
@@ -90,8 +89,6 @@ public sealed class UsagePlanDeleteCommand(
         : base.GetStatusCode(ex);
 
     public sealed record UsagePlanDeleteCommandResult(
-#pragma warning disable MSMCPJSON006 // Existing JSON contract; remove when migrated.
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Deleted,
-#pragma warning restore MSMCPJSON006
+        bool Deleted,
         string UsagePlan);
 }

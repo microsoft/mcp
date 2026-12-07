@@ -149,8 +149,6 @@ public sealed class ContainerGetCommand(ILogger<ContainerGetCommand> logger, IAz
     };
 
     public sealed record ContainerGetCommandResult(
-#pragma warning disable MSMCPJSON006 // Existing JSON contract; remove when migrated.
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Registered,
-#pragma warning restore MSMCPJSON006
+        bool Registered,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] BackupContainerInfo? Container);
 }

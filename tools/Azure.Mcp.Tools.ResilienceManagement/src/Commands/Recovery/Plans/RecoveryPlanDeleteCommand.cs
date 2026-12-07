@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.ResilienceManagement.Options.Recovery.Plans;
 using Azure.Mcp.Tools.ResilienceManagement.Services;
 using Microsoft.Extensions.Logging;
@@ -78,8 +77,6 @@ public sealed class RecoveryPlanDeleteCommand(ILogger<RecoveryPlanDeleteCommand>
         : base.GetStatusCode(ex);
 
     public sealed record RecoveryPlanDeleteCommandResult(
-#pragma warning disable MSMCPJSON006 // Existing JSON contract; remove when migrated.
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Deleted,
-#pragma warning restore MSMCPJSON006
+        bool Deleted,
         string RecoveryPlan);
 }

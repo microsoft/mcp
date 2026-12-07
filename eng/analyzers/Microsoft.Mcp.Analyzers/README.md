@@ -18,7 +18,7 @@ description and a help link to this guide.
 | MSMCPJSON003 | Match the hand-authored context filename to its class name. |
 | MSMCPJSON004 | Sort `JsonSerializable` registrations by ordinal resolved type name. |
 | MSMCPJSON005 | Remove a `JsonPropertyName` that repeats the property's camel-case name. |
-| MSMCPJSON006 | Remove `JsonIgnore(Condition = Never)` on provably non-nullable properties when it does not override other ignore settings. |
+| MSMCPJSON006 | Remove `JsonIgnore(Condition = Never)` on non-nullable value properties when it does not override other ignore settings. |
 | MSMCPJSON007 | Remove property-level `JsonIgnore(Condition = WhenWritingNull)` that repeats every applicable context's default. |
 
 Sorting uses names including containing types and generic arguments, without
@@ -40,8 +40,8 @@ cannot be established.
 Non-empty context converter lists conservatively disable property rules for the
 affected graph; converter behavior is not inferred. Dictionary values, not keys,
 are followed as serialized property graphs.
-Unknown reference nullability, dynamic properties, and `MaybeNull` references
-are not treated as non-nullable.
+MSMCPJSON006 does not diagnose reference types, dynamic properties, nullable
+value types, or type parameters.
 
 The analyzer does **not** require registrations to contain only top-level result
 types. It cannot prove runtime serializer-option mutations, dynamically discovered
@@ -52,10 +52,10 @@ that a reference can never be null at runtime.
 
 ## Existing-violation suppressions
 
-Existing MSMCPJSON001, MSMCPJSON002, and MSMCPJSON006 exceptions use scoped
+Existing MSMCPJSON001 and MSMCPJSON002 exceptions use scoped
 `#pragma warning disable` and `#pragma warning restore` directives at the
-affected context or property. Existing MSMCPJSON003, MSMCPJSON004, MSMCPJSON005,
-and MSMCPJSON007 issues are fixed rather than suppressed.
+affected context. Existing MSMCPJSON003 through MSMCPJSON007 issues are fixed
+rather than suppressed.
 
 Keep each pragma scoped to the affected declaration and rule, and remove both
 directives when a migration resolves the violation. This leaves diagnostics

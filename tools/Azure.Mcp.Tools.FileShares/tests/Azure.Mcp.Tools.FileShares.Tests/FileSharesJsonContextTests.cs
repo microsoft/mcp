@@ -76,9 +76,9 @@ public class FileSharesJsonContextTests
     }
 
     [Fact]
-    public void NonNullableSdkNames_WriteNullWhenSdkReturnsNull()
+    public void NonNullableIdentifiersAndNames_WriteNullWhenNull()
     {
-        var connection = new PrivateEndpointConnectionInfo("id1", null!, null, null, null, null, null, null);
+        var connection = new PrivateEndpointConnectionInfo(null!, null!, null, null, null, null, null, null);
 
         var json = JsonSerializer.SerializeToNode(
             new PrivateEndpointConnectionGetCommand.PrivateEndpointConnectionGetCommandResult([connection]),
@@ -86,10 +86,14 @@ public class FileSharesJsonContextTests
 
         var item = json["connections"]!.AsArray()[0]!.AsObject();
         Assert.Equal(8, item.Count);
+        Assert.True(item.ContainsKey("id"));
+        Assert.Null(item["id"]);
         Assert.True(item.ContainsKey("name"));
         Assert.Null(item["name"]);
 
-        var share = JsonSerializer.SerializeToNode(new FileShareInfo { Name = null! }, FileSharesJsonContext.Default.FileShareInfo)!.AsObject();
+        var share = JsonSerializer.SerializeToNode(new FileShareInfo { Id = null!, Name = null! }, FileSharesJsonContext.Default.FileShareInfo)!.AsObject();
+        Assert.True(share.ContainsKey("id"));
+        Assert.Null(share["id"]);
         Assert.True(share.ContainsKey("name"));
         Assert.Null(share["name"]);
     }

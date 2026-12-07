@@ -29,8 +29,8 @@ internal static class JsonContextRules
         "JsonPropertyName on '{0}' repeats the context's camel-case naming",
         "A property name attribute is redundant when it matches the camel-case name and every context that serializes the property uses that naming policy.");
     internal static readonly DiagnosticDescriptor Never = Create("MSMCPJSON006", "Remove redundant Never condition",
-        "JsonIgnore(Never) on non-nullable property '{0}' does not change omission",
-        "Never is redundant for a provably non-nullable property when every owning context omits nulls and does not ignore read-only properties.");
+        "JsonIgnore(Never) on non-nullable value property '{0}' does not change omission",
+        "Never is redundant for a non-nullable value property when every owning context omits nulls and does not ignore read-only properties.");
     internal static readonly DiagnosticDescriptor Null = Create("MSMCPJSON007", "Remove redundant null omission",
         "JsonIgnore(WhenWritingNull) on '{0}' repeats the context default",
         "A property-level null-omission condition is redundant when every owning context already uses it and does not ignore read-only properties.");

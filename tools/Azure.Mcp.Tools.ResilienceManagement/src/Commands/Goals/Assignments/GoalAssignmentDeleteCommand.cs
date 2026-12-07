@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.ResilienceManagement.Options.Goals.Assignments;
 using Azure.Mcp.Tools.ResilienceManagement.Services;
 using Microsoft.Extensions.Logging;
@@ -49,7 +48,5 @@ public sealed class GoalAssignmentDeleteCommand(
 
     public sealed record GoalAssignmentDeleteCommandResult(
         string ServiceGroup, string GoalAssignment,
-#pragma warning disable MSMCPJSON006 // Existing JSON contract; remove when migrated.
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Deleted);
-#pragma warning restore MSMCPJSON006
+        bool Deleted);
 }

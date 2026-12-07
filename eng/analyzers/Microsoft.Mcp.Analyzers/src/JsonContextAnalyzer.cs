@@ -134,7 +134,7 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
 
             // Never also overrides IgnoreReadOnlyProperties and WhenWritingDefault, so do not flag those contracts.
             if (HasValue(ignore, "Condition", 0)
-                && IsNonNullable(property)
+                && IsNonNullableValueType(property)
                 && options.All(option => HasValue(option, "DefaultIgnoreCondition", 3)
                     && !HasValue(option, "IgnoreReadOnlyProperties", true)))
             {
@@ -299,17 +299,14 @@ public sealed class JsonContextAnalyzer() : DiagnosticAnalyzer
         }
     }
 
-    /// <summary>Determines whether the declared property contract is provably non-nullable.</summary>
+    /// <summary>Determines whether the property is a value type that cannot contain null.</summary>
     /// <remarks>
-    /// Nullable value types, unknown or nullable references, dynamic types, type parameters, and
-    /// <c>MaybeNull</c> annotations are excluded. Reference annotations describe intent, not a runtime guarantee.
+    /// Reference-type annotations describe intent, not a runtime guarantee. Nullable value types
+    /// and type parameters are also excluded.
     /// </remarks>
-    private static bool IsNonNullable(IPropertySymbol property) =>
-        property.Type.TypeKind is not (TypeKind.TypeParameter or TypeKind.Dynamic) && (property.Type.IsValueType
-            ? property.Type is INamedTypeSymbol named && named.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T
-            : property.NullableAnnotation == NullableAnnotation.NotAnnotated
-                && !property.GetAttributes().Concat(property.GetMethod?.GetReturnTypeAttributes() ?? [])
-                    .Any(attribute => attribute.AttributeClass?.ToDisplayString() == "System.Diagnostics.CodeAnalysis.MaybeNullAttribute"));
+    private static bool IsNonNullableValueType(IPropertySymbol property) =>
+        property.Type is INamedTypeSymbol { IsValueType: true } named
+        && named.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T;
 
     private static IEnumerable<IFieldSymbol> Fields(INamedTypeSymbol type)
     {

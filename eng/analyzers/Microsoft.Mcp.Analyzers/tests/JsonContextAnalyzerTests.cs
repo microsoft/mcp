@@ -117,7 +117,9 @@ public sealed class JsonContextAnalyzerTests()
     }
 
     [Theory]
-    [InlineData("string", "Never", "MSMCPJSON006")]
+    [InlineData("string", "Never", null)]
+    [InlineData("object", "Never", null)]
+    [InlineData("bool", "Never", "MSMCPJSON006")]
     [InlineData("int", "Never", "MSMCPJSON006")]
     [InlineData("string?", "Never", null)]
     [InlineData("int?", "Never", null)]
@@ -182,6 +184,18 @@ public sealed class JsonContextAnalyzerTests()
     {
         var source = ModelContext("public class Model { [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public string Name { get; set; } }")
             .Replace("#nullable enable", "#nullable disable");
+        Assert.Empty(await Analyze(source));
+    }
+
+    [Fact]
+    public async Task NonNullableRecordReferences_MayStillRequireNeverToWriteNull()
+    {
+        var source = ModelContext("""
+            public record Model(
+                [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Id,
+                [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Name);
+            """);
+
         Assert.Empty(await Analyze(source));
     }
 

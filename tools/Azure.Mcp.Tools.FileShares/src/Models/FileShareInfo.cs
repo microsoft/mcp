@@ -10,10 +10,8 @@ namespace Azure.Mcp.Tools.FileShares.Models;
 /// Lightweight projection of FileShare data with commonly useful metadata.
 /// </summary>
 public sealed record FileShareInfo(
-#pragma warning disable MSMCPJSON006 // Existing JSON contract; remove when migrated.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Id,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string Name,
-#pragma warning restore MSMCPJSON006
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Location,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ResourceGroup,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type,

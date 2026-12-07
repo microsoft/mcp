@@ -6,8 +6,11 @@ using System.Text.Json.Schema;
 using Azure.Mcp.Tools.ResilienceManagement.Commands;
 using Azure.Mcp.Tools.ResilienceManagement.Commands.Drills;
 using Azure.Mcp.Tools.ResilienceManagement.Commands.Drills.Runs;
+using Azure.Mcp.Tools.ResilienceManagement.Commands.Goals.Assignments;
 using Azure.Mcp.Tools.ResilienceManagement.Commands.Recovery.Jobs;
+using Azure.Mcp.Tools.ResilienceManagement.Commands.Recovery.Plans;
 using Azure.Mcp.Tools.ResilienceManagement.Commands.UsagePlans;
+using Azure.Mcp.Tools.ResilienceManagement.Commands.UsagePlans.Enrollments;
 using Azure.Mcp.Tools.ResilienceManagement.Models;
 using Xunit;
 
@@ -38,23 +41,41 @@ public sealed class ResilienceManagementJsonContextTests
         Assert.False(accepted.RootElement.GetProperty("accepted").GetBoolean());
     }
 
-    [Fact]
-    public void Serialize_PreservesIncompleteCompletionFlags()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Serialize_PreservesCompletionAndDeletionFlags(bool value)
     {
-        using var operation = JsonDocument.Parse(JsonSerializer.Serialize(
-            new GoalAssignmentOperationResult("sg", "goal", null, "Running", false),
-            ResilienceManagementJsonContext.Default.GoalAssignmentOperationResult));
-        using var drill = JsonDocument.Parse(JsonSerializer.Serialize(
-            new DrillAddOrUpdateResourcesResult("op", false),
-            ResilienceManagementJsonContext.Default.DrillAddOrUpdateResourcesResult));
-        using var deleted = JsonDocument.Parse(JsonSerializer.Serialize(
-            new UsagePlanDeleteCommand.UsagePlanDeleteCommandResult(false, "plan"),
-            ResilienceManagementJsonContext.Default.UsagePlanDeleteCommandResult));
+        var completionResults = new[]
+        {
+            JsonSerializer.SerializeToElement(new GoalAssignmentOperationResult("sg", "goal", null, "Running", value),
+                ResilienceManagementJsonContext.Default.GoalAssignmentOperationResult),
+            JsonSerializer.SerializeToElement(new DrillAddOrUpdateResourcesResult("op", value),
+                ResilienceManagementJsonContext.Default.DrillAddOrUpdateResourcesResult),
+            JsonSerializer.SerializeToElement(new DrillResyncReadinessResult("op", value),
+                ResilienceManagementJsonContext.Default.DrillResyncReadinessResult),
+            JsonSerializer.SerializeToElement(new DrillRunGenerateReportResult("op", value, null),
+                ResilienceManagementJsonContext.Default.DrillRunGenerateReportResult),
+            JsonSerializer.SerializeToElement(new DrillRunMarkCompleteResult("op", value),
+                ResilienceManagementJsonContext.Default.DrillRunMarkCompleteResult),
+            JsonSerializer.SerializeToElement(new DrillValidateForExecutionResult("op", value),
+                ResilienceManagementJsonContext.Default.DrillValidateForExecutionResult)
+        };
+        var deleteResults = new[]
+        {
+            JsonSerializer.SerializeToElement(new GoalAssignmentDeleteCommand.GoalAssignmentDeleteCommandResult("sg", "goal", value),
+                ResilienceManagementJsonContext.Default.GoalAssignmentDeleteCommandResult),
+            JsonSerializer.SerializeToElement(new RecoveryPlanDeleteCommand.RecoveryPlanDeleteCommandResult(value, "plan"),
+                ResilienceManagementJsonContext.Default.RecoveryPlanDeleteCommandResult),
+            JsonSerializer.SerializeToElement(new UsagePlanDeleteCommand.UsagePlanDeleteCommandResult(value, "plan"),
+                ResilienceManagementJsonContext.Default.UsagePlanDeleteCommandResult),
+            JsonSerializer.SerializeToElement(new UsagePlanEnrollmentDeleteCommand.UsagePlanEnrollmentDeleteCommandResult(value, "plan", "enrollment"),
+                ResilienceManagementJsonContext.Default.UsagePlanEnrollmentDeleteCommandResult)
+        };
 
-        Assert.Equal(["serviceGroup", "goalAssignment", "status", "hasCompleted"], operation.RootElement.EnumerateObject().Select(p => p.Name));
-        Assert.False(operation.RootElement.GetProperty("hasCompleted").GetBoolean());
-        Assert.False(drill.RootElement.GetProperty("hasCompleted").GetBoolean());
-        Assert.False(deleted.RootElement.GetProperty("deleted").GetBoolean());
+        Assert.Equal(["serviceGroup", "goalAssignment", "status", "hasCompleted"], completionResults[0].EnumerateObject().Select(p => p.Name));
+        Assert.All(completionResults, result => Assert.Equal(value, result.GetProperty("hasCompleted").GetBoolean()));
+        Assert.All(deleteResults, result => Assert.Equal(value, result.GetProperty("deleted").GetBoolean()));
     }
 
     [Fact]
