@@ -63,8 +63,11 @@ internal static class JsonContextFixes
             }
             else
             {
-                var updated = list.RemoveNodes(listGroup, SyntaxRemoveOptions.KeepExteriorTrivia)!;
-                changes.Add(new TextChange(list.Span, updated.WithoutLeadingTrivia().WithoutTrailingTrivia().ToFullString()));
+                // Rebuild the list text so removed separators do not leave stray whitespace.
+                var removed = new HashSet<AttributeSyntax>(listGroup);
+                var remaining = list.Attributes.Where(attribute => !removed.Contains(attribute)).Select(attribute => attribute.ToString());
+                string target = list.Target is null ? "" : list.Target.ToString() + " ";
+                changes.Add(new TextChange(list.Span, "[" + target + string.Join(", ", remaining) + "]"));
             }
         }
         return tree.GetText().WithChanges(changes);

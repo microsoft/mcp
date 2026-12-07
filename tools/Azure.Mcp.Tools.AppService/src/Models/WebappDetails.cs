@@ -13,9 +13,9 @@ public sealed record WebappDetails(
     string Type,
     string Location,
     string Kind,
-    [property:  JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool? Enabled,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool? Enabled,
     string State,
     string ResourceGroup,
     IReadOnlyList<string> HostNames,
-    [property:  JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? LastModifiedTimeUtc,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? LastModifiedTimeUtc,
     string Sku);

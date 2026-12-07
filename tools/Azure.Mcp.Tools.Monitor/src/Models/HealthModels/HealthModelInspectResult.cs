@@ -17,7 +17,7 @@ public sealed record HealthModelInspectResult(
     bool? Truncated = null,
     [property: Description("The HealthModelSignalDefinition resources the returned signals name, as the CloudHealth API returns them.")]
     List<JsonElement>? SignalDefinitions = null,
-    [property:  Description("The health model's resource ID.")]
+    [property: Description("The health model's resource ID.")]
     string? Id = null,
-    [property:  Description("When the model was read.")]
+    [property: Description("When the model was read.")]
     DateTimeOffset? ReadAt = null);

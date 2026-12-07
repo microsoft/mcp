@@ -83,9 +83,30 @@ public sealed class JsonContextFixesTests()
         var (compilation, diagnostics) = await Compile(source);
         var tree = Assert.Single(compilation.SyntaxTrees);
         var fixedText = JsonContextFixes.FixText(tree, compilation.GetSemanticModel(tree), diagnostics).ToString();
-        Assert.Contains("System.Obsolete(\"Retained\")", fixedText);
+        Assert.Contains("    [System.Obsolete(\"Retained\")]", fixedText);
         Assert.DoesNotContain("JsonPropertyName", fixedText);
         Assert.Empty((await Compile(fixedText)).Diagnostics);
+    }
+
+    [Fact]
+    public async Task RemovingFirstAttributeFromTargetedList_NormalizesSeparatorWhitespace()
+    {
+        const string source = """
+            #nullable enable
+            using System.Text.Json.Serialization;
+            public sealed record Model(
+                [property: JsonPropertyName("id"), JsonPropertyOrder(1)] string? Id);
+            [JsonSerializable(typeof(Model))]
+            [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+            public abstract class TestContext() : JsonSerializerContext(null);
+            """;
+        var (compilation, diagnostics) = await Compile(source);
+        var tree = Assert.Single(compilation.SyntaxTrees);
+        var fixedText = JsonContextFixes.FixText(tree, compilation.GetSemanticModel(tree), diagnostics).ToString();
+        Assert.Contains("    [property: JsonPropertyOrder(1)] string? Id);", fixedText);
+        Assert.DoesNotContain("JsonPropertyName(\"id\")", fixedText);
+        Assert.Empty((await Compile(fixedText)).Diagnostics.Where(diagnostic => diagnostic.Id == "MCPJSON005"));
     }
 
     private static async Task<(CSharpCompilation Compilation, ImmutableArray<Diagnostic> Diagnostics)> Compile(string source)
