@@ -1,0 +1,62 @@
+# Hill-climbing experiment for the Functions VNet diagnosis scenarios.
+# Deploy one lab per fault with eng/tools/McpHillClimber/fixtures/functions-vnet (see the README), then run:
+#   node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/functions-vnet.yaml \
+#     --param ROUTING_RESOURCE_GROUP=<route-blackhole lab> --param SNAT_RESOURCE_GROUP=<snat-pressure lab> \
+#     --param SUBSCRIPTION=<subscription> [--dry-run | --baseline-only]
+name: functions-vnet
+
+target:
+  baselineRef: HEAD
+  editablePaths:
+    - tools/Azure.Mcp.Tools.AppService/
+    - tools/Azure.Mcp.Tools.FunctionApp/
+    - tools/Azure.Mcp.Tools.AppLens/
+    - tools/Azure.Mcp.Tools.ApplicationInsights/
+    - tools/Azure.Mcp.Tools.Monitor/
+    - tools/Azure.Mcp.Tools.Kusto/
+    - servers/Azure.Mcp.Server/src/Resources/consolidated-tools.json
+    - servers/Azure.Mcp.Server/docs/azmcp-commands.md
+    - servers/Azure.Mcp.Server/docs/e2eTestPrompts.md
+    - servers/Azure.Mcp.Server/changelog-entries/
+
+evaluations:
+  root: eng/tools/McpHillClimber/evals
+  # Values for ${NAME} placeholders in the eval files; --param overrides these.
+  params: {}
+  development:
+    - functions-vnet/routing.eval.yaml
+    - functions-vnet/snat.eval.yaml
+  heldOut: []
+
+models:
+  answers:
+    - claude-sonnet-5
+  judges:
+    - claude-sonnet-5
+
+improvementAgent:
+  enabled: true
+  model: claude-opus-5.5
+
+mcp:
+  serverName: azmcp
+
+experiment:
+  repetitions: 2
+
+acceptance:
+  minimumPassRateImprovementPoints: 5
+  maximumScenarioRegressionPoints: 0
+  maximumModelRegressionPoints: 0
+  minimumMcpInvocationRate: 0.5
+
+refinement:
+  minimumScoreImprovementPoints: 1
+  maximumPassRateRegressionPoints: 0
+
+limits:
+  maxIterations: 3
+  maxAnswerGenerations: 100
+  maxJudgeCalls: 100
+  maxDurationMinutes: 240
+  maxAgentCreditsPerIteration: 10

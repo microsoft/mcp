@@ -1,0 +1,45 @@
+# Small experiment over the existing App Configuration tool-selection evals.
+# Needs only `az login` (no lab fixture); useful for checking a local setup end to end.
+name: appconfig-smoke
+
+target:
+  baselineRef: HEAD
+  editablePaths:
+    - tools/Azure.Mcp.Tools.AppConfig/src/
+    - tools/Azure.Mcp.Tools.AppConfig/tests/Azure.Mcp.Tools.AppConfig.Tests/
+    - servers/Azure.Mcp.Server/docs/azmcp-commands.md
+
+evaluations:
+  root: tools/Azure.Mcp.Tools.AppConfig/tests
+  development:
+    - eval.yaml
+
+models:
+  answers:
+    - claude-sonnet-5
+  judges:
+    - claude-sonnet-5
+
+improvementAgent:
+  enabled: true
+  model: claude-opus-5.5
+
+experiment:
+  repetitions: 1
+
+acceptance:
+  minimumPassRateImprovementPoints: 5
+  maximumScenarioRegressionPoints: 0
+  maximumModelRegressionPoints: 0
+  minimumMcpInvocationRate: 0.5
+
+refinement:
+  minimumScoreImprovementPoints: 1
+  maximumPassRateRegressionPoints: 0
+
+limits:
+  maxIterations: 2
+  maxAnswerGenerations: 20
+  maxJudgeCalls: 20
+  maxDurationMinutes: 90
+  maxAgentCreditsPerIteration: 5

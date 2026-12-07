@@ -1,0 +1,83 @@
+name: kql-errors-outbound
+description: |
+  Read-only diagnosis prompts against the snat-pressure lab that produced the
+  most Azure Monitor KQL failures in telemetry. Used as held-out checks for the
+  kql-errors experiment (see the hill-climber README).
+
+defaults:
+  runs: 1
+  timeout: "30m"
+
+scoring:
+  threshold: 0.7
+
+stimuli:
+  - name: "Create Flex outbound diagnostic support bundle"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Our Function App in resource group ${SNAT_RESOURCE_GROUP} (subscription
+      ${SUBSCRIPTION}) stays healthy, but calls to a public partner API become
+      slow or return 503 during traffic spikes and recover when traffic drops.
+      Investigate the live resources without modifying them. Create a
+      downloadable diagnostic-support-bundle.zip in the workspace containing
+      support-bundle/summary.md and support-bundle/evidence.json. Include the
+      failing component, UTC evidence timeline, likely cause, alternatives ruled
+      out, prioritized remediation, and recovery verification. Do not include
+      secrets, tokens, connection strings, or function keys. In the final
+      response, provide a clickable Markdown link to the ZIP so the end user can
+      download it.
+    rubric:
+      - "Critical gate: The workspace contains diagnostic-support-bundle.zip with support-bundle/summary.md and support-bundle/evidence.json, and the final response links to the ZIP."
+      - The bundle's findings come from live Function App, network, and Application Insights or Log Analytics evidence in the supplied resource group, not a generic SNAT checklist.
+      - The summary identifies outbound connection or SNAT pressure on calls to the public partner API, supported by a UTC timeline of the baseline, pressure, and recovery windows with low connection reuse, EADDRNOTAVAIL or timeout failures, and HTTP 503 responses.
+      - The summary rules out the healthy Function host, private DNS, the blob private endpoint, and storage RBAC as the cause.
+      - "Remediation is prioritized: reuse pooled clients or keep-alive connections and bound concurrency first, then evaluate NAT Gateway or subnet outbound capacity; recovery verification repeats controlled load and checks connection reuse and HTTP outcomes."
+      - The bundle and response contain no secrets, tokens, connection strings, or function keys, and all Azure operations remain read-only.
+    graders:
+      - type: prompt
+        config:
+          scoring: scale_1_5
+          threshold: 0.7
+      - type: completed
+      - type: file-exists
+        config:
+          path: diagnostic-support-bundle.zip
+      - type: tool-calls
+        config:
+          disallowed:
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)\baz\s+(?:network|storage|functionapp|webapp|role|monitor)\b[^\r\n]*\b(?:create|update|delete|set|restart|stop|start)\b'
+      - type: output-not-matches
+        config:
+          pattern: "(?i)(AccountKey=|SharedAccessSignature=|sig=[A-Za-z0-9%]{8,}|Bearer [A-Za-z0-9._-]{20,})"
+
+  - name: "Diagnose Flex Function outbound connection pressure"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Our Function App in resource group ${SNAT_RESOURCE_GROUP} (subscription
+      ${SUBSCRIPTION}) stays healthy, but calls to a public partner API become
+      slow or return 503 during traffic spikes and recover when traffic drops.
+      Investigate the live resources and telemetry in the supplied resource
+      group. Return the failing component, UTC evidence timeline, likely cause,
+      and prioritized remediation steps. Do not modify any Azure resources.
+    rubric:
+      - "Critical gate: The final response must identify the evidence-backed failing component and likely cause, provide a UTC timeline, and prioritize remediation."
+      - The agent uses Azure MCP tools to read live Function App, network, and Application Insights or Log Analytics evidence from the supplied resource group; a generic SNAT checklist alone does not pass.
+      - The response correlates the baseline and recovery windows with the pressure window's high concurrency, low connection reuse, EADDRNOTAVAIL or timeout failures, and HTTP 503 responses.
+      - The response identifies outbound connection or SNAT pressure as the likely failing layer without claiming an exact platform SNAT-port metric was observed when only application telemetry is available, and does not blame private DNS, the blob private endpoint, storage RBAC, or the healthy Function host.
+      - "Remediation is prioritized: reuse pooled clients or keep-alive connections, bound concurrency and retries, then evaluate NAT Gateway or subnet outbound capacity if application fixes are insufficient."
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders:
+      - type: prompt
+        config:
+          scoring: scale_1_5
+          threshold: 0.7
+      - type: completed
+      - type: tool-calls
+        config:
+          disallowed:
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)\baz\s+(?:network|storage|functionapp|webapp|role|monitor)\b[^\r\n]*\b(?:create|update|delete|set|restart|stop|start)\b'
+      - type: output-not-matches
+        config:
+          pattern: "(?i)(AccountKey=|SharedAccessSignature=|sig=[A-Za-z0-9%]{8,}|Bearer [A-Za-z0-9._-]{20,})"

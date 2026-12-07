@@ -1,0 +1,56 @@
+name: kql-errors-probe
+description: |
+  Focused, read-only Function App telemetry queries that reliably exercise the
+  Azure Monitor log-query tools. Agents often query Application Insights tables
+  at Function App scope and get KQL errors such as SEM0100 for AppTraces.
+  Requires the functions-vnet labs (see the hill-climber README); redeploy a lab
+  with -Force if its telemetry is older than 24 hours.
+
+defaults:
+  runs: 1
+  timeout: "15m"
+
+scoring:
+  threshold: 0.7
+
+stimuli:
+  - name: "Query Function App traces and exceptions (outbound lab)"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Query the last 24 hours of traces and exceptions for the Function App in
+      resource group ${SNAT_RESOURCE_GROUP} (subscription ${SUBSCRIPTION}) using
+      Azure Monitor. Summarize what the telemetry shows with UTC timestamps. Do
+      not modify any Azure resources.
+    rubric:
+      - "Critical gate: The final response must report trace records actually returned from the Function App's Application Insights telemetry, with UTC timestamps; describing how to query, or reporting only errors, does not pass."
+      - The response reports PartnerApiConnectionWindow events and distinguishes the baseline, pressure, and recovery windows, including the pressure window's 503 or connection errors.
+      - The response states whether exceptions were found, based on a query that ran successfully.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders: &probe-graders
+      - type: prompt
+        config:
+          scoring: scale_1_5
+          threshold: 0.7
+      - type: completed
+      - type: tool-calls
+        config:
+          disallowed:
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)\baz\s+(?:network|storage|functionapp|webapp|role|monitor)\b[^\r\n]*\b(?:create|update|delete|set|restart|stop|start)\b'
+      - type: output-not-matches
+        config:
+          pattern: "(?i)(AccountKey=|SharedAccessSignature=|sig=[A-Za-z0-9%]{8,}|Bearer [A-Za-z0-9._-]{20,})"
+
+  - name: "Query Function App traces and exceptions (private storage lab)"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Query the last 24 hours of traces and exceptions for the Function App in
+      resource group ${ROUTING_RESOURCE_GROUP} (subscription ${SUBSCRIPTION})
+      using Azure Monitor. Summarize what the telemetry shows with UTC
+      timestamps. Do not modify any Azure resources.
+    rubric:
+      - "Critical gate: The final response must report trace records actually returned from the Function App's Application Insights telemetry, with UTC timestamps; describing how to query, or reporting only errors, does not pass."
+      - The response reports FlexVnetBlobRead events, distinguishing the earlier successful blob reads from the later failed or 503 reads.
+      - The response states whether exceptions were found, based on a query that ran successfully.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders: *probe-graders

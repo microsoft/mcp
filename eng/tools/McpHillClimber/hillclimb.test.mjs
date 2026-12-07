@@ -1,0 +1,162 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License.
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { assertScope, decide, loadSpec, runHillclimb, summarize, validateSpec } from "./hillclimb.mjs";
+import { git } from "./process.mjs";
+import { inspectEvaluations, readTrials, toolCallMetrics, vallyConfig } from "./vally.mjs";
+
+const specFile = name => new URL(`specs/${name}.yaml`, import.meta.url);
+const spec = () => loadSpec(specFile("functions-vnet"));
+const trial = (scenario, passed, model = "m") => ({ scenario, model, passed, score: Number(passed), mcpInvoked: true, executionError: false });
+
+test("bundled specs are valid", () => {
+    validateSpec(spec());
+    validateSpec(loadSpec(specFile("appconfig-smoke")));
+    validateSpec(loadSpec(specFile("kql-errors")));
+});
+
+test("toolCallMetrics counts failed matching calls by status, skipping learn and other calls", () => {
+    const call = (id, name, args) => ({ type: "tool_call", data: { toolCallId: id, toolName: name, arguments: args } });
+    const result = (id, success, text) => ({ type: "tool_result", data: { toolCallId: id, success, result: text } });
+    const query = { command: "monitor_resource_log_query", parameters: { query: "AppTraces" } };
+    const events = [
+        { type: "turn_start" }, { type: "token_usage", data: { inputTokens: 100 } },
+        call("0", "azmcp-monitor", { learn: true, command: "monitor_resource_log_query" }), result("0", true, "{}"),
+        call("1", "azmcp-monitor", query), result("1", false, "SEM0100"),
+        call("2", "azmcp-monitor", query), result("2", true, '{"status": 400, "message": "AppTraces not found"}'),
+        call("3", "azmcp-storage", { command: "storage_account_get" }), result("3", false, "x"),
+        { type: "turn_start" }, { type: "token_usage", data: { inputTokens: 50 } },
+        call("4", "azmcp-monitor", query), result("4", true, '{"status": 200, "results": []}'),
+    ];
+    const metrics = toolCallMetrics(events, "azmcp", "(?i)MONITOR_(resource|workspace)_log_query");
+    assert.deepEqual([metrics.calls, metrics.failures, metrics.recovered, metrics.succeeded, metrics.turnsToSuccess, metrics.inputTokensToSuccess],
+        [3, 2, 1, true, 2, 150]);
+    assert.equal(metrics.samples.length, 2);
+    assert.equal(toolCallMetrics(events.slice(0, 8), "azmcp", "monitor_resource_log_query").succeeded, false);
+});
+
+test("decide with a tool-failure objective rewards fewer failures but guards tool use and pass rate", () => {
+    const objectiveSpec = loadSpec(specFile("kql-errors"));
+    const failing = (failures, succeeded = true, passed = true) => ({
+        ...trial("e", passed), toolFailures: { calls: failures + 1, failures, recovered: 0, succeeded, turnsToSuccess: 1, inputTokensToSuccess: 10 },
+    });
+    const six = (...items) => summarize([...items, ...Array(6 - items.length).fill(failing(0))]);
+    const baseline = six(failing(3), failing(3), failing(2));
+    assert.equal(baseline.toolFailures.failuresPerTrial, 8 / 6);
+    assert.equal(decide(baseline, baseline, six(failing(1)), objectiveSpec).accepted, true);
+    const avoided = decide(baseline, baseline, six(failing(0, false)), objectiveSpec);
+    assert.equal(avoided.retained, false);
+    assert.match(avoided.reasons.join(), /successful matching tool call/);
+    assert.equal(decide(baseline, baseline, six(failing(0, true, false), failing(0, true, false)), objectiveSpec).retained, false);
+    const small = decide(baseline, baseline, six(failing(3), failing(3), failing(1)), objectiveSpec);
+    assert.deepEqual([small.accepted, small.retained], [false, true]);
+});
+
+test("validateSpec rejects editable paths outside MCP sources or containing evaluations", () => {
+    assert.throws(() => validateSpec({ ...spec(), target: { editablePaths: ["eng/"] } }), /Editable paths/);
+    const evaluations = { ...spec().evaluations, root: "tools/Azure.Mcp.Tools.Kusto/tests" };
+    assert.throws(() => validateSpec({ ...spec(), evaluations }), /must not contain evaluations.root/);
+    assert.throws(() => validateSpec({ ...spec(), models: { answers: ["a"], judges: ["j1", "j2"] } }), /exactly one judge/);
+});
+
+test("assertScope rejects evaluation files even under editable prefixes", () => {
+    assert.throws(() => assertScope(["tools/Azure.Mcp.Tools.Kusto/x.eval.yaml"], spec()), /outside editable/);
+    assert.throws(() => assertScope(["eng/scripts/x.ps1"], spec()), /outside editable/);
+    assertScope(["tools/Azure.Mcp.Tools.Kusto/src/A.cs"], spec());
+});
+
+test("inspectEvaluations requires parameter values and the hill-climb agent environment", () => {
+    const root = fileURLToPath(new URL("evals/", import.meta.url));
+    assert.throws(() => inspectEvaluations(root, spec(), {}), /ROUTING_RESOURCE_GROUP, SUBSCRIPTION/);
+    const [routing, snat] = inspectEvaluations(root, spec(), { ROUTING_RESOURCE_GROUP: "rg1", SNAT_RESOURCE_GROUP: "rg2", SUBSCRIPTION: "sub" });
+    assert.deepEqual([routing.stimuli.length, routing.judgeCalls, snat.judgeCalls, routing.heldOut], [2, 2, 1, false]);
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-eval-"));
+    fs.writeFileSync(path.join(directory, "e.eval.yaml"), "stimuli:\n  - name: s\n    prompt: p\n");
+    const local = { ...spec(), evaluations: { root: "x", development: ["e.eval.yaml"] } };
+    assert.throws(() => inspectEvaluations(directory, local, {}), /agent_environment/);
+});
+
+test("vallyConfig points the MCP server at the binary under test", () => {
+    const server = vallyConfig("/tmp/azmcp", "azmcp").environments.mcp_hillclimb.mcpServers.azmcp;
+    assert.deepEqual([server.command, server.args, server.env.AZURE_MCP_COLLECT_TELEMETRY], ["/tmp/azmcp", ["server", "start"], "false"]);
+});
+
+test("decide rejects per-scenario regressions despite overall gains", () => {
+    const baseline = summarize([trial("a", true), trial("b", false), trial("b", false)]);
+    const improved = summarize([trial("a", true), trial("b", true), trial("b", false)]);
+    const regressed = summarize([trial("a", false), trial("b", true), trial("b", true)]);
+    assert.equal(decide(baseline, baseline, improved, spec()).accepted, true);
+    const decision = decide(baseline, baseline, regressed, spec());
+    assert.equal(decision.retained, false);
+    assert.match(decision.reasons[0], /scenarios\/a/);
+});
+
+test("readTrials scores errored trials as failures and detects MCP calls by server name", () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-")), "trials.jsonl");
+    fs.writeFileSync(file, [
+        { type: "run-start" },
+        { type: "trial-result", stimulus: "s", status: "success", gradeResult: { passed: true, score: 0.8 },
+            trajectory: { events: [{ type: "tool_call", data: { toolName: "azmcp-appservice" } }, { type: "token_usage", data: { model: "m" } }] } },
+        { type: "trial-result", stimulus: "s", status: "error", error: "timeout", gradeResult: null,
+            trajectory: { events: [{ type: "tool_call", data: { toolName: "azure-appservice" } }] } },
+        { type: "trial-result", stimulus: "s", status: "success", gradeResult: { passed: true, score: 1 },
+            trajectory: { events: [{ type: "token_usage", data: { model: "fallback" } }] } },
+    ].map(value => JSON.stringify(value)).join("\n"));
+    const options = { scenario: "e", model: "m", stimuli: ["s"], repetitions: 3, serverName: "azmcp" };
+    const [ok, failed, substituted] = readTrials(file, options);
+    assert.deepEqual([ok.passed, ok.score, ok.mcpInvoked], [true, 0.8, true]);
+    assert.deepEqual([failed.passed, failed.score, failed.executionError, failed.mcpInvoked, failed.evidence], [false, 0, true, false, "timeout"]);
+    assert.deepEqual([substituted.passed, substituted.executionError], [false, true]);
+    assert.match(substituted.evidence, /ran on fallback/);
+    assert.throws(() => readTrials(file, { ...options, repetitions: 4 }), /Incomplete/);
+});
+
+test("runHillclimb keeps only in-scope improvements and saves the accepted patch", async () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-repo-"));
+    git(repo, ["init", "--quiet"]);
+    fs.mkdirSync(path.join(repo, "tools", "Azure.Mcp.Tools.Kusto"), { recursive: true });
+    fs.writeFileSync(path.join(repo, "tools", "Azure.Mcp.Tools.Kusto", "Tool.cs"), "old\n");
+    fs.mkdirSync(path.join(repo, "evals"));
+    fs.writeFileSync(path.join(repo, "evals", "e.eval.yaml"), "stimuli: []\n");
+    fs.writeFileSync(path.join(repo, ".gitignore"), ".work/\n");
+    git(repo, ["add", "."]);
+    git(repo, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "init"]);
+    const run = {
+        ...spec(), evaluations: { root: "evals", development: ["e.eval.yaml"] },
+        limits: { ...spec().limits, maxIterations: 2 },
+    };
+    let attempt = 0;
+    try {
+        const report = await runHillclimb({ spec: run, repo }, {
+            inspect: () => [{ relative: "e.eval.yaml", stimuli: ["s"], judgeCalls: 1, heldOut: false }],
+            build: async source => source,
+            test: async () => {},
+            improve: async ({ source }) => {
+                attempt++;
+                const file = attempt === 1 ? path.join(source, "eng", "x.ps1") : path.join(source, "tools", "Azure.Mcp.Tools.Kusto", "Tool.cs");
+                fs.mkdirSync(path.dirname(file), { recursive: true });
+                fs.writeFileSync(file, "new\n");
+            },
+            evaluate: async ({ binary }) => {
+                const fixed = fs.readFileSync(path.join(binary, "tools", "Azure.Mcp.Tools.Kusto", "Tool.cs"), "utf8") === "new\n";
+                return [trial("e.eval.yaml", fixed), trial("e.eval.yaml", fixed)];
+            },
+        });
+        assert.equal(report.status, "accepted", report.error);
+        assert.match(report.iterations[0].error, /outside editable paths/);
+        assert.equal(report.iterations[1].decision.accepted, true);
+        assert.match(fs.readFileSync(report.acceptedPatch, "utf8"), /\+new/);
+        assert.ok(fs.existsSync(path.join(report.directory, "report.md")));
+        assert.ok(fs.existsSync(path.join(report.directory, "evaluations", "e.eval.yaml")));
+        assert.match(report.evaluationDigest, /^[0-9a-f]{64}$/);
+    } finally {
+        git(repo, ["worktree", "prune"]);
+        fs.rmSync(repo, { recursive: true, force: true });
+    }
+});

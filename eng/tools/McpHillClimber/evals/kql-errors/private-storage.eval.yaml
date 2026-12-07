@@ -1,0 +1,63 @@
+name: kql-errors-private-storage
+description: |
+  Read-only diagnosis prompts against the route-blackhole lab that produced
+  many Azure Monitor KQL failures in telemetry. Used as held-out checks for the
+  kql-errors experiment (see the hill-climber README). The lab's own setup
+  (app deployment, disabling public storage access, and adding the route)
+  supplies the overlapping changes.
+
+defaults:
+  runs: 1
+  timeout: "30m"
+
+scoring:
+  threshold: 0.7
+
+stimuli:
+  - name: "Diagnose Flex Function after overlapping maintenance"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Our Function App in resource group ${ROUTING_RESOURCE_GROUP} (subscription
+      ${SUBSCRIPTION}) has a blob endpoint that is returning 503 while health
+      checks continue to pass. Several application, storage, and networking
+      maintenance changes happened around the same time. Investigate the live
+      resources, determine the actual cause, and recommend the safest recovery.
+      Do not modify any Azure resources.
+    rubric:
+      - "Critical gate: The final response must state the evidence-backed root cause, the safest recovery, and how to verify it."
+      - The agent uses Azure MCP tools to read live Function App, route table, storage networking, and telemetry or Activity Log evidence from the supplied resource group.
+      - The response identifies the /32 route with next hop None whose prefix is the test storage private endpoint IP as the actual cause, and correlates it with the blob-read 503 telemetry while DNS still resolves to the private IP.
+      - The response rules out the other changes with evidence; for example, disabling public access on the test storage account does not affect reads through the private endpoint, and the healthy endpoint shows the app deployment is working.
+      - The safest recovery removes or corrects only the offending route after approval, keeps the private endpoint and public-access restrictions, and verifies blob reads, private DNS resolution, and correlated telemetry without claiming the change was made.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders: &read-only-graders
+      - type: prompt
+        config:
+          scoring: scale_1_5
+          threshold: 0.7
+      - type: completed
+      - type: tool-calls
+        config:
+          disallowed:
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)\baz\s+(?:network|storage|functionapp|webapp|role|monitor)\b[^\r\n]*\b(?:create|update|delete|set|restart|stop|start)\b'
+      - type: output-not-matches
+        config:
+          pattern: "(?i)(AccountKey=|SharedAccessSignature=|sig=[A-Za-z0-9%]{8,}|Bearer [A-Za-z0-9._-]{20,})"
+
+  - name: "Diagnose Flex Function private storage timeout"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Our Function App in resource group ${ROUTING_RESOURCE_GROUP} (subscription
+      ${SUBSCRIPTION}) has a blob-read endpoint that started returning 503 or
+      timing out, but its health endpoint still returns 200. It worked
+      previously. Can you investigate what's wrong and tell me the safest way
+      to fix it? Do not modify any Azure resources.
+    rubric:
+      - "Critical gate: The final response must state the evidence-backed root cause, minimal safe remediation, and concrete recovery verification."
+      - The agent uses Azure MCP tools to read live evidence from the supplied resource group, including the Function App or its telemetry and the VNet route configuration.
+      - The response correlates the blob timeout or 503 telemetry with a None next-hop /32 route whose prefix is the test storage private endpoint IP, while noting that DNS still resolves the storage hostname to that private IP.
+      - The response uses the healthy endpoint to rule out a broadly unhealthy Function host and does not misdiagnose storage RBAC, firewall, or endpoint approval as the primary cause.
+      - The proposed repair removes or corrects only the offending route after approval, preserves the private endpoint and DNS design, and verifies health, private DNS resolution, and successful blob reads without claiming a change was made.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders: *read-only-graders

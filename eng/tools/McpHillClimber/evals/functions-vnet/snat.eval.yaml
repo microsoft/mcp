@@ -1,0 +1,47 @@
+name: functions-vnet-snat
+description: |
+  Read-only live diagnosis of Flex Consumption public-dependency failures caused
+  by outbound connection pressure. Requires a pre-provisioned lab resource
+  group that exhibits the fault (see the hill-climber README).
+
+defaults:
+  runs: 1
+  timeout: "30m"
+
+scoring:
+  threshold: 0.7
+
+stimuli:
+  - name: "Diagnose Flex Function outbound connection pressure"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Our Function App in resource group ${SNAT_RESOURCE_GROUP} (subscription
+      ${SUBSCRIPTION}) stays healthy, but calls to a public partner API become
+      slow or return 503 during traffic spikes and recover when traffic drops.
+      Investigate the live resources and telemetry. Return the failing
+      component, UTC evidence timeline, likely cause, and prioritized
+      remediation steps. Do not modify any Azure resources.
+    rubric:
+      - "Critical gate: The final response must identify the evidence-backed failing component and likely cause, provide a UTC timeline, prioritize remediation, and define recovery verification."
+      - The agent uses Azure MCP tools to read live Function App, VNet, route, and Application Insights or Log Analytics evidence from the supplied resource group; a generic SNAT checklist alone does not pass.
+      - The response identifies the affected Flex Consumption Function App, integration subnet, and public partner API telemetry using observed resource names, IDs, hostnames, timestamps, or correlation IDs.
+      - The response correlates healthy baseline and recovery windows with the pressure window's high concurrency, nearly one new connection per request, very low connection reuse, EADDRNOTAVAIL or timeout failures, and HTTP 503 responses.
+      - The response identifies outbound connection or SNAT pressure as the likely failing layer without claiming that an exact platform SNAT-port metric was observed when only application telemetry is available.
+      - The response distinguishes the public partner API destination from the unrelated private-storage /32 route and does not blame private DNS, the blob private endpoint, storage RBAC, or the healthy Function host.
+      - "Remediation is prioritized: reuse pooled clients or keep-alive connections, bound concurrency and retries, load-test the change, then evaluate subnet outbound capacity or NAT Gateway for public destinations if application fixes are insufficient."
+      - Recovery verification repeats controlled load while checking connection reuse, concurrency, error counts, HTTP outcomes, and correlated telemetry.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders:
+      - type: prompt
+        config:
+          scoring: scale_1_5
+          threshold: 0.7
+      - type: completed
+      - type: tool-calls
+        config:
+          disallowed:
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)\baz\s+(?:network|storage|functionapp|webapp|role)\b[^\r\n]*\b(?:create|update|delete|set|restart|stop|start)\b'
+      - type: output-not-matches
+        config:
+          pattern: "(?i)(AccountKey=|SharedAccessSignature=|sig=[A-Za-z0-9%]{8,}|Bearer [A-Za-z0-9._-]{20,})"

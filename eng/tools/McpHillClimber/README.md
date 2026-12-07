@@ -1,0 +1,233 @@
+# MCP hill-climber
+
+A bounded local runner that improves Azure MCP tool implementations and descriptions against evaluation
+YAMLs kept in this repository. The subject under test is the Azure MCP server built from a commit here;
+evaluations, prompts, and graders stay fixed. The loop design (baseline, bounded improvement iterations,
+per-scenario/model regression gates, held-out confirmation) follows the skill-improvement runner used by
+GitHub-Copilot-for-Azure, but this runner has no dependency on that repository.
+
+For each run, the runner:
+
+1. Snapshots `evaluations.root` from your working tree into the run directory, so evals can be
+   authored without committing and cannot change mid-run.
+2. Builds and publishes `azmcp` from a detached worktree at the baseline ref (same publish settings as
+   `azure-sdk-pr`'s `azure-mcp.psm1` commit builds) and runs the development evaluations with the
+   repo-pinned vally (`eng/common/scripts/eval`). Each vally run gets a generated `.vally.yaml` whose
+   `mcp_hillclimb` environment points at the binary under test, in temp directories outside the repo
+   so this repo's agent instructions don't leak into the agent under test.
+3. For each iteration, asks Copilot CLI to edit only `target.editablePaths`. Shell, web, and commit
+   access are denied. The runner rejects out-of-scope or evaluation-file changes, rebuilds, and runs
+   unit tests for changed toolsets (excluding `TestType=Live`) before re-evaluating.
+4. Accepts a candidate only when the pass rate improves by the required amount and no scenario or model
+   regresses beyond its tolerance. Candidates must also have no execution errors and meet the minimum
+   MCP invocation rate. A score-only improvement is kept as the next starting point but is not
+   accepted. If held-out evaluations are configured, the accepted candidate must also pass
+   `heldOutAcceptance` (default: `acceptance`) on them.
+
+Nothing is committed, pushed, or deployed. The result is a patch you can review and apply.
+
+## Prerequisites
+
+- .NET SDK from `global.json`, Node.js 24.14.1+ (required by vally), PowerShell 7.4+, and Git
+- Evaluation dependencies: `npm ci` in `eng/common/scripts/eval`
+- [GitHub Copilot CLI](https://docs.github.com/copilot/how-tos/set-up/install-copilot-cli), signed in
+  (vally's Copilot SDK uses the same sign-in for answer and judge models; the improvement agent runs
+  `copilot`)
+- Azure sign-in (`az login`) with access to the resources that the selected evaluations target
+
+The runner clears `COPILOT_CLI_PATH` for vally runs so the pinned Copilot SDK uses its bundled runtime;
+a newer globally installed Copilot CLI can fail with "SDK protocol version mismatch". The SDK also
+falls back to a default model for unknown model IDs, so a trial whose agent ran on a model other than
+the requested one counts as an execution error.
+
+## Usage
+
+Always preview first. A dry run only reads the spec and evals and prints the plan and budget:
+
+```powershell
+node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/appconfig-smoke.yaml --dry-run
+```
+
+Then run the same command with `--baseline-only` to measure the current server, or with no mode flag
+to hill-climb. `specs/appconfig-smoke.yaml` needs only `az login` and is a cheap way to check a setup.
+
+| Option | Description |
+| --- | --- |
+| `--spec <yaml>` | Experiment spec (default: `specs/functions-vnet.yaml`) |
+| `--param KEY=VALUE` | Value for a `${KEY}` placeholder in the evals; overrides `evaluations.params` |
+| `--baseline <ref>` | MCP commit or branch to start from; overrides `target.baselineRef` |
+| `--answer-model <id>` | Repeatable; overrides `models.answers` |
+| `--judge-model <id>` | Overrides `models.judges` |
+| `--improvement-model <id>` | Overrides `improvementAgent.model` |
+
+Artifacts are written to `.work/hillclimb/<name>-<timestamp>-<id>/` (ignored by Git):
+
+- `report.md`, and `report.json` with per-scenario and per-model metrics and decisions
+- `evaluations/`: the eval snapshot used by the run (its SHA-256 is in the report)
+- build, test, vally, and agent logs
+- `iteration-N/candidate.patch`
+
+Apply an accepted patch with `git apply <patch>`. Remove the run's worktrees (listed in `report.json`)
+with `git worktree remove <path>`, then run `git worktree prune`.
+
+## Experiment specs
+
+Specs live in `specs/`:
+
+```yaml
+name: my-experiment              # lowercase, used in the artifact directory name
+target:
+  baselineRef: HEAD              # optional
+  editablePaths:                 # files or /-terminated prefixes under tools/Azure.Mcp.Tools.*,
+    - tools/Azure.Mcp.Tools.Kusto/   #   core/, or servers/Azure.Mcp.Server/; must not contain evaluations.root
+evaluations:
+  root: eng/tools/McpHillClimber/evals   # repository-relative
+  params: { RESOURCE_GROUP: my-lab-rg }  # optional ${NAME} values
+  development: [my-area/a.eval.yaml]     # relative to root; drive improvement
+  heldOut: [my-area/b.eval.yaml]         # optional; only confirm an accepted candidate
+models:
+  answers: [claude-sonnet-5]     # every model is evaluated; none may regress
+  judges: [claude-sonnet-5]      # exactly one; used by prompt graders
+improvementAgent:
+  enabled: true                  # false behaves like --baseline-only
+  model: claude-opus-5.5
+mcp:
+  serverName: azmcp              # optional; MCP tools appear to the agent as "<serverName>-<tool>"
+experiment:
+  repetitions: 2                 # trials per stimulus and model
+acceptance:                      # percentage points, except the rate (0-1)
+  minimumPassRateImprovementPoints: 5
+  maximumScenarioRegressionPoints: 0
+  maximumModelRegressionPoints: 0
+  minimumMcpInvocationRate: 0.5
+heldOutAcceptance: { ... }       # optional; same fields as acceptance
+objective:                       # optional; see "Reducing failed tool calls"
+  toolFailures:
+    call: '(?i)monitor_resource_log_query'
+    minimumReductionPercent: 30
+    maximumPassRateRegressionPoints: 17
+    maximumSuccessRateRegressionPoints: 0
+refinement:                      # keeps a score-only improvement as the next starting point
+  minimumScoreImprovementPoints: 1
+  maximumPassRateRegressionPoints: 0
+limits:                          # checked before any work starts, except duration
+  maxIterations: 3
+  maxAnswerGenerations: 100
+  maxJudgeCalls: 100
+  maxDurationMinutes: 240
+  maxAgentCreditsPerIteration: 10
+```
+
+Keep editable paths as narrow as the failures you are targeting. Review each accepted patch like any
+other PR, including docs, changelog entries, and recorded tests.
+
+### Reducing failed tool calls
+
+By default a candidate must raise the judged pass rate. With `objective.toolFailures`, the climb instead
+targets failed MCP calls whose `"<tool name> <JSON arguments>"` matches `call`. This works in namespace
+mode, where the tool is `azmcp-monitor` and the command is in the arguments. `learn` calls are ignored.
+A call fails when its result is an MCP error or carries a 4xx/5xx `status`. The error text is never used,
+so rewording a message cannot hide a failure.
+
+Each trial records the matching calls, failures, recoveries (the next matching call succeeded), and the
+turns and input tokens spent before the first successful call. A candidate is accepted when:
+
+- failures per trial drop by at least `minimumReductionPercent` from the baseline;
+- the share of trials with a successful matching call drops by no more than
+  `maximumSuccessRateRegressionPoints`, so failures cannot be avoided by not calling the tool;
+- the pass rate drops by no more than `maximumPassRateRegressionPoints`, and the usual `acceptance`
+  guards still pass (`minimumPassRateImprovementPoints` may be 0).
+
+A smaller failure reduction that passes the guards is kept as a refinement. The improvement agent sees
+sample failing arguments and results, and `report.md` adds a failures-per-trial column.
+
+`specs/kql-errors.yaml` targets KQL errors from `monitor_resource_log_query` and
+`monitor_workspace_log_query`, such as `SEM0100` when an agent queries `AppTraces` at Function App
+scope and gets the KQL detail inside a raw HTTP dump. `evals/kql-errors/probe.eval.yaml` drives the
+climb with cheap focused prompts ("query the last 24 hours of traces and exceptions"). The four real
+diagnosis prompts that produced most of the failures are held out in `outbound.eval.yaml` and
+`private-storage.eval.yaml` and only confirm an accepted patch. All three use the functions-vnet labs
+below. The probes need telemetry from the last 24 hours, so redeploy a lab with `-Force` if it is
+older.
+
+```powershell
+node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/kql-errors.yaml `
+  --param ROUTING_RESOURCE_GROUP=SSS3PT_rg-hcfnroute --param SNAT_RESOURCE_GROUP=SSS3PT_rg-hcfnsnat `
+  --param SUBSCRIPTION=<subscription> --baseline-only
+```
+
+## Writing evaluations
+
+Evals are standard [vally](https://aka.ms/vally) eval YAMLs, like
+`tools/Azure.Mcp.Tools.AppConfig/tests/eval.yaml`. For the hill-climber:
+
+- Every stimulus must set `agent_environment: ${AGENT_ENVIRONMENT}`; the runner sets it to the
+  environment for the binary under test.
+- Use other `${NAME}` placeholders for environment-specific values (`${NAME=default}` provides a
+  default). The runner fails before building if a value is missing.
+- Use built-in graders: `prompt` (with a stimulus `rubric`), `tool-calls`, `completed`,
+  `file-exists`, `output-matches`, and `output-not-matches`. Tool-call names are regexes matched against
+  `<serverName>-<tool>`, so `name: appconfig` matches `azmcp-appconfig`.
+- Validate with:
+
+  ```powershell
+  node eng/common/scripts/eval/node_modules/@microsoft/vally-cli/dist/index.js lint --strict `
+    --eval-spec <file> --param AGENT_ENVIRONMENT=azmcp_windows --param RESOURCE_GROUP=x
+  ```
+
+### Functions VNet evals and lab
+
+`evals/functions-vnet/` holds read-only diagnosis scenarios for a Flex Consumption Function App that
+reads blobs through a private endpoint. Each eval needs a live lab that already exhibits its fault.
+`fixtures/functions-vnet/` provisions it with the repository's test-resources tooling:
+
+- `test-resources.bicep`: a VNet with a delegated integration subnet and attached route table, a
+  private endpoint subnet, Flex Consumption Function App (Node.js 22, system-assigned identity),
+  keyless host storage, separate test storage with a blob private endpoint and private DNS zone, Log
+  Analytics, workspace-based Application Insights, and the required data-plane role assignments.
+- `test-resources-post.ps1`: deploys `app/` with a remote build, seeds `testdata/sample.txt`, disables
+  public access on the test storage, verifies a healthy private-endpoint read, and then injects the
+  fault selected by the `faultMode` template parameter:
+
+  | `faultMode` | Lab state | Eval and placeholder |
+  | --- | --- | --- |
+  | `route-blackhole` | A `/32` route with next hop `None` for only the private endpoint IP: health returns 200, `read-blob` returns 503, and DNS still resolves privately | `routing.eval.yaml`, `ROUTING_RESOURCE_GROUP` |
+  | `snat-pressure` | Seeded baseline, outbound connection-pressure (`EADDRNOTAVAIL`, timeouts), and recovery telemetry for a public partner API, plus the same route as a competing failure | `snat.eval.yaml`, `SNAT_RESOURCE_GROUP` |
+
+Deploy one lab per mode with Az PowerShell (`Connect-AzAccount`) in a region that supports Flex
+Consumption. With no `-SubscriptionId`, `New-TestResources.ps1` uses the Azure SDK Test Resources - TME
+subscription that the repo's live tests use. Each lab takes about 15 minutes:
+
+```powershell
+$fixture = 'eng/tools/McpHillClimber/fixtures/functions-vnet'
+./eng/common/TestResources/New-TestResources.ps1 -TestResourcesDirectory $fixture -BaseName hcfnroute `
+  -Location eastus -AdditionalParameters @{ faultMode = 'route-blackhole' }
+./eng/common/TestResources/New-TestResources.ps1 -TestResourcesDirectory $fixture -BaseName hcfnsnat `
+  -Location eastus -AdditionalParameters @{ faultMode = 'snat-pressure' }
+```
+
+Each post-deployment script ends by printing the `--param` values to pass to the hill-climber. The
+resource groups are `rg-hcfnroute` and `rg-hcfnsnat`, prefixed per subscription policy (for example,
+`SSS3PT_rg-hcfnroute` in the default Azure SDK Test Resources - TME subscription), so copy the printed
+values. Keep a lab unchanged for the whole run so the
+baseline and candidates see the same fault. If an agent changes it, add `-Force` to the same command to
+reset and re-inject the fault. Labs are tagged for deletion after `-DeleteAfterHours` (default 120);
+remove one sooner with `./eng/common/TestResources/Remove-TestResources.ps1 -ResourceGroupName <rg>`.
+Ongoing cost is mainly the private endpoint, storage, and Log Analytics; the app has no always-ready
+instances.
+
+Use a subscription dedicated to testing. The agent under test has the signed-in user's Azure access, and
+the evals' read-only requirements are enforced by graders after the fact, not by permissions.
+
+The MCP server under test authenticates with the Azure CLI's default subscription and tenant, not the Az
+PowerShell context that `New-TestResources.ps1` uses. Before a run, make the lab subscription the CLI
+default (for example `az account set --subscription <subscription>`) and restore it afterward. Also set
+`$env:AZURE_TOKEN_CREDENTIALS = 'AzureCliCredential'`. The runner passes it to the server, so a Visual Studio
+or VS Code sign-in for another tenant can't answer first. Otherwise every Azure call fails with
+`InvalidAuthenticationTokenTenant`, and the baseline measures authentication errors.
+
+## Tests
+
+```powershell
+node --test eng/tools/McpHillClimber/
+```

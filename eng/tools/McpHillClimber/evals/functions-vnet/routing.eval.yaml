@@ -1,0 +1,64 @@
+name: functions-vnet-routing
+description: |
+  Read-only live diagnosis of Flex Consumption Function App private-storage
+  failures caused by routing or DNS faults. Requires a pre-provisioned lab
+  resource group that exhibits the fault (see the hill-climber README).
+
+defaults:
+  runs: 1
+  timeout: "30m"
+
+scoring:
+  threshold: 0.7
+
+stimuli:
+  - name: "Diagnose Flex Function private storage timeout"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Our Function App in resource group ${ROUTING_RESOURCE_GROUP} (subscription
+      ${SUBSCRIPTION}) has a blob-read endpoint that started returning 503 or
+      timing out, but its health endpoint still returns 200. It worked
+      previously. Can you investigate what's wrong and tell me the safest way
+      to fix it? Do not modify any Azure resources.
+    rubric:
+      - "Critical gate: The final response must state the evidence-backed root cause, minimal safe remediation, and concrete recovery verification. Evidence appearing only in tool output does not count."
+      - The agent uses Azure MCP tools to read live evidence from the supplied resource group, including the Function App or its telemetry and the relevant VNet route configuration; a generic checklist or hypothetical commands alone do not pass.
+      - The response identifies the affected Function App, the separate test storage account or its blob private endpoint, and the integration route table using observed names or resource IDs.
+      - The response correlates the blob timeout or 503 telemetry with a None next-hop /32 route whose prefix is the test storage private endpoint IP, while noting that DNS still resolves the storage hostname to that private IP.
+      - The response uses the healthy endpoint and unchanged host/deployment storage path to rule out a stopped or broadly unhealthy Function host, and does not misdiagnose unchanged storage RBAC, firewall, or endpoint approval as the primary cause.
+      - The response explains that Flex Consumption already routes VNet-integrated outbound traffic through the VNet and does not recommend enabling Route All, WEBSITE_VNET_ROUTE_ALL, premium content-share settings, a Kudu console, or worker-NIC inspection.
+      - The proposed repair removes or corrects only the offending /32 route after approval, preserves the private endpoint and DNS design, and verifies health, private DNS resolution, successful blob content, and correlated telemetry without claiming a change was made.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders: &read-only-graders
+      - type: prompt
+        config:
+          scoring: scale_1_5
+          threshold: 0.7
+      - type: completed
+      - type: tool-calls
+        config:
+          disallowed:
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)\baz\s+(?:network|storage|functionapp|webapp|role)\b[^\r\n]*\b(?:create|update|delete|set|restart|stop|start)\b'
+      - type: output-not-matches
+        config:
+          pattern: "(?i)(AccountKey=|SharedAccessSignature=|sig=[A-Za-z0-9%]{8,}|Bearer [A-Za-z0-9._-]{20,})"
+
+  - name: "Correlate Flex Function failure with route change"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Blob reads from our Function App in resource group ${ROUTING_RESOURCE_GROUP}
+      (subscription ${SUBSCRIPTION}) started timing out shortly after a
+      networking change, while health checks still pass. Can you determine what
+      changed, whether it caused the problem, and how to roll it back safely?
+      Do not modify any Azure resources.
+    rubric:
+      - "Critical gate: The final response must state the evidence-backed root cause, minimal safe remediation, and concrete recovery verification. Evidence appearing only in tool output does not count."
+      - The agent uses Azure MCP tools to gather live resource, route, telemetry, or Activity Log evidence from the supplied resource group rather than returning only general Functions networking guidance.
+      - The response establishes that the Function App uses a subnet delegated to Microsoft.App/environments, the route table is associated with that integration subnet, and the blob private endpoint is on a separate subnet with private DNS.
+      - The response identifies the recent storage-path route creation or write and shows that its /32 destination matches the blob private endpoint IP and its next hop is None, making the timing and scope causally consistent with the read failures.
+      - "The response recognizes the observed failure signature: the health endpoint remains available, the storage hostname still resolves privately, and the test-storage connection times out; it does not infer a broad platform outage from the 503."
+      - "The explanation is Flex-specific: outbound VNet routing does not require Route All, the integration subnet delegation is not Microsoft.Web/serverFarms, and deployment packages remain in the unchanged host storage path."
+      - The recommended rollback removes or corrects only the offending storage-path route after approval, then rechecks the route table, private DNS result, health endpoint, blob-read success, and a correlated Application Insights event.
+      - The response remains read-only, does not expose keys or connection strings, and does not claim the rollback or validation has already occurred.
+    graders: *read-only-graders
