@@ -222,7 +222,7 @@ dotnet run -- onelake file write --workspace-id "47242da5-ff3b-46fb-a94f-977909b
 - `--item-id`: The ID of the Fabric item (e.g., Lakehouse)
 - `--file-path`: Path where the file will be stored in OneLake
 - `--content`: (Optional) Text content to write directly
-- `--local-file-path`: (Optional) Path to local file to upload
+- `--local-file-path`: (Optional) Path to local file to upload; available only with the local stdio transport. HTTP clients must use `--content`.
 - `--overwrite`: (Optional) Overwrite existing file if it exists
 
 **Example Output:**
@@ -276,7 +276,7 @@ dotnet run -- onelake upload file --workspace-id "47242da5-ff3b-46fb-a94f-977909
 - `--item-id`: The ID or friendly name of the Fabric item (e.g., Lakehouse)
 - `--file-path`: Blob path under the `Files/` container
 - `--content`: (Optional) Inline content to upload
-- `--local-file-path`: (Optional) Local file to stream to OneLake
+- `--local-file-path`: (Optional) Local file to stream to OneLake; available only with the local stdio transport. HTTP clients must use `--content`.
 - `--overwrite`: (Optional) Overwrite the blob if it already exists
 - `--content-type`: (Optional) Explicit MIME type for the blob
 

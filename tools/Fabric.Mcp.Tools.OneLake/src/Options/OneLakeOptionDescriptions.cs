@@ -14,7 +14,7 @@ internal static class OneLakeOptionDescriptions
     internal const string Recursive = "Whether to perform the operation recursively.";
     internal const string DownloadFilePath = "Local path to save the downloaded content when running locally.";
     internal const string Content = "The content to write to the file.";
-    internal const string LocalFilePath = "The path to a local file to upload.";
+    internal const string LocalFilePath = "The path to a local file to upload. Only supported with the local stdio transport; use --content over HTTP.";
     internal const string Overwrite = "Whether to overwrite existing files.";
     internal const string ContinuationToken = "Token for retrieving the next page of results.";
     internal const string Format = "Output format for OneLake API responses. Use 'json' for parsed objects, 'xml' for raw XML API response, or 'raw' for unprocessed API response. Supported values: 'json' (default), 'xml', 'raw'.";

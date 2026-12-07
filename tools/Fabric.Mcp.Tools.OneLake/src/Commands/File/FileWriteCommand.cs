@@ -25,15 +25,29 @@ namespace Fabric.Mcp.Tools.OneLake.Commands.File;
     OpenWorld = false,
     ReadOnly = false,
     Secret = false)]
-public sealed class FileWriteCommand(ILogger<FileWriteCommand> logger, IOneLakeService oneLakeService)
+public sealed class FileWriteCommand(
+    ILogger<FileWriteCommand> logger,
+    IOneLakeService oneLakeService,
+    OneLakeLocalFileInputPolicy localFileInputPolicy)
     : AuthenticatedCommand<FileWriteOptions, FileWriteCommand.FileWriteCommandResult>
 {
     private readonly ILogger<FileWriteCommand> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly IOneLakeService _oneLakeService = oneLakeService ?? throw new ArgumentNullException(nameof(oneLakeService));
+    private readonly OneLakeLocalFileInputPolicy _localFileInputPolicy = localFileInputPolicy ?? throw new ArgumentNullException(nameof(localFileInputPolicy));
 
     public override void ValidateOptions(FileWriteOptions options, ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
+        try
+        {
+            _localFileInputPolicy.Validate(options.LocalFilePath);
+        }
+        catch (ArgumentException ex)
+        {
+            validationResult.AddError(ex.Message, ex.Message);
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(options.WorkspaceId) && string.IsNullOrWhiteSpace(options.Workspace))
         {
             validationResult.Errors.Add("Workspace identifier is required. Provide --workspace or --workspace-id.");
@@ -64,6 +78,8 @@ public sealed class FileWriteCommand(ILogger<FileWriteCommand> logger, IOneLakeS
     {
         try
         {
+            _localFileInputPolicy.Validate(options.LocalFilePath);
+
             var workspaceIdentifier = !string.IsNullOrWhiteSpace(options.WorkspaceId)
                 ? options.WorkspaceId
                 : options.Workspace!;

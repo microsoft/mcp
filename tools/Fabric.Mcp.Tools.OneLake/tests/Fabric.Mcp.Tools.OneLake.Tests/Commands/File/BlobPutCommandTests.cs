@@ -5,6 +5,9 @@ using System.Net;
 using Fabric.Mcp.Tools.OneLake.Commands.File;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Mcp.Core.Areas.Server;
+using Microsoft.Mcp.Core.Areas.Server.Options;
 using Microsoft.Mcp.Tests.Client;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -14,6 +17,12 @@ namespace Fabric.Mcp.Tools.OneLake.Tests.Commands.File;
 
 public class BlobPutCommandTests : CommandUnitTestsBase<BlobPutCommand, IOneLakeService>
 {
+    public BlobPutCommandTests()
+    {
+        Services.AddOptions<ServerRuntimeConfiguration>();
+        Services.AddSingleton<OneLakeLocalFileInputPolicy>();
+    }
+
     [Fact]
     public void Constructor_InitializesCommandCorrectly()
     {
@@ -164,6 +173,93 @@ public class BlobPutCommandTests : CommandUnitTestsBase<BlobPutCommand, IOneLake
             Arg.Any<string?>(),
             Arg.Any<bool>(),
             Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(TransportTypes.StdIo)]
+    [InlineData(TransportTypes.Http)]
+    public async Task ExecuteAsync_UploadsInlineContentOverSupportedTransports(string transport)
+    {
+        Services.Configure<ServerRuntimeConfiguration>(configuration => configuration.Transport = transport);
+        const string content = "Hello OneLake";
+        const string contentType = "text/plain";
+        string? uploadedContent = null;
+        Service.PutBlobAsync(
+            "workspace", "item", "Files/inline.txt", Arg.Any<Stream>(), Arg.Any<long>(),
+            contentType, true, Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                using var reader = new StreamReader(call.ArgAt<Stream>(3), leaveOpen: true);
+                uploadedContent = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
+                return new BlobPutResult("workspace", "item", "Files/inline.txt", content.Length, contentType, null, null, null);
+            });
+
+        var response = await ExecuteCommandAsync(
+            "--workspace-id", "workspace", "--item-id", "item",
+            "--file-path", "Files/inline.txt", "--content", content,
+            "--content-type", contentType, "--overwrite");
+
+        Assert.Equal(HttpStatusCode.Created, response.Status);
+        Assert.Equal(content, uploadedContent);
+        await Service.Received(1).PutBlobAsync(
+            "workspace", "item", "Files/inline.txt", Arg.Any<Stream>(), content.Length,
+            contentType, true, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public async Task ExecuteAsync_RejectsHttpLocalFiles(bool fileExists, bool includeContent, bool bypassValidation)
+    {
+        Services.Configure<ServerRuntimeConfiguration>(configuration => configuration.Transport = TransportTypes.Http);
+        var localPath = Path.Combine(Path.GetTempPath(), $"onelake-upload-{Guid.NewGuid():N}.txt");
+        try
+        {
+            if (fileExists)
+            {
+                await System.IO.File.WriteAllTextAsync(localPath, "test content", TestContext.Current.CancellationToken);
+            }
+
+            var options = new BlobPutOptions
+            {
+                WorkspaceId = "workspace",
+                ItemId = "item",
+                FilePath = "Files/upload.txt",
+                LocalFilePath = localPath,
+                Content = includeContent ? "inline content" : null,
+            };
+            var args = new List<string>
+            {
+                "--workspace-id", options.WorkspaceId, "--item-id", options.ItemId,
+                "--file-path", options.FilePath, "--local-file-path", localPath,
+            };
+            if (includeContent)
+            {
+                args.AddRange(["--content", options.Content!]);
+            }
+
+            var response = bypassValidation
+                ? await Command.ExecuteAsync(Context, options, TestContext.Current.CancellationToken)
+                : await ExecuteCommandAsync(args.ToArray());
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+            Assert.Contains("Local file input is only supported with the stdio transport.", response.Message);
+            Assert.DoesNotContain(localPath, response.Message);
+            Assert.Empty(Service.ReceivedCalls());
+        }
+        finally
+        {
+            if (fileExists)
+            {
+                System.IO.File.Delete(localPath);
+            }
+        }
     }
 
     [Theory]
