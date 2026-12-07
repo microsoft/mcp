@@ -17,5 +17,6 @@ namespace Azure.Mcp.Tools.CloudArchitect;
 [JsonSerializable(typeof(RequirementImportance))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
-    PropertyNameCaseInsensitive = true)]
+    PropertyNameCaseInsensitive = true,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 public partial class CloudArchitectJsonContext : JsonSerializerContext;

@@ -123,7 +123,7 @@ public sealed class MockMcpClientBuilder
     /// Builds and returns a mock <see cref="McpClient"/> instance configured with the registered tools.
     /// </summary>
     /// <returns>A mock <see cref="McpClient"/> instance.</returns>
-    public McpClient Build()
+    public McpClient Build(bool includeServerInfo = true)
     {
         // The MCP 2026-07-28 beta SDK sealed McpClient with a private protected abstract member,
         // so it can no longer be proxied by NSubstitute. Build a real client over a loopback
@@ -133,7 +133,7 @@ public sealed class MockMcpClientBuilder
             RequestMethods.ToolsList => HandleListToolsRequest(request).GetAwaiter().GetResult(),
             RequestMethods.ToolsCall => HandleCallToolRequest(request).GetAwaiter().GetResult(),
             _ => null
-        });
+        }, includeServerInfo);
     }
 
     /// <summary>

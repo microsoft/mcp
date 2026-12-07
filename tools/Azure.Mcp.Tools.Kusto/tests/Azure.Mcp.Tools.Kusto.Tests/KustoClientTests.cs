@@ -234,7 +234,47 @@ public sealed class KustoClientTests
             Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData("https://ade.loganalytics.io/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg/providers/microsoft.operationalinsights/workspaces/ws", false)]
+    [InlineData("https://ade.loganalytics.io/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg/providers/microsoft.operationalinsights/workspaces/ws/", true)]
+    [InlineData("https://test.kusto.windows.net", true)]
+    public async Task ExecuteCommandAsync_AppendsRestEndpointToClusterPath(string clusterUri, bool control)
+    {
+        var handler = new MockHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+        _azureService.GetClient(Arg.Any<string>()).Returns(httpClient);
+        var kustoClient = new KustoClient(clusterUri, _tokenCredential, "azmcp", _azureService);
+
+        if (control)
+        {
+            await kustoClient.ExecuteControlCommandAsync("testdb", ".show tables", TestContext.Current.CancellationToken);
+        }
+        else
+        {
+            await kustoClient.ExecuteQueryCommandAsync("testdb", "T | take 1", TestContext.Current.CancellationToken);
+        }
+
+        var endpoint = control ? "/v1/rest/mgmt" : "/v1/rest/query";
+        Assert.Equal(new Uri(clusterUri.TrimEnd('/') + endpoint), handler.LastRequestUri);
+    }
+
     #region SSRF Protection Tests
+
+    [Theory]
+    [InlineData("https://test.kusto.windows.net/v1/rest/mgmt?")]
+    [InlineData("https://test.kusto.windows.net/?db=x")]
+    [InlineData("https://test.kusto.windows.net/v1/rest/mgmt#")]
+    [InlineData("https://test.kusto.windows.net#fragment")]
+    [InlineData("https://user:pass@test.kusto.windows.net")]
+    [InlineData("https://user@test.kusto.windows.net")]
+    [InlineData("https://@test.kusto.windows.net")]
+    public void Constructor_RejectsQueryFragmentOrUserInfo(string invalidClusterUri)
+    {
+        var exception = Assert.Throws<ArgumentException>(
+            () => new KustoClient(invalidClusterUri, _tokenCredential, "azmcp", _azureService));
+
+        Assert.Contains("Kusto cluster URI", exception.Message);
+    }
 
     [Theory]
     [InlineData("https://example.com/v1/rest/query")]
