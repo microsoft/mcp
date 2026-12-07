@@ -951,6 +951,28 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
             cancellationToken);
     }
 
+    public Task<OneLakeItemPathsPage> ListOneLakeItemPathsPageAsync(
+        string workspaceId, bool recursive, string? continuationToken, CancellationToken cancellationToken)
+    {
+        return ExecuteWithWorkspaceFallbackAsync(
+            workspaceId,
+            async identifier =>
+            {
+                var url = $"{OneLakeEndpoints.OneLakeDataPlaneDfsBaseUrl}/{Uri.EscapeDataString(identifier)}?resource=filesystem&recursive={(recursive ? "true" : "false")}";
+                if (!string.IsNullOrEmpty(continuationToken))
+                {
+                    url += $"&continuation={Uri.EscapeDataString(continuationToken)}";
+                }
+
+                using var response = await SendDataPlaneRequestAsync(HttpMethod.Get, url, cancellationToken: cancellationToken);
+                using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(cancellationToken));
+                return new OneLakeItemPathsPage(
+                    await reader.ReadToEndAsync(cancellationToken),
+                    GetHeaderValue(response.Headers, "x-ms-continuation"));
+            },
+            cancellationToken);
+    }
+
     private async Task<T> ExecuteWithWorkspaceFallbackAsync<T>(
         string workspaceId,
         Func<string, Task<T>> operation,
