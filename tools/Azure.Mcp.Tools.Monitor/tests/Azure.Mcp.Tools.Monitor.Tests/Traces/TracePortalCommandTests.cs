@@ -182,9 +182,16 @@ public sealed class TracePortalCommandTests
         Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Metrics(), "--end-time", End, "--status", "Error")).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Metrics(), ResourceId,
             "2026-01-01T00:00:00.0000001Z", ["--end-time", "2026-01-01T00:00:00.0000002Z"])).Status);
-        Assert.NotEmpty(Details().GetCommand().Parse(["--end-time", End]).Errors);
-        Assert.NotEmpty(Explorer().GetCommand().Parse(["--trace-id", TraceId]).Errors);
-        Assert.NotEmpty(Metrics().GetCommand().Parse(["--has-error", "false"]).Errors);
+        AssertRejects(Details(), ["--trace-id", TraceId], "--end-time", End);
+        AssertRejects(Explorer(), ["--end-time", End], "--trace-id", TraceId);
+        AssertRejects(Metrics(), ["--end-time", End], "--has-error", "false");
+    }
+
+    private static void AssertRejects(IBaseCommand command, string[] validArgs, string option, string value)
+    {
+        string[] baseArgs = ["--resource-id", ResourceId, "--start-time", Start, .. validArgs];
+        Assert.Empty(command.GetCommand().Parse(baseArgs).Errors);
+        Assert.Contains(command.GetCommand().Parse([.. baseArgs, option, value]).Errors, e => e.Message.Contains(option));
     }
 
     [Fact]
