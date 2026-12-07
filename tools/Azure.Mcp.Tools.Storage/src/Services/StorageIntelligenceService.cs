@@ -46,11 +46,18 @@ public sealed class StorageIntelligenceService(
         string? tenant = null,
         CancellationToken cancellationToken = default)
     {
-        string endpoint = GetEnvironmentVariableOrDefault(EndpointEnvironmentVariable, DefaultEndpoint);
-        string scope = GetEnvironmentVariableOrDefault(ScopeEnvironmentVariable, DefaultScope);
+        bool hostAccessAllowed = environmentVariables.IsAccessAllowed;
+        string endpoint = hostAccessAllowed
+            ? GetEnvironmentVariableOrDefault(EndpointEnvironmentVariable, DefaultEndpoint)
+            : DefaultEndpoint;
+        string scope = hostAccessAllowed
+            ? GetEnvironmentVariableOrDefault(ScopeEnvironmentVariable, DefaultScope)
+            : DefaultScope;
         string? effectiveTenant = !string.IsNullOrWhiteSpace(tenant)
             ? tenant
-            : environmentVariables.GetEnvironmentVariable(TenantEnvironmentVariable);
+            : hostAccessAllowed
+                ? environmentVariables.GetEnvironmentVariable(TenantEnvironmentVariable)
+                : null;
         if (string.IsNullOrWhiteSpace(effectiveTenant))
         {
             effectiveTenant = null;
