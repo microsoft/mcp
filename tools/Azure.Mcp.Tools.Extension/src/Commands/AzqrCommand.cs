@@ -34,6 +34,7 @@ public sealed class AzqrCommand(
     IDateTimeProvider dateTimeProvider,
     IExternalProcessService processService,
     ISubscriptionResolver subscriptionResolver,
+    IFileSystem fileSystem,
     int processTimeoutSeconds = 300)
     : SubscriptionCommand<AzqrOptions, AzqrReportResult>(subscriptionResolver)
 {
@@ -61,7 +62,7 @@ public sealed class AzqrCommand(
                 command += $" --resource-group {options.ResourceGroup}";
             }
 
-            var tempDir = Path.GetTempPath();
+            var tempDir = fileSystem.GetTempPath();
             var dateString = _dateTimeProvider.UtcNow.ToString("yyyyMMdd-HHmmss");
             var reportFileName = Path.Combine(tempDir, $"azqr-report-{options.Subscription}-{dateString}");
 
@@ -84,7 +85,7 @@ public sealed class AzqrCommand(
                 return response;
             }
 
-            if (!File.Exists(xlsxReportFilePath) && !File.Exists(jsonReportFilePath))
+            if (!fileSystem.FileExists(xlsxReportFilePath) && !fileSystem.FileExists(jsonReportFilePath))
             {
                 response.Status = HttpStatusCode.InternalServerError;
                 response.Message = $"Report file '{xlsxReportFilePath}' and '{jsonReportFilePath}' were not found after azqr execution.";
