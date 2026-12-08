@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Primitives;
 using Microsoft.Identity.Abstractions;
 using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Areas.Server.Options;
@@ -56,6 +57,7 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
             });
 
         Assert.Null(authenticationOptions.ResourceMetadata?.Resource);
+        Assert.Null(authenticationOptions.ResourceMetadataUri);
     }
 
     [Fact]
@@ -91,10 +93,66 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
 
         Assert.Equal(expectedResourcePath, OAuthProtectedResourceMetadataHelper.GetEndpointPath(resource));
         Assert.Equal(resource, authenticationOptions.ResourceMetadata?.Resource);
+        Assert.Equal(
+            $"https://mcp.contoso.com/.well-known/oauth-protected-resource{expectedResourcePath}",
+            authenticationOptions.ResourceMetadataUri?.AbsoluteUri);
         Assert.Equal(["https://login.contoso.com/tenant/v2.0"], authenticationOptions.ResourceMetadata?.AuthorizationServers);
         Assert.Equal(
             [$"{resource.TrimEnd('/')}/Mcp.Tools.ReadWrite"],
             authenticationOptions.ResourceMetadata?.ScopesSupported);
+    }
+
+    [Fact]
+    public async Task SdkHandler_UsesForwardedProtoForDefaultMetadataWithoutChangingRequest()
+    {
+        McpHttpEndpointOptions endpointOptions = CreateOptions();
+        McpAuthenticationOptions configuredOptions = new();
+        OAuthProtectedResourceMetadataHelper.ConfigureAuthenticationOptions(
+            configuredOptions,
+            endpointOptions,
+            new MicrosoftIdentityApplicationOptions
+            {
+                ClientId = "client-id",
+                TenantId = "tenant-id",
+                Instance = "https://login.microsoftonline.com"
+            },
+            enableForwardedHeaders: true);
+        ServiceProvider services = CreateSdkServices(configuredOptions);
+
+        try
+        {
+            DefaultHttpContext metadataContext = CreateContext(
+                services,
+                HttpMethods.Get,
+                "/.well-known/oauth-protected-resource",
+                scheme: "http",
+                forwardedProto: "https, http");
+            IAuthenticationRequestHandler metadataHandler = await GetMcpHandlerAsync(services, metadataContext);
+            Assert.True(await metadataHandler.HandleRequestAsync());
+
+            metadataContext.Response.Body.Position = 0;
+            using JsonDocument metadata = await JsonDocument.ParseAsync(
+                metadataContext.Response.Body,
+                cancellationToken: TestContext.Current.CancellationToken);
+            Assert.Equal("https://mcp.contoso.com", metadata.RootElement.GetProperty("resource").GetString());
+            Assert.Equal("http", metadataContext.Request.Scheme);
+
+            StringValues challenge = OAuthProtectedResourceMetadataHelper.UpdateResourceMetadataChallenge(
+                "Bearer realm=\"mcp.contoso.com\", resource_metadata=\"http://mcp.contoso.com/.well-known/oauth-protected-resource\", error=\"invalid_token\"",
+                "https://mcp.contoso.com/.well-known/oauth-protected-resource");
+            Assert.Equal(
+                "Bearer realm=\"mcp.contoso.com\", resource_metadata=\"https://mcp.contoso.com/.well-known/oauth-protected-resource\", error=\"invalid_token\"",
+                challenge.ToString());
+            Assert.Equal(
+                "Bearer error=\"invalid_token\"",
+                OAuthProtectedResourceMetadataHelper.UpdateResourceMetadataChallenge(
+                    "Bearer error=\"invalid_token\"",
+                    "https://mcp.contoso.com/.well-known/oauth-protected-resource").ToString());
+        }
+        finally
+        {
+            await services.DisposeAsync();
+        }
     }
 
     [Fact]
@@ -225,7 +283,12 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
         Assert.Equal(resource, options.Resource);
     }
 
-    private static DefaultHttpContext CreateContext(IServiceProvider services, string method, string path)
+    private static DefaultHttpContext CreateContext(
+        IServiceProvider services,
+        string method,
+        string path,
+        string scheme = "https",
+        string? forwardedProto = null)
     {
         DefaultHttpContext context = new()
         {
@@ -233,8 +296,13 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
         };
         context.Request.Method = method;
         context.Request.Path = path;
-        context.Request.Scheme = "https";
+        context.Request.Scheme = scheme;
         context.Request.Host = new HostString("mcp.contoso.com");
+        if (forwardedProto is not null)
+        {
+            context.Request.Headers["X-Forwarded-Proto"] = forwardedProto;
+        }
+
         context.Response.Body = new MemoryStream();
         return context;
     }
@@ -250,6 +318,8 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
             .AddMcp(authenticationOptions =>
             {
                 authenticationOptions.ResourceMetadata = options.ResourceMetadata;
+                authenticationOptions.ResourceMetadataUri = options.ResourceMetadataUri;
+                authenticationOptions.Events = options.Events;
             })
             .Services
             .BuildServiceProvider();

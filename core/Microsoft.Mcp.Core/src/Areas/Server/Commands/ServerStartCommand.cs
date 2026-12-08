@@ -15,7 +15,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.Primitives;
 using Microsoft.Identity.Abstractions;
 using Microsoft.Identity.Web;
 using Microsoft.Mcp.Core.Areas.Server.Models;
@@ -462,7 +461,8 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
                     OAuthProtectedResourceMetadataHelper.ConfigureAuthenticationOptions(
                         options,
                         httpEndpointOptions.Value,
-                        azureAdOptions);
+                        azureAdOptions,
+                        enableForwardedHeaders);
                 });
 
         // Configure authorization policy for MCP access.
@@ -517,16 +517,31 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         app.UseCors("McpCorsPolicy");
         app.UseRouting();
 
-        if (enableForwardedHeaders)
+        McpHttpEndpointOptions endpointOptions = app.Services.GetRequiredService<IOptions<McpHttpEndpointOptions>>().Value;
+
+        if (enableForwardedHeaders && string.IsNullOrWhiteSpace(endpointOptions.Resource))
         {
-            app.Use((context, next) =>
+            // Preserve the legacy opt-in for deployments that have not configured a public resource.
+            // Only the discovery URLs use the forwarded scheme; the request itself is unchanged.
+            app.Use(async (context, next) =>
             {
-                context.Request.Scheme = GetSchemeForOAuthProtectedResourceMetadata(context.Request, enableForwardedHeaders);
-                return next(context);
+                context.Response.OnStarting(() =>
+                {
+                    if (context.Response.StatusCode == StatusCodes.Status401Unauthorized)
+                    {
+                        context.Response.Headers.WWWAuthenticate =
+                            OAuthProtectedResourceMetadataHelper.UpdateResourceMetadataChallenge(
+                            context.Response.Headers.WWWAuthenticate,
+                            OAuthProtectedResourceMetadataHelper.GetRequestResource(context.Request, enableForwardedHeaders)
+                                + OAuthProtectedResourceMetadataHelper.WellKnownPath);
+                    }
+
+                    return Task.CompletedTask;
+                });
+
+                await next(context);
             });
         }
-
-        McpHttpEndpointOptions endpointOptions = app.Services.GetRequiredService<IOptions<McpHttpEndpointOptions>>().Value;
 
         // AuthN/Z are always required in the remote HTTP service scenario.
         app.UseAuthentication();
@@ -607,52 +622,6 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
             .BindConfiguration(McpHttpEndpointOptions.SectionName)
             .Validate(OAuthProtectedResourceMetadataHelper.ValidateOptions, "Invalid remote HTTP MCP endpoint configuration.")
             .ValidateOnStart();
-    }
-
-    /// <summary>
-    /// Resolves the effective HTTP scheme for use in OAuth Protected Resource Metadata URLs,
-    /// optionally honouring the <c>X-Forwarded-Proto</c> header when the server runs behind a
-    /// reverse proxy (e.g. Azure Container Apps).
-    /// </summary>
-    /// <param name="request">The current HTTP request.</param>
-    /// <param name="enableForwardedHeaders">
-    /// When <c>true</c>, the value of the <c>X-Forwarded-Proto</c> header (if present and equal
-    /// to "http" or "https", case-insensitive) overrides the request scheme.
-    /// </param>
-    /// <returns>"https" or "http".</returns>
-    /// <remarks>
-    /// Azure Container Apps setups typically use plain HTTP between the ACA platform's reverse
-    /// proxy and the application container. The OAuth claims challenge URL must match the scheme
-    /// the client will use, so in that case we inspect <c>X-Forwarded-Proto</c>.
-    /// Only "http" and "https" values are accepted; any other value is ignored.
-    /// See also: https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer
-    /// </remarks>
-    private static string GetSchemeForOAuthProtectedResourceMetadata(HttpRequest request, bool enableForwardedHeaders)
-    {
-        string scheme = request.Scheme;
-
-        if (enableForwardedHeaders
-            && request.Headers.TryGetValue("X-Forwarded-Proto", out StringValues forwardedProto))
-        {
-            if (forwardedProto.FirstOrDefault() is string forwardedProtoValue)
-            {
-                // X-Forwarded-Proto can be a comma-separated list when the request passes through
-                // multiple proxies (e.g., "https, http"). The leftmost value is the scheme used
-                // by the original client, so take the first segment and trim any whitespace before
-                // comparing. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Forwarded-Proto
-                string firstProto = forwardedProtoValue.Split(',')[0].Trim();
-                if (string.Equals(firstProto, "https", StringComparison.OrdinalIgnoreCase))
-                {
-                    scheme = "https";
-                }
-                else if (string.Equals(firstProto, "http", StringComparison.OrdinalIgnoreCase))
-                {
-                    scheme = "http";
-                }
-            }
-        }
-
-        return scheme;
     }
 
     // The 2026-07-28 protocol version string that enables the HTTP Standardization

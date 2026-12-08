@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Primitives;
 using Microsoft.Identity.Abstractions;
 using Microsoft.Mcp.Core.Areas.Server.Options;
 using ModelContextProtocol.AspNetCore.Authentication;
@@ -16,6 +18,7 @@ internal static class OAuthProtectedResourceMetadataHelper
     public const string DelegatedScope = "Mcp.Tools.ReadWrite";
     public const string DefaultInstance = "https://login.microsoftonline.com";
     public const string ResourceDocumentation = "https://github.com/Microsoft/mcp";
+    public const string WellKnownPath = "/.well-known/oauth-protected-resource";
 
     private const string ConfigurationSectionName = "McpServer";
     private static readonly string[] s_reservedPathPrefixes = ["/.well-known", "/health"];
@@ -113,7 +116,8 @@ internal static class OAuthProtectedResourceMetadataHelper
     public static void ConfigureAuthenticationOptions(
         McpAuthenticationOptions authenticationOptions,
         McpHttpEndpointOptions endpointOptions,
-        MicrosoftIdentityApplicationOptions azureAdOptions)
+        MicrosoftIdentityApplicationOptions azureAdOptions,
+        bool enableForwardedHeaders = false)
     {
         authenticationOptions.ResourceMetadata = CreateMetadata(
             endpointOptions.AuthorizationServers ?? [],
@@ -121,6 +125,104 @@ internal static class OAuthProtectedResourceMetadataHelper
             azureAdOptions.ClientId,
             azureAdOptions.TenantId,
             azureAdOptions.Instance);
+
+        if (GetConfiguredMetadataUri(endpointOptions.Resource) is Uri metadataUri)
+        {
+            authenticationOptions.ResourceMetadataUri = metadataUri;
+        }
+        else if (enableForwardedHeaders)
+        {
+            authenticationOptions.Events ??= new McpAuthenticationEvents();
+            authenticationOptions.Events.OnResourceMetadataRequest = context =>
+            {
+                string resource = GetRequestResource(context.HttpContext.Request, enableForwardedHeaders);
+                context.ResourceMetadata = CreateMetadata(
+                    endpointOptions.AuthorizationServers ?? [],
+                    resource,
+                    azureAdOptions.ClientId,
+                    azureAdOptions.TenantId,
+                    azureAdOptions.Instance);
+                return Task.CompletedTask;
+            };
+        }
+    }
+
+    /// <summary>
+    /// Gets the absolute metadata URL for an explicitly configured protected resource.
+    /// </summary>
+    /// <param name="resource">The configured protected resource identifier.</param>
+    /// <returns>The configured metadata URL, or <see langword="null"/> when no resource is configured.</returns>
+    public static Uri? GetConfiguredMetadataUri(string? resource)
+    {
+        if (ValidateResource(resource) is not string validatedResource)
+        {
+            return null;
+        }
+
+        Uri resourceUri = new(validatedResource, UriKind.Absolute);
+        string resourcePath = GetEndpointPath(validatedResource);
+        return new Uri(
+            $"{resourceUri.GetLeftPart(UriPartial.Authority)}{WellKnownPath}{resourcePath}",
+            UriKind.Absolute);
+    }
+
+    /// <summary>
+    /// Creates the request-derived resource URI, optionally using the forwarded scheme.
+    /// </summary>
+    /// <param name="request">The current HTTP request.</param>
+    /// <param name="enableForwardedHeaders">Whether to honor <c>X-Forwarded-Proto</c>.</param>
+    /// <returns>The request's externally visible origin.</returns>
+    public static string GetRequestResource(HttpRequest request, bool enableForwardedHeaders)
+    {
+        string scheme = request.Scheme;
+        if (enableForwardedHeaders
+            && request.Headers.TryGetValue("X-Forwarded-Proto", out var forwardedProto)
+            && forwardedProto.FirstOrDefault() is string forwardedProtoValue)
+        {
+            string firstProto = forwardedProtoValue.Split(',')[0].Trim();
+            if (string.Equals(firstProto, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                scheme = Uri.UriSchemeHttps;
+            }
+            else if (string.Equals(firstProto, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
+            {
+                scheme = Uri.UriSchemeHttp;
+            }
+        }
+
+        return $"{scheme}://{request.Host}";
+    }
+
+    /// <summary>
+    /// Replaces the resource metadata URL in the MCP authentication challenge.
+    /// </summary>
+    /// <param name="challengeHeaders">The existing authentication challenge header values.</param>
+    /// <param name="metadataUrl">The externally visible metadata URL.</param>
+    /// <returns>The challenge header values with the metadata URL replaced.</returns>
+    public static StringValues UpdateResourceMetadataChallenge(StringValues challengeHeaders, string metadataUrl)
+    {
+        const string ResourceMetadataParameter = "resource_metadata=\"";
+        string[] updatedHeaders = new string[challengeHeaders.Count];
+        bool updated = false;
+        for (int i = 0; i < challengeHeaders.Count; i++)
+        {
+            string header = challengeHeaders[i] ?? string.Empty;
+            int valueStart = header.IndexOf(ResourceMetadataParameter, StringComparison.OrdinalIgnoreCase);
+            if (valueStart >= 0)
+            {
+                valueStart += ResourceMetadataParameter.Length;
+                int valueEnd = header.IndexOf('"', valueStart);
+                if (valueEnd >= 0)
+                {
+                    header = header[..valueStart] + metadataUrl + header[valueEnd..];
+                    updated = true;
+                }
+            }
+
+            updatedHeaders[i] = header;
+        }
+
+        return updated ? updatedHeaders : challengeHeaders;
     }
 
     /// <summary>

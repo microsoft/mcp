@@ -204,7 +204,7 @@ These settings use the standard .NET configuration system. Set them in `appsetti
 
    The response should contain the configured `resource` and `authorization_servers`, plus the `Mcp.Tools.ReadWrite` delegated scope derived from the resource. An unauthenticated request to `/mcp` returns `401` with a `resource_metadata` value that points to this metadata URL.
 
-When `Resource` has a path, the server maps MCP requests there, and the challenge points to the matching metadata path (for example, `/.well-known/oauth-protected-resource/mcp`). The SDK derives the metadata URL's scheme and host from the request; `Resource` does not pin its origin. Behind a proxy, preserve the public `Host` and scheme. `AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS` honors `X-Forwarded-Proto` when enabled; use it only with a trusted proxy. Without `Resource`, MCP remains at `/` and the SDK derives the resource from each request. Invalid values fail at startup.
+When `Resource` has a path, the server maps MCP requests there, and the challenge points to the matching metadata path (for example, `/.well-known/oauth-protected-resource/mcp`). The configured public `Resource` also determines the metadata URL's scheme and host. Without `Resource`, MCP remains at `/` and the SDK derives the resource from each request. For existing reverse-proxy deployments without `Resource`, `AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS` applies `X-Forwarded-Proto` to discovery URLs only; use it only when that header comes from a trusted proxy. Invalid values fail at startup.
 
 #### Override advertised authorization servers
 
