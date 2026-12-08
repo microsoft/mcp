@@ -18,7 +18,7 @@ internal sealed partial class AzqrCliService(IExternalProcessService processServ
 
     public string? GetSupportedExecutablePath()
     {
-        fileSystem.EnsureAccess();
+        fileSystem.ThrowIfAccessNotAllowed();
         return _supportedExecutablePath.Value;
     }
 

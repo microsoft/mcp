@@ -21,7 +21,7 @@ public class AztfexportServiceTests
         var service = new AztfexportService(new ProcessService(OptionsFactory.Create(
             new ServerRuntimeConfiguration { Transport = "http" })));
 
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+        await Assert.ThrowsAsync<HostAccessDeniedException>(() =>
             service.IsAztfexportAvailableAsync(TestContext.Current.CancellationToken));
     }
 

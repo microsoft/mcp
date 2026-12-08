@@ -21,9 +21,9 @@ public sealed class HostAccessTests()
         var fileSystem = CreateFileSystem("http");
         var orchestrator = new OrchestratorTool(new WorkspaceAnalyzer([], [], [], [], fileSystem));
 
-        var exception = Assert.Throws<UnauthorizedAccessException>(() => orchestrator.Start("workspace"));
+        var exception = Assert.Throws<HostAccessDeniedException>(() => orchestrator.Start("workspace"));
 
-        Assert.Contains("HTTP mode", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("host filesystem is not allowed", exception.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -52,9 +52,9 @@ public sealed class HostAccessTests()
             _ => new PythonInstrumentationDetector(fileSystem)
         };
 
-        Assert.Throws<UnauthorizedAccessException>(() => languageDetector.CanHandle("workspace"));
-        Assert.Throws<UnauthorizedAccessException>(() => appTypeDetector.DetectProjects("workspace"));
-        Assert.Throws<UnauthorizedAccessException>(() => instrumentationDetector.Detect("workspace"));
+        Assert.Throws<HostAccessDeniedException>(() => languageDetector.CanHandle("workspace"));
+        Assert.Throws<HostAccessDeniedException>(() => appTypeDetector.DetectProjects("workspace"));
+        Assert.Throws<HostAccessDeniedException>(() => instrumentationDetector.Detect("workspace"));
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class HostAccessTests()
     {
         var registry = new PythonInstrumentationRegistry(CreateFileSystem("http"));
 
-        Assert.Throws<UnauthorizedAccessException>(() => registry.GetByCategory("framework"));
+        Assert.Throws<HostAccessDeniedException>(() => registry.GetByCategory("framework"));
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class HostAccessTests()
             Projects = [new ProjectInfo { ProjectFile = "package.json", AppType = AppType.LangchainJs }]
         };
 
-        Assert.Throws<UnauthorizedAccessException>(() => generator.Generate(analysis));
+        Assert.Throws<HostAccessDeniedException>(() => generator.Generate(analysis));
     }
 
     [Fact]

@@ -34,11 +34,11 @@ public sealed class SpeechEndpointBoundaryTests
         var realtime = new RealtimeTranscriptionRecognizer(azureService, Substitute.For<ILogger<RealtimeTranscriptionRecognizer>>(), fileSystem);
         var synthesizer = new RealtimeTtsSynthesizer(azureService, Substitute.For<ILogger<RealtimeTtsSynthesizer>>(), fileSystem);
 
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+        await Assert.ThrowsAsync<HostAccessDeniedException>(() =>
             fast.RecognizeAsync(endpoint, "missing.wav", cancellationToken: TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+        await Assert.ThrowsAsync<HostAccessDeniedException>(() =>
             realtime.RecognizeAsync(endpoint, "missing.wav", cancellationToken: TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+        await Assert.ThrowsAsync<HostAccessDeniedException>(() =>
             synthesizer.SynthesizeToFileAsync(endpoint, "hello", "output.wav", cancellationToken: TestContext.Current.CancellationToken));
 
         await azureService.DidNotReceive()
