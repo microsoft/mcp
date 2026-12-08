@@ -36,6 +36,8 @@ models:
 improvementAgent:
   enabled: true
   model: claude-opus-5.5
+  # When the change breaks the build or unit tests, the agent gets the log and up to two attempts to fix it.
+  maxTestRepairs: 2
 
 mcp:
   serverName: azmcp
@@ -52,6 +54,8 @@ objective:
 
 experiment:
   repetitions: 3
+  # More held-out runs per prompt, so a single noisy trial cannot decide the confirmation.
+  heldOutRepetitions: 5
 
 acceptance:
   # The objective drives acceptance; pass rate only has to hold steady.
@@ -66,7 +70,7 @@ refinement:
 
 limits:
   maxIterations: 3
-  maxAnswerGenerations: 60
-  maxJudgeCalls: 60
-  maxDurationMinutes: 240
+  maxAnswerGenerations: 80
+  maxJudgeCalls: 80
+  maxDurationMinutes: 360
   maxAgentCreditsPerIteration: 10

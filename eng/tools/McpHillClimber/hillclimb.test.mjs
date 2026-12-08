@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { assertScope, decide, loadSpec, runHillclimb, summarize, validateSpec } from "./hillclimb.mjs";
+import { assertScope, decide, loadSpec, runHillclimb, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
 import { git } from "./process.mjs";
 import { inspectEvaluations, readTrials, toolCallMetrics, vallyConfig } from "./vally.mjs";
 
@@ -155,6 +155,78 @@ test("runHillclimb keeps only in-scope improvements and saves the accepted patch
         assert.ok(fs.existsSync(path.join(report.directory, "report.md")));
         assert.ok(fs.existsSync(path.join(report.directory, "evaluations", "e.eval.yaml")));
         assert.match(report.evaluationDigest, /^[0-9a-f]{64}$/);
+    } finally {
+        git(repo, ["worktree", "prune"]);
+        fs.rmSync(repo, { recursive: true, force: true });
+    }
+});
+
+test("testWeakening flags removed or skipped tests but allows changed expectations", () => {
+    const before = "[Fact]\npublic void A() {}\n[Theory]\n[InlineData(1)]\npublic void B(int x) {}\n";
+    assert.equal(testWeakening(before, before.replace("{}", "{ Assert.True(true); }")), null);
+    assert.equal(testWeakening(before, `${before}[Fact]\npublic void C() {}\n`), null);
+    assert.equal(testWeakening(before, "[Theory]\n[InlineData(1)]\npublic void B(int x) {}\n"), "removed tests");
+    assert.equal(testWeakening(before, before.replace("[Fact]", "[Fact(Skip = \"flaky\")]")), "skipped tests");
+    assert.equal(testWeakening(before, ""), "removed tests");
+});
+
+test("runHillclimb repairs failing unit tests, rejects weakened tests, and sizes held-out runs separately", async () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-repo-"));
+    git(repo, ["init", "--quiet"]);
+    const tool = path.join("tools", "Azure.Mcp.Tools.Kusto");
+    fs.mkdirSync(path.join(repo, tool, "tests"), { recursive: true });
+    fs.writeFileSync(path.join(repo, tool, "Tool.cs"), "old\n");
+    fs.writeFileSync(path.join(repo, tool, "tests", "ToolTests.cs"), "[Fact] A\n[Fact] B\n");
+    fs.mkdirSync(path.join(repo, "evals"));
+    fs.writeFileSync(path.join(repo, "evals", "e.eval.yaml"), "stimuli: []\n");
+    fs.writeFileSync(path.join(repo, ".gitignore"), ".work/\n");
+    git(repo, ["add", "."]);
+    git(repo, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "init"]);
+    const run = {
+        ...spec(), evaluations: { root: "evals", development: ["e.eval.yaml"] },
+        experiment: { repetitions: 1, heldOutRepetitions: 3 },
+        improvementAgent: { ...spec().improvementAgent, maxTestRepairs: 1 },
+        limits: { ...spec().limits, maxIterations: 2 },
+    };
+    const inspect = () => [
+        { relative: "e.eval.yaml", stimuli: ["s"], judgeCalls: 1, heldOut: false },
+        { relative: "h.eval.yaml", stimuli: ["s"], judgeCalls: 1, heldOut: true },
+    ];
+    const plan = await runHillclimb({ spec: run, repo, dryRun: true }, { inspect });
+    // Development: 1 stimulus x 1 repetition x 3 passes; held-out: 1 stimulus x 3 repetitions x 2 servers.
+    assert.deepEqual([plan.plannedGenerations, plan.heldOutRepetitions], [3 + 6, 3]);
+    const repetitions = [];
+    let iteration = 0;
+    try {
+        const report = await runHillclimb({ spec: { ...run, evaluations: { ...run.evaluations, heldOut: ["h.eval.yaml"] } }, repo }, {
+            inspect,
+            build: async source => source,
+            test: async source => {
+                if (!fs.readFileSync(path.join(source, tool, "tests", "ToolTests.cs"), "utf8").includes("fixed")) {
+                    throw new Error("dotnet exited 1. See tests.log");
+                }
+            },
+            improve: async ({ source }) => {
+                iteration++;
+                fs.writeFileSync(path.join(source, tool, "Tool.cs"), "new\n");
+            },
+            repair: async ({ source }) => {
+                // The first iteration deletes a failing test; the second fixes its expectation.
+                const content = iteration === 1 ? "[Fact] A fixed\n" : "[Fact] A fixed\n[Fact] B\n";
+                fs.writeFileSync(path.join(source, tool, "tests", "ToolTests.cs"), content);
+            },
+            evaluate: async ({ binary, repetitions: count }) => {
+                repetitions.push(count);
+                const fixed = fs.readFileSync(path.join(binary, tool, "Tool.cs"), "utf8") === "new\n";
+                return [trial("e.eval.yaml", fixed)];
+            },
+        });
+        assert.equal(report.status, "accepted", report.error);
+        assert.match(report.iterations[0].error, /weakened tests: .*ToolTests\.cs \(removed tests\)/);
+        assert.equal(report.iterations[1].repairs.length, 1);
+        assert.equal(report.iterations[1].decision.accepted, true);
+        assert.match(fs.readFileSync(report.acceptedPatch, "utf8"), /\+\[Fact\] A fixed/);
+        assert.deepEqual(repetitions, [1, 1, 3, 3]);
     } finally {
         git(repo, ["worktree", "prune"]);
         fs.rmSync(repo, { recursive: true, force: true });

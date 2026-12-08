@@ -66,6 +66,11 @@ export function validateSpec(spec) {
         "limits.maxAnswerGenerations": spec.limits?.maxAnswerGenerations, "limits.maxJudgeCalls": spec.limits?.maxJudgeCalls,
         "limits.maxDurationMinutes": spec.limits?.maxDurationMinutes,
     })) assert(Number.isSafeInteger(value) && value > 0, `${name} must be a positive integer.`);
+    const heldOutRepetitions = spec.experiment.heldOutRepetitions;
+    assert(heldOutRepetitions === undefined || (Number.isSafeInteger(heldOutRepetitions) && heldOutRepetitions > 0),
+        "experiment.heldOutRepetitions must be a positive integer.");
+    assert(agent.maxTestRepairs === undefined || (Number.isSafeInteger(agent.maxTestRepairs) && agent.maxTestRepairs >= 0),
+        "improvementAgent.maxTestRepairs must be a non-negative integer.");
     assert(Number.isFinite(spec.limits.maxAgentCreditsPerIteration) && spec.limits.maxAgentCreditsPerIteration > 0,
         "limits.maxAgentCreditsPerIteration must be positive.");
     const toolFailures = spec.objective?.toolFailures;
@@ -188,6 +193,29 @@ export function assertScope(files, spec) {
     assert(!outside.length, `Changes outside editable paths: ${outside.join(", ")}`);
 }
 
+// A repair must make tests pass without deleting or skipping them; returns the reason a test file was weakened, if any.
+export function testWeakening(before, after) {
+    const occurrences = (text, pattern) => (text.match(pattern) ?? []).length;
+    const tests = /\[\s*(?:Fact|Theory)\b/g, skips = /\bSkip\s*=/g;
+    if (occurrences(after, tests) < occurrences(before, tests)) return "removed tests";
+    if (occurrences(after, skips) > occurrences(before, skips)) return "skipped tests";
+    return null;
+}
+
+function assertTestsNotWeakened(source, files) {
+    const weakened = files.filter(file => /\/tests\/.+\.cs$/.test(file)).flatMap(file => {
+        let before = "";
+        try { before = git(source, ["show", `:${file}`]); } catch { /* not in the index before the repair */ }
+        const absolute = path.join(source, file);
+        const after = fs.existsSync(absolute) ? fs.readFileSync(absolute, "utf8") : "";
+        const reason = testWeakening(before, after);
+        return reason ? [`${file} (${reason})`] : [];
+    });
+    assert(!weakened.length, `Test repair weakened tests: ${weakened.join(", ")}`);
+}
+
+const repairableFailure = error => / exited \d+\. See /.test(error?.message ?? "");
+
 export async function build(source, directory, deadline) {
     fs.mkdirSync(directory);
     await runProcess("dotnet", ["build", serverProject, "--configuration", "Release", "--nologo"], {
@@ -220,18 +248,34 @@ function writeJson(file, value) {
     fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-function saveReport(directory, report) {
+export function saveReport(directory, report) {
     writeJson(path.join(directory, "report.json"), report);
     const percentage = value => `${(value * 100).toFixed(1)}%`;
     const failures = summary => summary?.toolFailures ? summary.toolFailures.failuresPerTrial.toFixed(2) : "-";
     const hasObjective = Boolean(report.baseline?.toolFailures);
-    const rows = report.iterations.map(item => `| ${item.iteration} | ${item.summary ? percentage(item.summary.passRate) : "-"} | ${item.summary ? percentage(item.summary.score) : "-"} |${hasObjective ? ` ${failures(item.summary)} |` : ""} ${item.decision?.accepted ? "Accepted" : item.decision?.retained ? "Refined" : "Rejected"} |`);
+    const cell = text => String(text ?? "").replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
+    const notes = item => cell(item.error ?? item.decision?.reasons?.join("; "));
+    const rows = report.iterations.map(item => `| ${item.iteration} | ${item.summary ? percentage(item.summary.passRate) : "-"} | ${item.summary ? percentage(item.summary.score) : "-"} |${hasObjective ? ` ${failures(item.summary)} |` : ""} ${item.decision?.accepted ? "Accepted" : item.decision?.retained ? "Refined" : "Rejected"} | ${notes(item)} |`);
+    const heldOut = report.heldOut;
+    const heldOutRow = (label, summary) => `| ${label} | ${percentage(summary.passRate)} | ${percentage(summary.score)} |${hasObjective ? ` ${failures(summary)} |` : ""}`;
+    const heldOutScenarioRows = heldOut ? Object.keys(heldOut.baseline.scenarios ?? {}).map(name => {
+        const before = heldOut.baseline.scenarios[name], after = heldOut.candidate.scenarios?.[name];
+        return `| ${name} | ${percentage(before.passRate)} → ${after ? percentage(after.passRate) : "-"} |${hasObjective ? ` ${failures(before)} → ${failures(after)} |` : ""}`;
+    }) : [];
+    const heldOutSection = heldOut ? [
+        "## Held-out check", "",
+        `| Server | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""}`, `| --- | --- | --- |${hasObjective ? " --- |" : ""}`,
+        heldOutRow("Baseline", heldOut.baseline), heldOutRow("Accepted candidate", heldOut.candidate), "",
+        `| Scenario | Pass rate |${hasObjective ? " Failures/trial |" : ""}`, `| --- | --- |${hasObjective ? " --- |" : ""}`, ...heldOutScenarioRows, "",
+        `Decision: **${heldOut.decision.accepted ? "Accepted" : "Rejected"}**${heldOut.decision.failureReductionPercent === undefined ? "" : ` (failure reduction ${heldOut.decision.failureReductionPercent.toFixed(1)}%)`}${heldOut.decision.reasons?.length ? `. ${cell(heldOut.decision.reasons.join("; "))}` : ""}`, "",
+    ] : [];
     fs.writeFileSync(path.join(directory, "report.md"), [
         `# ${report.name}`, "", `Status: **${report.status}**`, "",
         `MCP baseline: \`${report.baselineCommit}\``, `Evaluations: \`${report.evaluationRoot}\` (sha256 \`${report.evaluationDigest}\`)`, "",
         ...(report.baseline ? [`Baseline pass rate: ${percentage(report.baseline.passRate)}; score: ${percentage(report.baseline.score)}.`, ""] : []),
         ...(hasObjective ? [`Baseline matching tool failures per trial: ${failures(report.baseline)}; recovery rate: ${report.baseline.toolFailures.recoveryRate === null ? "-" : percentage(report.baseline.toolFailures.recoveryRate)}.`, ""] : []),
-        `| Iteration | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""} Decision |`, `| --- | --- | --- |${hasObjective ? " --- |" : ""} --- |`, ...rows, "",
+        `| Iteration | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""} Decision | Notes |`, `| --- | --- | --- |${hasObjective ? " --- |" : ""} --- | --- |`, ...rows, "",
+        ...heldOutSection,
         ...(report.acceptedPatch ? [`Accepted patch: \`${report.acceptedPatch}\``, ""] : []),
         ...(report.error ? [`Failure: ${report.error}`, ""] : []),
         "Full per-scenario/model metrics, decisions, and artifact paths are in report.json.", "",
@@ -273,9 +317,11 @@ export async function runHillclimb(options, dependencies = {}) {
     const evaluations = inspect(evaluationSource, spec, params);
     const development = evaluations.filter(item => !item.heldOut), heldOut = evaluations.filter(item => item.heldOut);
     const iterations = improvementEnabled ? spec.limits.maxIterations : 0;
-    const count = (items, property) => items.reduce((total, item) => total + (property ? item[property] : item.stimuli.length), 0) *
-        spec.experiment.repetitions * models.length;
-    const passes = property => count(development, property) * (1 + iterations) + (iterations ? count(heldOut, property) * 2 : 0);
+    const heldOutRepetitions = spec.experiment.heldOutRepetitions ?? spec.experiment.repetitions;
+    const count = (items, property, repetitions = spec.experiment.repetitions) =>
+        items.reduce((total, item) => total + (property ? item[property] : item.stimuli.length), 0) * repetitions * models.length;
+    const passes = property => count(development, property) * (1 + iterations) +
+        (iterations ? count(heldOut, property, heldOutRepetitions) * 2 : 0);
     const plannedGenerations = passes();
     const plannedJudgeCalls = passes("judgeCalls");
     assert(plannedGenerations <= spec.limits.maxAnswerGenerations,
@@ -284,6 +330,7 @@ export async function runHillclimb(options, dependencies = {}) {
         `Plan needs up to ${plannedJudgeCalls} judge calls; limit is ${spec.limits.maxJudgeCalls}.`);
     const plan = {
         name: spec.name, baselineCommit, evaluationRoot: spec.evaluations.root, plannedGenerations, plannedJudgeCalls, iterations,
+        repetitions: spec.experiment.repetitions, heldOutRepetitions,
         models, judgeModel, improvementModel: improvementEnabled ? improvementModel : null, serverName,
         parameters: Object.keys(params), evaluations, editablePaths: spec.target.editablePaths,
     };
@@ -299,6 +346,8 @@ export async function runHillclimb(options, dependencies = {}) {
     const validate = dependencies.test ?? testChanges;
     const evaluateServer = dependencies.evaluate ?? evaluate;
     const improve = dependencies.improve ?? improveCandidate;
+    const repair = dependencies.repair ?? repairCandidate;
+    const maxTestRepairs = spec.improvementAgent?.maxTestRepairs ?? 0;
     const worktrees = [];
     const createSource = (name, patch) => {
         const source = path.join(directory, name);
@@ -307,9 +356,9 @@ export async function runHillclimb(options, dependencies = {}) {
         if (patch) git(source, ["apply", "--binary", patch]);
         return source;
     };
-    const runEvaluation = (binary, items, name) => evaluateServer({
+    const runEvaluation = (binary, items, name, repetitions = spec.experiment.repetitions) => evaluateServer({
         evaluationRoot, binary, evaluations: items, models, judgeModel, params, serverName, objective: spec.objective,
-        repetitions: spec.experiment.repetitions, directory: path.join(directory, name), deadline,
+        repetitions, directory: path.join(directory, name), deadline,
     });
     saveReport(directory, report);
     console.log(`Run artifacts: ${directory}`);
@@ -332,15 +381,40 @@ export async function runHillclimb(options, dependencies = {}) {
                     source: candidate, artifacts, spec, model: improvementModel, feedback, deadline,
                 });
                 assert(git(candidate, ["rev-parse", "HEAD"]) === baselineCommit, "Improvement agent must not create commits.");
-                const files = changedFiles(candidate);
+                let files = changedFiles(candidate);
                 assertScope(files, spec);
                 assert(files.length, "Improvement agent did not change any allowed files.");
                 git(candidate, ["add", "--", ...files]);
                 const patch = path.join(artifacts, "candidate.patch");
-                fs.writeFileSync(patch, git(candidate, ["diff", "--cached", "--binary", baselineCommit]) + "\n");
+                const writePatch = () => fs.writeFileSync(patch, git(candidate, ["diff", "--cached", "--binary", baselineCommit]) + "\n");
+                writePatch();
                 entry.patch = patch;
-                const binary = await buildServer(candidate, path.join(artifacts, "build"), deadline);
-                await validate(candidate, files, artifacts, deadline);
+                let binary, stage = artifacts;
+                for (let attempt = 1; ; attempt++) {
+                    try {
+                        binary = await buildServer(candidate, path.join(stage, "build"), deadline);
+                        await validate(candidate, files, stage, deadline);
+                        break;
+                    } catch (error) {
+                        if (attempt > maxTestRepairs || Date.now() >= deadline || !repairableFailure(error)) throw error;
+                        // Each attempt gets its own directory because build and test logs are created exclusively.
+                        stage = path.join(artifacts, `repair-${attempt}`);
+                        fs.mkdirSync(stage);
+                        (entry.repairs ??= []).push({ attempt, failure: error.message });
+                        saveReport(directory, report);
+                        await repair({ source: candidate, artifacts, directory: stage, spec, model: improvementModel, failure: error.message, deadline });
+                        assert(git(candidate, ["rev-parse", "HEAD"]) === baselineCommit, "Repair agent must not create commits.");
+                        const repaired = changedFiles(candidate);
+                        assertScope(repaired, spec);
+                        assert(repaired.length, "Repair agent removed every change.");
+                        // The index holds the pre-repair candidate, so newly added test files that were deleted are caught too.
+                        const touched = [...new Set([...files, ...repaired])];
+                        assertTestsNotWeakened(candidate, touched);
+                        git(candidate, ["add", "-A", "--", ...touched]);
+                        files = repaired;
+                        writePatch();
+                    }
+                }
                 const trials = await runEvaluation(binary, development, `iteration-${iteration}-results`);
                 writeJson(path.join(artifacts, "trials.json"), trials);
                 entry.summary = summarize(trials);
@@ -362,8 +436,8 @@ export async function runHillclimb(options, dependencies = {}) {
             saveReport(directory, report);
         }
         if (report.acceptedPatch && heldOut.length) {
-            const before = summarize(await runEvaluation(baselineBinary, heldOut, "held-out-baseline"));
-            const after = summarize(await runEvaluation(acceptedBinary, heldOut, "held-out-candidate"));
+            const before = summarize(await runEvaluation(baselineBinary, heldOut, "held-out-baseline", heldOutRepetitions));
+            const after = summarize(await runEvaluation(acceptedBinary, heldOut, "held-out-candidate", heldOutRepetitions));
             const decision = decide(before, before, after, { ...spec, acceptance: spec.heldOutAcceptance ?? spec.acceptance });
             report.heldOut = { baseline: before, candidate: after, decision };
             if (!decision.accepted) report.acceptedPatch = null;
@@ -398,14 +472,33 @@ async function improveCandidate({ source, artifacts, spec, model, feedback, dead
         "Do not use network tools, deploy Azure resources, push, or open a pull request.",
         "Address the general failure mechanism; do not special-case the evaluation prompts.",
         "Follow AGENTS.md. Add focused unit tests for changed behavior and update affected command documentation.",
+        "Update existing unit tests whose expectations your change legitimately alters; do not delete or skip tests.",
         "The runner will build, run affected toolset unit tests, and evaluate your changes after you finish.",
     ].join("\n");
+    await runCopilot({ source, prompt, model, spec, addDirectory: artifacts, log: path.join(artifacts, "agent.jsonl"), deadline });
+}
+
+async function repairCandidate({ source, artifacts, directory, spec, model, failure, deadline }) {
+    const prompt = [
+        "Your earlier change to this Azure MCP worktree failed the runner's build or unit tests:",
+        failure,
+        "Read that log, find the root cause, and fix it. Keep the intent of the change; fix the implementation, or update",
+        "test expectations only where the new behavior is intended. Do not delete, skip, or weaken tests to make them pass.",
+        "Only edit these repository-relative files or directory prefixes:",
+        ...spec.target.editablePaths,
+        `Do not change evaluations under ${spec.evaluations.root}, graders, fixtures, Git configuration, commits, branches, or external repositories.`,
+        "You cannot run commands; the runner will rebuild and rerun the tests after you finish.",
+    ].join("\n");
+    await runCopilot({ source, prompt, model, spec, addDirectory: artifacts, log: path.join(directory, "agent.jsonl"), deadline });
+}
+
+async function runCopilot({ source, prompt, model, spec, addDirectory, log, deadline }) {
     await runProcess("copilot", [
         "-p", prompt, "--model", model, "--allow-tool", "write",
         "--deny-tool", "shell", "--deny-tool", "web_fetch", "--disable-builtin-mcps",
         "--no-ask-user", "--no-auto-update", "--sync-session", "off", "--output-format", "json",
-        "--max-ai-credits", String(spec.limits.maxAgentCreditsPerIteration), "--add-dir", artifacts,
-    ], { cwd: source, deadline, log: path.join(artifacts, "agent.jsonl") });
+        "--max-ai-credits", String(spec.limits.maxAgentCreditsPerIteration), "--add-dir", addDirectory,
+    ], { cwd: source, deadline, log });
 }
 
 async function main() {

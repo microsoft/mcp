@@ -17,7 +17,9 @@ For each run, the runner:
    so this repo's agent instructions don't leak into the agent under test.
 3. For each iteration, asks Copilot CLI to edit only `target.editablePaths`. Shell, web, and commit
    access are denied. The runner rejects out-of-scope or evaluation-file changes, rebuilds, and runs
-   unit tests for changed toolsets (excluding `TestType=Live`) before re-evaluating.
+   unit tests for changed toolsets (excluding `TestType=Live`) before re-evaluating. If the build or
+   tests fail and `improvementAgent.maxTestRepairs` allows it, the agent gets the failure log and
+   another attempt; a repair that removes `[Fact]`/`[Theory]` tests or adds `Skip =` is rejected.
 4. Accepts a candidate only when the pass rate improves by the required amount and no scenario or model
    regresses beyond its tolerance. Candidates must also have no execution errors and meet the minimum
    MCP invocation rate. A score-only improvement is kept as the next starting point but is not
@@ -91,10 +93,12 @@ models:
 improvementAgent:
   enabled: true                  # false behaves like --baseline-only
   model: claude-opus-5.5
+  maxTestRepairs: 2              # optional (default 0); repair attempts after a build or unit-test failure
 mcp:
   serverName: azmcp              # optional; MCP tools appear to the agent as "<serverName>-<tool>"
 experiment:
   repetitions: 2                 # trials per stimulus and model
+  heldOutRepetitions: 5          # optional; trials per held-out stimulus and model (default: repetitions)
 acceptance:                      # percentage points, except the rate (0-1)
   minimumPassRateImprovementPoints: 5
   maximumScenarioRegressionPoints: 0
@@ -115,7 +119,7 @@ limits:                          # checked before any work starts, except durati
   maxAnswerGenerations: 100
   maxJudgeCalls: 100
   maxDurationMinutes: 240
-  maxAgentCreditsPerIteration: 10
+  maxAgentCreditsPerIteration: 10   # per Copilot invocation, including each repair attempt
 ```
 
 Keep editable paths as narrow as the failures you are targeting. Review each accepted patch like any
@@ -217,7 +221,11 @@ Ongoing cost is mainly the private endpoint, storage, and Log Analytics; the app
 instances.
 
 Use a subscription dedicated to testing. The agent under test has the signed-in user's Azure access, and
-the evals' read-only requirements are enforced by graders after the fact, not by permissions.
+the evals' read-only requirements are enforced by graders after the fact, not by permissions. Those
+graders match mutating `az` commands with `args.command`, which vally tests against the raw shell
+command. Don't use a tool-calls `pattern` for this: vally tests it against the JSON-serialized
+arguments, where a multiline script is one line, so a read-only command and a later unrelated word
+such as `$start` would match.
 
 The MCP server under test authenticates with the Azure CLI's default subscription and tenant, not the Az
 PowerShell context that `New-TestResources.ps1` uses. Before a run, make the lab subscription the CLI
