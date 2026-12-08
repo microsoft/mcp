@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Services.Host;
 
@@ -50,7 +51,16 @@ public sealed class SubscriptionResolver(IFileSystem fileSystem, IEnvironmentVar
         "default_subscription",
     };
 
-    public string? ResolveSubscription(string? subscription) => ResolveSubscriptionInternal(this, subscription);
+    public string? ResolveSubscription(string? subscription)
+    {
+        var resolvedSubscription = ResolveSubscriptionInternal(this, subscription);
+        if (!fileSystem.IsAccessAllowed && (string.IsNullOrWhiteSpace(resolvedSubscription) || IsPlaceholder(resolvedSubscription)))
+        {
+            throw new CommandValidationException("A subscription must be provided explicitly when host subscription defaults are unavailable.");
+        }
+
+        return resolvedSubscription;
+    }
 
     internal static string? ResolveSubscriptionInternal(ISubscriptionResolver resolver, string? subscription)
     {
