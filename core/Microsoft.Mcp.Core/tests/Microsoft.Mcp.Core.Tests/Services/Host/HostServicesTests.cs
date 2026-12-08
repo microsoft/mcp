@@ -8,7 +8,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Mcp.Core.Areas.Server.Commands;
 using Microsoft.Mcp.Core.Areas.Server.Options;
 using Microsoft.Mcp.Core.Services.Host;
-using Microsoft.Mcp.Core.Services.ProcessExecution;
 using Xunit;
 
 namespace Microsoft.Mcp.Core.Tests.Services.Host;

@@ -4,7 +4,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Services.Host;
-using Microsoft.Mcp.Core.Services.ProcessExecution;
 using Microsoft.Mcp.Tests.Client.Helpers;
 using Xunit;
 

@@ -9,7 +9,7 @@ using Microsoft.Mcp.Core.Services.ProcessExecution;
 using Xunit;
 using OptionsFactory = Microsoft.Extensions.Options.Options;
 
-namespace Microsoft.Mcp.Core.Tests.Services.ProcessExecution;
+namespace Microsoft.Mcp.Core.Tests.Services.Host;
 
 public sealed class ExternalProcessServiceTests()
 {

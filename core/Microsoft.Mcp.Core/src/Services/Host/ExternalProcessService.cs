@@ -5,10 +5,10 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Microsoft.Mcp.Core.Services.Host;
-using static Microsoft.Mcp.Core.Services.ProcessExecution.ProcessExtensions;
+using Microsoft.Mcp.Core.Services.ProcessExecution;
+using static Microsoft.Mcp.Core.Services.Host.ProcessExtensions;
 
-namespace Microsoft.Mcp.Core.Services.ProcessExecution;
+namespace Microsoft.Mcp.Core.Services.Host;
 
 /// <summary>
 /// Executes external processes and captures their output in a timeout and cancellation aware way.
