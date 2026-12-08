@@ -206,7 +206,7 @@ public sealed class KeyVaultService(IAzureService azureService, IFileSystem file
         }
         catch (FormatException ex)
         {
-            fileSystem.EnsureAccess();
+            fileSystem.ThrowIfAccessNotAllowed();
             throw new ArgumentException("The provided certificate-data is neither a valid file path, raw PEM text, nor valid base64-encoded content.", ex);
         }
     }

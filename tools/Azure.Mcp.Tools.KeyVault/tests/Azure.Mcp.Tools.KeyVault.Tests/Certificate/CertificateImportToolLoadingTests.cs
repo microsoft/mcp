@@ -107,7 +107,7 @@ public sealed class CertificateImportToolLoadingTests
         {
             Assert.True(response.IsError);
             Assert.Null(importedBytes);
-            Assert.Contains("not allowed in HTTP mode", McpTestUtilities.GetFirstText(response.Content));
+            Assert.Contains("host filesystem is not allowed", McpTestUtilities.GetFirstText(response.Content));
         }
         else
         {

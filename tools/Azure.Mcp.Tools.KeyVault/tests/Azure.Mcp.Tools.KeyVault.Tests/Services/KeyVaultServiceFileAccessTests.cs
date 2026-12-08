@@ -50,7 +50,7 @@ public sealed class KeyVaultServiceFileAccessTests
         var fileSystem = new FileSystem(OptionsFactory.Create(new ServerRuntimeConfiguration { Transport = "http" }));
         var service = new KeyVaultService(Substitute.For<IAzureService>(), fileSystem);
 
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+        await Assert.ThrowsAsync<HostAccessDeniedException>(() =>
             service.ReadCertificateDataAsync("certificate.pfx", TestContext.Current.CancellationToken));
     }
 }
