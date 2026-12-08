@@ -18,6 +18,16 @@ jobs:
   steps:
   - checkout: self
 
+  - pwsh: |
+      New-Item -ItemType Directory -Path '$(Build.SourcesDirectory)/.proxy' -Force | Out-Null
+    displayName: "Prepare test proxy cache directory"
+
+  - task: Cache@2
+    displayName: "Cache test proxy executable"
+    inputs:
+      key: '"test-proxy" | "$(Agent.OS)" | "$(Agent.OSArchitecture)" | eng/**/target_version.txt,eng/test-proxy-version.txt'
+      path: $(Build.SourcesDirectory)/.proxy
+
   - template: /eng/pipelines/templates/steps/install-dotnet.yml
 
   - task: UseNode@1
@@ -117,7 +127,7 @@ jobs:
     displayName: "Publish Results"
     inputs:
       testResultsFiles: "$(Build.ArtifactStagingDirectory)/testResults/**/*.trx"
-      testRunTitle: "live - $(PathToTest)"
+      testRunTitle: "live - $(PathToTest) - attempt $(System.JobAttempt)"
       testResultsFormat: "VSTest"
       mergeTestResults: true
 

@@ -353,7 +353,7 @@ try {
     # which aborts coverage collection for the whole test project on Windows.
     $coverageArg = $CollectCoverage ? "--coverlet --coverlet-output-format cobertura --coverlet-exclude '[*.Tests]*'" : ""
     $resultsArg = "--results-directory '$TestResultsPath'"
-    $loggerArg = "--report-xunit-trx --output 'Detailed'"
+    $loggerArg = "--report-xunit-trx --output 'Normal' --no-progress --no-ansi --show-stdout 'Failed' --show-stderr 'Failed'"
     $filterArg = switch ($TestType) {
         'Live' { "--filter-trait 'TestType=Live'" }
         'Unit' { "--filter-not-trait 'TestType=Live'" }
@@ -361,9 +361,30 @@ try {
         default { "" }
     }
 
-    $command = "dotnet test $coverageArg $resultsArg $loggerArg $filterArg"
+    $command = "dotnet test --verbosity quiet $coverageArg $resultsArg $loggerArg $filterArg"
 
-    Invoke-LoggedMsBuildCommand -Command $command -AllowedExitCodes @(0, 1)
+    # Show only warnings, errors, skipped/failed tests, and assembly completion lines. Full results remain in the TRX reports.
+    $script:suppressIndentedBlock = $false
+    Invoke-LoggedCommand -Command $command -AllowedExitCodes @(0, 1) -OutputProcessor {
+        param($line)
+        if ($script:suppressIndentedBlock) {
+            if ($line -match '^\s+\S') {
+                return
+            }
+            $script:suppressIndentedBlock = $false
+        }
+
+        if ($line -match '^\s*(In process|Out of process) file artifacts produced:' -or $line -match '^Test run summary: Passed!') {
+            $script:suppressIndentedBlock = $true
+            return
+        }
+
+        if ($line -match '^Running tests from ' -or [string]::IsNullOrWhiteSpace($line)) {
+            return
+        }
+
+        ProcessMsBuildLogLine $line
+    }
 }
 finally {
     Pop-Location
