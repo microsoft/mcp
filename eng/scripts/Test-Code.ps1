@@ -353,7 +353,7 @@ try {
     # which aborts coverage collection for the whole test project on Windows.
     $coverageArg = $CollectCoverage ? "--coverlet --coverlet-output-format cobertura --coverlet-exclude '[*.Tests]*'" : ""
     $resultsArg = "--results-directory '$TestResultsPath'"
-    $loggerArg = "--report-xunit-trx --output 'Normal' --no-progress --no-ansi --show-stdout 'Failed' --show-stderr 'Failed'"
+    $loggerArg = "--report-xunit-trx --output 'Normal' --no-progress --show-stdout 'Failed' --show-stderr 'Failed'"
     $filterArg = switch ($TestType) {
         'Live' { "--filter-trait 'TestType=Live'" }
         'Unit' { "--filter-not-trait 'TestType=Live'" }
