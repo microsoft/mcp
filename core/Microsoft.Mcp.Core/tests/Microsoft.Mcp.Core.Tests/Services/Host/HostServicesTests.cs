@@ -52,8 +52,8 @@ public sealed class HostServicesTests
         var service = provider.GetRequiredService<IProcessService>();
         using var process = new Process { StartInfo = new ProcessStartInfo { FileName = "\0" } };
 
-        Assert.Throws<UnauthorizedAccessException>(service.EnsureAccess);
-        var exception = Assert.Throws<UnauthorizedAccessException>(() => service.Start(process));
+        Assert.Throws<HostAccessDeniedException>(service.ThrowIfAccessNotAllowed);
+        var exception = Assert.Throws<HostAccessDeniedException>(() => service.Start(process));
         Assert.Contains("HTTP", exception.Message);
     }
 
@@ -65,7 +65,7 @@ public sealed class HostServicesTests
             NullLogger<ExternalProcessService>.Instance,
             provider.GetRequiredService<IProcessService>());
 
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+        await Assert.ThrowsAsync<HostAccessDeniedException>(() =>
             service.ExecuteAsync("", "", cancellationToken: TestContext.Current.CancellationToken));
     }
 
@@ -100,6 +100,8 @@ public sealed class HostServicesTests
 
             Environment.SetEnvironmentVariable(variable, "local value");
             Assert.Equal("local value", environment.GetEnvironmentVariable(variable));
+            Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                environment.GetSpecialEnvironmentPath(Environment.SpecialFolder.UserProfile));
         }
         finally
         {
@@ -109,7 +111,7 @@ public sealed class HostServicesTests
     }
 
     [Theory]
-    [InlineData("EnsureAccess")]
+    [InlineData("ThrowIfAccessNotAllowed")]
     [InlineData("FileExists")]
     [InlineData("DirectoryExists")]
     [InlineData("ReadAllText")]
@@ -136,7 +138,7 @@ public sealed class HostServicesTests
         const string path = "\0";
         Action action = operation switch
         {
-            "EnsureAccess" => fileSystem.EnsureAccess,
+            "ThrowIfAccessNotAllowed" => fileSystem.ThrowIfAccessNotAllowed,
             "FileExists" => () => fileSystem.FileExists(path),
             "DirectoryExists" => () => fileSystem.DirectoryExists(path),
             "ReadAllText" => () => fileSystem.ReadAllText(path),
@@ -157,7 +159,7 @@ public sealed class HostServicesTests
             "GetTempPath" => () => fileSystem.GetTempPath(),
             _ => throw new ArgumentOutOfRangeException(nameof(operation))
         };
-        var exception = Assert.Throws<UnauthorizedAccessException>(action);
+        var exception = Assert.Throws<HostAccessDeniedException>(action);
         Assert.Contains("HTTP", exception.Message);
     }
 
@@ -166,8 +168,8 @@ public sealed class HostServicesTests
     {
         using var provider = CreateHttpProvider();
         var fileSystem = provider.GetRequiredService<IFileSystem>();
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fileSystem.ReadAllBytesAsync("\0", TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fileSystem.WriteAllBytesAsync("\0", [], TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<HostAccessDeniedException>(() => fileSystem.ReadAllBytesAsync("\0", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<HostAccessDeniedException>(() => fileSystem.WriteAllBytesAsync("\0", [], TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -176,8 +178,8 @@ public sealed class HostServicesTests
         using var provider = CreateHttpProvider();
         var environment = provider.GetRequiredService<IEnvironmentVariables>();
         Assert.False(environment.IsAccessAllowed);
-        Assert.Throws<UnauthorizedAccessException>(() => environment.GetEnvironmentVariable("\0"));
-        Assert.Throws<UnauthorizedAccessException>(() => environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        Assert.Throws<HostAccessDeniedException>(() => environment.GetEnvironmentVariable("\0"));
+        Assert.Throws<HostAccessDeniedException>(() => environment.GetSpecialEnvironmentPath(Environment.SpecialFolder.UserProfile));
     }
 
     private static ServiceProvider CreateHttpProvider()

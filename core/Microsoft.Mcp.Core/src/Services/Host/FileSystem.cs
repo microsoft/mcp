@@ -14,132 +14,134 @@ public sealed class FileSystem(IOptions<ServerRuntimeConfiguration> configuratio
 {
     public bool IsAccessAllowed => !configuration.Value.IsHttpMode;
 
-    public void EnsureAccess()
+    public void ThrowIfAccessNotAllowed()
     {
         if (!IsAccessAllowed)
         {
-            throw new UnauthorizedAccessException("Tool access to the host filesystem is not allowed in HTTP mode.");
+            throw new HostAccessDeniedException(
+                "Tool access to the host filesystem is not allowed by the server's host-access policy (HTTP transport). " +
+                "Use a tool that does not require host filesystem access, or run the tool locally using stdio.");
         }
     }
 
     public bool FileExists(string? path)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return File.Exists(path);
     }
 
     public bool DirectoryExists(string? path)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return Directory.Exists(path);
     }
 
     public string ReadAllText(string path)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return File.ReadAllText(path);
     }
 
-    public Task<byte[]> ReadAllBytesAsync(string path, CancellationToken cancellationToken = default)
+    public Task<byte[]> ReadAllBytesAsync(string path, CancellationToken cancellationToken)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return File.ReadAllBytesAsync(path, cancellationToken);
     }
 
-    public Task WriteAllBytesAsync(string path, byte[] bytes, CancellationToken cancellationToken = default)
+    public Task WriteAllBytesAsync(string path, byte[] bytes, CancellationToken cancellationToken)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return File.WriteAllBytesAsync(path, bytes, cancellationToken);
     }
 
     public FileStream OpenRead(string path)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return File.OpenRead(path);
     }
 
     public FileStream Open(string path, FileMode mode, FileAccess access, FileShare share,
         int bufferSize = 4096, bool useAsync = false)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return new FileStream(path, mode, access, share, bufferSize, useAsync);
     }
 
     public SafeFileHandle OpenHandle(string path, FileMode mode, FileAccess access, FileShare share, FileOptions options)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return File.OpenHandle(path, mode, access, share, options);
     }
 
     public FileInfo GetFileInfo(string path)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return new FileInfo(path);
     }
 
     public DriveInfo GetDriveInfo(string path)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return new DriveInfo(path);
     }
 
     public FileAttributes GetAttributes(string path)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return File.GetAttributes(path);
     }
 
     public DateTime GetLastWriteTimeUtc(string path)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return File.GetLastWriteTimeUtc(path);
     }
 
     public void DeleteFile(string path)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         File.Delete(path);
     }
 
     public DirectoryInfo CreateDirectory(string path)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return Directory.CreateDirectory(path);
     }
 
     public void DeleteDirectory(string path, bool recursive)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         Directory.Delete(path, recursive);
     }
 
     public void MoveDirectory(string source, string destination)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         Directory.Move(source, destination);
     }
 
     public string[] GetFiles(string path, string searchPattern = "*", SearchOption searchOption = SearchOption.TopDirectoryOnly)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return Directory.GetFiles(path, searchPattern, searchOption);
     }
 
     public IEnumerable<string> EnumerateFiles(string path, string searchPattern, SearchOption searchOption)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return Directory.EnumerateFiles(path, searchPattern, searchOption);
     }
 
     public string GetCurrentDirectory()
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return Directory.GetCurrentDirectory();
     }
 
     public string GetTempPath()
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return Path.GetTempPath();
     }
 }

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Nodes;
 using Azure.Mcp.Core.Areas.Group.Commands;
 using Azure.Mcp.Core.Options;
 using Azure.Mcp.Core.Services.Azure;
@@ -8,7 +9,6 @@ using Azure.Mcp.Core.Services.Azure.Subscription;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Commands;
-using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Services.Host;
 using NSubstitute;
 using Xunit;
@@ -18,15 +18,13 @@ namespace Azure.Mcp.Core.Tests.Services.Azure.Subscription;
 
 public class SubscriptionResolverTests
 {
-    private readonly SubscriptionResolver _real = new(
-        new FileSystem(OptionsFactory.Create(new ServerRuntimeConfiguration())),
-        new EnvironmentVariables(OptionsFactory.Create(new ServerRuntimeConfiguration())));
-
     [Theory]
     [InlineData(null)]
     [InlineData("")]
+    [InlineData("  ")]
     [InlineData("default")]
     [InlineData("<subscription>")]
+    [InlineData("\"<subscription>\"")]
     public void HttpResolver_SkipsHostDefaultsAndRequiresExplicitSubscription(string? subscription)
     {
         var configuration = OptionsFactory.Create(new ServerRuntimeConfiguration { Transport = "http" });
@@ -38,6 +36,25 @@ public class SubscriptionResolverTests
         Assert.Null(resolver.GetDefaultSubscriptionId());
         var exception = Assert.Throws<CommandValidationException>(() => resolver.ResolveSubscription(subscription));
         Assert.Contains("explicitly", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    [InlineData("default")]
+    public void HttpResolver_RejectsImplicitSubscriptionBeforeConsultingHostDefaults(string? subscription)
+    {
+        var fileSystem = Substitute.For<IFileSystem>();
+        fileSystem.IsAccessAllowed.Returns(false);
+        var environment = Substitute.For<IEnvironmentVariables>();
+        var resolver = new SubscriptionResolver(fileSystem, environment);
+
+        Assert.Throws<CommandValidationException>(() => resolver.ResolveSubscription(subscription));
+        Assert.Empty(environment.ReceivedCalls());
+        fileSystem.DidNotReceive().FileExists(Arg.Any<string>());
+        fileSystem.DidNotReceive().ReadAllText(Arg.Any<string>());
+        Assert.Equal("explicit-subscription", resolver.ResolveSubscription("'explicit-subscription'"));
+        Assert.Empty(environment.ReceivedCalls());
     }
 
     [Fact]
@@ -180,17 +197,24 @@ public class SubscriptionResolverTests
         Assert.Equal(subscription, options.Subscription);
     }
 
-    private ISubscriptionResolver CreateResolver(string? cliSubscription, string? environmentSubscription)
+    private static ISubscriptionResolver CreateResolver(string? cliSubscription, string? environmentSubscription)
     {
-        Environment.SetEnvironmentVariable(EnvironmentHelpers.AzureSubscriptionIdEnvironmentVariable, environmentSubscription);
-
-        // Set up a mock ISubscriptionResolver that delegates to the real SubscriptionResolver for testing purposes.
-        var subscriptionResolver = Substitute.For<ISubscriptionResolver>();
-        subscriptionResolver.GetProfileSubscriptionId().Returns(cliSubscription);
-        subscriptionResolver.GetEnvironmentSubscriptionId().Returns(_real.GetEnvironmentSubscriptionId());
-        subscriptionResolver.ResolveSubscription(Arg.Any<string?>()).Returns(args => SubscriptionResolver.ResolveSubscriptionInternal(subscriptionResolver, args.ArgAt<string?>(0)));
-
-        return subscriptionResolver;
+        var fileSystem = Substitute.For<IFileSystem>();
+        fileSystem.IsAccessAllowed.Returns(true);
+        fileSystem.FileExists(Arg.Any<string>()).Returns(true);
+        fileSystem.ReadAllText(Arg.Any<string>()).Returns(new JsonObject
+        {
+            ["subscriptions"] = new JsonArray(new JsonObject
+            {
+                ["id"] = cliSubscription,
+                ["isDefault"] = true
+            })
+        }.ToJsonString());
+        var environment = Substitute.For<IEnvironmentVariables>();
+        environment.IsAccessAllowed.Returns(true);
+        environment.GetSpecialEnvironmentPath(Environment.SpecialFolder.UserProfile).Returns("test-profile");
+        environment.GetEnvironmentVariable("AZURE_SUBSCRIPTION_ID").Returns(environmentSubscription);
+        return new SubscriptionResolver(fileSystem, environment);
     }
 
     private static ISubscriptionOption BindSubscriptionOption(ISubscriptionResolver subscriptionResolver, params string[] args)

@@ -12,17 +12,19 @@ namespace Microsoft.Mcp.Core.Services.Host;
 [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "Guarded IProcessService implementation; process creation checks access before invoking platform APIs.")]
 public sealed class ProcessService(IOptions<ServerRuntimeConfiguration> configuration) : IProcessService
 {
-    public void EnsureAccess()
+    public void ThrowIfAccessNotAllowed()
     {
         if (configuration.Value.IsHttpMode)
         {
-            throw new UnauthorizedAccessException("Tool access to start host processes is not allowed in HTTP mode.");
+            throw new HostAccessDeniedException(
+                "Tool access to start host processes is not allowed by the server's host-access policy (HTTP transport). " +
+                "Use a tool that does not start host processes, or run the tool locally using stdio.");
         }
     }
 
     public bool Start(Process process)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return process.Start();
     }
 }

@@ -51,45 +51,44 @@ public sealed class SubscriptionResolver(IFileSystem fileSystem, IEnvironmentVar
         "default_subscription",
     };
 
+    /// <summary>
+    /// Resolves an explicit subscription or falls back to the host's default subscription.
+    /// </summary>
+    /// <exception cref="CommandValidationException">
+    /// Host defaults are unavailable and the subscription is missing, blank, or a placeholder.
+    /// </exception>
     public string? ResolveSubscription(string? subscription)
     {
-        var resolvedSubscription = ResolveSubscriptionInternal(this, subscription);
-        if (!fileSystem.IsAccessAllowed && (string.IsNullOrWhiteSpace(resolvedSubscription) || IsPlaceholder(resolvedSubscription)))
+        subscription = subscription?.Trim('"', '\'');
+
+        if (!fileSystem.IsAccessAllowed &&
+            (string.IsNullOrWhiteSpace(subscription) || IsPlaceholder(subscription)))
         {
             throw new CommandValidationException("A subscription must be provided explicitly when host subscription defaults are unavailable.");
         }
-
-        return resolvedSubscription;
-    }
-
-    internal static string? ResolveSubscriptionInternal(ISubscriptionResolver resolver, string? subscription)
-    {
-        subscription = subscription?.Trim('"', '\'');
 
         if (!string.IsNullOrEmpty(subscription) && !IsPlaceholder(subscription))
         {
             return subscription;
         }
 
-        var defaultSubscription = GetDefaultSubscriptionIdInternal(resolver);
+        var defaultSubscription = GetDefaultSubscriptionId();
         return !string.IsNullOrEmpty(defaultSubscription)
             ? defaultSubscription
             : subscription;
     }
 
-    public string? GetDefaultSubscriptionId() => GetDefaultSubscriptionIdInternal(this);
-
-    internal static string? GetDefaultSubscriptionIdInternal(ISubscriptionResolver resolver)
+    public string? GetDefaultSubscriptionId()
     {
         // Primary: Azure CLI profile (set via 'az account set') - cached to avoid repeated file I/O
-        var profileDefault = resolver.GetProfileSubscriptionId();
+        var profileDefault = GetProfileSubscriptionId();
         if (!string.IsNullOrEmpty(profileDefault))
         {
             return profileDefault;
         }
 
         // Fallback: AZURE_SUBSCRIPTION_ID environment variable (cheap, not cached)
-        return resolver.GetEnvironmentSubscriptionId();
+        return GetEnvironmentSubscriptionId();
     }
 
     public string? GetProfileSubscriptionId()

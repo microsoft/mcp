@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using Microsoft.Mcp.Core.Services.Host;
 
 namespace Microsoft.Mcp.Core.Services.ProcessExecution;
 
@@ -11,6 +12,13 @@ public record ProcessResult(
     string Error,
     string Command);
 
+/// <summary>
+/// Executes commands with output capture, timeouts, and cancellation.
+/// </summary>
+/// <remarks>
+/// Uses <see cref="IProcessService"/> to enforce host-access policy when creating processes.
+/// Prefer this service over starting a process directly when command execution and output capture are needed.
+/// </remarks>
 public interface IExternalProcessService
 {
     /// <summary>
@@ -32,7 +40,13 @@ public interface IExternalProcessService
     /// <returns>
     /// A <see cref="ProcessResult"/> containing the exit code, standard output, standard error, and command string.
     /// </returns>
-    /// <exception cref="UnauthorizedAccessException">Host process creation is not permitted in HTTP mode.</exception>
+    /// <exception cref="HostAccessDeniedException">The server's host-access policy denies process creation.</exception>
+    /// <exception cref="ArgumentException"><paramref name="executablePath"/> is null or empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="operationTimeoutSeconds"/> is not positive.</exception>
+    /// <exception cref="InvalidOperationException">The process could not be started.</exception>
+    /// <exception cref="System.ComponentModel.Win32Exception">The operating system could not start the process.</exception>
+    /// <exception cref="TimeoutException">The operation exceeded <paramref name="operationTimeoutSeconds"/>.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     Task<ProcessResult> ExecuteAsync(
         string executablePath,
         string arguments,

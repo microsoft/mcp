@@ -17,9 +17,12 @@ public static class AzureCliProfileHelper
     /// Gets the default subscription ID from the Azure CLI profile (~/.azure/azureProfile.json).
     /// </summary>
     /// <returns>The default subscription ID if found, null otherwise.</returns>
+    /// <exception cref="HostAccessDeniedException">
+    /// The server's host-access policy denies filesystem or environment access.
+    /// </exception>
     public static string? GetDefaultSubscriptionId(IFileSystem fileSystem, IEnvironmentVariables environmentVariables)
     {
-        fileSystem.EnsureAccess();
+        fileSystem.ThrowIfAccessNotAllowed();
         var profilePath = GetAzureProfilePath(environmentVariables);
         try
         {
@@ -71,7 +74,7 @@ public static class AzureCliProfileHelper
 
     internal static string? GetAzureProfilePath(IEnvironmentVariables environmentVariables)
     {
-        var userProfile = environmentVariables.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var userProfile = environmentVariables.GetSpecialEnvironmentPath(Environment.SpecialFolder.UserProfile);
         if (string.IsNullOrEmpty(userProfile))
         {
             return null;

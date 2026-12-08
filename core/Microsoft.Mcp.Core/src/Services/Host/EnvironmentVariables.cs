@@ -15,21 +15,23 @@ public sealed class EnvironmentVariables(IOptions<ServerRuntimeConfiguration> co
 
     public string? GetEnvironmentVariable(string name)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return Environment.GetEnvironmentVariable(name);
     }
 
-    public string GetFolderPath(Environment.SpecialFolder folder)
+    public string GetSpecialEnvironmentPath(Environment.SpecialFolder folder)
     {
-        EnsureAccess();
+        ThrowIfAccessNotAllowed();
         return Environment.GetFolderPath(folder);
     }
 
-    private void EnsureAccess()
+    private void ThrowIfAccessNotAllowed()
     {
         if (!IsAccessAllowed)
         {
-            throw new UnauthorizedAccessException("Tool access to host environment variables is not allowed in HTTP mode.");
+            throw new HostAccessDeniedException(
+                "Tool access to host environment information is not allowed by the server's host-access policy (HTTP transport). " +
+                "Provide the required value explicitly, or run the tool locally using stdio.");
         }
     }
 }

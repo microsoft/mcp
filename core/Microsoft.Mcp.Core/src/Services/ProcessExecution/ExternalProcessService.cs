@@ -45,8 +45,8 @@ public class ExternalProcessService(ILogger<ExternalProcessService> logger, IPro
     /// <exception cref="InvalidOperationException">
     /// Thrown when the process fails to start.
     /// </exception>
-    /// <exception cref="UnauthorizedAccessException">
-    /// Thrown when host process creation is not permitted in HTTP mode.
+    /// <exception cref="HostAccessDeniedException">
+    /// Thrown when the server's host-access policy denies process creation.
     /// </exception>
     /// <exception cref="TimeoutException">
     /// Thrown when the operation (process execution and stream draining) exceeds <paramref name="operationTimeoutSeconds"/>.
@@ -139,7 +139,7 @@ public class ExternalProcessService(ILogger<ExternalProcessService> logger, IPro
         int operationTimeoutSeconds = 300,
         CancellationToken cancellationToken = default)
     {
-        processService.EnsureAccess();
+        processService.ThrowIfAccessNotAllowed();
         var operationTimeout = ValidateTimeout(operationTimeoutSeconds);
 
         using Process process = CreateProcess(fileName, arguments, environmentVariables);
