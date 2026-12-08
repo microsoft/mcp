@@ -11,8 +11,7 @@ namespace Microsoft.Mcp.Core.Services.Host;
 /// </summary>
 /// <remarks>
 /// This low-level service guards process creation while leaving process configuration, I/O,
-/// and lifetime management to the caller. Use
-/// <see cref="Microsoft.Mcp.Core.Services.ProcessExecution.IExternalProcessService"/> when executing
+/// and lifetime management to the caller. Use <see cref="IExternalProcessService"/> when executing
 /// a command with output capture, timeouts, and cancellation.
 /// </remarks>
 public interface IProcessService

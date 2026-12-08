@@ -1,4 +1,4 @@
 pr: 4386
 changes:
   - section: "Breaking Changes"
-    description: "Host-access policy denials now raise HostAccessDeniedException and map to 403 Forbidden in command base classes. Host services use ThrowIfAccessNotAllowed and GetSpecialEnvironmentPath; filesystem asynchronous methods require explicit cancellation tokens."
+    description: "Host-access policy denials now raise HostAccessDeniedException and map to 403 Forbidden in command base classes. Host services use ThrowIfAccessNotAllowed and GetSpecialEnvironmentPath; filesystem asynchronous methods require explicit cancellation tokens. IExternalProcessService now lives in Microsoft.Mcp.Core.Services.Host."

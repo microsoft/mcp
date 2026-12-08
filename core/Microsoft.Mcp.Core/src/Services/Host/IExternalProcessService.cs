@@ -2,15 +2,9 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
-using Microsoft.Mcp.Core.Services.Host;
+using Microsoft.Mcp.Core.Services.ProcessExecution;
 
-namespace Microsoft.Mcp.Core.Services.ProcessExecution;
-
-public record ProcessResult(
-    int ExitCode,
-    string Output,
-    string Error,
-    string Command);
+namespace Microsoft.Mcp.Core.Services.Host;
 
 /// <summary>
 /// Executes commands with output capture, timeouts, and cancellation.
