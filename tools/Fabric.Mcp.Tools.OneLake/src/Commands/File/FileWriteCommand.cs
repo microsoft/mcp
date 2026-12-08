@@ -56,7 +56,13 @@ public sealed class FileWriteCommand(ILogger<FileWriteCommand> logger, IOneLakeS
             validationResult.Errors.Add("Provide only one content source. Specify either --content or --local-file-path, not both.");
         }
 
-        if (!string.IsNullOrWhiteSpace(options.LocalFilePath) && !fileSystem.FileExists(options.LocalFilePath))
+        if (!string.IsNullOrWhiteSpace(options.LocalFilePath) && !fileSystem.IsAccessAllowed)
+        {
+            validationResult.AddError(
+                "Tool access to the host filesystem is not allowed in HTTP mode.",
+                "Local file access is not allowed.");
+        }
+        else if (!string.IsNullOrWhiteSpace(options.LocalFilePath) && !fileSystem.FileExists(options.LocalFilePath))
         {
             validationResult.AddError($"Local file not found: {options.LocalFilePath}", "Local file not found.");
         }
