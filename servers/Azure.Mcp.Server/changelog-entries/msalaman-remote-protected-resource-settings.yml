@@ -1,3 +1,3 @@
 changes:
   - section: "Features Added"
-    description: "Add configurable MCP Resource and Authorization Servers options for CIMD authentication, while preserving the forwarded-scheme opt-in for existing proxy deployments without a configured resource."
+    description: "Add configurable MCP Resource and Authorization Servers options for CIMD authentication, while preserving existing default auth configurations."
