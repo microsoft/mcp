@@ -149,7 +149,7 @@ function Get-PathsToTest {
     # - Changes in eng/ are "core" changes
     # - Changes in core/ are "core" changes
     # - Changes to tools/Azure.Mcp.Tools.Redis are "Azure.Mcp.Tools.Redis" changes
-    # - If you change any "core" files, we need to test all of the "core" path as well as a few canary tools
+    # - If you change any "core" files, we need to test all projects
     # - If you change just tool files, we need to test the tools you changed
 
     # If the caller passed in a ServiceName, then only the tools that the server depends on are in scope to test
@@ -186,78 +186,21 @@ function Get-PathsToTest {
     | Sort-Object -Unique
 
     if ($isPullRequestBuild) {
-        # Set of files that don't require build or test when changed
-        $skipFiles = @(
-            'CHANGELOG.md',
-            'README.md',
-            'SUPPORT.md',
-            'TROUBLESHOOTING.md',
-            'CONTRIBUTING.md',
-            'CODE_OF_CONDUCT.md',
-            'SECURITY.md',
-            'NOTICE.txt',
-            'LICENSE'
-        )
-
         # If we're in a pull request, use the set of changed files to narrow down the set of paths to test.
-        $changedFiles = Get-ChangedFiles
-        # When common code builds all, track whether engineering, the Core libraries, or shared build changed. If so, build everything.
-        $coreChanged = $CommonCodeBuildsAll -and ($changedFiles | Where-Object { $_ -match '^core/(Azure|Fabric|Microsoft).Mcp.Core/src/' }).Count -gt 0
-        $engChanged = $CommonCodeBuildsAll -and  ($changedFiles | Where-Object { $_ -match '^eng/' }).Count -gt 0
-        $sharedBuildChanged = $CommonCodeBuildsAll -and  ($changedFiles | Where-Object { $_ -match '^Directory.(Build|Packages).props' }).Count -gt 0
-        if ($coreChanged -or $engChanged -or $sharedBuildChanged) {
-            Write-Host "Core, engineering, or shared build changes detected. Building everything." -ForegroundColor Yellow
-            $pathsToTest = @()
+        # Include deletions and both sides of renames so removing or moving code still selects the affected projects.
+        # spellchecker: ignore TARGETBRANCH SOURCECOMMITID quotepath
+        $targetBranch = "origin/$($env:SYSTEM_PULLREQUEST_TARGETBRANCH -replace '^refs/heads/')"
+        $sourceCommit = $env:SYSTEM_PULLREQUEST_SOURCECOMMITID
+        $changedFiles = @(git -c core.quotepath=off diff "$targetBranch...$sourceCommit" --name-only --no-renames)
+        if ($LASTEXITCODE -ne 0) {
+            LogWarning "Unable to determine changed files between $targetBranch and $sourceCommit. Building everything."
         }
         else {
-            # Assuming $changedFiles = [
-            #   tools/Azure.Mcp.Tools.Storage/src/someFile.cs    <- "Azure.Mcp.Tools.Storage"
-            #   tools/Azure.Mcp.Tools.Monitoring/README.md       <- "Azure.Mcp.Tools.Monitoring"
-            #   core/src/commonClass.cs                          <- "Core"
-            #   eng/scripts/SomeScript.ps1                       <- "Core"
-            # ]
-            Write-Host ''
-
-            # Currently, we don't exclude non-code files from the changed files list.
-            # For example, updating a markdown file in a service path will still trigger tests for that path.
-            # Updating a file outside of the defined paths will be seen as a change to the core path.
-            $changedPaths = @($changedFiles
-                | Where-Object { $skipFiles -notcontains (Split-Path $_ -Leaf) }
-                | ForEach-Object { $_ -match $projectDirectoryPattern -and $normalizedPaths -contains $Matches[0] ? $Matches[0] : 'core/Microsoft.Mcp.Core' }
-                | Sort-Object -Unique)
-
-            <# This makes $changedPaths = @(
-                'tools/Azure.Mcp.Tools.Storage',
-                'tools/Azure.Mcp.Tools.Monitoring',
-                'core/Microsoft.Mcp.Core'
-            ) #>
-
-            if ($changedPaths.Count -eq 0) {
-                Write-Host "No changed, testable paths detected. Defaulting to core." -ForegroundColor Yellow
-                $changedPaths = @('core/Microsoft.Mcp.Core')
+            Write-Host "Changed files:`n    $($changedFiles -join "`n    ")"
+            $changedPathSelection = Get-ChangedTestPaths -ChangedFiles $changedFiles -KnownPaths $normalizedPaths -CommonCodeBuildsAll $CommonCodeBuildsAll
+            if (-not $changedPathSelection.BuildAll) {
+                $normalizedPaths = @($changedPathSelection.Paths | Sort-Object -Unique)
             }
-            else {
-                Write-Host "Changed paths detected: $($changedPaths -join ', ')"
-            }
-
-            if ($pathsToTest -notcontains 'core/Microsoft.Mcp.Core') {
-                $pathsToTest = $changedPaths
-            }
-
-            # Always include Azure.Mcp.Server to run ConsolidatedModeTests.cs in all PRs
-            if ($pathsToTest -notcontains 'servers/Azure.Mcp.Server') {
-                Write-Host "Adding servers/Azure.Mcp.Server to test paths for PR validation" -ForegroundColor Cyan
-                $pathsToTest += 'servers/Azure.Mcp.Server'
-            }
-
-            $normalizedPaths = @($pathsToTest | Sort-Object -Unique)
-
-            <# Making $paths = @(
-                'tools/Azure.Mcp.Tools.Storage',
-                'tools/Azure.Mcp.Tools.Monitoring',
-                'core/Microsoft.Mcp.Core',
-                'tools/Azure.Mcp.Tools.KeyVault'  <-- from Microsoft.Mcp.Core's server canary list
-            ) #>
         }
     }
 
@@ -321,6 +264,57 @@ function Get-PathsToTest {
     $pathsToTest = $pathsToTest | Where-Object { -not $_._error } | ForEach-Object { $_.Remove('_error'); $_ } | Sort-Object { $_.path }
 
     return $pathsToTest
+}
+
+function Get-ChangedTestPaths {
+    param(
+        [string[]] $ChangedFiles,
+        [string[]] $KnownPaths,
+        [bool] $CommonCodeBuildsAll
+    )
+
+    $coreChanged = $CommonCodeBuildsAll -and ($ChangedFiles | Where-Object { $_ -match '^core/(Azure|Fabric|Microsoft)\.Mcp\.Core/src/' }).Count -gt 0
+    # Shared test helper libraries are consumed by tool and server test projects, not by their owning core test project.
+    $sharedTestHelpersChanged = $CommonCodeBuildsAll -and ($ChangedFiles | Where-Object { $_ -match '^core/(Azure|Microsoft)\.Mcp\.Core/tests/(Azure|Microsoft)\.Mcp\.Tests/' }).Count -gt 0
+    $engChanged = $CommonCodeBuildsAll -and ($ChangedFiles | Where-Object { $_ -match '^eng/' }).Count -gt 0
+    $sharedBuildChanged = $CommonCodeBuildsAll -and ($ChangedFiles | Where-Object { $_ -match '^(Directory\.(Build|Packages)\.(props|targets)|global\.json)$' }).Count -gt 0
+    if ($coreChanged -or $sharedTestHelpersChanged -or $engChanged -or $sharedBuildChanged) {
+        Write-Host "Core, shared test helper, engineering, or shared build changes detected. Building everything." -ForegroundColor Yellow
+        return [pscustomobject]@{ BuildAll = $true; Paths = @() }
+    }
+
+    $skipFiles = @(
+        'CHANGELOG.md',
+        'README.md',
+        'SUPPORT.md',
+        'TROUBLESHOOTING.md',
+        'CONTRIBUTING.md',
+        'CODE_OF_CONDUCT.md',
+        'SECURITY.md',
+        'NOTICE.txt',
+        'LICENSE'
+    )
+    $testableFiles = @($ChangedFiles | Where-Object { $skipFiles -notcontains (Split-Path $_ -Leaf) })
+    if ($testableFiles.Count -eq 0) {
+        Write-Host "No changed, testable paths detected. Skipping build and tests." -ForegroundColor Yellow
+        return [pscustomobject]@{ BuildAll = $false; Paths = @() }
+    }
+
+    $projectDirectoryPattern = '^(tools|servers|core)/[^/]+'
+    $changedPaths = @($testableFiles
+        | ForEach-Object { $_ -match $projectDirectoryPattern -and $KnownPaths -contains $Matches[0] ? $Matches[0] : 'core/Microsoft.Mcp.Core' }
+        | Sort-Object -Unique)
+
+    # Azure.Mcp.Server tests validate tool metadata against server docs and consolidated tool definitions.
+    $azureServerPath = 'servers/Azure.Mcp.Server'
+    $toolSourceChanged = ($testableFiles | Where-Object { $_ -match '^tools/[^/]+/src/' }).Count -gt 0
+    if ($toolSourceChanged -and $KnownPaths -contains $azureServerPath -and $changedPaths -notcontains $azureServerPath) {
+        Write-Host "Adding $azureServerPath to validate tool source changes" -ForegroundColor Cyan
+        $changedPaths = @($changedPaths + $azureServerPath | Sort-Object -Unique)
+    }
+
+    Write-Host "Changed paths detected: $($changedPaths -join ', ')"
+    return [pscustomobject]@{ BuildAll = $false; Paths = $changedPaths }
 }
 
 function Get-TestProjects {
@@ -598,6 +592,8 @@ function Get-BuildMatrices {
                 $runUnitTests = $false
             }
             $publishCoverage = $runUnitTests -and -not ($arch -like '*arm64*')
+            # Recorded tests download the test proxy; only those legs can populate its cache.
+            $runRecordedTests = $runUnitTests -and !!($pathsToTest | Where-Object { $_.hasRecordedTests })
 
             $hostArchitecture = if ($needsArm64Hardware) { 'Arm64' } else { '' }
 
@@ -612,6 +608,7 @@ function Get-BuildMatrices {
                 OSVmImage         = $vmImage
                 HostArchitecture  = $hostArchitecture
                 RunUnitTests      = $runUnitTests
+                RunRecordedTests  = $runRecordedTests
                 PublishCoverage   = $publishCoverage
             }
 

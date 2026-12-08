@@ -1,0 +1,3 @@
+changes:
+  - section: "Other Changes"
+    description: "Improved CI efficiency by narrowing test scopes and caching dependencies."

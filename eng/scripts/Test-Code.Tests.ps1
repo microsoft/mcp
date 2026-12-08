@@ -9,7 +9,7 @@ BeforeAll {
         if ($parseErrors.Count -ne 0) {
             throw "Unable to parse $file"
         }
-        foreach ($name in @('FilterTestProjects', 'CreateTestSolution', 'Get-TestProjects')) {
+        foreach ($name in @('FilterTestProjects', 'CreateTestSolution', 'Get-TestProjects', 'Get-ChangedTestPaths')) {
             $definition = $ast.Find({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -64,15 +64,12 @@ Describe 'Initialize test project manifest' {
         }
     }
 
-    It 'reuses known metadata while retaining additional projects, prefix matching, and the server canary' {
-        $scope = @(
-            @{ path = 'tools/Example'; hasUnitTests = $true; hasLiveTests = $false },
-            @{ path = 'servers/Azure.Mcp.Server'; hasUnitTests = $true; hasLiveTests = $false }
-        )
+    It 'reuses known metadata while retaining additional projects and prefix matching' {
+        $scope = @(@{ path = 'tools/Example'; hasUnitTests = $true; hasLiveTests = $false })
 
         $actual = @(Get-TestProjects $scope)
 
-        $actual.path | Should -Be (@($projects[0..2].path) + $projects[4].path | Sort-Object)
+        $actual.path | Should -Be (@($projects[0..2].path | Sort-Object))
         ($actual | Where-Object path -eq $projects[1].path).hasLiveTests | Should -BeTrue
         Should -Invoke dotnet -Times 3 -Exactly
     }
@@ -92,6 +89,71 @@ Describe 'Initialize test project manifest' {
         $actual.path | Should -Be $analyzer.path
         $actual[0].hasUnitTests | Should -BeTrue
         Should -Invoke dotnet -Times 0
+    }
+}
+
+Describe 'PR changed path selection' {
+    It 'adds the Azure server when tool source changes' {
+        $actual = Get-ChangedTestPaths `
+            -ChangedFiles @('tools/Azure.Mcp.Tools.Storage/src/StorageService.cs') `
+            -KnownPaths @('tools/Azure.Mcp.Tools.Storage', 'servers/Azure.Mcp.Server', 'core/Microsoft.Mcp.Core') `
+            -CommonCodeBuildsAll $true
+
+        $actual.BuildAll | Should -BeFalse
+        $actual.Paths | Should -Be @('servers/Azure.Mcp.Server', 'tools/Azure.Mcp.Tools.Storage')
+    }
+
+    It 'limits a tool test-only change to its project' {
+        $actual = Get-ChangedTestPaths `
+            -ChangedFiles @('tools/Azure.Mcp.Tools.Storage/tests/Azure.Mcp.Tools.Storage.Tests/StorageTests.cs') `
+            -KnownPaths @('tools/Azure.Mcp.Tools.Storage', 'servers/Azure.Mcp.Server', 'core/Microsoft.Mcp.Core') `
+            -CommonCodeBuildsAll $true
+
+        $actual.BuildAll | Should -BeFalse
+        $actual.Paths | Should -Be @('tools/Azure.Mcp.Tools.Storage')
+    }
+
+    It 'skips test and build projects when only excluded documentation changes' {
+        $actual = Get-ChangedTestPaths `
+            -ChangedFiles @('servers/Azure.Mcp.Server/CHANGELOG.md') `
+            -KnownPaths @('servers/Azure.Mcp.Server', 'core/Microsoft.Mcp.Core') `
+            -CommonCodeBuildsAll $true
+
+        $actual.BuildAll | Should -BeFalse
+        $actual.Paths.Count | Should -Be 0
+    }
+
+    It 'scopes a tool changelog entry to its owning project' {
+        $actual = Get-ChangedTestPaths `
+            -ChangedFiles @('tools/Azure.Mcp.Tools.Storage/changelog-entries/fix.yaml') `
+            -KnownPaths @('tools/Azure.Mcp.Tools.Storage', 'servers/Azure.Mcp.Server', 'core/Microsoft.Mcp.Core') `
+            -CommonCodeBuildsAll $true
+
+        $actual.BuildAll | Should -BeFalse
+        $actual.Paths | Should -Be @('tools/Azure.Mcp.Tools.Storage')
+    }
+
+    It 'keeps the full scope for shared engineering changes' {
+        $actual = Get-ChangedTestPaths `
+            -ChangedFiles @('eng/scripts/Test-Code.ps1') `
+            -KnownPaths @('servers/Azure.Mcp.Server', 'core/Microsoft.Mcp.Core') `
+            -CommonCodeBuildsAll $true
+
+        $actual.BuildAll | Should -BeTrue
+    }
+
+    It 'keeps the full scope for <file>' -ForEach @(
+        @{ file = 'core/Microsoft.Mcp.Core/tests/Microsoft.Mcp.Tests/Client/RecordedCommandTestsBase.cs' }
+        @{ file = 'core/Azure.Mcp.Core/tests/Azure.Mcp.Tests/Helpers.cs' }
+        @{ file = 'Directory.Build.targets' }
+        @{ file = 'global.json' }
+    ) {
+        $actual = Get-ChangedTestPaths `
+            -ChangedFiles @($file) `
+            -KnownPaths @('servers/Azure.Mcp.Server', 'core/Microsoft.Mcp.Core', 'core/Azure.Mcp.Core') `
+            -CommonCodeBuildsAll $true
+
+        $actual.BuildAll | Should -BeTrue
     }
 }
 

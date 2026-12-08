@@ -19,6 +19,8 @@ jobs:
   - checkout: self
 
   - template: /eng/pipelines/templates/steps/install-dotnet.yml
+    parameters:
+      NuGetCacheName: live_test
 
   - task: UseNode@1
     displayName: 'Install Node.js 24'
@@ -117,7 +119,7 @@ jobs:
     displayName: "Publish Results"
     inputs:
       testResultsFiles: "$(Build.ArtifactStagingDirectory)/testResults/**/*.trx"
-      testRunTitle: "live - $(PathToTest)"
+      testRunTitle: "live - $(PathToTest) - attempt $(System.JobAttempt)"
       testResultsFormat: "VSTest"
       mergeTestResults: true
 
