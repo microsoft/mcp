@@ -122,7 +122,7 @@ public sealed class PlatformLandingZoneService(IAzureService azureService, Azure
     /// <inheritdoc/>
     public async Task<string> DownloadAsync(PlatformLandingZoneContext context, string outputPath, CancellationToken cancellationToken = default)
     {
-        fileSystem.EnsureAccess();
+        fileSystem.ThrowIfAccessNotAllowed();
         var url = BuildUrl(context, "DownloadPlatformLandingZone");
         var response = await httpHelper.PostAsync(url, context.Tenant, cancellationToken);
         ThrowIfFailed(response);
