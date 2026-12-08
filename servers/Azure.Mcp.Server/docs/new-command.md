@@ -45,10 +45,10 @@ Tool-time code, including service clients and helpers, must inject the centrally
 | Interface | Use for |
 |-----------|---------|
 | `IFileSystem` | File and directory operations, file streams, filesystem metadata, and temporary or working directories. |
-| `IEnvironmentVariables` | Environment variables and special-folder paths. |
+| `IEnvironmentVariables` | Environment variables and special-folder paths (`GetSpecialEnvironmentPath`). |
 | `IProcessService` | Starting a configured `Process`. Prefer the existing `IExternalProcessService` when output capture, timeouts, and cancellation are needed; it uses the same process guard. |
 
-CLI and stdio permit host access. HTTP rejects these operations with `UnauthorizedAccessException`, including existence checks and executable availability probes. Preserve that denial through command error handling; do not turn it into missing data or success. Resolve inline inputs without probing local files. Use `IsAccessAllowed` on the filesystem or environment service only to select an explicitly documented host-independent behavior.
+CLI and stdio permit host access. HTTP rejects these operations with `HostAccessDeniedException`, including existence checks and executable availability probes. Standard command error handling maps policy denials to 403; do not turn them into missing data or success. Resolve inline inputs without probing local files. Use `IsAccessAllowed` on the filesystem or environment service only to select an explicitly documented host-independent behavior.
 
 Do not instantiate the concrete adapters, re-register them in toolsets, or use static host helpers as a bypass. Shared server initialization calls `AddHostServices()`; standalone test service providers can call it too. Inject substitutes in unit tests and verify both local behavior and HTTP denial, including inline-only remote alternatives where supported.
 

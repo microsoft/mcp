@@ -106,6 +106,7 @@ internal static class InjectedHostAccess
         using var reader = new StreamReader(stream);
         using var writer = new StreamWriter(new MemoryStream());
         _ = environment.GetEnvironmentVariable("TOKEN");
+        _ = environment.GetSpecialEnvironmentPath(Environment.SpecialFolder.UserProfile);
         _ = processes.Start(process);
         _ = Path.Combine("directory", "file");
         _ = Environment.NewLine;

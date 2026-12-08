@@ -47,8 +47,8 @@ M:System.Environment.GetEnvironmentVariables(System.EnvironmentVariableTarget);I
 M:System.Environment.SetEnvironmentVariable(System.String,System.String);Use a guarded host service instead of changing host environment variables directly.
 M:System.Environment.SetEnvironmentVariable(System.String,System.String,System.EnvironmentVariableTarget);Use a guarded host service instead of changing host environment variables directly.
 M:System.Environment.ExpandEnvironmentVariables(System.String);Inject IEnvironmentVariables instead of expanding host environment variables directly.
-M:System.Environment.GetFolderPath(System.Environment.SpecialFolder);Inject IEnvironmentVariables.GetFolderPath instead.
-M:System.Environment.GetFolderPath(System.Environment.SpecialFolder,System.Environment.SpecialFolderOption);Inject IEnvironmentVariables.GetFolderPath instead.
+M:System.Environment.GetFolderPath(System.Environment.SpecialFolder);Inject IEnvironmentVariables and use GetSpecialEnvironmentPath instead.
+M:System.Environment.GetFolderPath(System.Environment.SpecialFolder,System.Environment.SpecialFolderOption);Inject IEnvironmentVariables and use GetSpecialEnvironmentPath instead.
 P:System.Environment.CurrentDirectory;Inject IFileSystem instead of accessing the host working directory directly.
 P:System.Environment.UserName;Inject IEnvironmentVariables instead of reading the host identity directly.
 P:System.Environment.UserDomainName;Inject IEnvironmentVariables instead of reading the host identity directly.
