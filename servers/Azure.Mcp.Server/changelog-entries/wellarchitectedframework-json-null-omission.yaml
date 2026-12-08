@@ -1,3 +1,0 @@
-changes:
-  - section: Other Changes
-    description: Standardized Well-Architected Framework result serialization to omit null properties while preserving camelCase names and non-null guidance arrays.

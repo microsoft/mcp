@@ -1,4 +1,0 @@
-pr: 4284
-changes:
-  - section: "Bugs Fixed"
-    description: "Foundry Extensions results now include zero-valued timestamps, indexes and token counts, and false model capability flags."

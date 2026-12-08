@@ -1,4 +1,0 @@
-changes:
-  - section: Bugs Fixed
-    description: "Azure Backup results now include non-nullable values that were previously omitted when they equaled their default, such as `alreadyRegistered: false` after registering a new container. Null values are still omitted."
-    pr: 4292

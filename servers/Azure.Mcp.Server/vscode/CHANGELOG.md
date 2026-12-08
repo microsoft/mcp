@@ -1,5 +1,43 @@
 # Release History
 
+## 4.0.14 (2026-12-08) (pre-release)
+
+### Added
+
+- Added read-only Device Provisioning Service cohort onboarding status with bounded registration-state aggregation and expected-Hub comparison. [[#4310](https://github.com/microsoft/mcp/pull/4310)]
+- Added Azure Resiliency Agent tools for Azure Backup and Azure Site Recovery assessment and guidance, supported guided Azure Backup changes, and customer-run Azure Backup automation. [[#4246](https://github.com/microsoft/mcp/pull/4246)]
+- Added Azure Resiliency Agent tools for Stay Resilient drill and Recovery Plan assessment, readiness checks, guided creation, and confirmed configuration changes. [[#4246](https://github.com/microsoft/mcp/pull/4246)]
+- Added Azure Resiliency Agent tools for deployed zonal-posture assessment, enablement readiness, confirmed direct enablement, existing-resource remediation scripts or replacement scaffolds, and automatic application Discovery inspection, management, and confirmed Service Group plan execution. [[#4246](https://github.com/microsoft/mcp/pull/4246)]
+
+### Changed
+
+- **Breaking:** ADME tools omit non-nullable result properties when the upstream service returns null. [[#4304](https://github.com/microsoft/mcp/pull/4304)]
+- **Breaking:** Monitor-owned non-nullable result properties are omitted when their runtime values are null. [[#4300](https://github.com/microsoft/mcp/pull/4300)]
+- Redis resource results now include `enabled: false` for disabled system-assigned identities. [[#4269](https://github.com/microsoft/mcp/pull/4269)]
+- Isolated Azure Core unit tests from server and tool dependencies while preserving server integration coverage. [[#4367](https://github.com/microsoft/mcp/pull/4367)]
+- Added a shared authoritative terminal-response presentation contract, portable Azure Portal links in agent responses, and Backup-aware rendering for result tables, protection coverage, charts, and generated artifacts. [[#4246](https://github.com/microsoft/mcp/pull/4246)]
+- Added authoritative Stay Resilient complete-list artifact handling with portable Azure Portal links while preserving direct Azure Resilience Management execution tools. [[#4246](https://github.com/microsoft/mcp/pull/4246)]
+- AppLens diagnostic results now omit null-valued properties while retaining camel-case property names and empty collections. AppLens SignalR request serialization is unchanged. [[#4266](https://github.com/microsoft/mcp/pull/4266)]
+- Updated the Extension JSON serialization context to the standard camel-case and null-omission settings while preserving existing CLI and Azure Quick Review result payloads. [[#4263](https://github.com/microsoft/mcp/pull/4263)]
+- Standardized the Azure Terraform Best Practices JSON context to omit null properties while preserving normal guidance responses. [[#4285](https://github.com/microsoft/mcp/pull/4285)]
+- Standardized Well-Architected Framework result serialization to omit null properties while preserving camelCase names and non-null guidance arrays. [[#4273](https://github.com/microsoft/mcp/pull/4273)]
+#### Dependency Updates
+- Updated non-Azure production dependencies within their existing major versions, including ModelContextProtocol to 2.3.1 and Microsoft.Extensions.AI packages to 10.11.1, with support for optional external-server identity metadata. [[#4318](https://github.com/microsoft/mcp/pull/4318)]
+
+### Fixed
+
+- Fixed Grafana workspace results to retain false-valued truncation and identity flags. [[#4291](https://github.com/microsoft/mcp/pull/4291)]
+- Azure Backup results now include non-nullable values that were previously omitted when they equaled their default, such as `alreadyRegistered: false` after registering a new container. Null values are still omitted. [[#4292](https://github.com/microsoft/mcp/pull/4292)]
+- Fixed IoT Operations instance list responses to include `areResultsTruncated` when false. [[#4289](https://github.com/microsoft/mcp/pull/4289)]
+- Foundry Extensions results now include zero-valued timestamps, indexes and token counts, and false model capability flags. [[#4284](https://github.com/microsoft/mcp/pull/4284)]
+- Fixed Kusto tools to reject `--cluster-uri` values with a query string, fragment, or user info so requests always reach the intended REST endpoint, and to escape quotes and backslashes in KQL string literals and bracketed identifiers with backslashes so those values are preserved. [[#4307](https://github.com/microsoft/mcp/pull/4307)]
+- Fixed SRE Agent tools to validate the data-plane endpoint and resolved request URI for memory uploads and all data-plane calls, redact secrets in string maps, arrays, and snake_case or header keys in connector responses, and require `https://` URIs for `--cluster-url` and HTTP MCP connector `--endpoint` values. [[#4306](https://github.com/microsoft/mcp/pull/4306)]
+- Device Registry namespace list results now retain areResultsTruncated when false while continuing to use camel-case property names and omit null namespace properties. [[#4271](https://github.com/microsoft/mcp/pull/4271)]
+- Resilience Management results now omit only null-valued properties instead of all default values, so `false` and `0` values such as `isValid`, `success`, and `orderId` are returned. Completion flags and Azure request payloads are unchanged. [[#4295](https://github.com/microsoft/mcp/pull/4295)]
+- Preserve non-null default values, including false and zero, in Storage tool JSON results while continuing to omit null properties. [[#4298](https://github.com/microsoft/mcp/pull/4298)]
+- Document KQL query safety restrictions in the Kusto and Monitor tool descriptions. [[#4344](https://github.com/microsoft/mcp/pull/4344)]
+- Fixed `pricing get` returning prices outside the requested `--sku`, `--service`, `--region`, `--service-family`, or `--price-type` when `--filter` contains `or`; the raw filter is now parenthesized before it is combined with the other filters. [[#4365](https://github.com/microsoft/mcp/pull/4365)]
+
 ## 4.0.13 (2026-12-03) (pre-release)
 
 ### Changed

@@ -1,4 +1,0 @@
-pr: 4304
-changes:
-  - section: "Breaking Changes"
-    description: "ADME tools omit non-nullable result properties when the upstream service returns null."

@@ -1,3 +1,0 @@
-changes:
-  - section: Other Changes
-    description: Standardized the Azure Terraform Best Practices JSON context to omit null properties while preserving normal guidance responses.

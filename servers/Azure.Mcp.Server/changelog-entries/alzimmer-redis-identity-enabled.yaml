@@ -1,4 +1,0 @@
-pr: 4269
-changes:
-  - section: "Other Changes"
-    description: "Redis resource results now include `enabled: false` for disabled system-assigned identities."
