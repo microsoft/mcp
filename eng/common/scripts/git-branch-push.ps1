@@ -50,15 +50,38 @@ if ((git remote) -contains $RemoteName)
 {
   Write-Host "git remote get-url $RemoteName"
   $remoteUrl = git remote get-url $RemoteName
-  if ($remoteUrl -ne $GitUrl)
+  if ($remoteUrl -cne $GitUrl)
   {
-    Write-Error "Remote with name $RemoteName already exists with an incompatible url [$remoteUrl] which should be [$GitUrl]."
-    exit 1
+    $existingUri = $null
+    $desiredUri = $null
+    $sameDestination = [Uri]::TryCreate($remoteUrl, [UriKind]::Absolute, [ref]$existingUri) -and
+      [Uri]::TryCreate($GitUrl, [UriKind]::Absolute, [ref]$desiredUri) -and
+      $existingUri.Scheme -in @("http", "https") -and
+      $existingUri.Scheme -eq $desiredUri.Scheme -and
+      $existingUri.Host -eq $desiredUri.Host -and
+      $existingUri.Port -eq $desiredUri.Port -and
+      $existingUri.AbsolutePath.TrimEnd('/') -eq $desiredUri.AbsolutePath.TrimEnd('/') -and
+      $existingUri.Query -ceq $desiredUri.Query -and
+      $existingUri.Fragment -ceq $desiredUri.Fragment
+
+    if (!$sameDestination)
+    {
+      Write-Error "Remote with name $RemoteName already exists with an incompatible destination."
+      exit 1
+    }
+
+    Write-Host "Updating credentials for remote $RemoteName"
+    git remote set-url $RemoteName $GitUrl
+    if ($LASTEXITCODE -ne 0)
+    {
+      Write-Error "Unable to update remote LASTEXITCODE=$($LASTEXITCODE), see command output above."
+      exit $LASTEXITCODE
+    }
   }
 }
 else
 {
-  Write-Host "git remote add $RemoteName $GitUrl"
+  Write-Host "git remote add $RemoteName"
   git remote add $RemoteName $GitUrl
   if ($LASTEXITCODE -ne 0)
   {
