@@ -14,7 +14,7 @@ The owner of the branch we want to create a pull request for.
 .PARAMETER PRBranch
 The branch which we want to create a pull request for.
 .PARAMETER AuthToken
-A personal access token
+A GitHub access token
 .PARAMETER PRTitle
 The title of the pull request.
 .PARAMETER PRBody
@@ -29,6 +29,8 @@ List of github teams to add as reviewers
 .PARAMETER Assignees
 Users to assign to the PR after opening. Users should be a comma-separated list
 with no preceding `@` symbol (e.g. "user1,usertwo,user3")
+.PARAMETER MaintainerCanModify
+Whether maintainers of the base repository can push to the PR branch.
 .PARAMETER CloseAfterOpenForTesting
 Close the PR after opening to save on CI resources and prevent alerts to code
 owners, assignees, requested reviewers, or others.
@@ -73,7 +75,9 @@ param(
 
   [boolean]$OpenAsDraft=$false,
 
-  [boolean]$AddBuildSummary=($null -ne $env:SYSTEM_TEAMPROJECTID)
+  [boolean]$AddBuildSummary=($null -ne $env:SYSTEM_TEAMPROJECTID),
+
+  [boolean]$MaintainerCanModify=$true
 )
 
 . (Join-Path $PSScriptRoot common.ps1)
@@ -114,7 +118,7 @@ else {
       -Head "${PROwner}:${PRBranch}" `
       -Base $BaseBranch `
       -Body $PRBody `
-      -Maintainer_Can_Modify $true `
+      -Maintainer_Can_Modify $MaintainerCanModify `
       -Draft:$OpenAsDraft `
       -AuthToken $AuthToken
 

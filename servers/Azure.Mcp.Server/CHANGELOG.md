@@ -2,7 +2,7 @@
 
 The Azure MCP Server updates automatically by default whenever a new release comes out 🚀. We ship updates twice a week on Tuesdays and Thursdays 😊
 
-## 3.0.2 (2026-12-04)
+## 3.0.3 (2026-12-08)
 
 
 ### Bugs Fixed

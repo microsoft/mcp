@@ -171,6 +171,7 @@ Servers are packed into two npm package types:
 ### NuGet/dnx
 - packed with [`Pack-Nuget.ps1`](https://github.com/microsoft/mcp/blob/main/eng/scripts/Pack-Nuget.ps1)
 - released via [`release-nuget.yml`](https://github.com/microsoft/mcp/blob/main/eng/pipelines/templates/jobs/nuget/release-nuget.yml)
+- production packages are published through ESRP, with platform packages published before the wrapper; development packages use the Azure Artifacts feed.
 - required project file properties:
   - `DnxPackageId`: the package name shown on nuget.org (for example, `Azure.Mcp`).
   - `DnxDescription`: (optional, defaults to `Description` if not set) the package description shown on nuget.org
