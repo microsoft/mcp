@@ -69,6 +69,25 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
     }
 
     [Theory]
+    [InlineData(null, true, true)]
+    [InlineData("https://mcp.contoso.com/", true, true)]
+    [InlineData("https://mcp.contoso.com/mcp", true, false)]
+    [InlineData(null, false, false)]
+    public void ShouldWarnAboutRootEndpoint_OnlyWhenAuthorizationServersAreConfigured(
+        string? resource,
+        bool hasAuthorizationServers,
+        bool expected)
+    {
+        McpHttpEndpointOptions options = new()
+        {
+            Resource = resource,
+            AuthorizationServers = hasAuthorizationServers ? ["https://login.contoso.com/tenant/v2.0"] : []
+        };
+
+        Assert.Equal(expected, OAuthProtectedResourceMetadataHelper.ShouldWarnAboutRootEndpoint(options));
+    }
+
+    [Theory]
     [InlineData("https://mcp.contoso.com/mcp", "/mcp")]
     [InlineData("https://mcp.contoso.com/mcp/", "/mcp")]
     [InlineData("https://mcp.contoso.com/", "")]

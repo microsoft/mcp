@@ -104,6 +104,18 @@ internal static class OAuthProtectedResourceMetadataHelper
     }
 
     /// <summary>
+    /// Determines whether configured authorization servers are paired with a root MCP endpoint.
+    /// </summary>
+    /// <param name="options">The HTTP endpoint configuration.</param>
+    /// <returns><see langword="true"/> when authorization servers are configured and the endpoint path is root.</returns>
+    public static bool ShouldWarnAboutRootEndpoint(McpHttpEndpointOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return options.AuthorizationServers is { Length: > 0 }
+            && string.IsNullOrEmpty(GetEndpointPath(options.Resource));
+    }
+
+    /// <summary>
     /// Configures MCPAuthenticationOptions from the server's endpoint and Azure AD settings rather
     /// than a offering user a separate configuration in order to avoid values that can drift apart/limit configuration to simplify setup.
     /// When configured, McpHttpEndpointOptions resource URI determines the advertised resource and scope base

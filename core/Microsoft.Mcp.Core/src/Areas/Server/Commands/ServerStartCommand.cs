@@ -528,6 +528,15 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         app.UseRouting();
 
         McpHttpEndpointOptions endpointOptions = app.Services.GetRequiredService<IOptions<McpHttpEndpointOptions>>().Value;
+        if (OAuthProtectedResourceMetadataHelper.ShouldWarnAboutRootEndpoint(endpointOptions))
+        {
+            app.Logger.LogWarning(
+                "{ConfigurationSection}:AuthorizationServers is configured, but the MCP endpoint is at the root. " +
+                "Some clients or authorization servers may treat trailing slashes in resource identifiers differently. " +
+                "Consider setting {ConfigurationSection}:Resource to a URL with an explicit path, such as '/mcp'.",
+                McpHttpEndpointOptions.SectionName,
+                McpHttpEndpointOptions.SectionName);
+        }
 
         if (enableForwardedHeaders && string.IsNullOrWhiteSpace(endpointOptions.Resource))
         {
