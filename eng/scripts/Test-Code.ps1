@@ -363,28 +363,7 @@ try {
 
     $command = "dotnet test --verbosity quiet $coverageArg $resultsArg $loggerArg $filterArg"
 
-    # Show only warnings, errors, skipped/failed tests, and assembly completion lines. Full results remain in the TRX reports.
-    $script:suppressIndentedBlock = $false
-    Invoke-LoggedCommand -Command $command -AllowedExitCodes @(0, 1) -OutputProcessor {
-        param($line)
-        if ($script:suppressIndentedBlock) {
-            if ($line -match '^\s+\S') {
-                return
-            }
-            $script:suppressIndentedBlock = $false
-        }
-
-        if ($line -match '^\s*(In process|Out of process) file artifacts produced:' -or $line -match '^Test run summary: Passed!') {
-            $script:suppressIndentedBlock = $true
-            return
-        }
-
-        if ($line -match '^Running tests from ' -or [string]::IsNullOrWhiteSpace($line)) {
-            return
-        }
-
-        ProcessMsBuildLogLine $line
-    }
+    Invoke-LoggedMsBuildCommand -Command $command -AllowedExitCodes @(0, 1)
 }
 finally {
     Pop-Location
