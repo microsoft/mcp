@@ -135,6 +135,9 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
                 metadataContext.Response.Body,
                 cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal("https://mcp.contoso.com", metadata.RootElement.GetProperty("resource").GetString());
+            Assert.Equal(
+                "client-id/Mcp.Tools.ReadWrite",
+                metadata.RootElement.GetProperty("scopes_supported")[0].GetString());
             Assert.Equal("http", metadataContext.Request.Scheme);
 
             StringValues challenge = OAuthProtectedResourceMetadataHelper.UpdateResourceMetadataChallenge(

@@ -141,7 +141,8 @@ internal static class OAuthProtectedResourceMetadataHelper
                     resource,
                     azureAdOptions.ClientId,
                     azureAdOptions.TenantId,
-                    azureAdOptions.Instance);
+                    azureAdOptions.Instance,
+                    scopeResource: azureAdOptions.ClientId);
                 return Task.CompletedTask;
             };
         }
@@ -239,7 +240,22 @@ internal static class OAuthProtectedResourceMetadataHelper
         string? resource,
         string? clientId,
         string? tenantId,
-        string? instance)
+        string? instance) =>
+        CreateMetadata(
+            authorizationServers,
+            resource,
+            clientId,
+            tenantId,
+            instance,
+            scopeResource: null);
+
+    private static ProtectedResourceMetadata CreateMetadata(
+        string[] authorizationServers,
+        string? resource,
+        string? clientId,
+        string? tenantId,
+        string? instance,
+        string? scopeResource)
     {
         string authorityInstance = instance?.TrimEnd('/') ?? DefaultInstance;
 
@@ -255,7 +271,7 @@ internal static class OAuthProtectedResourceMetadataHelper
             // access token. Service principals are expected to request the Entra-specific
             // `app-id/.default` scope and rely on app roles (Mcp.Tools.ReadWrite.All) instead.
             // The configured resource is the Application ID URI for the documented setup.
-            ScopesSupported = [$"{resource?.TrimEnd('/') ?? clientId}/{DelegatedScope}"],
+            ScopesSupported = [$"{(scopeResource ?? resource)?.TrimEnd('/') ?? clientId}/{DelegatedScope}"],
             BearerMethodsSupported = ["header"],
             ResourceDocumentation = ResourceDocumentation
         };
