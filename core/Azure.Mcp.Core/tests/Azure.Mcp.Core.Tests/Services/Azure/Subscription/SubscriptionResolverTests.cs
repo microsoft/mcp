@@ -6,15 +6,20 @@ using Azure.Mcp.Core.Options;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Helpers;
+using Microsoft.Mcp.Core.Services.Host;
 using NSubstitute;
 using Xunit;
+using OptionsFactory = Microsoft.Extensions.Options.Options;
 
 namespace Azure.Mcp.Core.Tests.Services.Azure.Subscription;
 
 public class SubscriptionResolverTests
 {
-    private readonly SubscriptionResolver _real = new();
+    private readonly SubscriptionResolver _real = new(
+        new FileSystem(OptionsFactory.Create(new ServerRuntimeConfiguration())),
+        new EnvironmentVariables(OptionsFactory.Create(new ServerRuntimeConfiguration())));
 
     [Fact]
     public void ResolveSubscription_EmptySubscriptionParameter_ReturnsEnvironmentValue()
