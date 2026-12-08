@@ -433,6 +433,12 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         //
         // Configure incoming authentication and authorization.
         var azureAdSection = builder.Configuration.GetSection(Constants.AzureAd);
+
+        // Incoming requests are authenticated by the JWT bearer handler (Microsoft.Identity.Web),
+        // which validates Entra access tokens. Challenges are routed to the MCP SDK's handler,
+        // so an unauthenticated request gets a 401 with a WWW-Authenticate header that points
+        // clients to the OAuth protected resource metadata document (RFC 9728). The MCP handler
+        // also serves that metadata document; its contents are configured further below.
         services
             .AddAuthentication(options =>
             {
@@ -452,6 +458,10 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
                 })
             .AddMcp();
 
+        // Configure the MCP SDK's authentication handler. This delegate runs lazily, the first time the
+        // handler's options are resolved, after AzureAd and McpServer configuration are bound. It sets
+        // the protected resource metadata that clients use to discover the authorization server, the
+        // resource identifier, and the scopes. It also sets the metadata URL advertised in 401 challenges.
         services.AddOptions<McpAuthenticationOptions>(McpAuthenticationDefaults.AuthenticationScheme)
             .Configure<IOptions<McpHttpEndpointOptions>, IOptionsMonitor<MicrosoftIdentityApplicationOptions>>(
                 (options, httpEndpointOptions, azureAdOptionsMonitor) =>
