@@ -1316,7 +1316,7 @@ with the same subscription, tenant, and listing options. Stop when `nextCursor` 
 * "Build a transaction Details portal link for trace '<trace-id>' starting at '<actual-trace-start>' in workspace resource '<resource-id>'"
 * "Build a Grafana trace-derived metrics portal link for workspace resource '<resource-id>' from '<start-time>' to '<end-time>'"
 
-_Distributed trace queries require an Azure Monitor Workspace onboarded to Trace Store, which is in public preview. Portal links are built offline._
+_Distributed trace queries require an Azure Monitor Workspace onboarded to Trace Store, which is in public preview._
 
 ### 🧭 Azure Monitor Instrumentation (under Azure Monitor)
 
