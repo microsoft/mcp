@@ -750,6 +750,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | kusto_cluster_list | Show me the Data Explorer clusters in my subscription | none |
 | kusto_database_list | List all databases in the Data Explorer cluster <cluster_name> | none |
 | kusto_database_list | Show me the databases in the Data Explorer cluster <cluster_name> | none |
+| kusto_database_list | List databases at Data Explorer cluster URI \<cluster_uri> without specifying a subscription | none |
 | kusto_query | Show me all items that contain the word <search_term> in the Data Explorer table <table_name> in cluster <cluster_name> | none |
 | kusto_query | Run `print value=1` three times in database <database_name> at cluster URI <cluster_uri> using the same server session and report each call's elapsed time | none |
 | kusto_sample | Show me a data sample from the Data Explorer table <table_name> in cluster <cluster_name> | none |
@@ -856,6 +857,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | eventgrid_topic_list | List all Event Grid topics in subscription \<subscription> | none |
 | eventgrid_topic_list | List all Event Grid topics in resource group <resource_group_name> in subscription \<subscription> | none |
 | eventgrid_subscription_list | Show me all Event Grid subscriptions for topic <topic_name> | none |
+| eventgrid_subscription_list | In HTTP mode, search all accessible Azure subscriptions for Event Grid subscriptions on topic \<topic_name>, without specifying a subscription | none |
 | eventgrid_subscription_list | List Event Grid subscriptions for topic <topic_name> in subscription \<subscription> | none |
 | eventgrid_subscription_list | List Event Grid subscriptions for topic <topic_name> in resource group <resource_group_name> | none |
 | eventgrid_subscription_list | Show all Event Grid subscriptions in my subscription | none |
@@ -1041,6 +1043,8 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | keyvault_certificate_get | Display the certificate details for <certificate_name> in vault <key_vault_account_name> | none |
 | keyvault_certificate_get | Retrieve certificate metadata for <certificate_name> in vault <key_vault_account_name> | none |
 | keyvault_certificate_import | Import the certificate in file <file_path> into the key vault <key_vault_account_name> | context-required |
+| keyvault_certificate_import | Import this base64-encoded PFX <base64_certificate> as <certificate_name> into key vault <key_vault_account_name> over HTTP without reading a server file | context-required |
+| keyvault_certificate_import | Import this raw PEM certificate and private key <pem_certificate> as <certificate_name> into key vault <key_vault_account_name> over HTTP | context-required |
 | keyvault_certificate_import | Import a certificate into the key vault <key_vault_account_name> using the name <certificate_name> | clarification-required |
 | keyvault_certificate_import | Upload certificate file <file_path> to key vault <key_vault_account_name> | context-required |
 | keyvault_certificate_import | Load certificate <certificate_name> from file <file_path> into vault <key_vault_account_name> | context-required |

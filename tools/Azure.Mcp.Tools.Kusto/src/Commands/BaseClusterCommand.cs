@@ -19,7 +19,10 @@ public abstract class BaseClusterCommand<
 
     public override void PostBindOptions(TOptions options)
     {
-        options.Subscription = subscriptionResolver.ResolveSubscription(options.Subscription);
+        // Let validation decide whether a subscription is required for the selected cluster scope.
+        options.Subscription = string.IsNullOrEmpty(options.Subscription)
+            ? subscriptionResolver.GetDefaultSubscriptionId()
+            : subscriptionResolver.ResolveSubscription(options.Subscription);
     }
 
     public override void ValidateOptions(TOptions options, ValidationResult validationResult)
