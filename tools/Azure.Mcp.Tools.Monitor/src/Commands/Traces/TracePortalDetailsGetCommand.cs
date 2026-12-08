@@ -28,7 +28,6 @@ public sealed class TracePortalDetailsGetCommand(ILogger<TracePortalDetailsGetCo
 
     public override void ValidateOptions(TracePortalDetailsGetOptions options, ValidationResult validationResult)
     {
-        base.ValidateOptions(options, validationResult);
         TracePortalLinkBuilder.ValidateResourceAndTime(options.ResourceId, options.StartTime, validationResult);
         TracePortalLinkBuilder.ValidateOptionalText(options.EventId, "--event-id", validationResult);
         if (options.TraceId.Length != 32 || !options.TraceId.All(Uri.IsHexDigit) || options.TraceId.All(static c => c == '0'))

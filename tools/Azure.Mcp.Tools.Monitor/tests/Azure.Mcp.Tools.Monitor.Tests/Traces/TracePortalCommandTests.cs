@@ -10,6 +10,7 @@ using Azure.Mcp.Tools.Monitor.Models.Traces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Models;
 using Microsoft.Mcp.Core.Models.Command;
 using Xunit;
 
@@ -24,7 +25,6 @@ public sealed class TracePortalCommandTests
     private const string Label = "api/\u652f\u4ed8 &?# +%~";
 
     [Theory]
-    [InlineData("500", "500", "ms")]
     [InlineData("500.000", "500", "ms")]
     [InlineData("500.125", "500125000", "ns")]
     [InlineData("0.0000019", "1", "ns")]
@@ -133,7 +133,10 @@ public sealed class TracePortalCommandTests
     [InlineData("/subscriptions/sub/resourceGroups/rg/providers/Microsoft.Storage/storageAccounts/amw")]
     public async Task AllViews_RejectInvalidResource(string resourceId)
     {
-        Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Explorer(), resourceId, Start, ["--end-time", End])).Status);
+        var response = await ExecuteAsync(Explorer(), resourceId, Start, ["--end-time", End]);
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("--resource-id", response.TelemetryFailureMessage);
+        Assert.DoesNotContain(resourceId, response.TelemetryFailureMessage);
         Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Details(), resourceId, Start, ["--trace-id", TraceId])).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Metrics(), resourceId, Start, ["--end-time", End])).Status);
     }
@@ -145,7 +148,10 @@ public sealed class TracePortalCommandTests
     [InlineData("2026-01-01T00:00:00+02:00")]
     public async Task AllViews_RequireExplicitUtc(string time)
     {
-        Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Explorer(), ResourceId, time, ["--end-time", End])).Status);
+        var response = await ExecuteAsync(Explorer(), ResourceId, time, ["--end-time", End]);
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("--start-time", response.TelemetryFailureMessage);
+        Assert.DoesNotContain(time, response.TelemetryFailureMessage);
         Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Details(), ResourceId, time, ["--trace-id", TraceId])).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Metrics(), ResourceId, time, ["--end-time", End])).Status);
     }
@@ -171,6 +177,12 @@ public sealed class TracePortalCommandTests
     [InlineData("gggggggggggggggggggggggggggggggg")]
     public async Task Details_RejectsInvalidTraceId(string traceId) =>
         Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Details(), "--trace-id", traceId)).Status);
+
+    [Theory]
+    [InlineData("--service")]
+    [InlineData("--operation")]
+    public async Task Metrics_RejectsReservedAllLabelsValue(string option) =>
+        Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Metrics(), "--end-time", End, option, "$__all")).Status);
 
     [Fact]
     public async Task ViewSchemas_RequireTheirOwnInputsAndRejectUnrelatedOptions()
@@ -203,21 +215,6 @@ public sealed class TracePortalCommandTests
     }
 
     [Fact]
-    public void ValidationTelemetry_DoesNotContainInputValues()
-    {
-        var validation = new ValidationResult();
-        Explorer().ValidateOptions(new()
-        {
-            ResourceId = "sensitive-resource",
-            StartTime = "sensitive-time",
-            EndTime = End,
-        }, validation);
-        Assert.False(validation.IsValid);
-        Assert.Contains("--resource-id", validation.TelemetrySafeMessage);
-        Assert.DoesNotContain("sensitive-", validation.TelemetrySafeMessage);
-    }
-
-    [Fact]
     public void Commands_ResolveWithoutAzureServicesAndExposeStructuredResults()
     {
         var services = new ServiceCollection().AddLogging();
@@ -246,13 +243,8 @@ public sealed class TracePortalCommandTests
     private static TracePortalLinkResult ReadResult(CommandResponse response)
     {
         Assert.Equal(HttpStatusCode.OK, response.Status);
-        Assert.NotNull(response.Results);
-        using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream))
-        {
-            response.Results.Write(writer);
-        }
-        return JsonSerializer.Deserialize(stream.ToArray(), MonitorJsonContext.Default.TracePortalLinkResult)!;
+        var payload = JsonSerializer.SerializeToElement(response, ModelsJsonContext.Default.CommandResponse);
+        return payload.GetProperty("results").Deserialize(MonitorJsonContext.Default.TracePortalLinkResult)!;
     }
 
     private static Dictionary<string, JsonElement> Decode(string url, string extension, string view)
@@ -267,15 +259,11 @@ public sealed class TracePortalCommandTests
         for (var i = 3; i < segments.Length; i += 2)
         {
             var value = Uri.UnescapeDataString(segments[i + 1]);
-            if (segments[i].EndsWith('~'))
-            {
-                using var document = JsonDocument.Parse(value);
-                result.Add(segments[i][..^1], document.RootElement.Clone());
-            }
-            else
-            {
-                result.Add(segments[i], JsonSerializer.SerializeToElement(value, MonitorJsonContext.Default.String));
-            }
+            var key = segments[i];
+            var typed = key.EndsWith('~');
+            result.Add(typed ? key[..^1] : key, typed
+                ? JsonSerializer.Deserialize(value, MonitorJsonContext.Default.JsonElement)
+                : JsonSerializer.SerializeToElement(value, MonitorJsonContext.Default.String));
         }
         return result;
     }

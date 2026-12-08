@@ -28,7 +28,6 @@ public sealed class TracePortalExplorerGetCommand(ILogger<TracePortalExplorerGet
 
     public override void ValidateOptions(TracePortalExplorerGetOptions options, ValidationResult validationResult)
     {
-        base.ValidateOptions(options, validationResult);
         TracePortalLinkBuilder.ValidateResourceAndTime(options.ResourceId, options.StartTime, validationResult);
         TracePortalLinkBuilder.ValidateWindow(options.StartTime, options.EndTime, validationResult);
         TracePortalLinkBuilder.ValidateOptionalText(options.Service, "--service", validationResult);

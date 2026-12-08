@@ -13,6 +13,8 @@ namespace Azure.Mcp.Tools.Monitor.Commands.Traces;
 
 internal static class TracePortalLinkBuilder
 {
+    internal const string AllMetricLabels = "$__all";
+
     internal static void ValidateResourceAndTime(string resourceId, string startTime, ValidationResult validation)
     {
         if (resourceId.IndexOfAny(['?', '#', '\\']) >= 0
@@ -82,11 +84,9 @@ internal static class TracePortalLinkBuilder
         {
             spans.Add(Selection("status.code", error ? "Equals" : "NotEquals", "Error"));
         }
-        var filters = new JsonArray();
-        if (spans.Count > 0)
-        {
-            filters.Add((JsonNode)new JsonObject { ["indent"] = 0, ["include"] = true, ["direct"] = true, ["value"] = spans });
-        }
+        var filters = spans.Count == 0
+            ? new JsonArray()
+            : new JsonArray(new JsonObject { ["indent"] = 0, ["include"] = true, ["direct"] = true, ["value"] = spans });
         var url = ViewUrl("Microsoft_Azure_WorkbooksExtension", "TraceExplorer.ReactView", new()
         {
             ["resourceId"] = options.ResourceId,
@@ -143,9 +143,9 @@ internal static class TracePortalLinkBuilder
             ["var-res"] = arm.Name,
             ["from"] = ParseUtc(options.StartTime).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
             ["to"] = ParseUtc(options.EndTime).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
-            ["var-service"] = options.Service ?? "$__all",
-            ["var-operation"] = options.Operation ?? "$__all",
-            ["var-status"] = options.Status ?? "$__all",
+            ["var-service"] = options.Service ?? AllMetricLabels,
+            ["var-operation"] = options.Operation ?? AllMetricLabels,
+            ["var-status"] = options.Status ?? AllMetricLabels,
         };
         return new("metrics", ViewUrl("Microsoft_Azure_Monitoring", "AzureGrafana.ReactView", new()
         {

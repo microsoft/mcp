@@ -4346,7 +4346,7 @@ For critical-path analysis, `--max-results` defaults to 10 and is clamped to 1-1
 For top-attributes analysis, it defaults to 10000 and is clamped to 1-10000 sampled traces.
 Consolidated mode exposes resume as `resume_azure_monitor_trace_query` because each call advances the results.
 
-The `portal` commands build Azure Portal links offline from an AMW resource ID and UTC time range.
+The `portal` commands build links offline from an Azure Monitor Workspace resource ID and UTC timestamps.
 
 ```bash
 # List distributed-trace accounts (Azure Monitor Workspaces with Trace Store enabled) in a subscription
@@ -4377,27 +4377,20 @@ azmcp monitor traces field list --subscription <subscription> \
                                 --resource-group <resource-group> \
                                 --workspace <workspace>
 
-# Build an observed trace transaction Details link without querying Azure
+# Build a trace Details portal link
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor traces portal details get --resource-id <amw-arm-resource-id> \
-                                        --trace-id <32-hex-trace-id> \
-                                        --start-time <actual-trace-start-utc> \
-                                        [--event-id <telemetry-event-id>]
+                                        --trace-id <trace-id> --start-time <actual-trace-start-utc>
 
-# Build a filtered native Trace Explorer link
+# Build a Trace Explorer portal link
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor traces portal explorer get --resource-id <amw-arm-resource-id> \
-                                         --start-time <utc-iso-8601> \
-                                         --end-time <utc-iso-8601> \
-                                         [--service <service>] [--operation <operation>] \
-                                         [--min-duration-ms <milliseconds>] [--has-error <true|false>]
+                                         --start-time <start-utc> --end-time <end-utc>
 
-# Build the trace-metrics RED Service Health dashboard link
+# Build a Grafana trace-derived metrics portal link
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor traces portal metrics get --resource-id <amw-arm-resource-id> \
-                                        --start-time <utc-iso-8601> \
-                                        --end-time <utc-iso-8601> \
-                                        [--service <service>] [--operation <operation>] [--status <ok|error>]
+                                        --start-time <start-utc> --end-time <end-utc>
 
 # Resume polling an existing query without submitting a new one
 # ❌ Destructive | ❌ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
