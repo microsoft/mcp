@@ -369,6 +369,7 @@
     "gensecond",
     "getguidance",
     "gethealth",
+    "getschema",
     "ghsa",
     "gitdir",
     "globalroot",
