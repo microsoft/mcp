@@ -82,6 +82,17 @@ Describe 'Initialize test project manifest' {
 
         Should -Invoke dotnet -Times 0
     }
+
+    It 'includes a flat analyzer test project from its build scope' {
+        $analyzer = New-TestProjectFixture 'eng/analyzers/Microsoft.Mcp.Analyzers/tests/Microsoft.Mcp.Analyzers.Tests.csproj' $true $false
+        $scope = @(@{ path = 'eng/analyzers/Microsoft.Mcp.Analyzers'; hasUnitTests = $true; hasLiveTests = $false })
+
+        $actual = @(Get-TestProjects $scope)
+
+        $actual.path | Should -Be $analyzer.path
+        $actual[0].hasUnitTests | Should -BeTrue
+        Should -Invoke dotnet -Times 0
+    }
 }
 
 Describe 'Test-Code cached selection' {
@@ -128,6 +139,15 @@ Describe 'Test-Code cached selection' {
         $Paths = @('Example\tests\B*')
 
         @(FilterTestProjects) | Should -Be @(Join-Path $RepoRoot $projects[2].path)
+    }
+
+    It 'selects analyzer tests from a cached scoped manifest' {
+        $analyzer = New-TestProjectFixture 'eng/analyzers/Microsoft.Mcp.Analyzers/tests/Microsoft.Mcp.Analyzers.Tests.csproj' $true $false
+        $BuildInfo.pathsToTest += @{ path = 'eng/analyzers/Microsoft.Mcp.Analyzers' }
+        $BuildInfo.testProjects += $analyzer
+
+        @(FilterTestProjects) | Should -Contain (Join-Path $RepoRoot $analyzer.path)
+        Should -Invoke dotnet -Times 0
     }
 
     It 'does not fall back to discovery for an explicitly empty manifest' {

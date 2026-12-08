@@ -25,9 +25,3 @@ public sealed class OAuthProtectedResourceMetadata
     [JsonPropertyName("resource_documentation")]
     public required string ResourceDocumentation { get; init; }
 }
-
-/// <summary>
-/// JSON serializer context for AOT-safe serialization.
-/// </summary>
-[JsonSerializable(typeof(OAuthProtectedResourceMetadata))]
-internal partial class OAuthMetadataJsonContext : JsonSerializerContext;
