@@ -342,9 +342,9 @@ public sealed class FabricItemDefinitionFileServiceTests() : IDisposable
             NullLogger<FabricItemDefinitionFileService>.Instance, Runtime(),
             new FileSystem(Runtime(TransportTypes.Http)));
 
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+        await Assert.ThrowsAsync<HostAccessDeniedException>(() =>
             service.ReadAsync("relative", [new("a.txt")], cancellationToken: CancellationToken));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+        await Assert.ThrowsAsync<HostAccessDeniedException>(() =>
             service.WriteAsync(Path.Combine(_root, "output"), new([Part("a.txt")]), CancellationToken));
         Assert.Empty(Directory.EnumerateFileSystemEntries(_root));
     }

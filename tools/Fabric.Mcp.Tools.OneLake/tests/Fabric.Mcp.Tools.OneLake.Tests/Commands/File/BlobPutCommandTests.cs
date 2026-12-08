@@ -28,7 +28,7 @@ public class BlobPutCommandTests : CommandUnitTestsBase<BlobPutCommand, IOneLake
             "--workspace-id workspace --item-id item --file-path Files/a.txt --local-file-path missing.txt");
 
         Assert.NotEqual(HttpStatusCode.Created, response.Status);
-        Assert.Contains("filesystem is not allowed in HTTP mode", response.Message);
+        Assert.Contains("host filesystem is not allowed", response.Message);
         Assert.Empty(Service.ReceivedCalls());
     }
 

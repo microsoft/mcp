@@ -155,7 +155,7 @@ public sealed class FabricItemDefinitionFileService(
                 FabricItemDefinitionPath.EnsureDirectory(fileSystem, staging);
                 fileSystem.DeleteDirectory(staging, recursive: true);
             }
-            catch (Exception cleanupException) when (cleanupException is IOException or UnauthorizedAccessException)
+            catch (Exception cleanupException) when (cleanupException is IOException or UnauthorizedAccessException or HostAccessDeniedException)
             {
                 _logger.LogWarning(cleanupException, "Could not clean up staged Fabric definition files after an unsuccessful export.");
             }
@@ -169,6 +169,6 @@ public sealed class FabricItemDefinitionFileService(
         {
             throw new NotSupportedException("Local definition files are unavailable on this host.");
         }
-        fileSystem.EnsureAccess();
+        fileSystem.ThrowIfAccessNotAllowed();
     }
 }

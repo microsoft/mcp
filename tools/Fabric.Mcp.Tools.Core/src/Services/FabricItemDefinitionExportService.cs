@@ -34,7 +34,7 @@ public sealed class FabricItemDefinitionExportService(
                 "Local definition export is unavailable on this host. Omit --output-directory to retrieve inline content.",
                 HttpStatusCode.BadRequest);
         }
-        fileSystem.EnsureAccess();
+        fileSystem.ThrowIfAccessNotAllowed();
         try
         {
             var destination = FabricItemDefinitionPath.GetOutputDirectory(directory);
@@ -70,5 +70,5 @@ public sealed class FabricItemDefinitionExportService(
     }
 
     private static bool IsFileFailure(Exception exception) =>
-        exception is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException;
+        exception is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException or HostAccessDeniedException or NotSupportedException;
 }

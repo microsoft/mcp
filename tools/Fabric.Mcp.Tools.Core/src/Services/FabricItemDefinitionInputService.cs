@@ -7,6 +7,7 @@ using Fabric.Mcp.Tools.Core.Models;
 using Microsoft.Extensions.Options;
 using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Areas.Server.Options;
+using Microsoft.Mcp.Core.Services.Host;
 
 namespace Fabric.Mcp.Tools.Core.Services;
 
@@ -67,7 +68,7 @@ public sealed class FabricItemDefinitionInputService(
             {
                 result = await _fileService.ReadAsync(directory!, selection, format, cancellationToken);
             }
-            catch (Exception ex) when (ex is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
+            catch (Exception ex) when (ex is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException or HostAccessDeniedException or NotSupportedException)
             {
                 throw new FabricItemDefinitionInputException(
                     "Cannot package the selected definition files. Use an existing absolute local directory and portable relative file paths, " +
