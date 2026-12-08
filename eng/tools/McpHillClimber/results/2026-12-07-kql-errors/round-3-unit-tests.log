@@ -1,0 +1,95 @@
+Running tests from C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_ConfiguresQueryOptions_WithInterval
+  Requires ARM client - move to live tests
+  from C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_WithInvalidStartTime_ThrowsException
+  Requires ARM client - move to live tests
+  from C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_ConfiguresQueryOptions_WithTimeRange
+  Requires ARM client - move to live tests
+  from C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_ConfiguresQueryOptions_WithAggregation
+  Requires ARM client - move to live tests
+  from C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_WithClientCreationFailure_ThrowsException
+  No longer uses IMetricsQueryClientService - ARM client creation can't be mocked in unit tests
+  from C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_CallsResourceResolverService_WithCorrectParameters
+  Requires ARM client - move to live tests
+  from C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_WithValidResponse_ReturnsTransformedResults
+  Requires ARM client - move to live tests
+  from C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_WithInvalidInterval_ThrowsException
+  Requires ARM client - move to live tests
+  from C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_WithInvalidEndTime_ThrowsArgumentException
+  Requires ARM client - move to live tests
+  from C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_CallsMetricsQueryClientService_WithCorrectParameters
+  No longer uses IMetricsQueryClientService - ARM client creation can't be mocked in unit tests
+  from C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+failed Azure.Mcp.Tools.Monitor.Tests.Log.ResourceLogQueryCommandTests.ExecuteAsync_CompleteQueryWithoutTable_PassesQueryToService (5ms)
+  from C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+  Xunit.MicrosoftTestingPlatform.XunitException: NSubstitute.Exceptions.AmbiguousArgumentsException : Cannot determine argument specifications to use. Please use specifications for all arguments of the same type.
+  Method signature:
+      QueryResourceLogs(String, String, String, String, Nullable<Int32>, Nullable<Int32>, String, CancellationToken)
+  Method arguments (possible arg matchers are indicated with '*'):
+      QueryResourceLogs("knownSubscription", "/subscriptions/sub123/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/storage1", "StorageEvents | take 5", *<null>*, *<null>*, *<null>*, *<null>*, *System.Threading.CancellationToken*)
+  All queued specifications:
+      any Nullable<Int32>
+      any Nullable<Int32>
+      any String
+      any CancellationToken
+  Matched argument specifications:
+      QueryResourceLogs("knownSubscription", "/subscriptions/sub123/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/storage1", "StorageEvents | take 5", ???, ???, ???, ???, ???)
+  
+    at NSubstitute.Core.Arguments.ArgumentSpecificationsFactory.Create(IList`1 argumentSpecs, Object[] arguments, IParameterInfo[] parameterInfos, MethodInfo methodInfo, MatchArgs matchArgs)
+    at NSubstitute.Core.CallSpecificationFactory.CreateFrom(ICall call, MatchArgs matchArgs)
+    at NSubstitute.Routing.Handlers.RecordCallSpecificationHandler.Handle(ICall call)
+    at NSubstitute.Routing.Route.Handle(ICall call)
+    at NSubstitute.Core.CallRouter.Route(ICall call)
+    at NSubstitute.Proxies.CastleDynamicProxy.CastleForwardingInterceptor.Intercept(IInvocation invocation)
+    at Castle.DynamicProxy.AbstractInvocation.Proceed()
+    at NSubstitute.Proxies.CastleDynamicProxy.ProxyIdInterceptor.Intercept(IInvocation invocation)
+    at Castle.DynamicProxy.AbstractInvocation.Proceed()
+    at Castle.Proxies.ObjectProxy.QueryResourceLogs(String subscription, String resourceId, String query, String table, Nullable`1 hours, Nullable`1 limit, String tenant, CancellationToken cancellationToken)
+    at Azure.Mcp.Tools.Monitor.Tests.Log.ResourceLogQueryCommandTests.ExecuteAsync_CompleteQueryWithoutTable_PassesQueryToService() in C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\Log\ResourceLogQueryCommandTests.cs:74
+    --- End of stack trace from previous location ---
+failed Azure.Mcp.Tools.Monitor.Tests.Log.WorkspaceLogQueryCommandTests.ExecuteAsync_CompleteQueryWithoutTable_PassesQueryToService (15ms)
+  from C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+  Xunit.MicrosoftTestingPlatform.XunitException: NSubstitute.Exceptions.AmbiguousArgumentsException : Cannot determine argument specifications to use. Please use specifications for all arguments of the same type.
+  Method signature:
+      QueryWorkspaceLogs(String, String, String, String, Nullable<Int32>, Nullable<Int32>, String, CancellationToken)
+  Method arguments (possible arg matchers are indicated with '*'):
+      QueryWorkspaceLogs("knownSubscription", "knownWorkspace", "AppTraces | take 5", *<null>*, *<null>*, *<null>*, *<null>*, *System.Threading.CancellationToken*)
+  All queued specifications:
+      any Nullable<Int32>
+      any Nullable<Int32>
+      any String
+      any CancellationToken
+  Matched argument specifications:
+      QueryWorkspaceLogs("knownSubscription", "knownWorkspace", "AppTraces | take 5", ???, ???, ???, ???, ???)
+  
+    at NSubstitute.Core.Arguments.ArgumentSpecificationsFactory.Create(IList`1 argumentSpecs, Object[] arguments, IParameterInfo[] parameterInfos, MethodInfo methodInfo, MatchArgs matchArgs)
+    at NSubstitute.Core.CallSpecificationFactory.CreateFrom(ICall call, MatchArgs matchArgs)
+    at NSubstitute.Routing.Handlers.RecordCallSpecificationHandler.Handle(ICall call)
+    at NSubstitute.Routing.Route.Handle(ICall call)
+    at NSubstitute.Core.CallRouter.Route(ICall call)
+    at NSubstitute.Proxies.CastleDynamicProxy.CastleForwardingInterceptor.Intercept(IInvocation invocation)
+    at Castle.DynamicProxy.AbstractInvocation.Proceed()
+    at NSubstitute.Proxies.CastleDynamicProxy.ProxyIdInterceptor.Intercept(IInvocation invocation)
+    at Castle.DynamicProxy.AbstractInvocation.Proceed()
+    at Castle.Proxies.ObjectProxy.QueryWorkspaceLogs(String subscription, String workspace, String query, String table, Nullable`1 hours, Nullable`1 limit, String tenant, CancellationToken cancellationToken)
+    at Azure.Mcp.Tools.Monitor.Tests.Log.WorkspaceLogQueryCommandTests.ExecuteAsync_CompleteQueryWithoutTable_PassesQueryToService() in C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\Log\WorkspaceLogQueryCommandTests.cs:74
+    --- End of stack trace from previous location ---
+C:\code\mcp\.work\hillclimb\kql-errors-1796682592833-d94b572b\candidate-3\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64) failed with 2 error(s) (6s 974ms)
+Exit code: 2
+
+Test run summary: Failed!
+  total: 803
+  failed: 2
+  succeeded: 791
+  skipped: 10
+  duration: 8s 575ms
+Test run completed with non-success exit code: 2 (see: https://aka.ms/testingplatform/exitcodes)

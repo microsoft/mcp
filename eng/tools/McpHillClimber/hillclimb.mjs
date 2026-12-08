@@ -220,18 +220,34 @@ function writeJson(file, value) {
     fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-function saveReport(directory, report) {
+export function saveReport(directory, report) {
     writeJson(path.join(directory, "report.json"), report);
     const percentage = value => `${(value * 100).toFixed(1)}%`;
     const failures = summary => summary?.toolFailures ? summary.toolFailures.failuresPerTrial.toFixed(2) : "-";
     const hasObjective = Boolean(report.baseline?.toolFailures);
-    const rows = report.iterations.map(item => `| ${item.iteration} | ${item.summary ? percentage(item.summary.passRate) : "-"} | ${item.summary ? percentage(item.summary.score) : "-"} |${hasObjective ? ` ${failures(item.summary)} |` : ""} ${item.decision?.accepted ? "Accepted" : item.decision?.retained ? "Refined" : "Rejected"} |`);
+    const cell = text => String(text ?? "").replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
+    const notes = item => cell(item.error ?? item.decision?.reasons?.join("; "));
+    const rows = report.iterations.map(item => `| ${item.iteration} | ${item.summary ? percentage(item.summary.passRate) : "-"} | ${item.summary ? percentage(item.summary.score) : "-"} |${hasObjective ? ` ${failures(item.summary)} |` : ""} ${item.decision?.accepted ? "Accepted" : item.decision?.retained ? "Refined" : "Rejected"} | ${notes(item)} |`);
+    const heldOut = report.heldOut;
+    const heldOutRow = (label, summary) => `| ${label} | ${percentage(summary.passRate)} | ${percentage(summary.score)} |${hasObjective ? ` ${failures(summary)} |` : ""}`;
+    const heldOutScenarioRows = heldOut ? Object.keys(heldOut.baseline.scenarios ?? {}).map(name => {
+        const before = heldOut.baseline.scenarios[name], after = heldOut.candidate.scenarios?.[name];
+        return `| ${name} | ${percentage(before.passRate)} → ${after ? percentage(after.passRate) : "-"} |${hasObjective ? ` ${failures(before)} → ${failures(after)} |` : ""}`;
+    }) : [];
+    const heldOutSection = heldOut ? [
+        "## Held-out check", "",
+        `| Server | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""}`, `| --- | --- | --- |${hasObjective ? " --- |" : ""}`,
+        heldOutRow("Baseline", heldOut.baseline), heldOutRow("Accepted candidate", heldOut.candidate), "",
+        `| Scenario | Pass rate |${hasObjective ? " Failures/trial |" : ""}`, `| --- | --- |${hasObjective ? " --- |" : ""}`, ...heldOutScenarioRows, "",
+        `Decision: **${heldOut.decision.accepted ? "Accepted" : "Rejected"}**${heldOut.decision.failureReductionPercent === undefined ? "" : ` (failure reduction ${heldOut.decision.failureReductionPercent.toFixed(1)}%)`}${heldOut.decision.reasons?.length ? `. ${cell(heldOut.decision.reasons.join("; "))}` : ""}`, "",
+    ] : [];
     fs.writeFileSync(path.join(directory, "report.md"), [
         `# ${report.name}`, "", `Status: **${report.status}**`, "",
         `MCP baseline: \`${report.baselineCommit}\``, `Evaluations: \`${report.evaluationRoot}\` (sha256 \`${report.evaluationDigest}\`)`, "",
         ...(report.baseline ? [`Baseline pass rate: ${percentage(report.baseline.passRate)}; score: ${percentage(report.baseline.score)}.`, ""] : []),
         ...(hasObjective ? [`Baseline matching tool failures per trial: ${failures(report.baseline)}; recovery rate: ${report.baseline.toolFailures.recoveryRate === null ? "-" : percentage(report.baseline.toolFailures.recoveryRate)}.`, ""] : []),
-        `| Iteration | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""} Decision |`, `| --- | --- | --- |${hasObjective ? " --- |" : ""} --- |`, ...rows, "",
+        `| Iteration | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""} Decision | Notes |`, `| --- | --- | --- |${hasObjective ? " --- |" : ""} --- | --- |`, ...rows, "",
+        ...heldOutSection,
         ...(report.acceptedPatch ? [`Accepted patch: \`${report.acceptedPatch}\``, ""] : []),
         ...(report.error ? [`Failure: ${report.error}`, ""] : []),
         "Full per-scenario/model metrics, decisions, and artifact paths are in report.json.", "",

@@ -1,0 +1,385 @@
+diff --git a/servers/Azure.Mcp.Server/changelog-entries/monitor-log-query-guidance.yml b/servers/Azure.Mcp.Server/changelog-entries/monitor-log-query-guidance.yml
+new file mode 100644
+index 000000000..6ce18cc4a
+--- /dev/null
++++ b/servers/Azure.Mcp.Server/changelog-entries/monitor-log-query-guidance.yml
+@@ -0,0 +1,3 @@
++changes:
++  - section: Bugs Fixed
++    description: "Azure Monitor log queries now bind pipeline fragments to the specified table, no longer produce invalid KQL when appending the result limit to a query ending in ';', and provide actionable KQL schema recovery guidance while preserving Azure errors. Clarified Application Insights workspace table names and the schema requirements of query presets."
+diff --git a/servers/Azure.Mcp.Server/docs/azmcp-commands.md b/servers/Azure.Mcp.Server/docs/azmcp-commands.md
+index 1e5d58a19..a06ad96e8 100644
+--- a/servers/Azure.Mcp.Server/docs/azmcp-commands.md
++++ b/servers/Azure.Mcp.Server/docs/azmcp-commands.md
+@@ -4095,6 +4095,20 @@ azmcp monitor workspace log query --subscription <subscription> \
+                                   --table "AppEvents_CL" \
+                                   --query "| order by TimeGenerated desc"
+ 
++# Inspect column names and types before writing filters or aggregations
++azmcp monitor workspace log query --subscription <subscription> \
++                                  --workspace <workspace> \
++                                  --table "AppTraces" \
++                                  --query "AppTraces | getschema" \
++                                  --limit 100
++
++# Query errors after verifying AppTraces and its SeverityLevel column exist
++azmcp monitor workspace log query --subscription <subscription> \
++                                  --workspace <workspace> \
++                                  --table "AppTraces" \
++                                  --query "| where SeverityLevel >= 3 | order by TimeGenerated desc" \
++                                  --hours 1
++
+ # Search a Basic or Auxiliary table in a Log Analytics workspace.
+ # Operation plane: data. ARM workspace and table lookups are setup only.
+ # Use workspace log query for Analytics tables.
+@@ -4125,6 +4139,24 @@ azmcp monitor workspace log search --subscription <subscription> \
+                                    --limit 50
+ ```
+ 
++Both log query commands accept a complete KQL query with its own source, or a pipeline
++beginning with `|`, which the server prefixes with the escaped `--table` identifier.
++When `--limit` is applied, a trailing `;` is removed before `| limit` is appended.
++The `recent` preset orders by `TimeGenerated`; `errors` additionally requires
++`Level == "ERROR"`. The `errors` preset is not a schema-independent error filter.
++Use `monitor table list` to discover existing tables and `<table> | getschema` to
++inspect column names and types before constructing unfamiliar queries.
++Workspace-based Application Insights telemetry (including Functions and App Service)
++typically uses `AppTraces`, `AppExceptions`, `AppRequests` and `TimeGenerated`.
++Classic Application Insights names such as `traces`, `exceptions`, `requests` and
++`timestamp` are not interchangeable with that schema. For `AppTraces`, an error filter
++is typically `SeverityLevel >= 3`, not `Level == "ERROR"`.
++
++For Azure HTTP 400 query failures, the commands preserve the original error and status
++and add table/schema discovery guidance. Correct the reported table, column, or syntax
++issue before retrying. After `summarize` or `project`, only retained columns can be
++referenced by subsequent operators.
++
+ #### Ingestion
+ 
+ ```bash
+diff --git a/servers/Azure.Mcp.Server/docs/e2eTestPrompts.md b/servers/Azure.Mcp.Server/docs/e2eTestPrompts.md
+index 7a682d1d3..245979e79 100644
+--- a/servers/Azure.Mcp.Server/docs/e2eTestPrompts.md
++++ b/servers/Azure.Mcp.Server/docs/e2eTestPrompts.md
+@@ -1255,8 +1255,10 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a
+ | monitor_metrics_query | Query the <metric_name> metric for <resource_type> <resource_name> for the last <time_period> | none |
+ | monitor_metrics_query | What's the request per second rate for my Application Insights resource <resource_name> over the last <time_period> | none |
+ | monitor_resource_log_query | Show me the logs for the past hour for the resource <resource_name> in the Log Analytics workspace <workspace_name> | none |
++| monitor_resource_log_query | Inspect the schema of <table_name> in the linked workspace, then query errors for resource <resource_id> over the past hour using its actual column names | none |
+ | monitor_table_list | List all tables in the Log Analytics workspace <workspace_name> | none |
+ | monitor_table_list | Show me the tables in the Log Analytics workspace <workspace_name> | none |
++| monitor_table_list | List existing table names in workspace <workspace_name> in resource group <resource_group>, then inspect a selected table's columns with a getschema log query | none |
+ | monitor_table_type_list | List all available table types in the Log Analytics workspace <workspace_name> | none |
+ | monitor_table_type_list | Show me the available table types in the Log Analytics workspace <workspace_name> | none |
+ | monitor_traces_account_list | List the distributed trace accounts in my subscription | none |
+@@ -1286,6 +1288,8 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a
+ | monitor_workspace_list | Show me my Log Analytics workspaces | none |
+ | monitor_workspace_list | Show me the Log Analytics workspaces in my subscription | none |
+ | monitor_workspace_log_query | Show me the logs for the past hour in the Log Analytics workspace <workspace_name> | none |
++| monitor_workspace_log_query | Discover the tables in workspace <workspace_name>, inspect the trace table schema, then query error telemetry for the past hour using workspace column names | none |
++| monitor_workspace_log_query | Query <table_name> in workspace <workspace_name> with the pipeline fragment <kql_pipeline>; if Azure reports an unknown column, inspect the schema and correct the query before retrying | none |
+ | monitor_workspace_log_search | Find records matching <search_query> in the Basic table <table_name> in Log Analytics workspace <workspace_name> in resource group <resource_group> over \<timespan> | none |
+ | monitor_workspace_log_search | Search the Auxiliary table <table_name> in workspace <workspace_name> in resource group <resource_group> for <search_query> during <timespan>, limited to \<limit> results | none |
+ | monitor_workspace_log_search | Search for <search_query> in the Basic or Auxiliary table <table_name> in Log Analytics workspace <workspace_name> in resource group <resource_group> over the last day | none |
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/ResourceLogQueryCommand.cs b/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/ResourceLogQueryCommand.cs
+index fd0eb9928..27b2b2201 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/ResourceLogQueryCommand.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/ResourceLogQueryCommand.cs
+@@ -23,6 +23,12 @@ This tool filters logs to only show data from the specified resource.
+ 
+         When to use: User asks for logs from a specific resource by name or ID.
+         When NOT to use: User asks for general workspace-wide logs without mentioning a specific resource.
++
++        resource-id must be the full Azure Resource ID of the target resource, not just its name.
++        Provide a complete KQL query including its table source, a pipeline beginning with '|' applied to table, or the 'recent'/'errors' preset.
++        Discover tables with monitor_table_list in the linked workspace; inspect unfamiliar columns with '<table> | getschema'.
++        Workspace-based Application Insights telemetry typically uses AppTraces, AppExceptions, AppRequests and TimeGenerated, not traces, exceptions, requests and timestamp.
++        The 'errors' preset requires Level == "ERROR"; AppTraces instead uses SeverityLevel >= 3. Check the actual schema.
+         """,
+     OperationPlane = ToolOperationPlane.Data,
+     Destructive = false,
+@@ -64,5 +70,11 @@ public override async Task<CommandResponse> ExecuteAsync(CommandContext context,
+         return context.Response;
+     }
+ 
++    protected override string GetErrorMessage(Exception ex) => ex switch
++    {
++        RequestFailedException { Status: 400 } => $"{base.GetErrorMessage(ex)}\n{MonitorOptionDescriptions.QueryRecovery}",
++        _ => base.GetErrorMessage(ex)
++    };
++
+     public sealed record ResourceLogQueryCommandResult(List<JsonNode> Results);
+ }
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/WorkspaceLogQueryCommand.cs b/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/WorkspaceLogQueryCommand.cs
+index 1f92e7d8d..e40ccbf13 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/WorkspaceLogQueryCommand.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/WorkspaceLogQueryCommand.cs
+@@ -24,7 +24,11 @@ This tool queries across all resources and tables in the workspace.
+         When to use: User asks for workspace-wide logs, all resources, or doesn't mention a specific resource.
+         When NOT to use: User mentions a specific resource name or Resource ID - use resource log query instead.
+ 
+-        query accepts KQL syntax.
++        Provide a complete KQL query including its table source, a pipeline beginning with '|' applied to table, or the 'recent'/'errors' preset.
++        Discover available tables with monitor_table_list. Inspect unfamiliar columns with '<table> | getschema' before filtering or aggregating.
++        For workspace-based Application Insights telemetry (including Functions and App Service), tables typically use AppTraces, AppExceptions, AppRequests and TimeGenerated.
++        Classic Application Insights names traces, exceptions, requests and timestamp are not interchangeable with the workspace schema.
++        The 'errors' preset requires Level == "ERROR"; AppTraces instead uses SeverityLevel >= 3. Check the actual schema.
+         """,
+     OperationPlane = ToolOperationPlane.Data,
+     Destructive = false,
+@@ -66,5 +70,11 @@ public override async Task<CommandResponse> ExecuteAsync(CommandContext context,
+         return context.Response;
+     }
+ 
++    protected override string GetErrorMessage(Exception ex) => ex switch
++    {
++        RequestFailedException { Status: 400 } => $"{base.GetErrorMessage(ex)}\n{MonitorOptionDescriptions.QueryRecovery}",
++        _ => base.GetErrorMessage(ex)
++    };
++
+     public sealed record WorkspaceLogQueryCommandResult(List<JsonNode> Results);
+ }
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Commands/Table/TableListCommand.cs b/tools/Azure.Mcp.Tools.Monitor/src/Commands/Table/TableListCommand.cs
+index 72f6d85ef..fbd92e312 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Commands/Table/TableListCommand.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Commands/Table/TableListCommand.cs
+@@ -17,7 +17,8 @@ namespace Azure.Mcp.Tools.Monitor.Commands.Table;
+     Title = "List Log Analytics Tables",
+     Description = """
+         List all tables in a Log Analytics workspace. Requires workspace.
+-        Returns table names and schemas that can be used for constructing KQL queries.
++        Returns table names, not column schemas. Use an existing table name with monitor_workspace_log_query
++        and query '<table> | getschema' to inspect column names and types before constructing KQL filters or aggregations.
+         """,
+     OperationPlane = ToolOperationPlane.Control,
+     Destructive = false,
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Options/MonitorOptionDescriptions.cs b/tools/Azure.Mcp.Tools.Monitor/src/Options/MonitorOptionDescriptions.cs
+index 5aa728329..6014ede34 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Options/MonitorOptionDescriptions.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Options/MonitorOptionDescriptions.cs
+@@ -6,11 +6,20 @@ namespace Azure.Mcp.Tools.Monitor.Options;
+ internal static class MonitorOptionDescriptions
+ {
+     internal const string Workspace = "The Log Analytics workspace ID or name. This can be either the unique identifier (GUID) or the display name of your workspace.";
+-    internal const string Table = "The name of the table to query. This is the specific table within the workspace.";
+-    internal const string Query = "The KQL query to execute against the Log Analytics workspace. You can use predefined queries by name:\n" +
++    internal const string Table = "An existing Log Analytics table name. Discover names with monitor_table_list; do not assume a table exists. Used as the source for presets and pipeline fragments; complete KQL queries specify their own source.";
++    internal const string Query = "A complete KQL query (including its table source), or a pipeline beginning with '|' to apply to --table. " +
++                                              "For example, --table AppTraces with --query '| take 5', or --query 'AppTraces | take 5'. " +
++                                              "Use '<table> | getschema' to inspect column names and types before filtering or aggregating unfamiliar tables. " +
++                                              "You can also use predefined queries by name:\n" +
+                                               "- 'recent': Shows most recent logs ordered by TimeGenerated\n" +
+-                                              "- 'errors': Shows error-level logs ordered by TimeGenerated\n" +
+-                                              "Otherwise, provide a custom KQL query.";
++                                              "- 'errors': Filters Level == \"ERROR\" and orders by TimeGenerated; requires both columns. " +
++                                              "For Application Insights AppTraces, use custom KQL with SeverityLevel >= 3 instead if that column exists.";
++    internal const string QueryRecovery = "If Azure reports a KQL syntax, unknown table, or unknown column error, " +
++                                              "use monitor_table_list to discover existing tables, then query '<table> | getschema' for column names and types and retry with corrected KQL. " +
++                                              "Workspace-based Application Insights typically uses AppTraces, AppExceptions, AppRequests and TimeGenerated, " +
++                                              "not the classic Application Insights names traces, exceptions, requests and timestamp. " +
++                                              "The 'errors' preset requires Level; for AppTraces use SeverityLevel >= 3 after checking the schema. " +
++                                              "After summarize or project, reference only columns retained by that operator.";
+     internal const string Hours = "The number of hours to query back from now. Defaults to 24 hours.";
+     internal const string Limit = "The maximum number of results to return. Defaults to 20.";
+     internal const string SessionId = "The workspace path returned as sessionId from orchestrator-start.";
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Services/MonitorService.cs b/tools/Azure.Mcp.Tools.Monitor/src/Services/MonitorService.cs
+index 7593363ce..030c57d48 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Services/MonitorService.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Services/MonitorService.cs
+@@ -73,7 +73,7 @@ public async Task<List<JsonNode>> QueryResourceLogs(
+ 
+     private const string TablePlaceholder = "{tableName}";
+ 
+-    private static readonly Dictionary<string, string> s_predefinedQueries = new()
++    private static readonly Dictionary<string, string> s_predefinedQueries = new(StringComparer.OrdinalIgnoreCase)
+     {
+         ["recent"] = """
+             {tableName}
+@@ -262,17 +262,23 @@ public async Task<List<JsonNode>> QueryWorkspaceLogs(
+     }
+ 
+     // Helper to build the query string with table and limit
+-    private static string BuildQuery(string query, string table, int? limit)
++    internal static string BuildQuery(string query, string table, int? limit)
+     {
+-        if (!string.IsNullOrEmpty(query) && s_predefinedQueries.ContainsKey(query.Trim().ToLower()))
++        ArgumentException.ThrowIfNullOrWhiteSpace(query);
++
++        if (s_predefinedQueries.TryGetValue(query.Trim(), out var predefinedQuery))
++        {
++            query = predefinedQuery.Replace(TablePlaceholder, KqlSanitizer.EscapeIdentifier(table));
++        }
++        else if (query.TrimStart().StartsWith('|'))
+         {
+-            query = s_predefinedQueries[query.Trim().ToLower()];
+-            query = query.Replace(TablePlaceholder, KqlSanitizer.EscapeIdentifier(table));
++            query = $"{KqlSanitizer.EscapeIdentifier(table)}\n{query}";
+         }
+         // Add limit if not present
+         if (limit.HasValue && !query.Contains("limit", StringComparison.CurrentCultureIgnoreCase))
+         {
+-            query = $"{query}\n| limit {limit}";
++            // A trailing statement terminator would make the appended pipe operator invalid KQL.
++            query = $"{query.TrimEnd().TrimEnd(';').TrimEnd()}\n| limit {limit}";
+         }
+         return query;
+     }
+diff --git a/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/ResourceLogQueryCommandTests.cs b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/ResourceLogQueryCommandTests.cs
+index 2c8826689..fbf76a94d 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/ResourceLogQueryCommandTests.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/ResourceLogQueryCommandTests.cs
+@@ -254,4 +254,41 @@ await Service.Received(1).QueryResourceLogs(
+             Arg.Any<string>(),
+             Arg.Any<CancellationToken>());
+     }
++
++    [Theory]
++    [InlineData(400)]
++    [InlineData(403)]
++    [InlineData(429)]
++    public async Task ExecuteAsync_AzureFailure_PreservesStatusAndAddsQueryRecoveryOnlyForBadRequest(int status)
++    {
++        Service.QueryResourceLogs(
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<int?>(),
++            Arg.Any<int?>(),
++            Arg.Any<string>(),
++            Arg.Any<CancellationToken>())
++            .ThrowsAsync(new RequestFailedException(status, "Original Azure error"));
++
++        var response = await ExecuteCommandAsync(
++            "--subscription", _knownSubscription,
++            "--resource-id", _knownResourceId,
++            "--table", _knownTable,
++            "--query", _knownQuery);
++
++        Assert.Equal((HttpStatusCode)status, response.Status);
++        Assert.Contains("Original Azure error", response.Message);
++        if (status == 400)
++        {
++            Assert.Contains("monitor_table_list", response.Message);
++            Assert.Contains("getschema", response.Message);
++            Assert.Contains("SeverityLevel", response.Message);
++        }
++        else
++        {
++            Assert.DoesNotContain("getschema", response.Message);
++        }
++    }
+ }
+diff --git a/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/WorkspaceLogQueryCommandTests.cs b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/WorkspaceLogQueryCommandTests.cs
+index c2990d57f..36e965912 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/WorkspaceLogQueryCommandTests.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/WorkspaceLogQueryCommandTests.cs
+@@ -215,4 +215,41 @@ public async Task ExecuteAsync_HandlesServiceErrors()
+         Assert.Contains("Test error", response.Message);
+         Assert.Contains("troubleshooting", response.Message);
+     }
++
++    [Theory]
++    [InlineData(400)]
++    [InlineData(403)]
++    [InlineData(429)]
++    public async Task ExecuteAsync_AzureFailure_PreservesStatusAndAddsQueryRecoveryOnlyForBadRequest(int status)
++    {
++        Service.QueryWorkspaceLogs(
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<int?>(),
++            Arg.Any<int?>(),
++            Arg.Any<string>(),
++            Arg.Any<CancellationToken>())
++            .ThrowsAsync(new RequestFailedException(status, "Original Azure error"));
++
++        var response = await ExecuteCommandAsync(
++            "--subscription", _knownSubscription,
++            "--workspace", _knownWorkspace,
++            "--table", _knownTable,
++            "--query", _knownQuery);
++
++        Assert.Equal((HttpStatusCode)status, response.Status);
++        Assert.Contains("Original Azure error", response.Message);
++        if (status == 400)
++        {
++            Assert.Contains("monitor_table_list", response.Message);
++            Assert.Contains("getschema", response.Message);
++            Assert.Contains("SeverityLevel", response.Message);
++        }
++        else
++        {
++            Assert.DoesNotContain("getschema", response.Message);
++        }
++    }
+ }
+diff --git a/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/MonitorServiceKqlEscapingTests.cs b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/MonitorServiceKqlEscapingTests.cs
+index 6513f438a..c3d1900c8 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/MonitorServiceKqlEscapingTests.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/MonitorServiceKqlEscapingTests.cs
+@@ -1,6 +1,7 @@
+ // Copyright (c) Microsoft Corporation.
+ // Licensed under the MIT License.
+ 
++using Azure.Mcp.Tools.Monitor.Services;
+ using Microsoft.Mcp.Core.Helpers;
+ using Xunit;
+ 
+@@ -8,6 +9,54 @@ namespace Azure.Mcp.Tools.Monitor.Tests;
+ 
+ public class MonitorServiceKqlEscapingTests
+ {
++    [Theory]
++    [InlineData("| take 5", "AppTraces", "['AppTraces']\n| take 5")]
++    [InlineData(" \r\n| where SeverityLevel >= 3", "AppTraces", "['AppTraces']\n \r\n| where SeverityLevel >= 3")]
++    [InlineData("| getschema", "My'Table", "['My''Table']\n| getschema")]
++    [InlineData("AppTraces | getschema", "AppTraces", "AppTraces | getschema")]
++    [InlineData("union AppTraces, AppExceptions | take 5", "AppTraces", "union AppTraces, AppExceptions | take 5")]
++    public void BuildQuery_BindsOnlyPipelineFragmentsToEscapedTable(string query, string table, string expected)
++    {
++        Assert.Equal(expected, MonitorService.BuildQuery(query, table, null));
++    }
++
++    [Fact]
++    public void BuildQuery_PipelineFragment_PreservesResultLimit()
++    {
++        var result = MonitorService.BuildQuery("| where SeverityLevel >= 3", "AppTraces", 5);
++
++        Assert.Equal("['AppTraces']\n| where SeverityLevel >= 3\n| limit 5", result);
++    }
++
++    [Theory]
++    [InlineData("AppTraces | where SeverityLevel >= 3;")]
++    [InlineData("AppTraces | where SeverityLevel >= 3 ; \r\n")]
++    public void BuildQuery_TrailingSemicolon_RemovedBeforeAppendingLimit(string query)
++    {
++        var result = MonitorService.BuildQuery(query, "AppTraces", 5);
++
++        Assert.Equal("AppTraces | where SeverityLevel >= 3\n| limit 5", result);
++    }
++
++    [Theory]
++    [InlineData("recent")]
++    [InlineData(" RECENT ")]
++    public void BuildQuery_Preset_StillUsesEscapedTable(string query)
++    {
++        var result = MonitorService.BuildQuery(query, "My'Table", null);
++
++        Assert.StartsWith("['My''Table']", result);
++        Assert.Contains("| order by TimeGenerated desc", result);
++    }
++
++    [Theory]
++    [InlineData("")]
++    [InlineData(" \r\n")]
++    public void BuildQuery_EmptyQuery_RejectsBeforeAppendingLimit(string query)
++    {
++        Assert.Throws<ArgumentException>(() => MonitorService.BuildQuery(query, "AppTraces", 20));
++    }
++
+     [Fact]
+     public void EscapeKqlIdentifier_SimpleName_WrapsInBrackets()
+     {
