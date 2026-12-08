@@ -286,7 +286,7 @@ public class PythonInstrumentationDetector(IFileSystem fileSystem) : IInstrument
             // File is locked or inaccessible
             return null;
         }
-        catch (Exception ex) when (ex is not UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException)
         {
             // Handle other potential exceptions
             return null;

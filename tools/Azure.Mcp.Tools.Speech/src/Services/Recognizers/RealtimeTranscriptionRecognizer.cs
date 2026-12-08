@@ -295,7 +295,7 @@ public class RealtimeTranscriptionRecognizer(IAzureService azureService, ILogger
     /// <exception cref="InvalidOperationException">Thrown when compressed audio format is used but GStreamer is not properly configured</exception>
     private static AudioConfig CreateAudioConfigFromFile(IFileSystem fileSystem, string filePath)
     {
-        fileSystem.EnsureAccess();
+        fileSystem.ThrowIfAccessNotAllowed();
         var extension = Path.GetExtension(filePath).ToLowerInvariant();
 
         // WAV files don't require GStreamer

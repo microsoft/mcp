@@ -19,8 +19,8 @@ public sealed class GetLearningResourceToolTests
         var tool = new GetLearningResourceTool(new FileSystem(
             Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration { Transport = "http" })));
 
-        Assert.Throws<UnauthorizedAccessException>(() => tool.ListLearningResources());
-        Assert.Throws<UnauthorizedAccessException>(() => tool.GetLearningResource("missing.md"));
+        Assert.Throws<HostAccessDeniedException>(() => tool.ListLearningResources());
+        Assert.Throws<HostAccessDeniedException>(() => tool.GetLearningResource("missing.md"));
     }
 
     [Theory]

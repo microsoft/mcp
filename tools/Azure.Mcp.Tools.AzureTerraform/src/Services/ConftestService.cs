@@ -14,7 +14,7 @@ public sealed class ConftestService(IProcessService processService) : IConftestS
 
     public async Task<bool> IsConftestAvailableAsync(CancellationToken cancellationToken = default)
     {
-        processService.EnsureAccess();
+        processService.ThrowIfAccessNotAllowed();
         try
         {
             var checkCommand = OperatingSystem.IsWindows() ? "where" : "which";

@@ -174,7 +174,7 @@ public class PythonInstrumentationRegistry(IFileSystem fileSystem)
                     return data;
                 }
             }
-            catch (Exception ex) when (ex is not UnauthorizedAccessException)
+            catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException)
             {
                 Console.Error.WriteLine($"Warning: Failed to load instrumentations from {resourcePath}: {ex.Message}");
             }

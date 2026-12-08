@@ -51,7 +51,7 @@ public sealed class ArtifactWriterTests : IDisposable
             TimeProvider.System);
         var artifact = new AgentArtifact("main.bicep", null, "text/plain", "content", "bicep");
 
-        Assert.Throws<UnauthorizedAccessException>(() => writer.Write([artifact], "conv-1"));
+        Assert.Throws<HostAccessDeniedException>(() => writer.Write([artifact], "conv-1"));
         Assert.Empty(Directory.EnumerateFileSystemEntries(_workingDirectory));
     }
 

@@ -11,7 +11,7 @@ public sealed class AztfexportService(IProcessService processService) : IAztfexp
 {
     public async Task<bool> IsAztfexportAvailableAsync(CancellationToken cancellationToken = default)
     {
-        processService.EnsureAccess();
+        processService.ThrowIfAccessNotAllowed();
         try
         {
             var checkCommand = OperatingSystem.IsWindows() ? "where" : "which";

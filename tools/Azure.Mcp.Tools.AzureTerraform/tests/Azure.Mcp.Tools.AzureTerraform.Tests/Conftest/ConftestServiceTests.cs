@@ -21,7 +21,7 @@ public class ConftestServiceTests
         var service = new ConftestService(new ProcessService(OptionsFactory.Create(
             new ServerRuntimeConfiguration { Transport = "http" })));
 
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+        await Assert.ThrowsAsync<HostAccessDeniedException>(() =>
             service.IsConftestAvailableAsync(TestContext.Current.CancellationToken));
     }
 

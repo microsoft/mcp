@@ -73,7 +73,7 @@ public class DotNetInstrumentationDetector(IFileSystem fileSystem) : IInstrument
                     }
                 }
             }
-            catch (Exception ex) when (ex is not UnauthorizedAccessException)
+            catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException)
             {
                 // Skip files we can't parse
             }
@@ -112,7 +112,7 @@ public class DotNetInstrumentationDetector(IFileSystem fileSystem) : IInstrument
                 }
             }
         }
-        catch (Exception ex) when (ex is not UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException)
         {
             // Skip files we can't parse
         }
@@ -147,7 +147,7 @@ public class DotNetInstrumentationDetector(IFileSystem fileSystem) : IInstrument
                     evidence.Add(new(settings, "ApplicationInsights configuration section found"));
                 }
             }
-            catch (Exception ex) when (ex is not UnauthorizedAccessException)
+            catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException)
             {
                 // Skip files we can't read
             }

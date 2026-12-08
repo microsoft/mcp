@@ -96,7 +96,7 @@ public class LangchainJsGreenfieldGenerator(IFileSystem fileSystem) : IGenerator
                 return typeElement.GetString() == "module";
             }
         }
-        catch (Exception ex) when (ex is not UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException)
         {
             // Default to CommonJS if we can't parse
         }

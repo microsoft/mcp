@@ -68,7 +68,7 @@ public class DotNetAppTypeDetector(IFileSystem fileSystem) : IAppTypeDetector
                 hostingPattern = DetectHostingPattern(entryPoint);
             }
         }
-        catch (Exception ex) when (ex is not UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException)
         {
             // If we can't parse, return unknown
         }
@@ -125,7 +125,7 @@ public class DotNetAppTypeDetector(IFileSystem fileSystem) : IAppTypeDetector
 
             return HostingPattern.Unknown;
         }
-        catch (Exception ex) when (ex is not UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException)
         {
             return HostingPattern.Unknown;
         }
@@ -236,7 +236,7 @@ public class DotNetAppTypeDetector(IFileSystem fileSystem) : IAppTypeDetector
             {
                 // Log or handle IO errors
             }
-            catch (Exception ex) when (ex is not UnauthorizedAccessException)
+            catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException)
             {
                 // Handle other exceptions
             }
@@ -260,7 +260,7 @@ public class DotNetAppTypeDetector(IFileSystem fileSystem) : IAppTypeDetector
                     return true;
                 }
             }
-            catch (Exception ex) when (ex is not UnauthorizedAccessException)
+            catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException)
             {
                 // Skip files that can't be read
             }
@@ -287,7 +287,7 @@ public class DotNetAppTypeDetector(IFileSystem fileSystem) : IAppTypeDetector
             {
                 // Log or handle IO errors
             }
-            catch (Exception ex) when (ex is not UnauthorizedAccessException)
+            catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException)
             {
                 // Log or handle other exceptions
             }
@@ -311,7 +311,7 @@ public class DotNetAppTypeDetector(IFileSystem fileSystem) : IAppTypeDetector
                     return true;
                 }
             }
-            catch (Exception ex) when (ex is not UnauthorizedAccessException) { }
+            catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException) { }
         }
 
         // Scan source files for OWIN patterns
@@ -331,7 +331,7 @@ public class DotNetAppTypeDetector(IFileSystem fileSystem) : IAppTypeDetector
                     return true;
                 }
             }
-            catch (Exception ex) when (ex is not UnauthorizedAccessException) { }
+            catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException) { }
         }
 
         return false;
@@ -355,7 +355,7 @@ public class DotNetAppTypeDetector(IFileSystem fileSystem) : IAppTypeDetector
         {
             // Log or handle IOException if needed
         }
-        catch (Exception ex) when (ex is not UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException)
         {
             // Log or handle any other exceptions if needed
         }
@@ -394,7 +394,7 @@ public class DotNetAppTypeDetector(IFileSystem fileSystem) : IAppTypeDetector
             {
                 // Log or handle IO errors
             }
-            catch (Exception ex) when (ex is not UnauthorizedAccessException)
+            catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException)
             {
                 // Log or handle other exceptions
             }

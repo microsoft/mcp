@@ -29,8 +29,8 @@ public sealed class AttachmentServicesTests : IDisposable
         var snapshotter = new LocalFileSnapshotter(TimeProvider.System, fileSystem);
         string path = Path.Combine(_root, "missing.bicep");
 
-        Assert.Throws<UnauthorizedAccessException>(() => snapshotter.Validate(path));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => snapshotter.SnapshotAsync(
+        Assert.Throws<HostAccessDeniedException>(() => snapshotter.Validate(path));
+        await Assert.ThrowsAsync<HostAccessDeniedException>(() => snapshotter.SnapshotAsync(
             new ValidatedLocalFile(path, "missing.bicep", "text/plain", 1, DateTime.UtcNow),
             TestContext.Current.CancellationToken));
     }

@@ -36,7 +36,7 @@ public sealed partial class LocalFileSnapshotter(TimeProvider timeProvider, IFil
     /// </summary>
     public ValidatedLocalFile Validate(string untrustedPath)
     {
-        fileSystem.EnsureAccess();
+        fileSystem.ThrowIfAccessNotAllowed();
         ValidateSyntax(untrustedPath);
         string canonicalPath;
         try

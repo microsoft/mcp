@@ -39,7 +39,7 @@ public sealed class ArtifactWriter(ILogger<ArtifactWriter> logger, IFileSystem f
         IEnumerable<AgentArtifact> artifacts,
         string conversationId)
     {
-        fileSystem.EnsureAccess();
+        fileSystem.ThrowIfAccessNotAllowed();
         List<(AgentArtifact Artifact, string FileName)> prepared = [];
         foreach (AgentArtifact artifact in artifacts)
         {
@@ -128,7 +128,7 @@ public sealed class ArtifactWriter(ILogger<ArtifactWriter> logger, IFileSystem f
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or EncoderFallbackException)
         {
-            fileSystem.EnsureAccess();
+            fileSystem.ThrowIfAccessNotAllowed();
             _logger.LogWarning(ex, "Could not materialize artifact set under {Root}.", root);
             TryDeleteDirectory(temporaryDirectory);
             return FailureResults(prepared, relativeDirectory);

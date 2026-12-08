@@ -18,7 +18,7 @@ public class DeployService(IAzureService azureService, IFileSystem fileSystem) :
          int? limit = null,
          CancellationToken cancellationToken = default)
     {
-        fileSystem.EnsureAccess();
+        fileSystem.ThrowIfAccessNotAllowed();
         var armClient = await CreateArmClientAsync(cancellationToken: cancellationToken);
         var logsQueryClient = await CreateLogsQueryClientAsync(cancellationToken);
 

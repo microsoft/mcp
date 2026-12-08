@@ -23,7 +23,7 @@ public static class AzdResourceLogService
         int? limit = null,
         CancellationToken cancellationToken = default)
     {
-        fileSystem.EnsureAccess();
+        fileSystem.ThrowIfAccessNotAllowed();
         var toolErrorLogs = new List<string>();
         var appLogs = new List<string>();
 

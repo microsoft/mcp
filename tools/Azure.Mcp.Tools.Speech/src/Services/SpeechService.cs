@@ -70,7 +70,7 @@ public class SpeechService(
                     return SpeechRecognitionResult.FromFastTranscriptionResult(fastResult);
                 }
                 // Security validation failures are terminal; switching recognizers must not retry rejected input.
-                catch (Exception ex) when (ex is not SecurityException and not UnauthorizedAccessException)
+                catch (Exception ex) when (ex is not SecurityException and not UnauthorizedAccessException and not HostAccessDeniedException)
                 {
                     _logger.LogWarning(ex, "Fast Transcription failed for language '{Language}', falling back to Realtime Transcription", language);
                     // Fall through to use Realtime Transcription
