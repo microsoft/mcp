@@ -34,6 +34,13 @@ internal static class JsonContextFixes
             {
                 throw new InvalidOperationException($"Sort split registration declarations manually: {symbol.Name}");
             }
+            var declarations = attributes.Select(attribute =>
+                    attribute.ApplicationSyntaxReference!.GetSyntax().Ancestors().OfType<TypeDeclarationSyntax>().First())
+                .ToArray();
+            if (declarations.Any(declaration => declaration.Span != declarations[0].Span))
+            {
+                throw new InvalidOperationException($"Sort registrations across partial declarations manually: {symbol.Name}");
+            }
             var first = attributes[0].ApplicationSyntaxReference!.GetSyntax();
             var last = attributes[attributes.Length - 1].ApplicationSyntaxReference!.GetSyntax();
             var firstList = (AttributeListSyntax)first.Parent!;

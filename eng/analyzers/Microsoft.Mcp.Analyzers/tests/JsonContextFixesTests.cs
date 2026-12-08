@@ -65,6 +65,37 @@ public sealed class JsonContextFixesTests()
         Assert.Empty((await Compile(fixedText)).Diagnostics);
     }
 
+    [Fact]
+    public async Task SortingAcrossPartialDeclarationsWithDifferentAliasScopes_RequiresManualSort()
+    {
+        const string source = """
+            namespace First { public class ZModel; }
+            namespace Second { public class AModel; }
+            namespace Contexts
+            {
+                using System.Text.Json.Serialization;
+                using ModelAlias = First.ZModel;
+                [JsonSerializable(typeof(ModelAlias))]
+                [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+                    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+                public abstract partial class TestContext() : JsonSerializerContext(null);
+            }
+            namespace Contexts
+            {
+                using System.Text.Json.Serialization;
+                using ModelAlias = Second.AModel;
+                [JsonSerializable(typeof(ModelAlias))]
+                public abstract partial class TestContext;
+            }
+            """;
+        var (compilation, diagnostics) = await Compile(source);
+        Assert.Equal("MSMCPJSON004", Assert.Single(diagnostics).Id);
+        var tree = Assert.Single(compilation.SyntaxTrees);
+        var error = Assert.Throws<InvalidOperationException>(
+            () => JsonContextFixes.FixText(tree, compilation.GetSemanticModel(tree), diagnostics));
+        Assert.Contains("across partial declarations manually", error.Message);
+    }
+
     [Theory]
     [InlineData("// A note about Z.", "", "", "")]
     [InlineData("", "// A note about the registrations.", "", "")]
