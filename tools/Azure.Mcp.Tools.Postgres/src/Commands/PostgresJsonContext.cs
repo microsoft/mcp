@@ -12,9 +12,9 @@ namespace Azure.Mcp.Tools.Postgres.Commands;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(DatabaseQueryCommand.DatabaseQueryCommandResult))]
+[JsonSerializable(typeof(PostgresListCommand.PostgresListCommandResult))]
 [JsonSerializable(typeof(ServerConfigGetCommand.ServerConfigGetCommandResult))]
 [JsonSerializable(typeof(ServerParamGetCommand.ServerParamGetCommandResult))]
 [JsonSerializable(typeof(ServerParamSetCommand.ServerParamSetCommandResult))]
 [JsonSerializable(typeof(TableSchemaGetCommand.TableSchemaGetCommandResult))]
-[JsonSerializable(typeof(PostgresListCommand.PostgresListCommandResult))]
 internal sealed partial class PostgresJsonContext : JsonSerializerContext;

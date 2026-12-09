@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace Microsoft.Mcp.Core.Models.Option;
 
+#pragma warning disable MSMCPJSON005 // Explicit names preserve the public JSON contract with caller-supplied options.
 public class OptionInfo(
     string name,
     string description,
@@ -44,3 +45,4 @@ public class OptionInfo(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Hidden { get; set; }
 }
+#pragma warning restore MSMCPJSON005
