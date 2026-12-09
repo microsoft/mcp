@@ -6,6 +6,8 @@ using System.Text.Json.Serialization;
 
 namespace Fabric.Mcp.Tools.Core.Models;
 
+#pragma warning disable MSMCPJSON005 // Preserve camelCase wire names when callers provide custom options to the public CoreJsonContext.
+
 /// <summary>
 /// Represents a Fabric item (Lakehouse, Notebook, etc.)
 /// </summary>
@@ -141,6 +143,8 @@ public class CatalogWorkspace
     [JsonPropertyName("displayName")]
     public string DisplayName { get; set; } = string.Empty;
 }
+
+#pragma warning restore MSMCPJSON005
 
 /// <summary>
 /// Configuration and constants for Fabric API endpoints
