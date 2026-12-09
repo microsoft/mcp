@@ -61,6 +61,8 @@ public sealed class TraceAnalyzeCriticalPathCommandTests : SubscriptionCommandUn
     [InlineData("--trace-ids abcdef1234567890abcdef1234567890 --percentiles 100")]
     [InlineData("--trace-ids abcdef1234567890abcdef1234567890 --percentiles 101")]
     [InlineData("--trace-ids abcdef1234567890abcdef1234567890 --aggregate-by span.attributes.guid:x-request-id")]
+    [InlineData("--trace-ids invalid")]
+    [InlineData("--trace-ids abcdef1234567890abcdef1234567890 abcdef")]
     [InlineData("")]
     public async Task ExecuteAsync_RejectsInvalidArguments(string args)
     {
@@ -104,6 +106,16 @@ public sealed class TraceAnalyzeCriticalPathCommandTests : SubscriptionCommandUn
     }
 
     [Fact]
+    public async Task ExecuteAsync_RejectsTooManyTraceIds()
+    {
+        var ids = string.Join(' ', Enumerable.Repeat(Id, 1001));
+        var response = await ExecuteCommandAsync($"{Target} {Window} --trace-ids {ids}");
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("maximum is 1000", response.Message, StringComparison.Ordinal);
+        Assert.Empty(Service.ReceivedCalls());
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ForwardsBackendValidatedInputs()
     {
         Service.CriticalPathAsync(
@@ -111,7 +123,7 @@ public sealed class TraceAnalyzeCriticalPathCommandTests : SubscriptionCommandUn
             Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<string[]>(), Arg.Any<TraceQueryOptionsBody>(),
             Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(new TraceQueryResult { Status = "Succeeded", OperationId = "op-critical" });
 
-        var response = await ExecuteCommandAsync($"{Target} {Window} --trace-ids invalid --aggregate-by a b c d --percentiles 1 2 3 4 5 6");
+        var response = await ExecuteCommandAsync($"{Target} {Window} --trace-ids 12345678-90ab-cdef-1234-567890abcdef --aggregate-by a b c d --percentiles 1 2 3 4 5 6");
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
         await Service.Received(1).CriticalPathAsync(
@@ -119,7 +131,7 @@ public sealed class TraceAnalyzeCriticalPathCommandTests : SubscriptionCommandUn
             Arg.Is<string>(query => query.Contains("p6=percentile(duration_nano, 6)", StringComparison.Ordinal)
                 && query.EndsWith("['a'], ['b'], ['c'], ['d']", StringComparison.Ordinal)),
             Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(),
-            Arg.Is<string[]>(ids => ids.SequenceEqual(new[] { "invalid" })), Arg.Any<TraceQueryOptionsBody>(),
+            Arg.Is<string[]>(ids => ids.SequenceEqual(new[] { "12345678-90ab-cdef-1234-567890abcdef" })), Arg.Any<TraceQueryOptionsBody>(),
             "tenant", Arg.Any<CancellationToken>());
     }
 

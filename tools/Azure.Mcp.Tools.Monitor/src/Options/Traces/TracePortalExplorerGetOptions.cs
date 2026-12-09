@@ -17,11 +17,10 @@ public sealed class TracePortalExplorerGetOptions
     [Option(Description = "Investigation end as an explicit UTC ISO 8601 timestamp after start-time.")]
     public required string EndTime { get; set; }
 
-    [Option(Description = """JSON-encoded string containing an array of same-span predicates. Use any observed field name, Equals or NotEquals, and one string value per predicate; e.g. [{"field":"http.route","operator":"Equals","values":["/checkout"]}].""")]
-    public string? SpanFilters { get; set; }
+    [Option(Description = """JSON-encoded string: {"trace":[filter],"spanGroups":[{"filters":[filter]}]}. Trace filters combine with the time window; each span group matches one span. A filter is {"field","values","operator"}; omit operator for Equals with one value or In with multiple values. Operators: Equals, NotEquals, In, NotIn, Gt, Lt, Contains, NotContains, Between, NotBetween.""")]
+    public string? Filters { get; set; }
 
-    [Option(Description = "Strict trace-duration lower bound in milliseconds. Sub-nanosecond precision is floored.")]
-    public decimal? MinDurationMs { get; set; }
+    internal TraceExplorerSelection[] TraceSelections { get; set; } = [];
 
-    internal List<TraceExplorerSelection> SpanSelections { get; set; } = [];
+    internal TraceExplorerSpanFilter[] SpanFilterGroups { get; set; } = [];
 }

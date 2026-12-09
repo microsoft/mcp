@@ -32,7 +32,7 @@ public sealed class MonitorTracesServiceTests()
     {
         using var submitResponse = new HttpResponseMessage(HttpStatusCode.BadRequest)
         {
-            Content = new StringContent("""{"error":{"code":"InvalidQuery","message":"Invalid trace ID format"}}""")
+            Content = new StringContent("""{"error":{"code":"InvalidQuery","message":"Trace not found"}}""")
         };
         using var handler = new MonitorTracesTestHandler(1, false,
             submitResponse: submitResponse);
@@ -40,14 +40,14 @@ public sealed class MonitorTracesServiceTests()
         var command = new TraceAnalyzeCriticalPathCommand(
             NullLogger<TraceAnalyzeCriticalPathCommand>.Instance, service, new SubscriptionResolver());
         var args = $"--subscription {MonitorTracesTestHandler.Subscription} --resource-group rg --workspace amw0 "
-            + "--trace-ids invalid --start-time 2026-10-12T00:00:00Z --end-time 2026-10-12T01:00:00Z";
+            + "--trace-ids \" abcdef1234567890abcdef1234567890 \" --start-time 2026-10-12T00:00:00Z --end-time 2026-10-12T01:00:00Z";
 
         var response = await ((IBaseCommand)command).ExecuteAsync(
             new(), command.GetCommand().Parse(args), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
-        Assert.Contains("Invalid trace ID format", response.Message);
-        Assert.Contains("\"traceId\":\"invalid\"", handler.LastSubmitBody);
+        Assert.Contains("Trace not found", response.Message);
+        Assert.Contains("\"traceId\":\"abcdef1234567890abcdef1234567890\"", handler.LastSubmitBody);
         Assert.Equal(0, handler.PollCalls);
     }
 
@@ -114,7 +114,7 @@ public sealed class MonitorTracesServiceTests()
         Assert.Contains(criticalPath ? "top=1&" : "top=1000&", handler.LastDataPlaneUri!.Query);
         if (criticalPath)
         {
-            Assert.Equal("abcdef1234567890abcdef1234567890,01234567-89ab-cdef-0123-456789abcdef", root.GetProperty("traceId").GetString());
+            Assert.Equal("abcdef1234567890abcdef1234567890,0123456789abcdef0123456789abcdef", root.GetProperty("traceId").GetString());
             Assert.True(options.GetProperty("resolveTraceLinks").GetBoolean());
             Assert.False(options.GetProperty("includeSamples").GetBoolean());
             Assert.True(options.GetProperty("includeRollups").GetBoolean());

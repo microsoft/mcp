@@ -18,7 +18,7 @@ namespace Azure.Mcp.Tools.Monitor.Commands.Traces;
     Description = """
         Build an Azure Portal trace-metrics RED Service Health dashboard link for a workspace ARM ID and
         UTC window. Service/operation/status are exact metric labels, not arbitrary PromQL or duration
-        cohorts. Returns view, url and scopeNotice; builds offline without querying or verifying access.
+        cohorts. Returns view, url and scopeNotice; builds without querying or verifying access.
         """,
     OperationPlane = ToolOperationPlane.NotApplicable,
     Destructive = false, Idempotent = true, OpenWorld = false, ReadOnly = true, Secret = false, LocalRequired = false)]
@@ -31,16 +31,16 @@ public sealed class TracePortalMetricsGetCommand(ILogger<TracePortalMetricsGetCo
     {
         TraceValidator.ValidatePortalResourceAndTime(options.ResourceId, options.StartTime, validationResult);
         TraceValidator.ValidatePortalWindow(options.StartTime, options.EndTime, validationResult, milliseconds: true);
-        TraceValidator.ValidateOptionalText(options.Service, "--service", validationResult);
-        TraceValidator.ValidateOptionalText(options.Operation, "--operation", validationResult);
+        TraceValidator.ValidateOptionalText(options.Service, validationResult);
+        TraceValidator.ValidateOptionalText(options.Operation, validationResult);
         if (options.Service == TracePortalLinkBuilder.AllMetricLabels || options.Operation == TracePortalLinkBuilder.AllMetricLabels)
         {
-            const string message = "--service and --operation cannot use the Grafana all-labels value; omit the option to select all.";
+            var message = $"{TraceValidator.Flag(nameof(options.Service))} and {TraceValidator.Flag(nameof(options.Operation))} cannot use the Grafana all-labels value; omit the option to select all.";
             validationResult.AddError(message, message);
         }
         if (options.Status is not (null or "ok" or "error"))
         {
-            const string message = "--status must be ok or error when supplied.";
+            var message = $"{TraceValidator.Flag(nameof(options.Status))} must be ok or error when supplied.";
             validationResult.AddError(message, message);
         }
     }

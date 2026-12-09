@@ -3,4 +3,4 @@
 
 namespace Azure.Mcp.Tools.Monitor.Models.Traces;
 
-internal sealed record TraceExplorerState(string TraceAccountId, TraceExplorerFilters Traces);
+internal sealed record TraceExplorerState(string TraceAccountId, TraceExplorerTraces Traces);

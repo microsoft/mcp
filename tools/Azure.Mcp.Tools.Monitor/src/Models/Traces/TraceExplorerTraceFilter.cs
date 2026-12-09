@@ -3,4 +3,4 @@
 
 namespace Azure.Mcp.Tools.Monitor.Models.Traces;
 
-internal sealed record TraceExplorerTraceFilter(int Indent, List<TraceExplorerSelection> Value);
+internal sealed record TraceExplorerTraceFilter(int Indent, TraceExplorerSelection[] Value);

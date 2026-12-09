@@ -18,7 +18,7 @@ namespace Azure.Mcp.Tools.Monitor.Commands.Traces;
     Description = """
         Build an Azure Portal transaction Details link from a workspace ARM ID, observed trace_id and
         actual UTC trace start. Optional event-id is a telemetry record ID, not span_id. Returns view
-        and url; builds offline without querying or verifying access.
+        and url; builds without querying or verifying access.
         """,
     OperationPlane = ToolOperationPlane.NotApplicable,
     Destructive = false, Idempotent = true, OpenWorld = false, ReadOnly = true, Secret = false, LocalRequired = false)]
@@ -30,10 +30,10 @@ public sealed class TracePortalDetailsGetCommand(ILogger<TracePortalDetailsGetCo
     public override void ValidateOptions(TracePortalDetailsGetOptions options, ValidationResult validationResult)
     {
         TraceValidator.ValidatePortalResourceAndTime(options.ResourceId, options.StartTime, validationResult);
-        TraceValidator.ValidateOptionalText(options.EventId, "--event-id", validationResult);
-        if (options.TraceId.Length != 32 || !Guid.TryParseExact(options.TraceId, "N", out var traceId) || traceId == Guid.Empty)
+        TraceValidator.ValidateOptionalText(options.EventId, validationResult);
+        if (!TraceValidator.IsValidTraceId(options.TraceId))
         {
-            const string message = "--trace-id must be a nonzero 32-hex trace ID from a query result.";
+            var message = $"{TraceValidator.Flag(nameof(options.TraceId))} must be 32 hex characters or a valid GUID.";
             validationResult.AddError(message, message);
         }
     }

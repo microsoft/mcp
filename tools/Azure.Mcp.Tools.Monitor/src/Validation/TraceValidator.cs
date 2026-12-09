@@ -2,15 +2,41 @@
 // Licensed under the MIT License.
 
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Azure.Core;
 using Azure.Mcp.Tools.Monitor.Services.Traces;
 using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Options;
 
 namespace Azure.Mcp.Tools.Monitor.Validation;
 
 internal static class TraceValidator
 {
+    private const int MaxTraceIds = 1000;
+
+    // Matches Limn: 32 hex characters (a subset of Guid "N") or any GUID format.
+    internal static bool IsValidTraceId(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && Guid.TryParse(value.Trim(), out _);
+
+    internal static string NormalizeTraceId(string value) => Guid.Parse(value.Trim()).ToString("N");
+
+    internal static void ValidateTraceIds(string[]? traceIds, ValidationResult validation)
+    {
+        if (traceIds is null or [])
+        {
+            validation.AddError("At least 1 trace ID is required.", "Missing trace IDs.");
+        }
+        else if (traceIds.Length > MaxTraceIds)
+        {
+            validation.AddError($"Too many trace IDs ({traceIds.Length}); maximum is {MaxTraceIds}.", "Too many trace IDs.");
+        }
+        else if (Array.FindIndex(traceIds, static id => !IsValidTraceId(id)) is var invalid and >= 0)
+        {
+            validation.AddError($"Invalid trace ID '{traceIds[invalid]}'. Expected 32 hex characters or a valid GUID.", "Invalid trace ID.");
+        }
+    }
+
     internal static bool IsFieldReference(string? value) =>
         value is { Length: > 0 and <= 1024 } &&
         Regex.IsMatch(value, @"\A[a-zA-Z_][a-zA-Z0-9_.]*\z", RegexOptions.NonBacktracking);
@@ -23,7 +49,8 @@ internal static class TraceValidator
         }
     }
 
-    internal static void ValidatePortalResourceAndTime(string resourceId, string startTime, ValidationResult validation)
+    internal static void ValidatePortalResourceAndTime(string resourceId, string startTime, ValidationResult validation,
+        [CallerArgumentExpression(nameof(resourceId))] string resourceIdName = "", [CallerArgumentExpression(nameof(startTime))] string startTimeName = "")
     {
         if (resourceId.IndexOfAny(['?', '#', '\\']) >= 0
             || !ResourceIdentifier.TryParse(resourceId, out var arm)
@@ -34,21 +61,22 @@ internal static class TraceValidator
             || string.IsNullOrWhiteSpace(arm.ResourceGroupName)
             || string.IsNullOrWhiteSpace(arm.Name))
         {
-            const string message = "--resource-id must be a full Azure Monitor Workspace ARM resource ID.";
+            var message = $"{Flag(resourceIdName)} must be a full Azure Monitor Workspace ARM resource ID.";
             validation.AddError(message, message);
         }
         if (!TryParsePortalUtc(startTime, out _))
         {
-            const string message = "--start-time must be an explicit UTC ISO 8601 timestamp.";
+            var message = $"{Flag(startTimeName)} must be an explicit UTC ISO 8601 timestamp.";
             validation.AddError(message, message);
         }
     }
 
-    internal static void ValidatePortalWindow(string startTime, string endTime, ValidationResult validation, bool milliseconds = false)
+    internal static void ValidatePortalWindow(string startTime, string endTime, ValidationResult validation, bool milliseconds = false,
+        [CallerArgumentExpression(nameof(startTime))] string startTimeName = "", [CallerArgumentExpression(nameof(endTime))] string endTimeName = "")
     {
         if (!TryParsePortalUtc(endTime, out var end))
         {
-            const string message = "--end-time must be an explicit UTC ISO 8601 timestamp.";
+            var message = $"{Flag(endTimeName)} must be an explicit UTC ISO 8601 timestamp.";
             validation.AddError(message, message);
         }
         else if (TryParsePortalUtc(startTime, out var start)
@@ -56,20 +84,23 @@ internal static class TraceValidator
                 || (milliseconds && start.ToUnixTimeMilliseconds() >= end.ToUnixTimeMilliseconds())))
         {
             var message = milliseconds
-                ? "--end-time must be after --start-time at millisecond precision."
-                : "--end-time must be after --start-time.";
+                ? $"{Flag(endTimeName)} must be after {Flag(startTimeName)} at millisecond precision."
+                : $"{Flag(endTimeName)} must be after {Flag(startTimeName)}.";
             validation.AddError(message, message);
         }
     }
 
-    internal static void ValidateOptionalText(string? value, string option, ValidationResult validation)
+    internal static void ValidateOptionalText(string? value, ValidationResult validation, [CallerArgumentExpression(nameof(value))] string property = "")
     {
         if (value is not null && string.IsNullOrWhiteSpace(value))
         {
-            var message = $"{option} must be nonempty when supplied.";
+            var message = $"{Flag(property)} must be nonempty when supplied.";
             validation.AddError(message, message);
         }
     }
+
+    // Maps a caller expression such as "options.StartTime" to its generated flag "--start-time".
+    internal static string Flag(string expression) => OptionNameConvention.ToOptionFlag(expression[(expression.LastIndexOf('.') + 1)..]);
 
     internal static DateTimeOffset ParsePortalUtc(string value) =>
         TryParsePortalUtc(value, out var timestamp)

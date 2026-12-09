@@ -15,31 +15,20 @@ namespace Azure.Mcp.Tools.Monitor.Commands.Traces;
 
 internal static class TracePortalLinkBuilder
 {
-    private const long NanosecondsPerMillisecond = TimeSpan.TicksPerMillisecond * TimeSpan.NanosecondsPerTick;
     private const string PortalBaseUrl = "https://portal.azure.com/";
     private const int MaxPortalFragmentLength = 1_000_000;
     private static readonly string s_portalWorkspaceType = MonitorTracesService.MonitorAccountResourceType.ToLowerInvariant();
 
-    internal const long MaxDurationMilliseconds = long.MaxValue / NanosecondsPerMillisecond;
     internal const string AllMetricLabels = "$__all";
 
     internal static TracePortalLinkResult Explorer(TracePortalExplorerGetOptions options)
     {
-        var selections = new List<TraceExplorerSelection> { new("StartTime", "Between", [options.StartTime, options.EndTime]) };
-        if (options.MinDurationMs is { } duration)
-        {
-            selections.Add(duration == decimal.Floor(duration)
-                ? new("DurationNano", "Gt", [duration.ToString("0", CultureInfo.InvariantCulture), "", "ms"])
-                : new("DurationNano", "Gt", [decimal.Floor(duration * NanosecondsPerMillisecond).ToString(CultureInfo.InvariantCulture), "", "ns"]));
-        }
-        var state = new TraceExplorerState(options.ResourceId,
-            new(new(0, selections), options.SpanSelections.Count == 0 ? [] : [new(0, Include: true, Direct: true, options.SpanSelections)]));
+        TraceExplorerSelection[] selections = [new("StartTime", null, "Between", [options.StartTime, options.EndTime]), .. options.TraceSelections];
+        var state = new TraceExplorerState(options.ResourceId, new(new(0, selections), options.SpanFilterGroups));
         var url = ViewUrl("Microsoft_Azure_WorkbooksExtension/TraceExplorer.ReactView",
             ("resourceId", options.ResourceId),
             ("state~", JsonSerializer.Serialize(state, MonitorJsonContext.Default.TraceExplorerState)));
-        return new("explorer", url,
-            "Span filters match the same span, not chosen-root identity or whole-trace success. "
-            + "Duration is trace-level with an explicit ms or ns unit; sub-nanosecond precision is floored.");
+        return new("explorer", url, "Each span group matches one span, not chosen-root identity or whole-trace success.");
     }
 
     internal static TracePortalLinkResult Details(TracePortalDetailsGetOptions options)
@@ -48,7 +37,7 @@ internal static class TracePortalLinkBuilder
         var component = new TraceDetailsComponent(
             arm.SubscriptionId!, arm.ResourceGroupName!, arm.Name, options.ResourceId, s_portalWorkspaceType, IsAzureFirst: true);
         var data = new TraceDetailsData(
-            options.TraceId, TraceValidator.ParsePortalUtc(options.StartTime).ToString("O", CultureInfo.InvariantCulture), options.EventId);
+            TraceValidator.NormalizeTraceId(options.TraceId), TraceValidator.ParsePortalUtc(options.StartTime).ToString("O", CultureInfo.InvariantCulture), options.EventId);
         return new("details", ViewUrl("AppInsightsExtension/DetailsV2Blade",
             ("ComponentId~", JsonSerializer.Serialize(component, MonitorJsonContext.Default.TraceDetailsComponent)),
             ("DataModel~", JsonSerializer.Serialize(data, MonitorJsonContext.Default.TraceDetailsData))));

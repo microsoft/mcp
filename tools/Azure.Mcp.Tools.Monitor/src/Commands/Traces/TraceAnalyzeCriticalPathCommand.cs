@@ -41,6 +41,7 @@ public sealed class TraceAnalyzeCriticalPathCommand(
     {
         base.ValidateOptions(options, validationResult);
         TraceValidator.ValidateWindow(options.StartTime, options.EndTime, validationResult);
+        TraceValidator.ValidateTraceIds(options.TraceIds, validationResult);
         if (options.AggregateBy?.Any(dimension => !TraceValidator.IsFieldReference(dimension)) == true)
         {
             validationResult.AddError("--aggregate-by accepts bare field references using ASCII letters, digits, underscores, and dots.", "Invalid aggregate-by.");

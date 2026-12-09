@@ -18,53 +18,74 @@ namespace Azure.Mcp.Tools.Monitor.Commands.Traces;
     Title = "Get Trace Explorer Portal Link",
     Description = """
         Build an Azure Portal Trace Explorer link for a workspace and UTC window, without querying Azure.
-        Optional filters match caller-supplied fields on the same span, not necessarily the root.
+        Optional trace filters and span groups; each span group matches one span, not necessarily the root.
         """,
     OperationPlane = ToolOperationPlane.NotApplicable,
     Destructive = false, Idempotent = true, OpenWorld = false, ReadOnly = true, Secret = false, LocalRequired = false)]
 public sealed class TracePortalExplorerGetCommand(ILogger<TracePortalExplorerGetCommand> logger)
     : BaseCommand<TracePortalExplorerGetOptions, TracePortalLinkResult>
 {
-    private static readonly JsonTypeInfo<List<TraceExplorerSelection>> s_spanFiltersType =
+    private static readonly JsonTypeInfo<TraceExplorerFilters> s_filtersType =
         new MonitorJsonContext(new JsonSerializerOptions(MonitorJsonContext.Default.Options)
         {
             AllowDuplicateProperties = false
-        }).ListTraceExplorerSelection;
+        }).TraceExplorerFilters;
 
     public override JsonTypeInfo<TracePortalLinkResult> ResultTypeInfo => MonitorJsonContext.Default.TracePortalLinkResult;
 
     public override void PostBindOptions(TracePortalExplorerGetOptions options)
     {
-        if (options.SpanFilters is { } json)
+        if (options.Filters is not { } json)
         {
-            const string message = "--span-filters must encode a JSON array of objects with field, operator, and values, without extra or duplicate properties.";
-            try
-            {
-                options.SpanSelections = JsonSerializer.Deserialize(json, s_spanFiltersType)
-                    ?? throw new CommandValidationException(message);
-            }
-            catch (JsonException)
-            {
-                throw new CommandValidationException(message);
-            }
+            return;
         }
+        TraceExplorerFilters? filters;
+        try
+        {
+            filters = JsonSerializer.Deserialize(json, s_filtersType);
+        }
+        catch (JsonException)
+        {
+            filters = null;
+        }
+        if (filters is null)
+        {
+            throw new CommandValidationException($"{TraceValidator.Flag(nameof(options.Filters))} must encode a JSON object with optional trace and spanGroups arrays, without extra or duplicate properties.");
+        }
+        options.TraceSelections = [.. (filters.Trace ?? []).Select(filter => Selection(filter, span: false))];
+        options.SpanFilterGroups = [.. (filters.SpanGroups ?? [])
+            .Select(group => group?.Filters ?? throw new CommandValidationException("Each span filter group must contain a filters array."))
+            .Where(static group => group.Length > 0)
+            .Select(group => new TraceExplorerSpanFilter(
+                Guid.NewGuid().ToString(), [.. group.Select(filter => Selection(filter, span: true))], 0, Include: true, Direct: true))];
+    }
+
+    // Mirrors Limn PortalUrlTools filter building.
+    private static TraceExplorerSelection Selection(TraceFilter? filter, bool span)
+    {
+        if (filter is null || string.IsNullOrWhiteSpace(filter.Field) || filter.Values is not { Length: > 0 })
+        {
+            throw new CommandValidationException("Each filter requires a field and at least one value.");
+        }
+        if (filter.Operator is { } requested && !Enum.IsDefined(requested))
+        {
+            throw new CommandValidationException($"Unknown operator '{requested}' for field '{filter.Field}'.");
+        }
+        var op = filter.Operator ?? (filter.Values.Length > 1 ? TraceFilterOperator.In : TraceFilterOperator.Equals);
+        if (op is TraceFilterOperator.Between or TraceFilterOperator.NotBetween
+            && (filter.Values.Length < 2 || filter.Values.Take(2).Any(string.IsNullOrWhiteSpace)))
+        {
+            throw new CommandValidationException($"Filter '{filter.Field}' requires two values for {op}.");
+        }
+        // Trace Explorer's span field is duration_nano; query syntax calls it span.duration_nano (Limn PortalUrlTools.cs:227).
+        var name = span && filter.Field == "span.duration_nano" ? "duration_nano" : filter.Field;
+        return new(name, name, op.ToString(), filter.Values);
     }
 
     public override void ValidateOptions(TracePortalExplorerGetOptions options, ValidationResult validationResult)
     {
         TraceValidator.ValidatePortalResourceAndTime(options.ResourceId, options.StartTime, validationResult);
         TraceValidator.ValidatePortalWindow(options.StartTime, options.EndTime, validationResult);
-        if (options.SpanSelections.Any(static filter => filter is null || string.IsNullOrWhiteSpace(filter.Field)
-            || filter.Operator is not ("Equals" or "NotEquals") || filter.Values is not [not null]))
-        {
-            const string message = "--span-filters entries require a field name, Equals or NotEquals, and one string value.";
-            validationResult.AddError(message, message);
-        }
-        if (options.MinDurationMs is < 0 or > TracePortalLinkBuilder.MaxDurationMilliseconds)
-        {
-            var message = $"--min-duration-ms must be nonnegative and fit an integer nanosecond duration (at most {TracePortalLinkBuilder.MaxDurationMilliseconds} ms).";
-            validationResult.AddError(message, message);
-        }
     }
 
     public override Task<CommandResponse> ExecuteAsync(CommandContext context, TracePortalExplorerGetOptions options, CancellationToken cancellationToken)

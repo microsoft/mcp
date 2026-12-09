@@ -129,7 +129,7 @@ public class MonitorSetup : IAreaSetup
             "table types; run KQL queries against workspace and resource logs; retrieve health for monitor entities; " +
             "query metrics and metric definitions; inspect resource activity logs; manage availability web tests; " +
             "and guide instrumentation onboarding and enhancement flows. Covers Azure Monitor observability " +
-            "workflows, including offline Azure Portal links for trace Explorer, transaction Details, and trace-metrics dashboards. Set learn=true to discover sub-commands.",
+            "workflows, including Azure Portal links for trace Explorer, transaction Details, and trace-metrics dashboards. Set learn=true to discover sub-commands.",
             Title);
 
         // Create Monitor subgroups
@@ -218,7 +218,7 @@ public class MonitorSetup : IAreaSetup
         traces.AddSubGroup(traceFields);
         traceFields.AddCommand<TraceFieldListCommand>(serviceProvider);
 
-        var portal = new CommandGroup("portal", "Build Azure Portal trace evidence links offline without querying or verifying access.");
+        var portal = new CommandGroup("portal", "Build Azure Portal trace evidence links without querying or verifying access.");
         traces.AddSubGroup(portal);
         var explorer = new CommandGroup("explorer", "Filtered Trace Explorer portal links.");
         portal.AddSubGroup(explorer);

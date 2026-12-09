@@ -4346,7 +4346,7 @@ For critical-path analysis, `--max-results` defaults to 10 and is clamped to 1-1
 For top-attributes analysis, it defaults to 10000 and is clamped to 1-10000 sampled traces.
 Consolidated mode exposes resume as `resume_azure_monitor_trace_query` because each call advances the results.
 
-The `portal` commands build links offline from an Azure Monitor Workspace resource ID and UTC timestamps.
+The `portal` commands build links from an Azure Monitor Workspace resource ID and UTC timestamps.
 
 ```bash
 # List distributed-trace accounts (Azure Monitor Workspaces with Trace Store enabled) in a subscription
@@ -4386,7 +4386,7 @@ azmcp monitor traces portal details get --resource-id <amw-arm-resource-id> \
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor traces portal explorer get --resource-id <amw-arm-resource-id> \
                                          --start-time <start-utc> --end-time <end-utc> \
-                                         --span-filters '[{"field":"http.route","operator":"Equals","values":["/checkout"]}]'
+                                         --filters '{"spanGroups":[{"filters":[{"field":"http.route","values":["/checkout"]}]}]}'
 
 # Build a Grafana trace-derived metrics portal link
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
