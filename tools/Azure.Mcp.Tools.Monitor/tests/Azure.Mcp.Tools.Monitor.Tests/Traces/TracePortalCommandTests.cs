@@ -30,10 +30,9 @@ public sealed class TracePortalCommandTests
     [InlineData("0.0000019", "1", "ns")]
     [InlineData("0.0000009", "0", "ns")]
     [InlineData("9223372036854", "9223372036854", "ms")]
-    public async Task Explorer_PreservesTypedStateAndSameSpanFilters(string duration, string display, string unit)
+    public async Task Explorer_PreservesTraceWindowAndDuration(string duration, string display, string unit)
     {
-        var result = ReadResult(await ExecuteAsync(Explorer(),
-            "--end-time", End, "--service", Label, "--operation", "Checkout", "--has-error", "false", "--min-duration-ms", duration));
+        var result = ReadResult(await ExecuteAsync(Explorer(), "--end-time", End, "--min-duration-ms", duration));
         var parameters = Decode(result.Url, "Microsoft_Azure_WorkbooksExtension", "TraceExplorer.ReactView");
         Assert.Equal(ResourceId, parameters["resourceId"].GetString());
         var state = parameters["state"];
@@ -45,32 +44,57 @@ public sealed class TracePortalCommandTests
         Assert.Equal(End, traceFilters[0].GetProperty("values")[1].GetString());
         Assert.Equal("Gt", traceFilters[1].GetProperty("operator").GetString());
         Assert.Equal(new[] { display, "", unit }, traceFilters[1].GetProperty("values").EnumerateArray().Select(static v => v.GetString()));
+        Assert.Equal("explorer", result.View);
+    }
+
+    [Fact]
+    public async Task Explorer_PreservesCustomFieldNamesInOneSpanGroup()
+    {
+        const string filters = """[{"field":"custom.Checkout/\u652f &?#","operator":"Equals","values":["api/\u652f\u4ed8 &?# +%~"]},{"field":"status.code","operator":"NotEquals","values":["Error"]}]""";
+        var result = ReadResult(await ExecuteAsync(Explorer(), "--end-time", End, "--span-filters", filters));
+        var traces = Decode(result.Url, "Microsoft_Azure_WorkbooksExtension", "TraceExplorer.ReactView")["state"].GetProperty("traces");
         var group = Assert.Single(traces.GetProperty("spanFilters").EnumerateArray());
         Assert.True(group.GetProperty("include").GetBoolean());
         Assert.True(group.GetProperty("direct").GetBoolean());
         var spans = group.GetProperty("value");
+        Assert.Equal(2, spans.GetArrayLength());
+        Assert.Equal("custom.Checkout/\u652f &?#", spans[0].GetProperty("field").GetString());
+        Assert.Equal("Equals", spans[0].GetProperty("operator").GetString());
         Assert.Equal(Label, spans[0].GetProperty("values")[0].GetString());
-        Assert.Equal("service.name", spans[0].GetProperty("field").GetString());
-        Assert.Equal("name", spans[1].GetProperty("field").GetString());
-        Assert.Equal("Checkout", spans[1].GetProperty("values")[0].GetString());
-        Assert.Equal("status.code", spans[2].GetProperty("field").GetString());
-        Assert.Equal("NotEquals", spans[2].GetProperty("operator").GetString());
-        Assert.Equal("Error", spans[2].GetProperty("values")[0].GetString());
-        Assert.Equal("explorer", result.View);
+        Assert.Equal("status.code", spans[1].GetProperty("field").GetString());
+        Assert.Equal("NotEquals", spans[1].GetProperty("operator").GetString());
+        Assert.Equal("Error", spans[1].GetProperty("values")[0].GetString());
         Assert.Contains("not chosen-root", result.ScopeNotice);
     }
 
-    [Fact]
-    public async Task Explorer_OmittedFiltersDoNotInventPredicates()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("[]")]
+    public async Task Explorer_EmptyFiltersDoNotInventPredicates(string? filters)
     {
-        var result = ReadResult(await ExecuteAsync(Explorer(), "--end-time", End));
+        string[] extra = filters is null ? [] : ["--span-filters", filters];
+        var result = ReadResult(await ExecuteAsync(Explorer(), ["--end-time", End, .. extra]));
         var traces = Decode(result.Url, "Microsoft_Azure_WorkbooksExtension", "TraceExplorer.ReactView")["state"].GetProperty("traces");
         Assert.Empty(traces.GetProperty("spanFilters").EnumerateArray());
         Assert.Single(traces.GetProperty("traceFilter").GetProperty("value").EnumerateArray());
-        result = ReadResult(await ExecuteAsync(Explorer(), "--end-time", End, "--has-error", "true"));
-        var filter = Decode(result.Url, "Microsoft_Azure_WorkbooksExtension", "TraceExplorer.ReactView")["state"]
-            .GetProperty("traces").GetProperty("spanFilters")[0].GetProperty("value")[0];
-        Assert.Equal("Equals", filter.GetProperty("operator").GetString());
+    }
+
+    [Theory]
+    [InlineData("[")]
+    [InlineData("null")]
+    [InlineData("[null]")]
+    [InlineData("""[{"field":" ","operator":"Equals","values":["value"]}]""")]
+    [InlineData("""[{"field":"private.attribute","operator":"Unsupported","values":["value"]}]""")]
+    [InlineData("""[{"field":"custom.key","operator":"Equals","values":[null]}]""")]
+    [InlineData("""[{"field":"custom.key","operator":"NotEquals","values":["a","b"]}]""")]
+    [InlineData("""[{"field":"custom.key","operator":"Equals","values":["a"],"unexpected":true}]""")]
+    [InlineData("""[{"field":"private.attribute","field":"custom.key","operator":"Equals","values":["a"]}]""")]
+    public async Task Explorer_RejectsMalformedSpanFilters(string filters)
+    {
+        var response = await ExecuteAsync(Explorer(), "--end-time", End, "--span-filters", filters);
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("--span-filters", response.Message);
+        Assert.DoesNotContain("private.attribute", response.TelemetryFailureMessage);
     }
 
     [Theory]
@@ -162,8 +186,6 @@ public sealed class TracePortalCommandTests
     [InlineData("--end-time", Start)]
     [InlineData("--end-time", "2025-01-01T00:00:00Z")]
     [InlineData("--end-time", "invalid")]
-    [InlineData("--service", " ")]
-    [InlineData("--operation", "")]
     [InlineData("--min-duration-ms", "-1")]
     [InlineData("--min-duration-ms", "9223372036854.000001")]
     public async Task Explorer_RejectsInvalidWindowOrFilter(string option, string value)
@@ -198,7 +220,7 @@ public sealed class TracePortalCommandTests
             "2026-01-01T00:00:00.0000001Z", ["--end-time", "2026-01-01T00:00:00.0000002Z"])).Status);
         AssertRejects(Details(), ["--trace-id", TraceId], "--end-time", End);
         AssertRejects(Explorer(), ["--end-time", End], "--trace-id", TraceId);
-        AssertRejects(Metrics(), ["--end-time", End], "--has-error", "false");
+        AssertRejects(Metrics(), ["--end-time", End], "--span-filters", "[]");
     }
 
     private static void AssertRejects(IBaseCommand command, string[] validArgs, string option, string value)
@@ -211,7 +233,8 @@ public sealed class TracePortalCommandTests
     [Fact]
     public async Task OversizedLink_FailsExplicitly()
     {
-        var response = await ExecuteAsync(Explorer(), "--end-time", End, "--service", new string('x', 1_000_000));
+        var filters = $$"""[{"field":"custom.key","operator":"Equals","values":["{{new string('x', 1_000_000)}}"]}]""";
+        var response = await ExecuteAsync(Explorer(), "--end-time", End, "--span-filters", filters);
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
         Assert.Contains("PortalFx URL length limit", response.Message);
     }

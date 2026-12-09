@@ -32,26 +32,13 @@ internal static class TracePortalLinkBuilder
                 ? new("DurationNano", "Gt", [duration.ToString("0", CultureInfo.InvariantCulture), "", "ms"])
                 : new("DurationNano", "Gt", [decimal.Floor(duration * NanosecondsPerMillisecond).ToString(CultureInfo.InvariantCulture), "", "ns"]));
         }
-        var spans = new List<TraceExplorerSelection>();
-        if (options.Service is { } service)
-        {
-            spans.Add(new("service.name", "Equals", [service]));
-        }
-        if (options.Operation is { } operation)
-        {
-            spans.Add(new("name", "Equals", [operation]));
-        }
-        if (options.HasError is { } error)
-        {
-            spans.Add(new("status.code", error ? "Equals" : "NotEquals", ["Error"]));
-        }
         var state = new TraceExplorerState(options.ResourceId,
-            new(new(0, selections), spans.Count == 0 ? [] : [new(0, Include: true, Direct: true, spans)]));
+            new(new(0, selections), options.SpanSelections.Count == 0 ? [] : [new(0, Include: true, Direct: true, options.SpanSelections)]));
         var url = ViewUrl("Microsoft_Azure_WorkbooksExtension/TraceExplorer.ReactView",
             ("resourceId", options.ResourceId),
             ("state~", JsonSerializer.Serialize(state, MonitorJsonContext.Default.TraceExplorerState)));
         return new("explorer", url,
-            "Service/operation/status filters select matching spans, not chosen-root identity or whole-trace success. "
+            "Span filters match the same span, not chosen-root identity or whole-trace success. "
             + "Duration is trace-level with an explicit ms or ns unit; sub-nanosecond precision is floored.");
     }
 

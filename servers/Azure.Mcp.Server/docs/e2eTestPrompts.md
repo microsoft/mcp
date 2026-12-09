@@ -1268,7 +1268,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | monitor_traces_field_list | Show me the trace and span schema fields for Azure Monitor Workspace <workspace_name> in resource group <resource_group> | none |
 | monitor_traces_field_list | What span attributes are available in distributed trace workspace <workspace_name> in resource group <resource_group>? | none |
 | monitor_traces_portal_details_get | Give me a portal link to example trace <trace_id> starting at <start_time> in workspace resource <resource_id>, selecting telemetry event <event_id> | none |
-| monitor_traces_portal_explorer_get | Build a Trace Explorer portal link for workspace <resource_id> from <start_time> to <end_time> for service <service> and operation <operation> | none |
+| monitor_traces_portal_explorer_get | Build a Trace Explorer portal link for workspace <resource_id> from <start_time> to <end_time> where span field http.route equals /checkout | none |
 | monitor_traces_portal_metrics_get | Build a Grafana trace-derived metrics portal link for workspace <resource_id> from <start_time> to <end_time> for service <service> | none |
 | monitor_traces_query_analyze-critical-path | Analyze the critical path for trace IDs <trace_ids> in Trace Store workspace <workspace_name> in resource group <resource_group> from <start_time> to <end_time> | none |
 | monitor_traces_query_analyze-critical-path | Which services dominate end-to-end latency on the critical path of trace IDs <trace_ids> in Azure Monitor Workspace Trace Store <workspace_name> in resource group <resource_group> from <start_time> to <end_time>? | none |

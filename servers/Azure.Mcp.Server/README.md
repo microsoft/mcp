@@ -1312,7 +1312,7 @@ with the same subscription, tenant, and listing options. Stop when `nextCursor` 
 * "Analyze the critical path for trace ID '<trace-id>' in Trace Store workspace 'my-trace-workspace' in resource group 'my-rg' from '<start-time>' to '<end-time>'"
 * "Resume polling trace query operation '<operation-id>' for workspace 'my-trace-workspace' in resource group 'my-rg'"
 * "Cancel the running distributed trace query with operation id '<operation-id>' for workspace 'my-trace-workspace' in resource group 'my-rg'"
-* "Build an Azure Portal Trace Explorer link for workspace resource '<resource-id>' from '<start-time>' to '<end-time>' with service 'checkout'"
+* "Build an Azure Portal Trace Explorer link for workspace resource '<resource-id>' from '<start-time>' to '<end-time>' where span field 'http.route' equals '/checkout'"
 * "Build a transaction Details portal link for trace '<trace-id>' starting at '<actual-trace-start>' in workspace resource '<resource-id>'"
 * "Build a Grafana trace-derived metrics portal link for workspace resource '<resource-id>' from '<start-time>' to '<end-time>'"
 

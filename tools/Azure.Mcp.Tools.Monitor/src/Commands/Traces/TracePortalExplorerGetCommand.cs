@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.Monitor.Models.Traces;
 using Azure.Mcp.Tools.Monitor.Options.Traces;
@@ -16,23 +17,49 @@ namespace Azure.Mcp.Tools.Monitor.Commands.Traces;
     Name = "get",
     Title = "Get Trace Explorer Portal Link",
     Description = """
-        Build a filtered Azure Portal Trace Explorer link for an Azure Monitor Workspace and UTC window.
-        Service/operation/error filters match the same span, not chosen-root identity or whole-trace
-        health. Returns view, url and scopeNotice; builds offline without querying or verifying access.
+        Build an Azure Portal Trace Explorer link for a workspace and UTC window, without querying Azure.
+        Optional filters match caller-supplied fields on the same span, not necessarily the root.
         """,
     OperationPlane = ToolOperationPlane.NotApplicable,
     Destructive = false, Idempotent = true, OpenWorld = false, ReadOnly = true, Secret = false, LocalRequired = false)]
 public sealed class TracePortalExplorerGetCommand(ILogger<TracePortalExplorerGetCommand> logger)
     : BaseCommand<TracePortalExplorerGetOptions, TracePortalLinkResult>
 {
+    private static readonly JsonTypeInfo<List<TraceExplorerSelection>> s_spanFiltersType =
+        new MonitorJsonContext(new JsonSerializerOptions(MonitorJsonContext.Default.Options)
+        {
+            AllowDuplicateProperties = false
+        }).ListTraceExplorerSelection;
+
     public override JsonTypeInfo<TracePortalLinkResult> ResultTypeInfo => MonitorJsonContext.Default.TracePortalLinkResult;
+
+    public override void PostBindOptions(TracePortalExplorerGetOptions options)
+    {
+        if (options.SpanFilters is { } json)
+        {
+            const string message = "--span-filters must encode a JSON array of objects with field, operator, and values, without extra or duplicate properties.";
+            try
+            {
+                options.SpanSelections = JsonSerializer.Deserialize(json, s_spanFiltersType)
+                    ?? throw new CommandValidationException(message);
+            }
+            catch (JsonException)
+            {
+                throw new CommandValidationException(message);
+            }
+        }
+    }
 
     public override void ValidateOptions(TracePortalExplorerGetOptions options, ValidationResult validationResult)
     {
         TraceValidator.ValidatePortalResourceAndTime(options.ResourceId, options.StartTime, validationResult);
         TraceValidator.ValidatePortalWindow(options.StartTime, options.EndTime, validationResult);
-        TraceValidator.ValidateOptionalText(options.Service, "--service", validationResult);
-        TraceValidator.ValidateOptionalText(options.Operation, "--operation", validationResult);
+        if (options.SpanSelections.Any(static filter => filter is null || string.IsNullOrWhiteSpace(filter.Field)
+            || filter.Operator is not ("Equals" or "NotEquals") || filter.Values is not [not null]))
+        {
+            const string message = "--span-filters entries require a field name, Equals or NotEquals, and one string value.";
+            validationResult.AddError(message, message);
+        }
         if (options.MinDurationMs is < 0 or > TracePortalLinkBuilder.MaxDurationMilliseconds)
         {
             var message = $"--min-duration-ms must be nonnegative and fit an integer nanosecond duration (at most {TracePortalLinkBuilder.MaxDurationMilliseconds} ms).";

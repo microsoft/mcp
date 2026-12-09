@@ -4385,7 +4385,8 @@ azmcp monitor traces portal details get --resource-id <amw-arm-resource-id> \
 # Build a Trace Explorer portal link
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor traces portal explorer get --resource-id <amw-arm-resource-id> \
-                                         --start-time <start-utc> --end-time <end-utc>
+                                         --start-time <start-utc> --end-time <end-utc> \
+                                         --span-filters '[{"field":"http.route","operator":"Equals","values":["/checkout"]}]'
 
 # Build a Grafana trace-derived metrics portal link
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
