@@ -49,6 +49,9 @@ Before starting, determine:
 ### Secure Logging
 - **Never log raw option objects** (`{@Options}`) — they may contain secrets, connection strings, or PII.
 - Log only individually named, known-safe parameters. For example: `options.Subscription`, `options.ResourceGroup`, `Name`.
+- Do not log free-text user input (such as queries or questions), local file paths, or raw request and response bodies.
+- Do not put `ex.Message` or `ex.ToString()` in a log template value. Pass exceptions in the logger's exception argument and keep the message template limited to safe context.
+- If an exception may contain sensitive values, do not log it unredacted; log safe details such as an exception type or status code instead.
 - Do not include sensitive field values in error messages returned to callers.
 - Strip or redact secret values before surfacing exception details.
 
@@ -57,8 +60,20 @@ Before starting, determine:
 _logger.LogError(ex, "Error in {Operation}. Subscription: {Subscription}, ResourceGroup: {ResourceGroup}",
     Name, options.Subscription, options.ResourceGroup);
 
+// ✅ Pass the exception separately only when its details are safe for the configured sinks
+_logger.LogError(ex, "Error in {Operation}.", Name);
+
+// ✅ Otherwise log only safe exception metadata
+_logger.LogError("Error in {Operation}. ExceptionType: {ExceptionType}", Name, ex.GetType().Name);
+
 // ❌ Never log the whole options object — it may contain keys, connection strings, or PII
 _logger.LogError(ex, "Error in {Operation}. Options: {@Options}", Name, options);
+
+// ❌ Do not log free-text input, local paths, or raw request/response bodies
+_logger.LogError(ex, "Failed query {Query} for file {FilePath}: {Response}", query, filePath, responseBody);
+
+// ❌ Do not embed raw exception text in structured log values
+_logger.LogError(ex, "Error in {Operation}: {Error}", Name, ex.Message);
 
 // ❌ Never surface raw exception bodies to callers — they may contain tokens or account metadata
 return $"Request failed: {requestFailedException.Message}"; // may include auth headers
@@ -1389,6 +1404,7 @@ Guidelines:
 - ❌ Call `Validate(parseResult.CommandResult, ...)` → ✅ Override `ValidateOptions(options, result)` if needed
 - ❌ Hardcoded cloud URLs → ✅ `CloudConfiguration.CloudType` switch
 - ❌ Logging `{@Options}` → ✅ Log only safe parameters individually
+- ❌ Logging free-text input, local file paths, raw request/response bodies, or `ex.Message` → ✅ Log safe context; pass exceptions separately only when safe, otherwise log safe metadata
 - ❌ Underscores in group names → ✅ Concatenated lowercase or dash-separated
 - ❌ Missing `CancellationToken` → ✅ Always the final parameter
 - ❌ `CancellationToken.None` in tests → ✅ `TestContext.Current.CancellationToken`
