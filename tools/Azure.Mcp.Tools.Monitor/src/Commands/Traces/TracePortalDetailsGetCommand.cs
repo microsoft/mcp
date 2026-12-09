@@ -4,6 +4,7 @@
 using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.Monitor.Models.Traces;
 using Azure.Mcp.Tools.Monitor.Options.Traces;
+using Azure.Mcp.Tools.Monitor.Validation;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
@@ -28,8 +29,8 @@ public sealed class TracePortalDetailsGetCommand(ILogger<TracePortalDetailsGetCo
 
     public override void ValidateOptions(TracePortalDetailsGetOptions options, ValidationResult validationResult)
     {
-        TracePortalLinkBuilder.ValidateResourceAndTime(options.ResourceId, options.StartTime, validationResult);
-        TracePortalLinkBuilder.ValidateOptionalText(options.EventId, "--event-id", validationResult);
+        TraceValidator.ValidatePortalResourceAndTime(options.ResourceId, options.StartTime, validationResult);
+        TraceValidator.ValidateOptionalText(options.EventId, "--event-id", validationResult);
         if (options.TraceId.Length != 32 || !Guid.TryParseExact(options.TraceId, "N", out var traceId) || traceId == Guid.Empty)
         {
             const string message = "--trace-id must be a nonzero 32-hex trace ID from a query result.";

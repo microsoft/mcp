@@ -40,8 +40,8 @@ public sealed class TraceAnalyzeCriticalPathCommand(
     public override void ValidateOptions(TraceAnalyzeCriticalPathOptions options, ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
-        TraceQueryValidator.ValidateWindow(options.StartTime, options.EndTime, validationResult);
-        if (options.AggregateBy?.Any(dimension => !TraceQueryValidator.IsFieldReference(dimension)) == true)
+        TraceValidator.ValidateWindow(options.StartTime, options.EndTime, validationResult);
+        if (options.AggregateBy?.Any(dimension => !TraceValidator.IsFieldReference(dimension)) == true)
         {
             validationResult.AddError("--aggregate-by accepts bare field references using ASCII letters, digits, underscores, and dots.", "Invalid aggregate-by.");
         }

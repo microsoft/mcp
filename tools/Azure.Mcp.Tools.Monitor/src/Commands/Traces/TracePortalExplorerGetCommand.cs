@@ -4,6 +4,7 @@
 using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.Monitor.Models.Traces;
 using Azure.Mcp.Tools.Monitor.Options.Traces;
+using Azure.Mcp.Tools.Monitor.Validation;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
@@ -28,10 +29,10 @@ public sealed class TracePortalExplorerGetCommand(ILogger<TracePortalExplorerGet
 
     public override void ValidateOptions(TracePortalExplorerGetOptions options, ValidationResult validationResult)
     {
-        TracePortalLinkBuilder.ValidateResourceAndTime(options.ResourceId, options.StartTime, validationResult);
-        TracePortalLinkBuilder.ValidateWindow(options.StartTime, options.EndTime, validationResult);
-        TracePortalLinkBuilder.ValidateOptionalText(options.Service, "--service", validationResult);
-        TracePortalLinkBuilder.ValidateOptionalText(options.Operation, "--operation", validationResult);
+        TraceValidator.ValidatePortalResourceAndTime(options.ResourceId, options.StartTime, validationResult);
+        TraceValidator.ValidatePortalWindow(options.StartTime, options.EndTime, validationResult);
+        TraceValidator.ValidateOptionalText(options.Service, "--service", validationResult);
+        TraceValidator.ValidateOptionalText(options.Operation, "--operation", validationResult);
         if (options.MinDurationMs is < 0 or > TracePortalLinkBuilder.MaxDurationMilliseconds)
         {
             var message = $"--min-duration-ms must be nonnegative and fit an integer nanosecond duration (at most {TracePortalLinkBuilder.MaxDurationMilliseconds} ms).";

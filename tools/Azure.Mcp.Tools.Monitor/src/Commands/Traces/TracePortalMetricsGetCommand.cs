@@ -4,6 +4,7 @@
 using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.Monitor.Models.Traces;
 using Azure.Mcp.Tools.Monitor.Options.Traces;
+using Azure.Mcp.Tools.Monitor.Validation;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
@@ -28,10 +29,10 @@ public sealed class TracePortalMetricsGetCommand(ILogger<TracePortalMetricsGetCo
 
     public override void ValidateOptions(TracePortalMetricsGetOptions options, ValidationResult validationResult)
     {
-        TracePortalLinkBuilder.ValidateResourceAndTime(options.ResourceId, options.StartTime, validationResult);
-        TracePortalLinkBuilder.ValidateWindow(options.StartTime, options.EndTime, validationResult, milliseconds: true);
-        TracePortalLinkBuilder.ValidateOptionalText(options.Service, "--service", validationResult);
-        TracePortalLinkBuilder.ValidateOptionalText(options.Operation, "--operation", validationResult);
+        TraceValidator.ValidatePortalResourceAndTime(options.ResourceId, options.StartTime, validationResult);
+        TraceValidator.ValidatePortalWindow(options.StartTime, options.EndTime, validationResult, milliseconds: true);
+        TraceValidator.ValidateOptionalText(options.Service, "--service", validationResult);
+        TraceValidator.ValidateOptionalText(options.Operation, "--operation", validationResult);
         if (options.Service == TracePortalLinkBuilder.AllMetricLabels || options.Operation == TracePortalLinkBuilder.AllMetricLabels)
         {
             const string message = "--service and --operation cannot use the Grafana all-labels value; omit the option to select all.";

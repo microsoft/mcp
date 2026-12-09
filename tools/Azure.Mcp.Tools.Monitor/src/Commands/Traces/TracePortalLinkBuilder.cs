@@ -3,11 +3,12 @@
 
 using System.Globalization;
 using System.Text;
-using System.Text.Json.Nodes;
+using System.Text.Json;
 using Azure.Core;
 using Azure.Mcp.Tools.Monitor.Models.Traces;
 using Azure.Mcp.Tools.Monitor.Options.Traces;
 using Azure.Mcp.Tools.Monitor.Services.Traces;
+using Azure.Mcp.Tools.Monitor.Validation;
 using Microsoft.Mcp.Core.Commands;
 
 namespace Azure.Mcp.Tools.Monitor.Commands.Traces;
@@ -22,91 +23,33 @@ internal static class TracePortalLinkBuilder
     internal const long MaxDurationMilliseconds = long.MaxValue / NanosecondsPerMillisecond;
     internal const string AllMetricLabels = "$__all";
 
-    internal static void ValidateResourceAndTime(string resourceId, string startTime, ValidationResult validation)
-    {
-        if (resourceId.IndexOfAny(['?', '#', '\\']) >= 0
-            || !ResourceIdentifier.TryParse(resourceId, out var arm)
-            || arm is null || arm.Parent is null
-            || !arm.ResourceType.ToString().Equals(MonitorTracesService.MonitorAccountResourceType, StringComparison.OrdinalIgnoreCase)
-            || !arm.Parent.ResourceType.ToString().Equals("Microsoft.Resources/resourceGroups", StringComparison.OrdinalIgnoreCase)
-            || string.IsNullOrWhiteSpace(arm.SubscriptionId)
-            || string.IsNullOrWhiteSpace(arm.ResourceGroupName)
-            || string.IsNullOrWhiteSpace(arm.Name))
-        {
-            const string message = "--resource-id must be a full Azure Monitor Workspace ARM resource ID.";
-            validation.AddError(message, message);
-        }
-        if (!TryParseUtc(startTime, out _))
-        {
-            const string message = "--start-time must be an explicit UTC ISO 8601 timestamp.";
-            validation.AddError(message, message);
-        }
-    }
-
-    internal static void ValidateWindow(string startTime, string endTime, ValidationResult validation, bool milliseconds = false)
-    {
-        if (!TryParseUtc(endTime, out var end))
-        {
-            const string message = "--end-time must be an explicit UTC ISO 8601 timestamp.";
-            validation.AddError(message, message);
-        }
-        else if (TryParseUtc(startTime, out var start)
-            && (start >= end || (milliseconds && start.ToUnixTimeMilliseconds() >= end.ToUnixTimeMilliseconds())))
-        {
-            var message = milliseconds
-                ? "--end-time must be after --start-time at millisecond precision."
-                : "--end-time must be after --start-time.";
-            validation.AddError(message, message);
-        }
-    }
-
-    internal static void ValidateOptionalText(string? value, string option, ValidationResult validation)
-    {
-        if (value is not null && string.IsNullOrWhiteSpace(value))
-        {
-            var message = $"{option} must be nonempty when supplied.";
-            validation.AddError(message, message);
-        }
-    }
-
     internal static TracePortalLinkResult Explorer(TracePortalExplorerGetOptions options)
     {
-        var selections = new JsonArray { Selection("StartTime", "Between", options.StartTime, options.EndTime) };
+        var selections = new List<TraceExplorerSelection> { new("StartTime", "Between", [options.StartTime, options.EndTime]) };
         if (options.MinDurationMs is { } duration)
         {
             selections.Add(duration == decimal.Floor(duration)
-                ? Selection("DurationNano", "Gt", duration.ToString("0", CultureInfo.InvariantCulture), "", "ms")
-                : Selection("DurationNano", "Gt", decimal.Floor(duration * NanosecondsPerMillisecond).ToString(CultureInfo.InvariantCulture), "", "ns"));
+                ? new("DurationNano", "Gt", [duration.ToString("0", CultureInfo.InvariantCulture), "", "ms"])
+                : new("DurationNano", "Gt", [decimal.Floor(duration * NanosecondsPerMillisecond).ToString(CultureInfo.InvariantCulture), "", "ns"]));
         }
-        var spans = new JsonArray();
+        var spans = new List<TraceExplorerSelection>();
         if (options.Service is { } service)
         {
-            spans.Add(Selection("service.name", "Equals", service));
+            spans.Add(new("service.name", "Equals", [service]));
         }
         if (options.Operation is { } operation)
         {
-            spans.Add(Selection("name", "Equals", operation));
+            spans.Add(new("name", "Equals", [operation]));
         }
         if (options.HasError is { } error)
         {
-            spans.Add(Selection("status.code", error ? "Equals" : "NotEquals", "Error"));
+            spans.Add(new("status.code", error ? "Equals" : "NotEquals", ["Error"]));
         }
-        var filters = spans.Count == 0
-            ? new JsonArray()
-            : new JsonArray(new JsonObject { ["indent"] = 0, ["include"] = true, ["direct"] = true, ["value"] = spans });
-        var url = ViewUrl("Microsoft_Azure_WorkbooksExtension", "TraceExplorer.ReactView", new()
-        {
-            ["resourceId"] = options.ResourceId,
-            ["state"] = new JsonObject
-            {
-                ["traceAccountId"] = options.ResourceId,
-                ["traces"] = new JsonObject
-                {
-                    ["traceFilter"] = new JsonObject { ["indent"] = 0, ["value"] = selections },
-                    ["spanFilters"] = filters,
-                },
-            },
-        });
+        var state = new TraceExplorerState(options.ResourceId,
+            new(new(0, selections), spans.Count == 0 ? [] : [new(0, Include: true, Direct: true, spans)]));
+        var url = ViewUrl("Microsoft_Azure_WorkbooksExtension/TraceExplorer.ReactView",
+            ("resourceId", options.ResourceId),
+            ("state~", JsonSerializer.Serialize(state, MonitorJsonContext.Default.TraceExplorerState)));
         return new("explorer", url,
             "Service/operation/status filters select matching spans, not chosen-root identity or whole-trace success. "
             + "Duration is trace-level with an explicit ms or ns unit; sub-nanosecond precision is floored.");
@@ -115,78 +58,39 @@ internal static class TracePortalLinkBuilder
     internal static TracePortalLinkResult Details(TracePortalDetailsGetOptions options)
     {
         var arm = new ResourceIdentifier(options.ResourceId);
-        var model = new JsonObject
-        {
-            ["operationId"] = options.TraceId,
-            ["timestamp"] = ParseUtc(options.StartTime).ToString("O", CultureInfo.InvariantCulture),
-        };
-        if (options.EventId is { } eventId)
-        {
-            model["eventId"] = eventId;
-        }
-        return new("details", ViewUrl("AppInsightsExtension", "DetailsV2Blade", new()
-        {
-            ["ComponentId"] = new JsonObject
-            {
-                ["SubscriptionId"] = arm.SubscriptionId,
-                ["ResourceGroup"] = arm.ResourceGroupName,
-                ["Name"] = arm.Name,
-                ["ResourceId"] = options.ResourceId,
-                ["ResourceType"] = s_portalWorkspaceType,
-                ["IsAzureFirst"] = true,
-            },
-            ["DataModel"] = model,
-        }));
+        var component = new TraceDetailsComponent(
+            arm.SubscriptionId!, arm.ResourceGroupName!, arm.Name, options.ResourceId, s_portalWorkspaceType, IsAzureFirst: true);
+        var data = new TraceDetailsData(
+            options.TraceId, TraceValidator.ParsePortalUtc(options.StartTime).ToString("O", CultureInfo.InvariantCulture), options.EventId);
+        return new("details", ViewUrl("AppInsightsExtension/DetailsV2Blade",
+            ("ComponentId~", JsonSerializer.Serialize(component, MonitorJsonContext.Default.TraceDetailsComponent)),
+            ("DataModel~", JsonSerializer.Serialize(data, MonitorJsonContext.Default.TraceDetailsData))));
     }
 
     internal static TracePortalLinkResult Metrics(TracePortalMetricsGetOptions options)
     {
         var arm = new ResourceIdentifier(options.ResourceId);
-        var query = new JsonObject
-        {
-            ["var-sub"] = arm.SubscriptionId,
-            ["var-rg"] = arm.ResourceGroupName,
-            ["var-ns"] = MonitorTracesService.MonitorAccountResourceType,
-            ["var-res"] = arm.Name,
-            ["from"] = ParseUtc(options.StartTime).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
-            ["to"] = ParseUtc(options.EndTime).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
-            ["var-service"] = options.Service ?? AllMetricLabels,
-            ["var-operation"] = options.Operation ?? AllMetricLabels,
-            ["var-status"] = options.Status ?? AllMetricLabels,
-        };
-        return new("metrics", ViewUrl("Microsoft_Azure_Monitoring", "AzureGrafana.ReactView", new()
-        {
-            ["GalleryType"] = s_portalWorkspaceType,
-            ["ResourceId"] = options.ResourceId,
-            ["ConfigurationId"] = "MonitorTraceMetricsREDServiceHealth",
-            // The dashboard Share contract requires a JSON string, unlike the typed Explorer state.
-            ["QueryParams"] = query.ToJsonString(),
-        }), "Exact metric labels and millisecond bounds; no duration cohort or arbitrary PromQL. Chart rounding may differ from query totals.");
+        const string timestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fff'Z'";
+        var query = new TraceMetricsQuery(
+            arm.SubscriptionId!, arm.ResourceGroupName!, MonitorTracesService.MonitorAccountResourceType, arm.Name,
+            TraceValidator.ParsePortalUtc(options.StartTime).ToString(timestampFormat, CultureInfo.InvariantCulture),
+            TraceValidator.ParsePortalUtc(options.EndTime).ToString(timestampFormat, CultureInfo.InvariantCulture),
+            options.Service ?? AllMetricLabels, options.Operation ?? AllMetricLabels, options.Status ?? AllMetricLabels);
+        return new("metrics", ViewUrl("Microsoft_Azure_Monitoring/AzureGrafana.ReactView",
+            ("GalleryType", s_portalWorkspaceType),
+            ("ResourceId", options.ResourceId),
+            ("ConfigurationId", "MonitorTraceMetricsREDServiceHealth"),
+            // Grafana expects string JSON, not a typed Portal parameter.
+            ("QueryParams", JsonSerializer.Serialize(query, MonitorJsonContext.Default.TraceMetricsQuery))),
+            "Exact metric labels and millisecond bounds; no duration cohort or arbitrary PromQL. Chart rounding may differ from query totals.");
     }
 
-    private static JsonNode Selection(string field, string op, params string[] values) => new JsonObject
+    private static string ViewUrl(string view, params (string Name, string Value)[] parameters)
     {
-        ["field"] = field,
-        ["operator"] = op,
-        ["values"] = new JsonArray(values.Select(static value => JsonValue.Create(value)).ToArray()),
-    };
-
-    private static bool TryParseUtc(string value, out DateTimeOffset timestamp) =>
-        DateTimeOffset.TryParseExact(value, "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK", CultureInfo.InvariantCulture, DateTimeStyles.None, out timestamp) // cspell:ignore FFFFFFFK
-        && timestamp.Offset == TimeSpan.Zero
-        && (value.EndsWith('Z') || value.EndsWith("+00:00", StringComparison.Ordinal));
-
-    private static DateTimeOffset ParseUtc(string value) =>
-        DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.None);
-
-    private static string ViewUrl(string extension, string view, JsonObject parameters)
-    {
-        var url = new StringBuilder($"{PortalBaseUrl}#view/{extension}/{view}");
+        var url = new StringBuilder($"{PortalBaseUrl}#view/{view}");
         foreach (var (key, value) in parameters)
         {
-            var plain = value is JsonValue scalar && scalar.TryGetValue<string>(out _);
-            url.Append('/').Append(key).Append(plain ? "/" : "~/")
-                .Append(Uri.EscapeDataString(plain ? value!.GetValue<string>() : value!.ToJsonString()));
+            url.Append('/').Append(key).Append('/').Append(Uri.EscapeDataString(value));
         }
         if (url.Length - PortalBaseUrl.Length > MaxPortalFragmentLength)
         {

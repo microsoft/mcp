@@ -144,6 +144,8 @@ public sealed class TracePortalCommandTests
     [Theory]
     [InlineData("2026-01-01")]
     [InlineData("2026-01-01T00:00:00")]
+    [InlineData("2026-01-01T00:00:00.Z")]
+    [InlineData("2026-01-01T00:00:00.+00:00")]
     [InlineData("2026-02-30T00:00:00Z")]
     [InlineData("2026-01-01T00:00:00+02:00")]
     public async Task AllViews_RequireExplicitUtc(string time)
