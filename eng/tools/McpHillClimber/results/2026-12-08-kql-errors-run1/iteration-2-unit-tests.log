@@ -1,0 +1,68 @@
+Running tests from <run>\candidate-2\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_WithValidResponse_ReturnsTransformedResults
+  Requires ARM client - move to live tests
+  from <run>\candidate-2\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_CallsMetricsQueryClientService_WithCorrectParameters
+  No longer uses IMetricsQueryClientService - ARM client creation can't be mocked in unit tests
+  from <run>\candidate-2\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_CallsResourceResolverService_WithCorrectParameters
+  Requires ARM client - move to live tests
+  from <run>\candidate-2\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_WithClientCreationFailure_ThrowsException
+  No longer uses IMetricsQueryClientService - ARM client creation can't be mocked in unit tests
+  from <run>\candidate-2\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_ConfiguresQueryOptions_WithInterval
+  Requires ARM client - move to live tests
+  from <run>\candidate-2\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_WithInvalidEndTime_ThrowsArgumentException
+  Requires ARM client - move to live tests
+  from <run>\candidate-2\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_ConfiguresQueryOptions_WithTimeRange
+  Requires ARM client - move to live tests
+  from <run>\candidate-2\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_WithInvalidStartTime_ThrowsException
+  Requires ARM client - move to live tests
+  from <run>\candidate-2\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_ConfiguresQueryOptions_WithAggregation
+  Requires ARM client - move to live tests
+  from <run>\candidate-2\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+skipped Azure.Mcp.Tools.Monitor.Tests.Metrics.MonitorMetricsServiceTests.QueryMetricsAsync_WithInvalidInterval_ThrowsException
+  Requires ARM client - move to live tests
+  from <run>\candidate-2\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+failed Azure.Mcp.Tools.Monitor.Tests.Log.WorkspaceLogQueryCommandTests.ExecuteAsync_WithoutTable_Succeeds (30ms)
+  from <run>\candidate-2\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64)
+  Xunit.MicrosoftTestingPlatform.XunitException: NSubstitute.Exceptions.AmbiguousArgumentsException : Cannot determine argument specifications to use. Please use specifications for all arguments of the same type.
+  Method signature:
+      QueryWorkspaceLogs(String, String, String, String, Nullable<Int32>, Nullable<Int32>, String, CancellationToken)
+  Method arguments (possible arg matchers are indicated with '*'):
+      QueryWorkspaceLogs("knownSubscription", "knownWorkspace", "AppRequests | take 5", *<null>*, *<null>*, *<null>*, *<null>*, *System.Threading.CancellationToken*)
+  All queued specifications:
+      any Nullable<Int32>
+      any Nullable<Int32>
+      any String
+      any CancellationToken
+  Matched argument specifications:
+      QueryWorkspaceLogs("knownSubscription", "knownWorkspace", "AppRequests | take 5", ???, ???, ???, ???, ???)
+  
+    at NSubstitute.Core.Arguments.ArgumentSpecificationsFactory.Create(IList`1 argumentSpecs, Object[] arguments, IParameterInfo[] parameterInfos, MethodInfo methodInfo, MatchArgs matchArgs)
+    at NSubstitute.Core.CallSpecificationFactory.CreateFrom(ICall call, MatchArgs matchArgs)
+    at NSubstitute.Routing.Handlers.CheckReceivedCallsHandler.Handle(ICall call)
+    at NSubstitute.Routing.Route.Handle(ICall call)
+    at NSubstitute.Core.CallRouter.Route(ICall call)
+    at NSubstitute.Proxies.CastleDynamicProxy.CastleForwardingInterceptor.Intercept(IInvocation invocation)
+    at Castle.DynamicProxy.AbstractInvocation.Proceed()
+    at NSubstitute.Proxies.CastleDynamicProxy.ProxyIdInterceptor.Intercept(IInvocation invocation)
+    at Castle.DynamicProxy.AbstractInvocation.Proceed()
+    at Castle.Proxies.ObjectProxy_5.QueryWorkspaceLogs(String subscription, String workspace, String query, String table, Nullable`1 hours, Nullable`1 limit, String tenant, CancellationToken cancellationToken)
+    at Azure.Mcp.Tools.Monitor.Tests.Log.WorkspaceLogQueryCommandTests.ExecuteAsync_WithoutTable_Succeeds() in <run>\candidate-2\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\Log\WorkspaceLogQueryCommandTests.cs:264
+    --- End of stack trace from previous location ---
+<run>\candidate-2\tools\Azure.Mcp.Tools.Monitor\tests\Azure.Mcp.Tools.Monitor.Tests\bin\Release\net10.0\Azure.Mcp.Tools.Monitor.Tests.dll (net10.0|x64) failed with 1 error(s) (7s 331ms)
+Exit code: 2
+
+Test run summary: Failed!
+  total: 788
+  failed: 1
+  succeeded: 777
+  skipped: 10
+  duration: 8s 570ms
+Test run completed with non-success exit code: 2 (see: https://aka.ms/testingplatform/exitcodes)

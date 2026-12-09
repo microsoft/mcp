@@ -1,0 +1,861 @@
+diff --git a/servers/Azure.Mcp.Server/changelog-entries/monitor-log-query-kql-errors.yaml b/servers/Azure.Mcp.Server/changelog-entries/monitor-log-query-kql-errors.yaml
+new file mode 100644
+index 000000000..9b062a790
+--- /dev/null
++++ b/servers/Azure.Mcp.Server/changelog-entries/monitor-log-query-kql-errors.yaml
+@@ -0,0 +1,5 @@
++changes:
++  - section: "Bugs Fixed"
++    description: "Fixed Azure Monitor `workspace log query` and `resource log query` sending invalid KQL when the query starts with `|` or an operator such as `where`; the `--table` value is now prepended. Trailing semicolons no longer break the appended limit, and the limit is placed before `render`."
++  - section: "Other Changes"
++    description: "Improved Azure Monitor log query errors: KQL failures now report the specific syntax or semantic error with actionable hints (for example, suggesting `AppRequests` for the classic `requests` table, `TimeGenerated` for `timestamp`, or `getschema` for unknown columns). Invalid resource IDs and unknown workspaces return clear 400/404 errors, and tool descriptions include KQL guidance."
+diff --git a/servers/Azure.Mcp.Server/docs/azmcp-commands.md b/servers/Azure.Mcp.Server/docs/azmcp-commands.md
+index 1e5d58a19..357d50f76 100644
+--- a/servers/Azure.Mcp.Server/docs/azmcp-commands.md
++++ b/servers/Azure.Mcp.Server/docs/azmcp-commands.md
+@@ -4062,6 +4062,11 @@ azmcp monitor workspace list --subscription <subscription> \
+                             [--resource-group <resource-group>]
+ 
+ # Query logs from Azure Monitor using KQL.
++# --resource-id must be a full ARM resource ID (starting with /subscriptions/).
++# Write the query starting with the table name (e.g., "AppRequests | take 10"). If --query
++# starts with '|' or an operator such as 'where', --table is prepended automatically.
++# KQL failures return the specific syntax/semantic error with hints (e.g., use
++# '<Table> | getschema' to list columns, AppRequests instead of classic 'requests').
+ # KQL queries are validated for safety: max 10,000 characters; tautology patterns
+ # (e.g., 'or 1==1', 'or true') and management commands (.drop, .alter, .create,
+ # .delete, .set, .append, .set-or-append, .set-or-replace, .ingest, .purge, .execute)
+@@ -4075,6 +4080,10 @@ azmcp monitor resource log query --subscription <subscription> \
+                                  [--limit <limit>]
+ 
+ # Query logs from a Log Analytics workspace using KQL.
++# Write the query starting with the table name (e.g., "AppExceptions | take 10"). If --query
++# starts with '|' or an operator such as 'where', --table is prepended automatically.
++# Use 'monitor table list' to find tables and '<Table> | getschema' to find columns.
++# KQL failures return the specific syntax/semantic error with actionable hints.
+ # KQL queries are validated for safety: max 10,000 characters; tautology patterns
+ # (e.g., 'or 1==1', 'or true') and management commands (.drop, .alter, .create,
+ # .delete, .set, .append, .set-or-append, .set-or-replace, .ingest, .purge, .execute)
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/LogQueryErrorHelper.cs b/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/LogQueryErrorHelper.cs
+new file mode 100644
+index 000000000..dd857efcb
+--- /dev/null
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/LogQueryErrorHelper.cs
+@@ -0,0 +1,262 @@
++// Copyright (c) Microsoft Corporation.
++// Licensed under the MIT License.
++
++using System.Net;
++using System.Text;
++using System.Text.Json;
++using System.Text.RegularExpressions;
++using Microsoft.Mcp.Core.Helpers;
++
++namespace Azure.Mcp.Tools.Monitor.Commands.Log;
++
++/// <summary>
++/// Converts Log Analytics query failures into concise, actionable error messages so the caller can
++/// correct the KQL query or parameters on the next attempt.
++/// </summary>
++internal static class LogQueryErrorHelper
++{
++    private const string SchemaHint =
++        "Run '<TableName> | getschema' with this tool to list the exact (case-sensitive) column names before filtering or projecting.";
++
++    private const string TableListHint =
++        "Use the monitor table list tool to see which tables exist in the workspace, and pass the table name exactly as listed.";
++
++    // Classic Application Insights table names do not exist in Log Analytics workspaces.
++    private static readonly Dictionary<string, string> s_classicAppInsightsTables = new(StringComparer.OrdinalIgnoreCase)
++    {
++        ["requests"] = "AppRequests",
++        ["exceptions"] = "AppExceptions",
++        ["traces"] = "AppTraces",
++        ["dependencies"] = "AppDependencies",
++        ["customEvents"] = "AppEvents",
++        ["customMetrics"] = "AppMetrics",
++        ["pageViews"] = "AppPageViews",
++        ["browserTimings"] = "AppBrowserTimings",
++        ["availabilityResults"] = "AppAvailabilityResults",
++        ["performanceCounters"] = "AppPerformanceCounters",
++    };
++
++    // Classic Application Insights column names and their workspace-based equivalents.
++    private static readonly Dictionary<string, string> s_classicAppInsightsColumns = new(StringComparer.Ordinal)
++    {
++        ["timestamp"] = "TimeGenerated",
++        ["resultCode"] = "ResultCode",
++        ["success"] = "Success",
++        ["duration"] = "DurationMs",
++        ["severityLevel"] = "SeverityLevel",
++        ["message"] = "Message",
++        ["customDimensions"] = "Properties",
++        ["customMeasurements"] = "Measurements",
++        ["cloud_RoleName"] = "AppRoleName",
++        ["cloud_RoleInstance"] = "AppRoleInstance",
++        ["operation_Id"] = "OperationId",
++        ["operation_Name"] = "OperationName",
++        ["problemId"] = "ProblemId",
++        ["outerMessage"] = "OuterMessage",
++        ["innermostMessage"] = "InnermostMessage",
++        ["type"] = "ExceptionType (AppExceptions) or DependencyType (AppDependencies)",
++        ["itemType"] = "Type",
++        ["name"] = "Name",
++        ["url"] = "Url",
++        ["target"] = "Target",
++    };
++
++    private static readonly Regex s_unresolvedTableOrColumn = RegexHelper.CreateRegex(
++        @"Failed to resolve table(?: or column)?(?: expression)? named '(?<name>[^']+)'",
++        RegexOptions.IgnoreCase | RegexOptions.Compiled);
++
++    private static readonly Regex s_unresolvedScalar = RegexHelper.CreateRegex(
++        @"Failed to resolve (?:scalar expression|column|entity) named '(?<name>[^']+)'",
++        RegexOptions.IgnoreCase | RegexOptions.Compiled);
++
++    private static readonly Regex s_unknownFunction = RegexHelper.CreateRegex(
++        @"Unknown function:? '?(?<name>[^'\s]+)'?",
++        RegexOptions.IgnoreCase | RegexOptions.Compiled);
++
++    public static string GetErrorMessage(RequestFailedException ex)
++    {
++        var (code, detail) = ExtractErrorDetail(ex);
++        var builder = new StringBuilder();
++        builder.Append("Log query failed (HTTP ").Append(ex.Status);
++        if (!string.IsNullOrEmpty(code))
++        {
++            builder.Append(", ").Append(code);
++        }
++        builder.Append("): ").Append(detail.TrimEnd('.')).Append('.');
++
++        var hint = GetHint(ex.Status, code, detail);
++        if (!string.IsNullOrEmpty(hint))
++        {
++            builder.Append(' ').Append(hint);
++        }
++
++        // The base command appends ". To mitigate..." so avoid a doubled period.
++        return builder.ToString().TrimEnd('.');
++    }
++
++    public static HttpStatusCode? GetStatusCode(Exception ex) => ex switch
++    {
++        KeyNotFoundException => HttpStatusCode.NotFound,
++        TimeoutException => HttpStatusCode.GatewayTimeout,
++        _ => null,
++    };
++
++    private static string? GetHint(int status, string? code, string detail)
++    {
++        var tableMatch = s_unresolvedTableOrColumn.Match(detail);
++        if (tableMatch.Success)
++        {
++            var name = tableMatch.Groups["name"].Value;
++            if (s_classicAppInsightsTables.TryGetValue(name, out var workspaceTable))
++            {
++                return $"'{name}' is a classic Application Insights table name. In a Log Analytics workspace use '{workspaceTable}' instead " +
++                    "(workspace-based tables also use PascalCase columns, e.g. TimeGenerated instead of timestamp).";
++            }
++
++            if (s_classicAppInsightsColumns.TryGetValue(name, out var workspaceColumn))
++            {
++                return $"'{name}' is a classic Application Insights column name; workspace-based tables use '{workspaceColumn}'. {SchemaHint}";
++            }
++
++            return $"'{name}' is not a table or column available in this scope. {TableListHint} {SchemaHint}";
++        }
++
++        var scalarMatch = s_unresolvedScalar.Match(detail);
++        if (scalarMatch.Success)
++        {
++            var name = scalarMatch.Groups["name"].Value;
++            if (s_classicAppInsightsColumns.TryGetValue(name, out var workspaceColumn))
++            {
++                return $"Column '{name}' does not exist; workspace-based tables use '{workspaceColumn}'. {SchemaHint}";
++            }
++
++            return $"Column '{name}' does not exist in the queried table. {SchemaHint}";
++        }
++
++        var functionMatch = s_unknownFunction.Match(detail);
++        if (functionMatch.Success)
++        {
++            return $"'{functionMatch.Groups["name"].Value}' is not a valid KQL function or operator in Log Analytics. Check the spelling and use standard KQL functions (for example ago(), bin(), count(), dcount(), tostring()).";
++        }
++
++        if (Contains(code, "Syntax") || detail.Contains("syntax", StringComparison.OrdinalIgnoreCase))
++        {
++            return "Fix the KQL syntax and retry. The query must start with a table name followed by pipe-separated operators " +
++                "(for example: 'AppExceptions | where TimeGenerated > ago(1h) | summarize count() by ProblemId'); " +
++                "use '==' for equality and quote string literals. A query starting with '|' or an operator such as 'where' is applied to the table parameter.";
++        }
++
++        if (Contains(code, "Semantic") || Contains(code, "BadArgument"))
++        {
++            return $"The KQL query is invalid for this table. {SchemaHint} {TableListHint}";
++        }
++
++        return status switch
++        {
++            401 or 403 => "The caller is not authorized to query these logs. Ensure the identity has the Log Analytics Reader (or Monitoring Reader) role on the workspace or resource.",
++            404 => "The workspace or resource was not found. Verify the workspace name/ID or resource ID and subscription.",
++            408 or 504 => "The query timed out. Reduce the --hours time range, add filters early in the query, or lower --limit.",
++            429 => "The query was throttled. Wait briefly and retry, or reduce the time range and query complexity.",
++            _ when Contains(code, "Timeout") => "The query timed out. Reduce the --hours time range, add filters early in the query, or lower --limit.",
++            _ => null,
++        };
++    }
++
++    private static bool Contains(string? value, string fragment) =>
++        value is not null && value.Contains(fragment, StringComparison.OrdinalIgnoreCase);
++
++    internal static (string? Code, string Detail) ExtractErrorDetail(RequestFailedException ex)
++    {
++        var message = ex.Message ?? string.Empty;
++        string? code = ex.ErrorCode;
++        string? detail = null;
++
++        var jsonStart = FindJsonStart(message);
++        if (jsonStart >= 0)
++        {
++            try
++            {
++                var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(message[jsonStart..]), new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip });
++                using var document = JsonDocument.ParseValue(ref reader);
++                var root = document.RootElement;
++                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("error", out var error))
++                {
++                    root = error;
++                }
++
++                var messages = new List<string>();
++                string? innerCode = null;
++                CollectMessages(root, messages, ref innerCode, depth: 0);
++                code = innerCode ?? code;
++
++                // The outer message is usually generic; the innermost one describes the KQL problem.
++                if (messages.Count > 0)
++                {
++                    detail = messages.Count > 1 && IsGeneric(messages[0])
++                        ? string.Join(" ", messages.Skip(1).Where(m => !IsGeneric(m)).DefaultIfEmpty(messages[^1]).Distinct())
++                        : string.Join(" ", messages.Distinct());
++                }
++            }
++            catch (JsonException)
++            {
++                // Fall back to the raw message below.
++            }
++        }
++
++        if (string.IsNullOrWhiteSpace(detail))
++        {
++            var firstLine = message.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
++            detail = string.IsNullOrWhiteSpace(firstLine) ? "The request failed." : firstLine;
++        }
++
++        return (code, detail);
++    }
++
++    private static int FindJsonStart(string message)
++    {
++        var contentIndex = message.IndexOf("Content:", StringComparison.OrdinalIgnoreCase);
++        var searchStart = contentIndex >= 0 ? contentIndex : 0;
++        return message.IndexOf('{', searchStart);
++    }
++
++    private static bool IsGeneric(string message) =>
++        message.StartsWith("The request had some invalid properties", StringComparison.OrdinalIgnoreCase)
++        || message.StartsWith("A semantic error occurred", StringComparison.OrdinalIgnoreCase)
++        || message.StartsWith("A syntax error occurred", StringComparison.OrdinalIgnoreCase);
++
++    private static void CollectMessages(JsonElement element, List<string> messages, ref string? innerCode, int depth)
++    {
++        if (depth > 10 || element.ValueKind != JsonValueKind.Object)
++        {
++            return;
++        }
++
++        if (element.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String)
++        {
++            var text = message.GetString();
++            if (!string.IsNullOrWhiteSpace(text))
++            {
++                messages.Add(text.Trim());
++            }
++        }
++
++        if (element.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.String
++            && (code.GetString()?.Contains("Error", StringComparison.OrdinalIgnoreCase) ?? false))
++        {
++            innerCode = code.GetString();
++        }
++
++        if (element.TryGetProperty("details", out var details) && details.ValueKind == JsonValueKind.Array)
++        {
++            foreach (var item in details.EnumerateArray())
++            {
++                CollectMessages(item, messages, ref innerCode, depth + 1);
++            }
++        }
++
++        if (element.TryGetProperty("innererror", out var inner))
++        {
++            CollectMessages(inner, messages, ref innerCode, depth + 1);
++        }
++    }
++}
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/ResourceLogQueryCommand.cs b/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/ResourceLogQueryCommand.cs
+index fd0eb9928..8786ac496 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/ResourceLogQueryCommand.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/ResourceLogQueryCommand.cs
+@@ -1,6 +1,7 @@
+ // Copyright (c) Microsoft Corporation.
+ // Licensed under the MIT License.
+ 
++using System.Net;
+ using System.Text.Json.Nodes;
+ using Azure.Mcp.Core.Commands.Subscription;
+ using Azure.Mcp.Core.Services.Azure.Subscription;
+@@ -23,6 +24,11 @@ This tool filters logs to only show data from the specified resource.
+ 
+         When to use: User asks for logs from a specific resource by name or ID.
+         When NOT to use: User asks for general workspace-wide logs without mentioning a specific resource.
++
++        resource-id must be the full Azure Resource Manager ID (starting with /subscriptions/).
++        query accepts KQL syntax. Write a complete query starting with the table name (e.g., "AppRequests | where Success == false | take 10"); a query starting with '|' or an operator such as 'where' is applied to the table parameter.
++        Only reference tables and columns that exist: run "<Table> | getschema" to find exact, case-sensitive column names. Use PascalCase workspace columns (TimeGenerated, not timestamp).
++        If a query fails, read the error message, correct the table, column, or syntax it reports, and retry.
+         """,
+     OperationPlane = ToolOperationPlane.Data,
+     Destructive = false,
+@@ -64,5 +70,14 @@ public override async Task<CommandResponse> ExecuteAsync(CommandContext context,
+         return context.Response;
+     }
+ 
++    protected override string GetErrorMessage(Exception ex) => ex switch
++    {
++        RequestFailedException requestFailed => LogQueryErrorHelper.GetErrorMessage(requestFailed),
++        _ => base.GetErrorMessage(ex)
++    };
++
++    protected override HttpStatusCode GetStatusCode(Exception ex) =>
++        LogQueryErrorHelper.GetStatusCode(ex) ?? base.GetStatusCode(ex);
++
+     public sealed record ResourceLogQueryCommandResult(List<JsonNode> Results);
+ }
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/WorkspaceLogQueryCommand.cs b/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/WorkspaceLogQueryCommand.cs
+index 1f92e7d8d..edb2d54ff 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/WorkspaceLogQueryCommand.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/WorkspaceLogQueryCommand.cs
+@@ -1,6 +1,7 @@
+ // Copyright (c) Microsoft Corporation.
+ // Licensed under the MIT License.
+ 
++using System.Net;
+ using System.Text.Json.Nodes;
+ using Azure.Mcp.Core.Commands.Subscription;
+ using Azure.Mcp.Core.Services.Azure.Subscription;
+@@ -24,7 +25,10 @@ This tool queries across all resources and tables in the workspace.
+         When to use: User asks for workspace-wide logs, all resources, or doesn't mention a specific resource.
+         When NOT to use: User mentions a specific resource name or Resource ID - use resource log query instead.
+ 
+-        query accepts KQL syntax.
++        query accepts KQL syntax. Write a complete query starting with the table name (e.g., "AppExceptions | where TimeGenerated > ago(1h) | take 10"); a query starting with '|' or an operator such as 'where' is applied to the table parameter.
++        Only reference tables and columns that exist: use monitor table list to find table names and "<Table> | getschema" to find exact, case-sensitive column names.
++        Workspace-based Application Insights data uses tables such as AppRequests, AppExceptions, AppTraces, and AppDependencies with PascalCase columns (TimeGenerated, not timestamp).
++        If a query fails, read the error message, correct the table, column, or syntax it reports, and retry.
+         """,
+     OperationPlane = ToolOperationPlane.Data,
+     Destructive = false,
+@@ -66,5 +70,14 @@ public override async Task<CommandResponse> ExecuteAsync(CommandContext context,
+         return context.Response;
+     }
+ 
++    protected override string GetErrorMessage(Exception ex) => ex switch
++    {
++        RequestFailedException requestFailed => LogQueryErrorHelper.GetErrorMessage(requestFailed),
++        _ => base.GetErrorMessage(ex)
++    };
++
++    protected override HttpStatusCode GetStatusCode(Exception ex) =>
++        LogQueryErrorHelper.GetStatusCode(ex) ?? base.GetStatusCode(ex);
++
+     public sealed record WorkspaceLogQueryCommandResult(List<JsonNode> Results);
+ }
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Options/MonitorOptionDescriptions.cs b/tools/Azure.Mcp.Tools.Monitor/src/Options/MonitorOptionDescriptions.cs
+index 5aa728329..f9fcef6ab 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Options/MonitorOptionDescriptions.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Options/MonitorOptionDescriptions.cs
+@@ -6,11 +6,13 @@ namespace Azure.Mcp.Tools.Monitor.Options;
+ internal static class MonitorOptionDescriptions
+ {
+     internal const string Workspace = "The Log Analytics workspace ID or name. This can be either the unique identifier (GUID) or the display name of your workspace.";
+-    internal const string Table = "The name of the table to query. This is the specific table within the workspace.";
++    internal const string Table = "The name of the table to query (e.g., AppRequests, AppExceptions, AzureDiagnostics). Must be a table that exists in the workspace; use monitor table list to find valid names. Used for predefined queries and when the query starts with '|' or an operator such as 'where'.";
+     internal const string Query = "The KQL query to execute against the Log Analytics workspace. You can use predefined queries by name:\n" +
+                                               "- 'recent': Shows most recent logs ordered by TimeGenerated\n" +
+-                                              "- 'errors': Shows error-level logs ordered by TimeGenerated\n" +
+-                                              "Otherwise, provide a custom KQL query.";
++                                              "- 'errors': Shows logs where the Level column equals 'ERROR' (only for tables that have a Level column)\n" +
++                                              "Otherwise, provide a custom KQL query starting with the table name, for example 'AppExceptions | where TimeGenerated > ago(1h) | take 10'. " +
++                                              "If the query starts with '|' or an operator such as 'where', the table parameter is prepended. " +
++                                              "Column names are case-sensitive; run '<Table> | getschema' to discover them. Use '==' for equality and quote string literals.";
+     internal const string Hours = "The number of hours to query back from now. Defaults to 24 hours.";
+     internal const string Limit = "The maximum number of results to return. Defaults to 20.";
+     internal const string SessionId = "The workspace path returned as sessionId from orchestrator-start.";
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Services/LogQueryBuilder.cs b/tools/Azure.Mcp.Tools.Monitor/src/Services/LogQueryBuilder.cs
+new file mode 100644
+index 000000000..f756477f3
+--- /dev/null
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Services/LogQueryBuilder.cs
+@@ -0,0 +1,89 @@
++// Copyright (c) Microsoft Corporation.
++// Licensed under the MIT License.
++
++using System.Text.RegularExpressions;
++using Microsoft.Mcp.Core.Helpers;
++
++namespace Azure.Mcp.Tools.Monitor.Services;
++
++/// <summary>
++/// Builds the final KQL text sent to Log Analytics from the user-supplied query, table, and limit.
++/// </summary>
++internal static class LogQueryBuilder
++{
++    private const string TablePlaceholder = "{tableName}";
++
++    private static readonly Dictionary<string, string> s_predefinedQueries = new(StringComparer.OrdinalIgnoreCase)
++    {
++        ["recent"] = """
++            {tableName}
++            | order by TimeGenerated desc
++            """,
++        ["errors"] = """
++            {tableName}
++            | where Level == "ERROR"
++            | order by TimeGenerated desc
++            """
++    };
++
++    private static readonly Regex s_simpleIdentifier = RegexHelper.CreateRegex(
++        @"^[A-Za-z_][A-Za-z0-9_]*$",
++        RegexOptions.Compiled);
++
++    // Tabular operators that cannot start a KQL query. When a query starts with one of these,
++    // the caller omitted the table name and expects it to come from the table parameter.
++    private static readonly Regex s_leadingOperator = RegexHelper.CreateRegex(
++        @"^(?:where|filter|project|project-away|project-keep|project-rename|project-reorder|extend|summarize|take|limit|top|order\s+by|sort\s+by|distinct|count|parse|parse-where|mv-expand|join|lookup|make-series|sample|sample-distinct|serialize|getschema)(?![\w-])",
++        RegexOptions.IgnoreCase | RegexOptions.Compiled);
++
++    private static readonly Regex s_limitPattern = RegexHelper.CreateRegex(
++        @"\blimit\b",
++        RegexOptions.IgnoreCase | RegexOptions.Compiled);
++
++    private static readonly Regex s_renderPattern = RegexHelper.CreateRegex(
++        @"\|\s*render\b",
++        RegexOptions.IgnoreCase | RegexOptions.Compiled);
++
++    public static string Build(string? query, string table, int? limit)
++    {
++        var tableReference = FormatTable(table);
++        var trimmed = (query ?? string.Empty).Trim();
++
++        if (trimmed.Length == 0)
++        {
++            trimmed = tableReference;
++        }
++        else if (s_predefinedQueries.TryGetValue(trimmed, out var predefined))
++        {
++            trimmed = predefined.Replace(TablePlaceholder, KqlSanitizer.EscapeIdentifier(table));
++        }
++        else if (trimmed.StartsWith('|'))
++        {
++            trimmed = $"{tableReference}\n{trimmed}";
++        }
++        else if (s_leadingOperator.IsMatch(trimmed))
++        {
++            trimmed = $"{tableReference}\n| {trimmed}";
++        }
++
++        // A trailing statement separator would make an appended pipe operator invalid.
++        trimmed = trimmed.TrimEnd().TrimEnd(';').TrimEnd();
++
++        if (limit.HasValue && !s_limitPattern.IsMatch(trimmed))
++        {
++            var limitClause = $"| limit {limit.Value}";
++            var renderMatch = s_renderPattern.Match(trimmed);
++            trimmed = renderMatch.Success
++                ? $"{trimmed[..renderMatch.Index].TrimEnd()}\n{limitClause}\n{trimmed[renderMatch.Index..]}"
++                : $"{trimmed}\n{limitClause}";
++        }
++
++        return trimmed;
++    }
++
++    private static string FormatTable(string table)
++    {
++        var trimmedTable = table.Trim();
++        return s_simpleIdentifier.IsMatch(trimmedTable) ? trimmedTable : KqlSanitizer.EscapeIdentifier(trimmedTable);
++    }
++}
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Services/MonitorService.cs b/tools/Azure.Mcp.Tools.Monitor/src/Services/MonitorService.cs
+index 7593363ce..5de9540ab 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Services/MonitorService.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Services/MonitorService.cs
+@@ -37,7 +37,16 @@ public async Task<List<JsonNode>> QueryResourceLogs(
+     {
+         ValidateRequiredParameters((nameof(subscription), subscription), (nameof(resourceId), resourceId), (nameof(table), table));
+ 
+-        query = BuildQuery(query, table, limit);
++        if (!ResourceIdentifier.TryParse(resourceId.Trim(), out var resourceIdentifier) || resourceIdentifier is null)
++        {
++            throw new ArgumentException(
++                $"Invalid resource ID '{resourceId}'. Provide the full Azure Resource Manager resource ID, for example " +
++                "'/subscriptions/{subscriptionId}/resourceGroups/{resourceGroup}/providers/Microsoft.Web/sites/{name}'. " +
++                "If you only know the resource name, look up its resource ID first, or use the workspace log query tool and filter by resource name in the query.",
++                nameof(resourceId));
++        }
++
++        query = LogQueryBuilder.Build(query, table, limit);
+         KqlQueryValidator.ValidateQuerySafety(query);
+ 
+         var credential = await GetCredential(tenant, cancellationToken);
+@@ -51,7 +60,7 @@ public async Task<List<JsonNode>> QueryResourceLogs(
+         try
+         {
+             var response = await client.QueryResourceAsync(
+-                ResourceIdentifier.Parse(resourceId),
++                resourceIdentifier,
+                 query,
+                 timeRange,
+                 options: null,
+@@ -71,21 +80,6 @@ public async Task<List<JsonNode>> QueryResourceLogs(
+         }
+     }
+ 
+-    private const string TablePlaceholder = "{tableName}";
+-
+-    private static readonly Dictionary<string, string> s_predefinedQueries = new()
+-    {
+-        ["recent"] = """
+-            {tableName}
+-            | order by TimeGenerated desc
+-            """,
+-        ["errors"] = """
+-            {tableName}
+-            | where Level == "ERROR"
+-            | order by TimeGenerated desc
+-            """
+-    };
+-
+     public async Task<List<JsonNode>> QueryWorkspace(
+         string subscription,
+         string workspace,
+@@ -223,7 +217,7 @@ public async Task<List<JsonNode>> QueryWorkspaceLogs(
+         ValidateRequiredParameters((nameof(subscription), subscription), (nameof(workspace), workspace), (nameof(table), table));
+ 
+         var (workspaceId, _) = await GetWorkspaceInfo(workspace, subscription, tenant, cancellationToken);
+-        query = BuildQuery(query, table, limit);
++        query = LogQueryBuilder.Build(query, table, limit);
+         ValidateRequiredParameters((nameof(query), query));
+         KqlQueryValidator.ValidateQuerySafety(query);
+ 
+@@ -261,22 +255,6 @@ public async Task<List<JsonNode>> QueryWorkspaceLogs(
+         }
+     }
+ 
+-    // Helper to build the query string with table and limit
+-    private static string BuildQuery(string query, string table, int? limit)
+-    {
+-        if (!string.IsNullOrEmpty(query) && s_predefinedQueries.ContainsKey(query.Trim().ToLower()))
+-        {
+-            query = s_predefinedQueries[query.Trim().ToLower()];
+-            query = query.Replace(TablePlaceholder, KqlSanitizer.EscapeIdentifier(table));
+-        }
+-        // Add limit if not present
+-        if (limit.HasValue && !query.Contains("limit", StringComparison.CurrentCultureIgnoreCase))
+-        {
+-            query = $"{query}\n| limit {limit}";
+-        }
+-        return query;
+-    }
+-
+     // Helper to parse query results from a LogsTable
+     private static List<JsonNode> ParseQueryResults(LogsTable? table)
+     {
+@@ -473,7 +451,9 @@ private async Task<ActivityLogListResponse> MakeActivityLogRequestAsync(string u
+ 
+         if (matchingWorkspace == null)
+         {
+-            throw new KeyNotFoundException($"Could not find workspace with {(isId ? "ID" : "name")} {workspace}");
++            throw new KeyNotFoundException(
++                $"Could not find Log Analytics workspace with {(isId ? "ID" : "name")} '{workspace}' in subscription '{subscription}'. " +
++                "Use the monitor workspace list tool to find valid workspace names or customer IDs (GUIDs), and verify the subscription.");
+         }
+ 
+         return (matchingWorkspace.CustomerId, matchingWorkspace.Name);
+diff --git a/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/LogQueryBuilderTests.cs b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/LogQueryBuilderTests.cs
+new file mode 100644
+index 000000000..9183d476e
+--- /dev/null
++++ b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/LogQueryBuilderTests.cs
+@@ -0,0 +1,94 @@
++// Copyright (c) Microsoft Corporation.
++// Licensed under the MIT License.
++
++using Azure.Mcp.Tools.Monitor.Services;
++using Xunit;
++
++namespace Azure.Mcp.Tools.Monitor.Tests.Log;
++
++public sealed class LogQueryBuilderTests
++{
++    [Fact]
++    public void Build_QueryStartingWithPipe_PrependsTable()
++    {
++        var result = LogQueryBuilder.Build("| order by TimeGenerated desc", "AppEvents_CL", 20);
++
++        Assert.Equal("AppEvents_CL\n| order by TimeGenerated desc\n| limit 20", result);
++    }
++
++    [Theory]
++    [InlineData("where SeverityLevel >= 3")]
++    [InlineData("summarize count() by ProblemId")]
++    [InlineData("take 5")]
++    [InlineData("order by TimeGenerated desc")]
++    [InlineData("getschema")]
++    public void Build_QueryStartingWithOperator_PrependsTableAndPipe(string query)
++    {
++        var result = LogQueryBuilder.Build(query, "AppExceptions", null);
++
++        Assert.Equal($"AppExceptions\n| {query}", result);
++    }
++
++    [Theory]
++    [InlineData("AppExceptions | where SeverityLevel >= 3")]
++    [InlineData("let t = ago(1h); AppRequests | where TimeGenerated > t")]
++    [InlineData("union AppRequests, AppExceptions | count")]
++    [InlineData("search \"error\"")]
++    [InlineData("whereabouts_CL | take 1")]
++    public void Build_CompleteQuery_IsNotModified(string query)
++    {
++        var result = LogQueryBuilder.Build(query, "OtherTable", null);
++
++        Assert.Equal(query, result);
++    }
++
++    [Fact]
++    public void Build_TableWithSpecialCharacters_IsEscapedWhenPrepended()
++    {
++        var result = LogQueryBuilder.Build("| take 1", "My'Table", null);
++
++        Assert.Equal("['My''Table']\n| take 1", result);
++    }
++
++    [Fact]
++    public void Build_TrailingSemicolon_IsRemovedBeforeAppendingLimit()
++    {
++        var result = LogQueryBuilder.Build("AppRequests | take 5;", "AppRequests", 10);
++
++        Assert.Equal("AppRequests | take 5\n| limit 10", result);
++    }
++
++    [Fact]
++    public void Build_ExistingLimit_IsNotDuplicated()
++    {
++        var result = LogQueryBuilder.Build("AppRequests | limit 5", "AppRequests", 10);
++
++        Assert.Equal("AppRequests | limit 5", result);
++    }
++
++    [Fact]
++    public void Build_RenderOperator_InsertsLimitBeforeRender()
++    {
++        var result = LogQueryBuilder.Build("AppRequests | summarize count() by bin(TimeGenerated, 1h) | render timechart", "AppRequests", 10);
++
++        Assert.Equal("AppRequests | summarize count() by bin(TimeGenerated, 1h)\n| limit 10\n| render timechart", result);
++    }
++
++    [Fact]
++    public void Build_PredefinedQuery_UsesEscapedTable()
++    {
++        var result = LogQueryBuilder.Build("Recent", "AppTraces", 5);
++
++        Assert.StartsWith("['AppTraces']", result);
++        Assert.Contains("order by TimeGenerated desc", result);
++        Assert.EndsWith("| limit 5", result);
++    }
++
++    [Fact]
++    public void Build_EmptyQuery_QueriesTable()
++    {
++        var result = LogQueryBuilder.Build("  ", "AppTraces", 5);
++
++        Assert.Equal("AppTraces\n| limit 5", result);
++    }
++}
+diff --git a/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/LogQueryErrorHelperTests.cs b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/LogQueryErrorHelperTests.cs
+new file mode 100644
+index 000000000..b413789af
+--- /dev/null
++++ b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/LogQueryErrorHelperTests.cs
+@@ -0,0 +1,98 @@
++// Copyright (c) Microsoft Corporation.
++// Licensed under the MIT License.
++
++using Azure.Mcp.Tools.Monitor.Commands.Log;
++using Xunit;
++
++namespace Azure.Mcp.Tools.Monitor.Tests.Log;
++
++public sealed class LogQueryErrorHelperTests
++{
++    private static RequestFailedException CreateKqlException(string innerCode, string innerMessage) =>
++        new(400,
++            "The request had some invalid properties\nStatus: 400 (Bad Request)\nErrorCode: BadArgumentError\n\nContent:\n" +
++            "{\"error\":{\"message\":\"The request had some invalid properties\",\"code\":\"BadArgumentError\",\"correlationId\":\"abc\"," +
++            $"\"innererror\":{{\"code\":\"{innerCode}\",\"message\":\"A semantic error occurred.\",\"innererror\":{{\"code\":\"SEM0100\",\"message\":\"{innerMessage}\"}}}}}}}}" +
++            "\n\nHeaders:\nx-ms-correlation-request-id: abc\n",
++            "BadArgumentError",
++            null);
++
++    [Fact]
++    public void GetErrorMessage_UnknownColumn_ReportsInnermostErrorAndSchemaHint()
++    {
++        var ex = CreateKqlException("SemanticError", "'where' operator: Failed to resolve scalar expression named 'Level'");
++
++        var message = LogQueryErrorHelper.GetErrorMessage(ex);
++
++        Assert.StartsWith("Log query failed (HTTP 400, SemanticError):", message);
++        Assert.Contains("Failed to resolve scalar expression named 'Level'", message);
++        Assert.Contains("Column 'Level' does not exist", message);
++        Assert.Contains("getschema", message);
++        Assert.DoesNotContain("Headers", message);
++    }
++
++    [Fact]
++    public void GetErrorMessage_ClassicAppInsightsTable_SuggestsWorkspaceTable()
++    {
++        var ex = CreateKqlException("SemanticError", "Failed to resolve table or column expression named 'exceptions'");
++
++        var message = LogQueryErrorHelper.GetErrorMessage(ex);
++
++        Assert.Contains("Failed to resolve table or column expression named 'exceptions'", message);
++        Assert.Contains("use 'AppExceptions' instead", message);
++    }
++
++    [Fact]
++    public void GetErrorMessage_ClassicAppInsightsColumn_SuggestsWorkspaceColumn()
++    {
++        var ex = CreateKqlException("SemanticError", "'where' operator: Failed to resolve scalar expression named 'timestamp'");
++
++        var message = LogQueryErrorHelper.GetErrorMessage(ex);
++
++        Assert.Contains("use 'TimeGenerated'", message);
++    }
++
++    [Fact]
++    public void GetErrorMessage_UnknownTable_SuggestsTableList()
++    {
++        var ex = CreateKqlException("SemanticError", "Failed to resolve table or column expression named 'MyMissingTable'");
++
++        var message = LogQueryErrorHelper.GetErrorMessage(ex);
++
++        Assert.Contains("'MyMissingTable' is not a table or column", message);
++        Assert.Contains("monitor table list", message);
++    }
++
++    [Fact]
++    public void GetErrorMessage_SyntaxError_ExplainsQueryShape()
++    {
++        var ex = CreateKqlException("SyntaxError", "Query could not be parsed at '|' on line [1,0]");
++
++        var message = LogQueryErrorHelper.GetErrorMessage(ex);
++
++        Assert.StartsWith("Log query failed (HTTP 400, SyntaxError):", message);
++        Assert.Contains("Query could not be parsed at '|'", message);
++        Assert.Contains("must start with a table name", message);
++    }
++
++    [Fact]
++    public void GetErrorMessage_Forbidden_SuggestsRole()
++    {
++        var ex = new RequestFailedException(403, "Forbidden", "InsufficientAccessError", null);
++
++        var message = LogQueryErrorHelper.GetErrorMessage(ex);
++
++        Assert.StartsWith("Log query failed (HTTP 403, InsufficientAccessError): Forbidden.", message);
++        Assert.Contains("Log Analytics Reader", message);
++    }
++
++    [Fact]
++    public void GetErrorMessage_NonJsonMessage_UsesFirstLine()
++    {
++        var ex = new RequestFailedException(500, "Something went wrong\nStatus: 500", null, null);
++
++        var message = LogQueryErrorHelper.GetErrorMessage(ex);
++
++        Assert.Equal("Log query failed (HTTP 500): Something went wrong", message);
++    }
++}
+diff --git a/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/WorkspaceLogQueryCommandTests.cs b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/WorkspaceLogQueryCommandTests.cs
+index c2990d57f..f7e10d689 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/WorkspaceLogQueryCommandTests.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/WorkspaceLogQueryCommandTests.cs
+@@ -215,4 +215,56 @@ public async Task ExecuteAsync_HandlesServiceErrors()
+         Assert.Contains("Test error", response.Message);
+         Assert.Contains("troubleshooting", response.Message);
+     }
++
++    [Fact]
++    public async Task ExecuteAsync_KqlSemanticError_ReturnsActionableBadRequest()
++    {
++        var content = "{\"error\":{\"message\":\"The request had some invalid properties\",\"code\":\"BadArgumentError\"," +
++            "\"innererror\":{\"code\":\"SemanticError\",\"message\":\"A semantic error occurred.\"," +
++            "\"innererror\":{\"code\":\"SEM0100\",\"message\":\"Failed to resolve table or column expression named 'requests'\"}}}}";
++        Service.QueryWorkspaceLogs(
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<int?>(),
++            Arg.Any<int?>(),
++            Arg.Any<string>(),
++            Arg.Any<CancellationToken>())
++            .ThrowsAsync(new Azure.RequestFailedException(400, $"The request had some invalid properties\nStatus: 400 (Bad Request)\n\nContent:\n{content}", "BadArgumentError", null));
++
++        var response = await ExecuteCommandAsync(
++            "--subscription", _knownSubscription,
++            "--workspace", _knownWorkspace,
++            "--table", _knownTable,
++            "--query", "requests | take 5");
++
++        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
++        Assert.Contains("Failed to resolve table or column expression named 'requests'", response.Message);
++        Assert.Contains("AppRequests", response.Message);
++    }
++
++    [Fact]
++    public async Task ExecuteAsync_WorkspaceNotFound_ReturnsNotFound()
++    {
++        Service.QueryWorkspaceLogs(
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<int?>(),
++            Arg.Any<int?>(),
++            Arg.Any<string>(),
++            Arg.Any<CancellationToken>())
++            .ThrowsAsync(new KeyNotFoundException("Could not find Log Analytics workspace with name 'knownWorkspace'."));
++
++        var response = await ExecuteCommandAsync(
++            "--subscription", _knownSubscription,
++            "--workspace", _knownWorkspace,
++            "--table", _knownTable,
++            "--query", _knownQuery);
++
++        Assert.Equal(HttpStatusCode.NotFound, response.Status);
++        Assert.Contains("Could not find Log Analytics workspace", response.Message);
++    }
+ }
