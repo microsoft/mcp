@@ -6,7 +6,6 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.AppConfig.Commands.KeyValue;
 using Azure.Mcp.Tools.AppConfig.Commands.KeyValue.Lock;
-using Azure.Mcp.Tools.ResilienceManagement.Commands.Recovery.Plans;
 using Microsoft.Mcp.Core.Areas.Server.Commands;
 using Xunit;
 
@@ -41,8 +40,8 @@ public class ToolOutputSchemaTests()
     [Fact]
     public void CreateOutputSchema_PerPropertyNever_OverridesDefaultIgnoreCondition()
     {
-        var result = new RecoveryPlanDeleteCommand.RecoveryPlanDeleteCommandResult(false, "plan");
-        var typeInfo = DefaultIgnoreJsonContext.Default.RecoveryPlanDeleteCommandResult;
+        var result = new IgnoreConditionSample(false);
+        var typeInfo = DefaultIgnoreJsonContext.Default.IgnoreConditionSample;
         var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo);
         var payload = JsonSerializer.SerializeToElement(result, typeInfo);
 
