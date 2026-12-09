@@ -15,7 +15,6 @@ public sealed class WindowsProfile
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public bool? EnableCsiProxy { get; set; }
 
-    [System.Text.Json.Serialization.JsonPropertyName("gmsaProfile")]
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public WindowsGmsaProfile? GmsaProfile { get; set; }
 

@@ -13,7 +13,6 @@ internal sealed class StorageAccountProperties
     /// <summary> Account HierarchicalNamespace enabled if sets to true. </summary>
     public bool? IsHnsEnabled { get; set; }
     /// <summary> Allow or disallow public access to all blobs or containers in the storage account. The default interpretation is false for this property. </summary>
-    [JsonPropertyName("allowBlobPublicAccess")]
     public bool? AllowBlobPublicAccess { get; set; }
     /// <summary> Allows https traffic only to storage service if sets to true. </summary>
     [JsonPropertyName("supportsHttpsTrafficOnly")]

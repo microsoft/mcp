@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace Microsoft.Mcp.Core.Models.Metadata;
 
+#pragma warning disable MSMCPJSON005 // Explicit names preserve the public JSON contract with caller-supplied options.
 public sealed class MetadataDefinition
 {
     /// <summary>
@@ -19,3 +20,4 @@ public sealed class MetadataDefinition
     [JsonPropertyName("description")]
     public string Description { get; init; } = string.Empty;
 }
+#pragma warning restore MSMCPJSON005
