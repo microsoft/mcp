@@ -71,6 +71,8 @@ export function validateSpec(spec) {
         "experiment.heldOutRepetitions must be a positive integer.");
     assert(agent.maxTestRepairs === undefined || (Number.isSafeInteger(agent.maxTestRepairs) && agent.maxTestRepairs >= 0),
         "improvementAgent.maxTestRepairs must be a non-negative integer.");
+    assert(agent.runner === undefined || Object.hasOwn(improvementRunners, agent.runner),
+        `improvementAgent.runner must be one of: ${Object.keys(improvementRunners).join(", ")}.`);
     assert(Number.isFinite(spec.limits.maxAgentCreditsPerIteration) && spec.limits.maxAgentCreditsPerIteration > 0,
         "limits.maxAgentCreditsPerIteration must be positive.");
     const toolFailures = spec.objective?.toolFailures;
@@ -216,6 +218,44 @@ function assertTestsNotWeakened(source, files) {
 
 const repairableFailure = error => / exited \d+\. See /.test(error?.message ?? "");
 
+// Pulls failing test names, their assertion messages, and compiler errors out of a dotnet build or test log, so the
+// agent sees the failure itself rather than only a log path. Falls back to the log's tail.
+export function failureExcerpt(log, maxLines = 80) {
+    const lines = log.split(/\r?\n/);
+    const picked = [];
+    lines.forEach((line, index) => {
+        if (/^\s*failed\s+\S/.test(line)) {
+            picked.push(line.trim());
+            for (const next of lines.slice(index + 1, index + 20)) {
+                if (/^\S/.test(next) || /^\s+at\s/.test(next)) break;
+                if (next.trim() && !/^\s+from\s.+\.dll\b/.test(next)) picked.push(next.trimEnd());
+            }
+        } else if (/:\s+error\s+[A-Z]+\d+:/.test(line)) {
+            picked.push(line.trim());
+        }
+    });
+    const unique = [...new Set(picked)];
+    return (unique.length ? unique.slice(0, maxLines) : lines.filter(line => line.trim()).slice(-Math.min(40, maxLines))).join("\n");
+}
+
+function readFailureExcerpt(message) {
+    const log = message.match(/ See (.+)$/)?.[1];
+    return log && fs.existsSync(log) ? failureExcerpt(fs.readFileSync(log, "utf8")) : null;
+}
+
+const nanoAiuPerAiCredit = 1_000_000_000;
+
+// Summarizes a Copilot CLI --usage-output-file export; the credit total is null when the CLI did not report one.
+export function readAgentUsage(file) {
+    let usage;
+    try { usage = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return { file, aiCredits: null, status: "missing" }; }
+    const nano = usage?.totalNanoAiu;
+    return { file, aiCredits: Number.isFinite(nano) ? nano / nanoAiuPerAiCredit : null, status: usage?.aiCreditsStatus ?? "unknown" };
+}
+
+const unitTestProject = toolset => path.join("tools", toolset, "tests", `${toolset}.Tests`, `${toolset}.Tests.csproj`);
+const unitTestArguments = project => ["test", "--project", project, "--configuration", "Release", "--filter-not-trait", "TestType=Live"];
+
 export async function build(source, directory, deadline) {
     fs.mkdirSync(directory);
     await runProcess("dotnet", ["build", serverProject, "--configuration", "Release", "--nologo"], {
@@ -236,9 +276,9 @@ export async function build(source, directory, deadline) {
 async function testChanges(source, files, directory, deadline) {
     const toolsets = [...new Set(files.map(file => file.match(/^tools\/(Azure\.Mcp\.Tools\.[^/]+)\//)?.[1]).filter(Boolean))];
     for (const toolset of toolsets) {
-        const project = path.join("tools", toolset, "tests", `${toolset}.Tests`, `${toolset}.Tests.csproj`);
+        const project = unitTestProject(toolset);
         assert(fs.existsSync(path.join(source, project)), `Configure unit-test validation before changing ${toolset}: the conventional test project is missing.`);
-        await runProcess("dotnet", ["test", "--project", project, "--configuration", "Release", "--filter-not-trait", "TestType=Live"], {
+        await runProcess("dotnet", unitTestArguments(project), {
             cwd: source, deadline, log: path.join(directory, `${toolset}.tests.log`),
         });
     }
@@ -255,7 +295,8 @@ export function saveReport(directory, report) {
     const hasObjective = Boolean(report.baseline?.toolFailures);
     const cell = text => String(text ?? "").replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
     const notes = item => cell(item.error ?? item.decision?.reasons?.join("; "));
-    const rows = report.iterations.map(item => `| ${item.iteration} | ${item.summary ? percentage(item.summary.passRate) : "-"} | ${item.summary ? percentage(item.summary.score) : "-"} |${hasObjective ? ` ${failures(item.summary)} |` : ""} ${item.decision?.accepted ? "Accepted" : item.decision?.retained ? "Refined" : "Rejected"} | ${notes(item)} |`);
+    const credits = item => item.agentCredits === undefined || item.agentCredits === null ? "-" : item.agentCredits.toFixed(2);
+    const rows = report.iterations.map(item => `| ${item.iteration} | ${item.summary ? percentage(item.summary.passRate) : "-"} | ${item.summary ? percentage(item.summary.score) : "-"} |${hasObjective ? ` ${failures(item.summary)} |` : ""} ${credits(item)} | ${item.decision?.accepted ? "Accepted" : item.decision?.retained ? "Refined" : "Rejected"} | ${notes(item)} |`);
     const heldOut = report.heldOut;
     const heldOutRow = (label, summary) => `| ${label} | ${percentage(summary.passRate)} | ${percentage(summary.score)} |${hasObjective ? ` ${failures(summary)} |` : ""}`;
     const heldOutScenarioRows = heldOut ? Object.keys(heldOut.baseline.scenarios ?? {}).map(name => {
@@ -274,7 +315,7 @@ export function saveReport(directory, report) {
         `MCP baseline: \`${report.baselineCommit}\``, `Evaluations: \`${report.evaluationRoot}\` (sha256 \`${report.evaluationDigest}\`)`, "",
         ...(report.baseline ? [`Baseline pass rate: ${percentage(report.baseline.passRate)}; score: ${percentage(report.baseline.score)}.`, ""] : []),
         ...(hasObjective ? [`Baseline matching tool failures per trial: ${failures(report.baseline)}; recovery rate: ${report.baseline.toolFailures.recoveryRate === null ? "-" : percentage(report.baseline.toolFailures.recoveryRate)}.`, ""] : []),
-        `| Iteration | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""} Decision | Notes |`, `| --- | --- | --- |${hasObjective ? " --- |" : ""} --- | --- |`, ...rows, "",
+        `| Iteration | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""} Agent credits | Decision | Notes |`, `| --- | --- | --- |${hasObjective ? " --- |" : ""} --- | --- | --- |`, ...rows, "",
         ...heldOutSection,
         ...(report.acceptedPatch ? [`Accepted patch: \`${report.acceptedPatch}\``, ""] : []),
         ...(report.error ? [`Failure: ${report.error}`, ""] : []),
@@ -369,17 +410,23 @@ export async function runHillclimb(options, dependencies = {}) {
         writeJson(path.join(directory, "baseline-trials.json"), baselineTrials);
         report.baseline = summarize(baselineTrials);
         let incumbent = report.baseline, incumbentPatch, feedback = baselineTrials;
-        let acceptedBinary;
+        let acceptedBinary, previous;
         for (let iteration = 1; iteration <= iterations; iteration++) {
             const candidate = createSource(`candidate-${iteration}`, incumbentPatch);
             const artifacts = path.join(directory, `iteration-${iteration}`);
             fs.mkdirSync(artifacts);
             const entry = { iteration, worktree: candidate };
             report.iterations.push(entry);
+            const recordUsage = (stage, usage) => {
+                if (!usage) return;
+                (entry.agentUsage ??= []).push({ stage, ...usage });
+                const known = entry.agentUsage.filter(item => item.aiCredits !== null);
+                entry.agentCredits = known.length ? known.reduce((total, item) => total + item.aiCredits, 0) : null;
+            };
             try {
-                await improve({
-                    source: candidate, artifacts, spec, model: improvementModel, feedback, deadline,
-                });
+                recordUsage("improve", await improve({
+                    source: candidate, artifacts, spec, model: improvementModel, feedback, previous, deadline,
+                }));
                 assert(git(candidate, ["rev-parse", "HEAD"]) === baselineCommit, "Improvement agent must not create commits.");
                 let files = changedFiles(candidate);
                 assertScope(files, spec);
@@ -400,9 +447,13 @@ export async function runHillclimb(options, dependencies = {}) {
                         // Each attempt gets its own directory because build and test logs are created exclusively.
                         stage = path.join(artifacts, `repair-${attempt}`);
                         fs.mkdirSync(stage);
+                        const excerpt = readFailureExcerpt(error.message);
+                        if (excerpt) fs.writeFileSync(path.join(stage, "failure-excerpt.txt"), `${excerpt}\n`);
                         (entry.repairs ??= []).push({ attempt, failure: error.message });
                         saveReport(directory, report);
-                        await repair({ source: candidate, artifacts, directory: stage, spec, model: improvementModel, failure: error.message, deadline });
+                        recordUsage(`repair-${attempt}`, await repair({
+                            source: candidate, artifacts, directory: stage, spec, model: improvementModel, failure: error.message, excerpt, deadline,
+                        }));
                         assert(git(candidate, ["rev-parse", "HEAD"]) === baselineCommit, "Repair agent must not create commits.");
                         const repaired = changedFiles(candidate);
                         assertScope(repaired, spec);
@@ -431,8 +482,15 @@ export async function runHillclimb(options, dependencies = {}) {
             } catch (error) {
                 if (Date.now() >= deadline) throw error;
                 entry.error = error.message;
-                feedback = { validationFailure: error.message, previousTrials: Array.isArray(feedback) ? feedback : feedback.previousTrials };
+                feedback = {
+                    validationFailure: error.message, failureExcerpt: readFailureExcerpt(error.message) ?? undefined,
+                    previousTrials: Array.isArray(feedback) ? feedback : feedback.previousTrials,
+                };
             }
+            // A rejected candidate may still hold useful pieces; the next agent gets its patch to reuse selectively.
+            previous = entry.patch && !entry.decision?.retained
+                ? { patch: entry.patch, reason: entry.error ?? entry.decision?.reasons?.join("; ") ?? "rejected" }
+                : undefined;
             saveReport(directory, report);
         }
         if (report.acceptedPatch && heldOut.length) {
@@ -453,7 +511,7 @@ export async function runHillclimb(options, dependencies = {}) {
     return report;
 }
 
-async function improveCandidate({ source, artifacts, spec, model, feedback, deadline }) {
+async function improveCandidate({ source, artifacts, spec, model, feedback, previous, deadline }) {
     const packet = path.join(artifacts, "feedback.json");
     writeJson(packet, feedback);
     const objective = spec.objective?.toolFailures;
@@ -473,32 +531,73 @@ async function improveCandidate({ source, artifacts, spec, model, feedback, dead
         "Address the general failure mechanism; do not special-case the evaluation prompts.",
         "Follow AGENTS.md. Add focused unit tests for changed behavior and update affected command documentation.",
         "Update existing unit tests whose expectations your change legitimately alters; do not delete or skip tests.",
+        ...(previous ? [
+            `The previous candidate was rejected: ${previous.reason}`,
+            `Its patch against the baseline commit is ${copyPrevious(previous.patch, artifacts)}; it may include changes already in`,
+            "this worktree. Reuse only the parts that helped; do not reapply it wholesale.",
+        ] : []),
+        ...commandGuidance,
         "The runner will build, run affected toolset unit tests, and evaluate your changes after you finish.",
     ].join("\n");
-    await runCopilot({ source, prompt, model, spec, addDirectory: artifacts, log: path.join(artifacts, "agent.jsonl"), deadline });
+    return runAgent({ source, prompt, model, spec, addDirectory: artifacts, directory: artifacts, deadline });
 }
 
-async function repairCandidate({ source, artifacts, directory, spec, model, failure, deadline }) {
+function copyPrevious(patch, artifacts) {
+    const copy = path.join(artifacts, "previous-candidate.patch");
+    fs.copyFileSync(patch, copy);
+    return copy;
+}
+
+async function repairCandidate({ source, artifacts, directory, spec, model, failure, excerpt, deadline }) {
     const prompt = [
         "Your earlier change to this Azure MCP worktree failed the runner's build or unit tests:",
         failure,
-        "Read that log, find the root cause, and fix it. Keep the intent of the change; fix the implementation, or update",
+        ...(excerpt ? ["Failing tests and errors from that log:", "```", excerpt, "```"] : []),
+        "Find the root cause and fix it. Keep the intent of the change; fix the implementation, or update",
         "test expectations only where the new behavior is intended. Do not delete, skip, or weaken tests to make them pass.",
         "Only edit these repository-relative files or directory prefixes:",
         ...spec.target.editablePaths,
         `Do not change evaluations under ${spec.evaluations.root}, graders, fixtures, Git configuration, commits, branches, or external repositories.`,
-        "You cannot run commands; the runner will rebuild and rerun the tests after you finish.",
+        ...commandGuidance,
+        "Rerun the failing tests until they pass before you finish; the runner will rebuild and rerun them afterward.",
     ].join("\n");
-    await runCopilot({ source, prompt, model, spec, addDirectory: artifacts, log: path.join(directory, "agent.jsonl"), deadline });
+    return runAgent({ source, prompt, model, spec, addDirectory: artifacts, directory, deadline });
 }
 
-async function runCopilot({ source, prompt, model, spec, addDirectory, log, deadline }) {
+const commandGuidance = [
+    "You may run only `dotnet build` and `dotnet test`, from the worktree root, one command at a time (no `cd` or chaining).",
+    "To check a toolset, build and run its unit tests, for example:",
+    `dotnet ${unitTestArguments(unitTestProject("Azure.Mcp.Tools.<Toolset>")).join(" ")}`,
+    "Other shell commands, Git commands that change history, Azure CLIs, and network tools are denied.",
+];
+
+// Write access plus build and unit-test commands; anything else that would need approval is denied in -p mode, and these
+// explicit denials win over any allow rule.
+export const allowedAgentTools = ["write", "shell(dotnet build:*)", "shell(dotnet test:*)"];
+export const deniedAgentTools = [
+    "web_fetch", "shell(az:*)", "shell(azd:*)",
+    ...["commit", "push", "branch", "checkout", "switch", "reset", "rebase", "merge", "stash", "tag", "worktree", "remote", "config"]
+        .map(command => `shell(git ${command})`),
+];
+
+// Each runner starts one headless agent session in `source` and returns its usage summary (or null).
+const improvementRunners = { "copilot-cli": runCopilotCli };
+
+function runAgent(options) {
+    return improvementRunners[options.spec.improvementAgent?.runner ?? "copilot-cli"](options);
+}
+
+async function runCopilotCli({ source, prompt, model, spec, addDirectory, directory, deadline }) {
+    const usageFile = path.join(directory, "agent-usage.json");
     await runProcess("copilot", [
-        "-p", prompt, "--model", model, "--allow-tool", "write",
-        "--deny-tool", "shell", "--deny-tool", "web_fetch", "--disable-builtin-mcps",
-        "--no-ask-user", "--no-auto-update", "--sync-session", "off", "--output-format", "json",
+        "-p", prompt, "--model", model, "--mode", "autopilot",
+        ...allowedAgentTools.flatMap(rule => ["--allow-tool", rule]),
+        ...deniedAgentTools.flatMap(rule => ["--deny-tool", rule]),
+        "--disable-builtin-mcps", "--no-ask-user", "--no-auto-update", "--sync-session", "off", "--output-format", "json",
+        "--usage-output-file", usageFile,
         "--max-ai-credits", String(spec.limits.maxAgentCreditsPerIteration), "--add-dir", addDirectory,
-    ], { cwd: source, deadline, log });
+    ], { cwd: source, deadline, log: path.join(directory, "agent.jsonl") });
+    return readAgentUsage(usageFile);
 }
 
 async function main() {

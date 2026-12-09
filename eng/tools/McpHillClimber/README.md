@@ -15,11 +15,16 @@ For each run, the runner:
    repo-pinned vally (`eng/common/scripts/eval`). Each vally run gets a generated `.vally.yaml` whose
    `mcp_hillclimb` environment points at the binary under test, in temp directories outside the repo
    so this repo's agent instructions don't leak into the agent under test.
-3. For each iteration, asks Copilot CLI to edit only `target.editablePaths`. Shell, web, and commit
-   access are denied. The runner rejects out-of-scope or evaluation-file changes, rebuilds, and runs
-   unit tests for changed toolsets (excluding `TestType=Live`) before re-evaluating. If the build or
-   tests fail and `improvementAgent.maxTestRepairs` allows it, the agent gets the failure log and
-   another attempt; a repair that removes `[Fact]`/`[Theory]` tests or adds `Skip =` is rejected.
+3. For each iteration, asks the improvement agent (Copilot CLI in autopilot mode, in the candidate
+   worktree) to edit only `target.editablePaths`. The agent may write files and run `dotnet build` and
+   `dotnet test` to check its change. Web fetch, `az`, `azd`, and Git commands that change history,
+   branches, or configuration are denied. When the previous iteration produced a change that wasn't
+   kept, the agent gets that patch and the rejection reason so it can reuse the useful parts.
+   The runner rejects out-of-scope or evaluation-file changes, rebuilds, and runs unit tests for
+   changed toolsets (excluding `TestType=Live`) before re-evaluating. If the build or tests fail and
+   `improvementAgent.maxTestRepairs` allows it, the agent gets another attempt with the failing tests
+   and compiler errors quoted in its prompt (also saved as `failure-excerpt.txt`) and the full log
+   path; a repair that removes `[Fact]`/`[Theory]` tests or adds `Skip =` is rejected.
 4. Accepts a candidate only when the pass rate improves by the required amount and no scenario or model
    regresses beyond its tolerance. Candidates must also have no execution errors and meet the minimum
    MCP invocation rate. A score-only improvement is kept as the next starting point but is not
@@ -68,6 +73,8 @@ Artifacts are written to `.work/hillclimb/<name>-<timestamp>-<id>/` (ignored by 
 - `evaluations/`: the eval snapshot used by the run (its SHA-256 is in the report)
 - build, test, vally, and agent logs
 - `iteration-N/candidate.patch`
+- `agent-usage.json` for each agent session (from `copilot --usage-output-file`); `report.md` sums its
+  AI credits per iteration in the "Agent credits" column
 
 Apply an accepted patch with `git apply <patch>`. Remove the run's worktrees (listed in `report.json`)
 with `git worktree remove <path>`, then run `git worktree prune`.
@@ -92,6 +99,7 @@ models:
   judges: [claude-sonnet-5]      # exactly one; used by prompt graders
 improvementAgent:
   enabled: true                  # false behaves like --baseline-only
+  runner: copilot-cli            # optional (default); the only runner so far
   model: claude-opus-5.5
   maxTestRepairs: 2              # optional (default 0); repair attempts after a build or unit-test failure
 mcp:

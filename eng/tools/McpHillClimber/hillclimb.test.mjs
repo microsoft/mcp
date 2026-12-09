@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { assertScope, decide, loadSpec, runHillclimb, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
+import { assertScope, decide, failureExcerpt, loadSpec, readAgentUsage, runHillclimb, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
 import { git } from "./process.mjs";
 import { inspectEvaluations, readTrials, toolCallMetrics, vallyConfig } from "./vally.mjs";
 
@@ -63,6 +63,42 @@ test("validateSpec rejects editable paths outside MCP sources or containing eval
     const evaluations = { ...spec().evaluations, root: "tools/Azure.Mcp.Tools.Kusto/tests" };
     assert.throws(() => validateSpec({ ...spec(), evaluations }), /must not contain evaluations.root/);
     assert.throws(() => validateSpec({ ...spec(), models: { answers: ["a"], judges: ["j1", "j2"] } }), /exactly one judge/);
+    assert.throws(() => validateSpec({ ...spec(), improvementAgent: { ...spec().improvementAgent, runner: "other" } }), /runner must be one of: copilot-cli/);
+});
+
+test("failureExcerpt keeps failing tests with their messages and compiler errors, without stack frames", () => {
+    const testLog = [
+        "Running tests from C:\\w\\Tests.dll (net10.0|x64)",
+        "failed Azure.Mcp.Tools.Monitor.Tests.Log.WorkspaceLogQueryCommandTests.ExecuteAsync_WithoutTable_Succeeds (30ms)",
+        "  from C:\\w\\Tests.dll (net10.0|x64)",
+        "  NSubstitute.Exceptions.AmbiguousArgumentsException : Cannot determine argument specifications to use.",
+        "      QueryWorkspaceLogs(\"sub\", \"ws\", *<null>*)",
+        "    at NSubstitute.Core.Arguments.ArgumentSpecificationsFactory.Create()",
+        "    at WorkspaceLogQueryCommandTests.cs:264",
+        "Test run summary: Failed!",
+    ].join("\r\n");
+    assert.equal(failureExcerpt(testLog), [
+        "failed Azure.Mcp.Tools.Monitor.Tests.Log.WorkspaceLogQueryCommandTests.ExecuteAsync_WithoutTable_Succeeds (30ms)",
+        "  NSubstitute.Exceptions.AmbiguousArgumentsException : Cannot determine argument specifications to use.",
+        "      QueryWorkspaceLogs(\"sub\", \"ws\", *<null>*)",
+    ].join("\n"));
+    const error = "C:\\w\\Tool.cs(12,5): error CS1002: ; expected [C:\\w\\Tool.csproj]";
+    assert.equal(failureExcerpt(`Restore complete\n${error}\n${error}\nBuild FAILED.`), error);
+    assert.equal(failureExcerpt("a\n\nb\nc", 2), "b\nc");
+});
+
+test("readAgentUsage converts the CLI usage export to AI credits", () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-usage-"));
+    try {
+        const file = path.join(directory, "usage.json");
+        fs.writeFileSync(file, JSON.stringify({ totalNanoAiu: 2_500_000_000, aiCreditsStatus: "complete" }));
+        assert.deepEqual(readAgentUsage(file), { file, aiCredits: 2.5, status: "complete" });
+        fs.writeFileSync(file, "{}");
+        assert.deepEqual(readAgentUsage(file), { file, aiCredits: null, status: "unknown" });
+        assert.equal(readAgentUsage(path.join(directory, "missing.json")).status, "missing");
+    } finally {
+        fs.rmSync(directory, { recursive: true, force: true });
+    }
 });
 
 test("assertScope rejects evaluation files even under editable prefixes", () => {
@@ -197,23 +233,30 @@ test("runHillclimb repairs failing unit tests, rejects weakened tests, and sizes
     assert.deepEqual([plan.plannedGenerations, plan.heldOutRepetitions], [3 + 6, 3]);
     const repetitions = [];
     let iteration = 0;
+    const excerpts = [], previous = [];
+    const log = path.join(repo, "tests.log");
+    fs.writeFileSync(log, "failed ToolTests.B (1ms)\n  Expected new but was old\n    at ToolTests.cs:2\n");
     try {
         const report = await runHillclimb({ spec: { ...run, evaluations: { ...run.evaluations, heldOut: ["h.eval.yaml"] } }, repo }, {
             inspect,
             build: async source => source,
             test: async source => {
                 if (!fs.readFileSync(path.join(source, tool, "tests", "ToolTests.cs"), "utf8").includes("fixed")) {
-                    throw new Error("dotnet exited 1. See tests.log");
+                    throw new Error(`dotnet exited 1. See ${log}`);
                 }
             },
-            improve: async ({ source }) => {
+            improve: async ({ source, previous: rejected }) => {
                 iteration++;
+                previous.push(rejected);
                 fs.writeFileSync(path.join(source, tool, "Tool.cs"), "new\n");
+                return { aiCredits: 1.5, status: "complete" };
             },
-            repair: async ({ source }) => {
+            repair: async ({ source, excerpt }) => {
+                excerpts.push(excerpt);
                 // The first iteration deletes a failing test; the second fixes its expectation.
                 const content = iteration === 1 ? "[Fact] A fixed\n" : "[Fact] A fixed\n[Fact] B\n";
                 fs.writeFileSync(path.join(source, tool, "tests", "ToolTests.cs"), content);
+                return { aiCredits: null, status: "missing" };
             },
             evaluate: async ({ binary, repetitions: count }) => {
                 repetitions.push(count);
@@ -225,6 +268,14 @@ test("runHillclimb repairs failing unit tests, rejects weakened tests, and sizes
         assert.match(report.iterations[0].error, /weakened tests: .*ToolTests\.cs \(removed tests\)/);
         assert.equal(report.iterations[1].repairs.length, 1);
         assert.equal(report.iterations[1].decision.accepted, true);
+        assert.deepEqual(excerpts, Array(2).fill("failed ToolTests.B (1ms)\n  Expected new but was old"));
+        // The rejected first candidate is offered to the second iteration with its rejection reason.
+        assert.equal(previous[0], undefined);
+        assert.equal(previous[1].patch, report.iterations[0].patch);
+        assert.match(previous[1].reason, /weakened tests/);
+        assert.deepEqual(report.iterations[1].agentUsage.map(item => [item.stage, item.aiCredits]), [["improve", 1.5], ["repair-1", null]]);
+        assert.equal(report.iterations[1].agentCredits, 1.5);
+        assert.match(fs.readFileSync(path.join(report.directory, "report.md"), "utf8"), /\| 2 \| 100\.0% \| 100\.0% \| 1\.50 \| Accepted \|/);
         assert.match(fs.readFileSync(report.acceptedPatch, "utf8"), /\+\[Fact\] A fixed/);
         assert.deepEqual(repetitions, [1, 1, 3, 3]);
     } finally {
