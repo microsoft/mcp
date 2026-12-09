@@ -7,12 +7,19 @@ using System.Text.Json.Nodes;
 using Azure.Core;
 using Azure.Mcp.Tools.Monitor.Models.Traces;
 using Azure.Mcp.Tools.Monitor.Options.Traces;
+using Azure.Mcp.Tools.Monitor.Services.Traces;
 using Microsoft.Mcp.Core.Commands;
 
 namespace Azure.Mcp.Tools.Monitor.Commands.Traces;
 
 internal static class TracePortalLinkBuilder
 {
+    private const long NanosecondsPerMillisecond = TimeSpan.TicksPerMillisecond * TimeSpan.NanosecondsPerTick;
+    private const string PortalBaseUrl = "https://portal.azure.com/";
+    private const int MaxPortalFragmentLength = 1_000_000;
+    private static readonly string s_portalWorkspaceType = MonitorTracesService.MonitorAccountResourceType.ToLowerInvariant();
+
+    internal const long MaxDurationMilliseconds = long.MaxValue / NanosecondsPerMillisecond;
     internal const string AllMetricLabels = "$__all";
 
     internal static void ValidateResourceAndTime(string resourceId, string startTime, ValidationResult validation)
@@ -20,7 +27,7 @@ internal static class TracePortalLinkBuilder
         if (resourceId.IndexOfAny(['?', '#', '\\']) >= 0
             || !ResourceIdentifier.TryParse(resourceId, out var arm)
             || arm is null || arm.Parent is null
-            || !arm.ResourceType.ToString().Equals("Microsoft.Monitor/accounts", StringComparison.OrdinalIgnoreCase)
+            || !arm.ResourceType.ToString().Equals(MonitorTracesService.MonitorAccountResourceType, StringComparison.OrdinalIgnoreCase)
             || !arm.Parent.ResourceType.ToString().Equals("Microsoft.Resources/resourceGroups", StringComparison.OrdinalIgnoreCase)
             || string.IsNullOrWhiteSpace(arm.SubscriptionId)
             || string.IsNullOrWhiteSpace(arm.ResourceGroupName)
@@ -69,7 +76,7 @@ internal static class TracePortalLinkBuilder
         {
             selections.Add(duration == decimal.Floor(duration)
                 ? Selection("DurationNano", "Gt", duration.ToString("0", CultureInfo.InvariantCulture), "", "ms")
-                : Selection("DurationNano", "Gt", decimal.Floor(duration * 1_000_000m).ToString(CultureInfo.InvariantCulture), "", "ns"));
+                : Selection("DurationNano", "Gt", decimal.Floor(duration * NanosecondsPerMillisecond).ToString(CultureInfo.InvariantCulture), "", "ns"));
         }
         var spans = new JsonArray();
         if (options.Service is { } service)
@@ -125,7 +132,7 @@ internal static class TracePortalLinkBuilder
                 ["ResourceGroup"] = arm.ResourceGroupName,
                 ["Name"] = arm.Name,
                 ["ResourceId"] = options.ResourceId,
-                ["ResourceType"] = "microsoft.monitor/accounts",
+                ["ResourceType"] = s_portalWorkspaceType,
                 ["IsAzureFirst"] = true,
             },
             ["DataModel"] = model,
@@ -139,7 +146,7 @@ internal static class TracePortalLinkBuilder
         {
             ["var-sub"] = arm.SubscriptionId,
             ["var-rg"] = arm.ResourceGroupName,
-            ["var-ns"] = "Microsoft.Monitor/accounts",
+            ["var-ns"] = MonitorTracesService.MonitorAccountResourceType,
             ["var-res"] = arm.Name,
             ["from"] = ParseUtc(options.StartTime).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
             ["to"] = ParseUtc(options.EndTime).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
@@ -149,7 +156,7 @@ internal static class TracePortalLinkBuilder
         };
         return new("metrics", ViewUrl("Microsoft_Azure_Monitoring", "AzureGrafana.ReactView", new()
         {
-            ["GalleryType"] = "microsoft.monitor/accounts",
+            ["GalleryType"] = s_portalWorkspaceType,
             ["ResourceId"] = options.ResourceId,
             ["ConfigurationId"] = "MonitorTraceMetricsREDServiceHealth",
             // The dashboard Share contract requires a JSON string, unlike the typed Explorer state.
@@ -174,15 +181,14 @@ internal static class TracePortalLinkBuilder
 
     private static string ViewUrl(string extension, string view, JsonObject parameters)
     {
-        var url = new StringBuilder($"https://portal.azure.com/#view/{extension}/{view}");
+        var url = new StringBuilder($"{PortalBaseUrl}#view/{extension}/{view}");
         foreach (var (key, value) in parameters)
         {
             var plain = value is JsonValue scalar && scalar.TryGetValue<string>(out _);
             url.Append('/').Append(key).Append(plain ? "/" : "~/")
                 .Append(Uri.EscapeDataString(plain ? value!.GetValue<string>() : value!.ToJsonString()));
         }
-        // PortalFx rejects fragments above one million characters.
-        if (url.Length - "https://portal.azure.com/".Length > 1_000_000)
+        if (url.Length - PortalBaseUrl.Length > MaxPortalFragmentLength)
         {
             throw new CommandValidationException("Portal link exceeds the PortalFx URL length limit.");
         }

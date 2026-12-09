@@ -32,9 +32,9 @@ public sealed class TracePortalExplorerGetCommand(ILogger<TracePortalExplorerGet
         TracePortalLinkBuilder.ValidateWindow(options.StartTime, options.EndTime, validationResult);
         TracePortalLinkBuilder.ValidateOptionalText(options.Service, "--service", validationResult);
         TracePortalLinkBuilder.ValidateOptionalText(options.Operation, "--operation", validationResult);
-        if (options.MinDurationMs is < 0 or > 9223372036854m)
+        if (options.MinDurationMs is < 0 or > TracePortalLinkBuilder.MaxDurationMilliseconds)
         {
-            const string message = "--min-duration-ms must be nonnegative and fit an integer nanosecond duration (at most 9223372036854 ms).";
+            var message = $"--min-duration-ms must be nonnegative and fit an integer nanosecond duration (at most {TracePortalLinkBuilder.MaxDurationMilliseconds} ms).";
             validationResult.AddError(message, message);
         }
     }
