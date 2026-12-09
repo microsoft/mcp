@@ -8,9 +8,9 @@ using Azure.Mcp.Tools.DeviceRegistry.Services.Models;
 
 namespace Azure.Mcp.Tools.DeviceRegistry.Commands;
 
-[JsonSerializable(typeof(NamespaceListCommand.NamespaceListCommandResult))]
-[JsonSerializable(typeof(DeviceRegistryNamespaceInfo))]
 [JsonSerializable(typeof(DeviceRegistryNamespaceData))]
+[JsonSerializable(typeof(DeviceRegistryNamespaceInfo))]
 [JsonSerializable(typeof(DeviceRegistryNamespaceProperties))]
+[JsonSerializable(typeof(NamespaceListCommand.NamespaceListCommandResult))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal sealed partial class DeviceRegistryJsonContext : JsonSerializerContext;

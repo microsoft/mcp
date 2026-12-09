@@ -9,9 +9,9 @@ using Fabric.Mcp.Tools.Docs.Models;
 namespace Fabric.Mcp.Tools.Docs.Commands;
 
 
-[JsonSerializable(typeof(GetExamplesCommand.ExampleFileResult))]
 [JsonSerializable(typeof(FabricPublicApi))]
 [JsonSerializable(typeof(GetBestPracticesCommand.GetBestPracticesCommandResult))]
+[JsonSerializable(typeof(GetExamplesCommand.ExampleFileResult))]
 [JsonSerializable(typeof(GetItemApisCommand.GetItemApisCommandResult))]
 [JsonSerializable(typeof(GetItemDefinitionCommand.GetItemDefinitionCommandResult))]
 [JsonSerializable(typeof(GetPlatformApisCommand.GetPlatformApisCommandResult))]

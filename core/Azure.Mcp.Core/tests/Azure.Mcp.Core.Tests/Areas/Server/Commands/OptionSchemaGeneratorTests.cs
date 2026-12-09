@@ -238,10 +238,12 @@ public class OptionSchemaGeneratorTests
         Assert.True(properties.ContainsKey("text"));
         Assert.True(properties.ContainsKey("items"));
         Assert.False(schema.ContainsKey("required"));
+        AssertRequiredPropertiesArePresent(schema, payload);
 
         var alternatePayload = JsonSerializer.SerializeToElement(new IgnoreWhenNullSample("value", null), typeInfo);
         Assert.Equal("value", alternatePayload.GetProperty("text").GetString());
         Assert.False(alternatePayload.TryGetProperty("items", out _));
+        AssertRequiredPropertiesArePresent(schema, alternatePayload);
     }
 
     [Fact]

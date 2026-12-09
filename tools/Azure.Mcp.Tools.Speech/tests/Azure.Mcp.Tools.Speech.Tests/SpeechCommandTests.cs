@@ -103,7 +103,7 @@ public class SpeechCommandTests(ITestOutputHelper output, TestProxyFixture fixtu
         Assert.NotNull(result);
         using var doc = JsonDocument.Parse(result.Value.GetRawText());
         var inner = doc.RootElement.GetProperty("result").GetRawText();
-        var resultObj = JsonSerializer.Deserialize<SpeechRecognitionResult>(inner);
+        var resultObj = JsonSerializer.Deserialize(inner, SpeechJsonContext.Default.SpeechRecognitionResult);
 
         // STRICT REQUIREMENT: Speech recognition must return a result
         Assert.NotNull(resultObj);
@@ -162,7 +162,7 @@ public class SpeechCommandTests(ITestOutputHelper output, TestProxyFixture fixtu
         Assert.NotNull(result);
         using var doc = JsonDocument.Parse(result.Value.GetRawText());
         var inner = doc.RootElement.GetProperty("result").GetRawText();
-        var resultObj = JsonSerializer.Deserialize<SpeechRecognitionResult>(inner);
+        var resultObj = JsonSerializer.Deserialize(inner, SpeechJsonContext.Default.SpeechRecognitionResult);
 
         Assert.NotNull(resultObj);
         Assert.Equal(RecognizerType.Realtime, resultObj.RecognizerType);
@@ -209,7 +209,7 @@ public class SpeechCommandTests(ITestOutputHelper output, TestProxyFixture fixtu
         Assert.NotNull(result);
         using var doc = JsonDocument.Parse(result.Value.GetRawText());
         var inner = doc.RootElement.GetProperty("result").GetRawText();
-        var resultObj = JsonSerializer.Deserialize<SpeechRecognitionResult>(inner);
+        var resultObj = JsonSerializer.Deserialize(inner, SpeechJsonContext.Default.SpeechRecognitionResult);
 
         Assert.NotNull(resultObj);
         Assert.Equal(RecognizerType.Realtime, resultObj.RecognizerType);
@@ -271,7 +271,7 @@ public class SpeechCommandTests(ITestOutputHelper output, TestProxyFixture fixtu
         Assert.NotNull(result);
         using var doc = JsonDocument.Parse(result.Value.GetRawText());
         var inner = doc.RootElement.GetProperty("result").GetRawText();
-        var resultObj = JsonSerializer.Deserialize<SpeechRecognitionResult>(inner);
+        var resultObj = JsonSerializer.Deserialize(inner, SpeechJsonContext.Default.SpeechRecognitionResult);
 
         Assert.NotNull(resultObj);
         Assert.Equal(RecognizerType.Realtime, resultObj.RecognizerType);
@@ -315,7 +315,7 @@ public class SpeechCommandTests(ITestOutputHelper output, TestProxyFixture fixtu
         Assert.NotNull(result);
         using var doc = JsonDocument.Parse(result.Value.GetRawText());
         var inner = doc.RootElement.GetProperty("result").GetRawText();
-        var resultObj = JsonSerializer.Deserialize<SpeechRecognitionResult>(inner);
+        var resultObj = JsonSerializer.Deserialize(inner, SpeechJsonContext.Default.SpeechRecognitionResult);
 
         // STRICT REQUIREMENT: Speech recognition must return a result
         Assert.NotNull(resultObj);
@@ -385,7 +385,7 @@ public class SpeechCommandTests(ITestOutputHelper output, TestProxyFixture fixtu
             Assert.NotNull(result);
             using var doc = JsonDocument.Parse(result.Value.GetRawText());
             var inner = doc.RootElement.GetProperty("result").GetRawText();
-            var resultObj = JsonSerializer.Deserialize<SpeechRecognitionResult>(inner);
+            var resultObj = JsonSerializer.Deserialize(inner, SpeechJsonContext.Default.SpeechRecognitionResult);
 
             // STRICT REQUIREMENT: Speech recognition must return a result
             Assert.NotNull(resultObj);
@@ -433,7 +433,7 @@ public class SpeechCommandTests(ITestOutputHelper output, TestProxyFixture fixtu
             Assert.NotNull(result);
             using var doc = JsonDocument.Parse(result.Value.GetRawText());
             var inner = doc.RootElement.GetProperty("result").GetRawText();
-            var resultObj = JsonSerializer.Deserialize<SpeechRecognitionResult>(inner);
+            var resultObj = JsonSerializer.Deserialize(inner, SpeechJsonContext.Default.SpeechRecognitionResult);
 
             Assert.NotNull(resultObj);
             Assert.Equal(RecognizerType.Realtime, resultObj.RecognizerType);

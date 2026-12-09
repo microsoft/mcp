@@ -12,7 +12,6 @@ internal sealed class TraceQueryPage()
     public List<JsonElement>? Value { get; set; }
 
     // Validate continuation after saving rows, even when the server returns a malformed link.
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JsonElement? NextLink { get; set; }
 
     [JsonExtensionData]

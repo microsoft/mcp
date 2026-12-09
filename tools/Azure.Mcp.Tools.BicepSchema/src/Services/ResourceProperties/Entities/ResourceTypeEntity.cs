@@ -1,20 +1,14 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.BicepSchema.Services.ResourceProperties.Entities;
 
 public class ResourceTypeEntity : ComplexType
 {
-    [JsonPropertyName("bodyType")]
     public required ComplexType BodyType { get; init; }
 
-    [JsonPropertyName("writableScopes")]
     public string WritableScopes { get; init; } = "Unknown";
 
-    [JsonPropertyName("readableScopes")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ReadableScopes { get; init; }
 
     public override bool Equals(object? obj) =>

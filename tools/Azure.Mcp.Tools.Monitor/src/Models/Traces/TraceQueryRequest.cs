@@ -1,8 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.Monitor.Models.Traces;
 
 /// <summary>
@@ -20,6 +18,5 @@ internal sealed class TraceQueryRequest
 
     public required TraceQueryOptionsBody Options { get; init; }
 
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TraceId { get; init; }
 }

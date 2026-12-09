@@ -9,13 +9,13 @@ namespace Azure.Mcp.Tools.AppService.Models;
 /// Represents details about a Web App.
 /// </summary>
 public sealed record WebappDetails(
-    [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("type")] string Type,
-    [property: JsonPropertyName("location")] string Location,
-    [property: JsonPropertyName("kind")] string Kind,
-    [property: JsonPropertyName("enabled"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool? Enabled,
-    [property: JsonPropertyName("state")] string State,
-    [property: JsonPropertyName("resourceGroup")] string ResourceGroup,
-    [property: JsonPropertyName("hostNames")] IReadOnlyList<string> HostNames,
-    [property: JsonPropertyName("lastModifiedTimeUtc"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? LastModifiedTimeUtc,
-    [property: JsonPropertyName("sku")] string Sku);
+    string Name,
+    string Type,
+    string Location,
+    string Kind,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool? Enabled,
+    string State,
+    string ResourceGroup,
+    IReadOnlyList<string> HostNames,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? LastModifiedTimeUtc,
+    string Sku);
