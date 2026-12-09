@@ -1,0 +1,3 @@
+changes:
+  - section: Other Changes
+    description: Scope PR binary publishing to affected MCP servers while retaining full publishing for shared changes and VSIX packaging.

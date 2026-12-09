@@ -141,6 +141,8 @@ function Split-PropertyGroup {
 }
 
 function Get-PathsToTest {
+    param([string[]] $ChangedFiles)
+
     Write-Host "Getting paths to test"
 
     # While there is a "core" directory at the repo root, we consider the "core" path to be all of the repo outside of the
@@ -185,22 +187,10 @@ function Get-PathsToTest {
     | ForEach-Object { $Matches[0] }
     | Sort-Object -Unique
 
-    if ($isPullRequestBuild) {
-        # If we're in a pull request, use the set of changed files to narrow down the set of paths to test.
-        # Include deletions and both sides of renames so removing or moving code still selects the affected projects.
-        # spellchecker: ignore TARGETBRANCH SOURCECOMMITID quotepath
-        $targetBranch = "origin/$($env:SYSTEM_PULLREQUEST_TARGETBRANCH -replace '^refs/heads/')"
-        $sourceCommit = $env:SYSTEM_PULLREQUEST_SOURCECOMMITID
-        $changedFiles = @(git -c core.quotepath=off diff "$targetBranch...$sourceCommit" --name-only --no-renames)
-        if ($LASTEXITCODE -ne 0) {
-            LogWarning "Unable to determine changed files between $targetBranch and $sourceCommit. Building everything."
-        }
-        else {
-            Write-Host "Changed files:`n    $($changedFiles -join "`n    ")"
-            $changedPathSelection = Get-ChangedTestPaths -ChangedFiles $changedFiles -KnownPaths $normalizedPaths -CommonCodeBuildsAll $CommonCodeBuildsAll
-            if (-not $changedPathSelection.BuildAll) {
-                $normalizedPaths = @($changedPathSelection.Paths | Sort-Object -Unique)
-            }
+    if ($null -ne $ChangedFiles) {
+        $changedPathSelection = Get-ChangedTestPaths -ChangedFiles $ChangedFiles -KnownPaths $normalizedPaths -CommonCodeBuildsAll $CommonCodeBuildsAll
+        if (-not $changedPathSelection.BuildAll) {
+            $normalizedPaths = @($changedPathSelection.Paths | Sort-Object -Unique)
         }
     }
 
@@ -315,6 +305,86 @@ function Get-ChangedTestPaths {
 
     Write-Host "Changed paths detected: $($changedPaths -join ', ')"
     return [pscustomobject]@{ BuildAll = $false; Paths = $changedPaths }
+}
+
+function Get-ServerProjectGraph {
+    param([string] $ProjectPath)
+
+    $graphFile = [IO.Path]::GetTempFileName()
+    try {
+        # Evaluate the transitive project references without restoring packages or compiling.
+        $output = dotnet msbuild $ProjectPath -noLogo -verbosity:quiet -target:GenerateRestoreGraphFile `
+            "-property:RestoreGraphOutputPath=$graphFile" -property:Configuration=Release `
+            -property:SelfContained=true -property:PublishTrimmed=true -property:PublishSingleFile=true
+        if ($LASTEXITCODE -ne 0) {
+            throw "Could not evaluate project references for $($ProjectPath): $($output -join ' ')"
+        }
+
+        $graph = Get-Content -LiteralPath $graphFile -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+        if (!$graph.projects -or !$graph.projects.Contains($ProjectPath)) {
+            throw "The project graph did not contain $ProjectPath."
+        }
+
+        return $graph.projects.Keys
+    }
+    finally {
+        Remove-Item -LiteralPath $graphFile -Force
+    }
+}
+
+function Get-ServersToPublish {
+    param([object[]] $Servers, [string[]] $ChangedFiles)
+
+    if (!$ChangedFiles -or $Servers.Count -lt 2) {
+        return $Servers.name
+    }
+
+    $changedDirectories = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($file in $ChangedFiles) {
+        # The PR VSIX job consumes binaries for all servers. Keep in sync with DetectVsixChanges.
+        if ($file -match '^servers/[^/]+/vscode/package(-lock)?\.json$' -or
+            $file -notmatch '^((?:servers|tools)/[^/]+)/') {
+            return $Servers.name
+        }
+
+        $directory = $Matches[1]
+        # A removed project can be absent from every graph evaluated at the PR head.
+        if ($file.EndsWith('.csproj', [StringComparison]::OrdinalIgnoreCase) -and
+            !(Test-Path -LiteralPath (Join-Path $RepoRoot $file) -PathType Leaf)) {
+            return $Servers.name
+        }
+        $null = $changedDirectories.Add($directory)
+    }
+
+    $coveredDirectories = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $affectedServers = [System.Collections.Generic.List[string]]::new()
+    foreach ($server in $Servers) {
+        try {
+            $projectPaths = @(Get-ServerProjectGraph (Join-Path $RepoRoot $server.path))
+        }
+        catch {
+            LogWarning "Unable to scope server publishing. Building all servers. $($_.Exception.Message)"
+            return $Servers.name
+        }
+
+        $affected = $false
+        foreach ($projectPath in $projectPaths) {
+            $relativePath = [IO.Path]::GetRelativePath($RepoRoot, $projectPath).Replace('\', '/')
+            if ($relativePath -match '^((?:servers|tools)/[^/]+)/' -and $changedDirectories.Contains($Matches[1])) {
+                $null = $coveredDirectories.Add($Matches[1])
+                $affected = $true
+            }
+        }
+        if ($affected) {
+            $affectedServers.Add($server.name)
+        }
+    }
+
+    if (!$coveredDirectories.SetEquals($changedDirectories)) {
+        return $Servers.name
+    }
+
+    return $affectedServers
 }
 
 function Get-TestProjects {
@@ -693,7 +763,22 @@ function Get-ServerMatrix {
 Push-Location $RepoRoot
 try {
     $serverDetails = @(Get-ServerDetails)
-    $pathsToTest = @(Get-PathsToTest)
+    $changedFiles = $null
+    if ($isPullRequestBuild) {
+        # Include deletions and both sides of renames for both test and publish selection.
+        # spellchecker: ignore TARGETBRANCH SOURCECOMMITID quotepath
+        $targetBranch = "origin/$($env:SYSTEM_PULLREQUEST_TARGETBRANCH -replace '^refs/heads/')"
+        $sourceCommit = $env:SYSTEM_PULLREQUEST_SOURCECOMMITID
+        $changedFiles = @(git -c core.quotepath=off diff "$targetBranch...$sourceCommit" --name-only --no-renames)
+        if ($LASTEXITCODE -ne 0) {
+            LogWarning "Unable to determine changed files between $targetBranch and $sourceCommit. Building everything."
+            $changedFiles = $null
+        }
+        else {
+            Write-Host "Changed files:`n    $($changedFiles -join "`n    ")"
+        }
+    }
+    $pathsToTest = @(Get-PathsToTest -ChangedFiles $changedFiles)
     $testProjects = @(Get-TestProjects $pathsToTest)
     $matrices = Get-BuildMatrices $serverDetails $pathsToTest
     $matrices['liveTestMatrix'] = Get-TestMatrix $pathsToTest -TestType 'Live'
@@ -742,6 +827,14 @@ try {
         pathsToTest              = $pathsToTest
         testProjects             = $testProjects
         matrices                 = $matrices
+    }
+
+    if ($isPipelineRun -and $isPullRequestBuild -and $PublishTarget -eq 'none' -and !$IncludeNative -and $pathsToTest.Count -gt 0) {
+        $serversToPublish = @(Get-ServersToPublish -Servers $serverDetails -ChangedFiles $changedFiles)
+        if ($serversToPublish.Count -lt $serverDetails.Count) {
+            Write-Host "Servers selected for PR publishing: $($serversToPublish -join ', ')"
+            $buildInfo['serversToPublish'] = $serversToPublish
+        }
     }
 
     Write-Host "Writing build info to $OutputPath"

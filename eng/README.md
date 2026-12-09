@@ -160,6 +160,18 @@ pipeline's critical path.
 Run the selection and solution-generation regression tests with
 `Invoke-Pester -Path .\eng\scripts\Test-Code.Tests.ps1` (Pester 5).
 
+### PR server publishing
+
+For regular PR validation builds, `build_info.json` can include a
+`serversToPublish` list. When every changed path belongs to an identified tool
+or server, Initialize uses the evaluated transitive server project references
+to select which servers `Build-Code.ps1` publishes in Release mode. The full
+server metadata, platform matrix, and test scope are unchanged.
+
+Shared or unmapped changes, removed project files, unavailable change or
+dependency information, and PRs that package VSIX dependencies keep the full
+publish scope. Release pipelines and local builds are not scoped.
+
 ### [eng/scripts/Build-Code.ps1](https://github.com/microsoft/mcp/blob/main/eng/scripts/Build-Code.ps1)
 `Build-Code.ps1` is a common build script that compiles server projects in the repository, using the metadata collected in `build_info.json`. It supports building for multiple platforms, including native builds, and can be used in both local and CI environments.
 

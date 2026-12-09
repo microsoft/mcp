@@ -292,6 +292,9 @@ function GetServersFromBuildInfo {
             exit 1
         }
     }
+    elseif ($ReleaseBuild -and $buildInfo.ContainsKey('serversToPublish')) {
+        $servers = $servers | Where-Object { $_.name -in $buildInfo.serversToPublish }
+    }
 
     return $servers
 }

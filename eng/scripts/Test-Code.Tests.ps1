@@ -2,14 +2,15 @@
 # Licensed under the MIT License.
 
 BeforeAll {
-    foreach ($file in @('Test-Code.ps1', 'New-BuildInfo.ps1')) {
+    foreach ($file in @('Test-Code.ps1', 'New-BuildInfo.ps1', 'Build-Code.ps1')) {
         $parseErrors = $null
         $ast = [System.Management.Automation.Language.Parser]::ParseFile(
             (Join-Path $PSScriptRoot $file), [ref]$null, [ref]$parseErrors)
         if ($parseErrors.Count -ne 0) {
             throw "Unable to parse $file"
         }
-        foreach ($name in @('FilterTestProjects', 'CreateTestSolution', 'Get-TestProjects', 'Get-ChangedTestPaths')) {
+        foreach ($name in @('FilterTestProjects', 'CreateTestSolution', 'Get-TestProjects', 'Get-ChangedTestPaths',
+                'Get-ServerProjectGraph', 'Get-ServersToPublish', 'GetServersFromBuildInfo')) {
             $definition = $ast.Find({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -154,6 +155,82 @@ Describe 'PR changed path selection' {
             -CommonCodeBuildsAll $true
 
         $actual.BuildAll | Should -BeTrue
+    }
+}
+
+Describe 'PR server publish selection' {
+    BeforeEach {
+        $RepoRoot = Join-Path $TestDrive 'publish checkout'
+        $servers = @(
+            @{ name = 'Azure.Mcp.Server'; path = 'servers/Azure.Mcp.Server/src/Azure.Mcp.Server.csproj' }
+            @{ name = 'Fabric.Mcp.Server'; path = 'servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj' }
+            @{ name = 'Template.Mcp.Server'; path = 'servers/Template.Mcp.Server/src/Template.Mcp.Server.csproj' }
+        )
+        Mock Get-ServerProjectGraph {
+            $ProjectPath
+            switch -Wildcard ($ProjectPath) {
+                '*Azure.Mcp.Server.csproj' {
+                    Join-Path $RepoRoot 'tools/Azure.Mcp.Tools.Storage/src/Azure.Mcp.Tools.Storage.csproj'
+                    Join-Path $RepoRoot 'tools/Transitive/src/Transitive.csproj'
+                }
+                '*Fabric.Mcp.Server.csproj' {
+                    Join-Path $RepoRoot 'tools/Fabric.Mcp.Tools.Core/src/Fabric.Mcp.Tools.Core.csproj'
+                    Join-Path $RepoRoot 'tools/Transitive/src/Transitive.csproj'
+                }
+            }
+        }
+    }
+
+    It 'publishes only the server that references the changed tool' {
+        Get-ServersToPublish $servers @('tools/Azure.Mcp.Tools.Storage/src/StorageService.cs') |
+            Should -Be 'Azure.Mcp.Server'
+    }
+
+    It 'selects every server with a transitive reference to a changed project' {
+        $selected = @(Get-ServersToPublish $servers @('tools/Transitive/src/Service.cs'))
+        $selected | Should -Be @('Azure.Mcp.Server', 'Fabric.Mcp.Server')
+    }
+
+    It 'selects a directly changed server' {
+        Get-ServersToPublish $servers @('servers/Fabric.Mcp.Server/src/Program.cs') |
+            Should -Be 'Fabric.Mcp.Server'
+    }
+
+    It 'retains all servers for <path> even alongside a scoped change' -ForEach @(
+        @{ path = 'core/Microsoft.Mcp.Core/src/Shared.cs' }
+        @{ path = 'eng/scripts/Build-Code.ps1' }
+        @{ path = 'tools/Azure.Mcp.Tools.StorageExtra/src/Service.cs' }
+        @{ path = 'tools/Azure.Mcp.Tools.Storage/src/Removed.csproj' }
+        @{ path = 'servers/Azure.Mcp.Server/vscode/package-lock.json' }
+    ) {
+        $selected = @(Get-ServersToPublish $servers @('tools/Azure.Mcp.Tools.Storage/src/StorageService.cs', $path))
+        $selected | Should -Be $servers.name
+    }
+
+    It 'retains all servers when graph discovery fails after one server was selected' {
+        function LogWarning($Message) { Write-Warning $Message }
+        Mock LogWarning {}
+        Mock Get-ServerProjectGraph { throw 'Graph evaluation failed' } -ParameterFilter { $ProjectPath -like '*Fabric.Mcp.Server.csproj' }
+        $selected = @(Get-ServersToPublish $servers @('tools/Azure.Mcp.Tools.Storage/src/StorageService.cs'))
+        $selected | Should -Be $servers.name
+        Should -Invoke LogWarning -Times 1 -Exactly
+    }
+
+    It 'uses the publish scope for Release builds without changing unscoped or explicitly named builds' {
+        $buildInfoPath = Join-Path $TestDrive 'publish-info.json'
+        @{ servers = $servers; serversToPublish = @('Azure.Mcp.Server') } |
+            ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $buildInfoPath
+
+        $ReleaseBuild = $true
+        $ServerName = $null
+        @(GetServersFromBuildInfo).name | Should -Be 'Azure.Mcp.Server'
+
+        $ServerName = 'Fabric.Mcp.Server'
+        @(GetServersFromBuildInfo).name | Should -Be 'Fabric.Mcp.Server'
+
+        $ServerName = $null
+        $ReleaseBuild = $false
+        @(GetServersFromBuildInfo).name | Should -Be $servers.name
     }
 }
 
