@@ -1,11 +1,11 @@
 <!-- cspell:ignore netstandard -->
 # JSON context analyzers
 
-Projects that set the `EnableJsonContextAnalyzers` MSBuild property to `true`
+Projects with the `EnableJsonContextAnalyzers` MSBuild property set to `true`
 receive `Microsoft.Mcp.Analyzers` as a compiler analyzer, not a runtime
-dependency, with all seven rules enabled as warnings. Core production projects
-default to `true`; every other project defaults to `false`. The analyzer
-targets `netstandard2.0`.
+dependency, with all seven rules enabled as warnings. Production `src` projects
+under `core`, `tools`, and `servers` default to `true`; test, perf, stress, and
+all other projects default to `false`. The analyzer targets `netstandard2.0`.
 
 ## Rules
 
@@ -26,22 +26,21 @@ to this guide.
 | MSMCPJSON006 | Remove `JsonIgnore(Condition = Never)` on non-nullable value properties when it does not override other ignore settings. |
 | MSMCPJSON007 | Remove property-level `JsonIgnore(Condition = WhenWritingNull)` that repeats every applicable context's default. |
 
-## Incremental adoption
+## Default enablement
 
-Each tool or server area opts in with a single property in its production
-project file, for example
-`tools\Azure.Mcp.Tools.Storage\src\Azure.Mcp.Tools.Storage.csproj`:
+`Directory.Build.targets` enables the rules for every production `src` project
+under `core`, `tools`, and `servers`; no project file setting is needed. To opt
+a project out, set the property to `false` in its project file:
 
 ```xml
 <PropertyGroup>
-  <EnableJsonContextAnalyzers>true</EnableJsonContextAnalyzers>
+  <EnableJsonContextAnalyzers>false</EnableJsonContextAnalyzers>
 </PropertyGroup>
 ```
 
-This loads the analyzer and enables all seven rules for that project only. Set
-the property to `false` to opt a project out, including a Core project.
-Projects that leave the property unset and are outside Core load no analyzer and
-report no `MSMCPJSON` diagnostics.
+Projects with the property set to `false`, and projects outside the default
+scope that leave it unset, load no analyzer and report no `MSMCPJSON`
+diagnostics.
 
 `JsonContextRules.globalconfig` is a global analyzer config, so a nearer
 `.editorconfig` can still override an individual rule's severity when an area
@@ -102,10 +101,11 @@ Never change an external API's JSON shape solely to satisfy a convention.
 The inventory executable loads the root solution's core, tool, and server
 production projects through `MSBuildWorkspace` and explicitly enables all seven
 rules for an adoption audit, including diagnostics suppressed by pragmas.
-Disabled build defaults therefore do not hide outstanding migration work.
+Projects that opt out with `EnableJsonContextAnalyzers=false` are still audited.
 Restore first. It writes per-context
 counts, active and suppressed totals, totals by rule, and workspace failures.
-An active inventory diagnostic is not necessarily enabled in that area's build.
+An active inventory diagnostic fails the build of any project with the rules
+enabled, which is the default for production projects.
 Model diagnostics shared by contexts appear in each context's row but count once
 in the total.
 

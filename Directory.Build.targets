@@ -1,7 +1,7 @@
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
-    <!-- Single switch for the MSMCPJSON rules: Core production projects are on by default; other projects opt in by setting this to true. -->
-    <EnableJsonContextAnalyzers Condition="'$(EnableJsonContextAnalyzers)' == '' and $(_RelativeProjectDir.StartsWith('core')) and $(_RelativeProjectDir.EndsWith('src')) and '$(IsTestProject)' != 'true' and '$(IsPerfProject)' != 'true' and '$(IsStressProject)' != 'true'">true</EnableJsonContextAnalyzers>
+    <!-- Single switch for the MSMCPJSON rules: production src projects under core, tools, and servers are on by default; set this to false to opt out. -->
+    <EnableJsonContextAnalyzers Condition="'$(EnableJsonContextAnalyzers)' == '' and ($(_RelativeProjectDir.StartsWith('core')) or $(_RelativeProjectDir.StartsWith('tools')) or $(_RelativeProjectDir.StartsWith('servers'))) and $(_RelativeProjectDir.EndsWith('src')) and '$(IsTestProject)' != 'true' and '$(IsPerfProject)' != 'true' and '$(IsStressProject)' != 'true'">true</EnableJsonContextAnalyzers>
   </PropertyGroup>
   <ItemGroup Condition="'$(EnableJsonContextAnalyzers)' == 'true' and '$(MSBuildProjectName)' != 'Microsoft.Mcp.Analyzers'">
     <ProjectReference Include="$(RepoRoot)eng\analyzers\Microsoft.Mcp.Analyzers\src\Microsoft.Mcp.Analyzers.csproj"
