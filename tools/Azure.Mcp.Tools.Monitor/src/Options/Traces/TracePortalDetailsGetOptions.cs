@@ -10,7 +10,7 @@ public sealed class TracePortalDetailsGetOptions
     [Option(Description = "Full Azure Monitor Workspace ARM resource ID, not a trace account GUID.")]
     public required string ResourceId { get; set; }
 
-    [Option(Description = "Nonzero 32-hex trace_id from a query result.")]
+    [Option(Description = "32-hex trace_id from a query result.")]
     public required string TraceId { get; set; }
 
     [Option(Description = "Actual trace start converted from start_time_unix_nano to an explicit UTC ISO 8601 timestamp, not wall-clock now.")]
