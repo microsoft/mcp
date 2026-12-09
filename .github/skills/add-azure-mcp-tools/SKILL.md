@@ -51,7 +51,7 @@ Before starting, determine:
 - Log only individually named, known-safe parameters. For example: `options.Subscription`, `options.ResourceGroup`, `Name`.
 - Do not log free-text user input (such as queries or questions), local file paths, or raw request and response bodies.
 - Do not put `ex.Message` or `ex.ToString()` in a log template value. Pass exceptions in the logger's exception argument and keep the message template limited to safe context.
-- If an exception may contain sensitive values, do not log it unredacted; log safe details such as an exception type or status code instead.
+- If an exception may contain sensitive values, log only safe details such as an exception type or status code.
 - Do not include sensitive field values in error messages returned to callers.
 - Strip or redact secret values before surfacing exception details.
 
