@@ -126,8 +126,7 @@ public sealed class SttRecognizeCommand(ILogger<SttRecognizeCommand> logger, ISp
                 cancellationToken);
 
             _logger.LogInformation(
-                "Successfully recognized speech from file: {File}. Full text length: {Length}, Segments: {SegmentCount}",
-                options.File,
+                "Successfully recognized speech from file. Full text length: {Length}, Segments: {SegmentCount}",
                 result.RealtimeContinuousResult?.FullText?.Length ?? 0,
                 result.RealtimeContinuousResult?.Segments.Count ?? 0);
 
@@ -139,7 +138,7 @@ public sealed class SttRecognizeCommand(ILogger<SttRecognizeCommand> logger, ISp
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error recognizing speech from file: {File}", options.File);
+            _logger.LogError(ex, "Error recognizing speech from file.");
             HandleException(context, ex);
         }
 

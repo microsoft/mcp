@@ -113,7 +113,7 @@ public class CognitiveServicesRegionChecker(ArmClient armClient, string subscrip
             }
             catch (Exception error)
             {
-                Logger.LogWarning("Error checking cognitive services models for region {Region}: {Error}", region, error.Message);
+                Logger.LogWarning(error, "Error checking cognitive services models for region {Region}", region);
             }
             return null;
         });
@@ -154,7 +154,7 @@ public class PostgreSqlRegionChecker(ArmClient armClient, string subscriptionId,
             }
             catch (Exception error)
             {
-                Logger.LogWarning("Error checking PostgreSQL capabilities for region {Region}: {Error}", region, error.Message);
+                Logger.LogWarning(error, "Error checking PostgreSQL capabilities for region {Region}", region);
             }
             return null;
         });
@@ -195,7 +195,7 @@ public class SQLRegionChecker(ArmClient armClient, string subscriptionId, ILogge
             }
             catch (Exception error)
             {
-                Logger.LogWarning("Error checking SQL capabilities for region {Region}: {Error}", region, error.Message);
+                Logger.LogWarning(error, "Error checking SQL capabilities for region {Region}", region);
             }
             return null;
         });
@@ -239,7 +239,7 @@ public class MySQLRegionChecker(ArmClient armClient, string subscriptionId, ILog
             }
             catch (Exception error)
             {
-                Logger.LogWarning("Error checking MySQL capabilities for region {Region}: {Error}", region, error.Message);
+                Logger.LogWarning(error, "Error checking MySQL capabilities for region {Region}", region);
             }
             return null;
         });
@@ -273,7 +273,7 @@ public class DocumentDBRegionChecker(ArmClient armClient, string subscriptionId,
         }
         catch (Exception error)
         {
-            Logger.LogWarning("Error checking DocumentDB locations: {Error}", error.Message);
+            Logger.LogWarning(error, "Error checking DocumentDB locations");
         }
 
         return regions;
@@ -305,7 +305,7 @@ public class ComputeRegionChecker(ArmClient armClient, string subscriptionId, IL
         }
         catch (Exception error)
         {
-            Logger.LogWarning("Error fetching compute regions for resource type {ResourceType}: {Error}", resourceType, error.Message);
+            Logger.LogWarning(error, "Error fetching compute regions for resource type {ResourceType}", resourceType);
         }
 
         return [.. availableRegions.Order()];

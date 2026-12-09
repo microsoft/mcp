@@ -62,9 +62,9 @@ public class MonitorService(IAzureService azureService, IResourceResolverService
         {
             string errorMessage = ex switch
             {
-                RequestFailedException rfe => $"Azure request failed: {rfe.Status} - {rfe.Message}",
+                RequestFailedException rfe => $"Azure request failed: {rfe.Status}",
                 TimeoutException => "The query timed out. Try simplifying your query or reducing the time range.",
-                _ => $"Error querying resource logs: {ex.Message}"
+                _ => "Error querying resource logs."
             };
             _logger.LogError(ex, errorMessage);
             throw;
@@ -251,9 +251,9 @@ public class MonitorService(IAzureService azureService, IResourceResolverService
             // Provide a more specific error message based on the exception type
             string errorMessage = ex switch
             {
-                RequestFailedException rfe => $"Azure request failed: {rfe.Status} - {rfe.Message}",
+                RequestFailedException rfe => $"Azure request failed: {rfe.Status}",
                 TimeoutException => "The query timed out. Try simplifying your query or reducing the time range.",
-                _ => $"Error querying logs: {ex.Message}"
+                _ => "Error querying logs."
             };
 
             _logger.LogError(ex, errorMessage);

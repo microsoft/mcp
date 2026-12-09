@@ -3,6 +3,7 @@
 
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tests.Helpers;
+using Azure.Mcp.Tools.Speech.Models.Realtime;
 using Azure.Mcp.Tools.Speech.Services;
 using Azure.Mcp.Tools.Speech.Services.Recognizers;
 using Azure.Mcp.Tools.Speech.Services.Synthesizers;
@@ -40,6 +41,41 @@ public class SpeechServiceTests
 
         // Assert
         Assert.NotNull(service);
+    }
+
+    [Fact]
+    public async Task RecognizeSpeechFromFile_Realtime_DoesNotLogFilePath()
+    {
+        var filePath = Path.GetTempFileName();
+        try
+        {
+            _realtimeTranscriptionRecognizer.RecognizeAsync(
+                Arg.Any<string>(), filePath, Arg.Any<string?>(), Arg.Any<string[]?>(),
+                Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+                .Returns(new RealtimeRecognitionContinuousResult { FullText = "recognized text" });
+
+            var result = await _speechService.RecognizeSpeechFromFile(
+                "https://speech.cognitiveservices.azure.com/", filePath, "en-US",
+                format: "simple", cancellationToken: TestContext.Current.CancellationToken);
+
+            Assert.NotNull(result);
+            var logCalls = _logger.ReceivedCalls()
+                .Where(call => call.GetMethodInfo().Name == nameof(ILogger.Log))
+                .ToArray();
+            Assert.Contains(logCalls, call => call.GetArguments()[2]?.ToString()?
+                .Contains("Using Realtime Transcription", StringComparison.Ordinal) == true);
+            Assert.All(logCalls, call =>
+            {
+                var message = call.GetArguments()[2]?.ToString();
+                Assert.NotNull(message);
+                Assert.DoesNotContain(filePath, message, StringComparison.Ordinal);
+                Assert.DoesNotContain(Path.GetFileName(filePath), message, StringComparison.Ordinal);
+            });
+        }
+        finally
+        {
+            File.Delete(filePath);
+        }
     }
 
     [Fact]

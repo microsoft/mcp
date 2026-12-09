@@ -216,8 +216,8 @@ public class RealtimeTranscriptionRecognizer(IAzureService azureService, ILogger
             catch (Exception ex) when (IsRetryableException(ex) && attempt < maxRetries)
             {
                 lastException = ex;
-                _logger.LogWarning(ex, "Retryable error occurred during speech recognition attempt {Attempt}/{MaxAttempts}: {ErrorMessage}",
-                    attempt + 1, maxRetries + 1, ex.Message);
+                _logger.LogWarning(ex, "Retryable error occurred during speech recognition attempt {Attempt}/{MaxAttempts}",
+                    attempt + 1, maxRetries + 1);
 
                 // Calculate delay for next attempt
                 if (attempt < maxRetries)

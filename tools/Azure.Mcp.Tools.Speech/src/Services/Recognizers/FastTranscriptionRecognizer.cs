@@ -98,9 +98,8 @@ public class FastTranscriptionRecognizer(IAzureService azureService, ILogger<Fas
                 var definitionContent = new StringContent(requestJson, Encoding.UTF8, "application/json");
                 formContent.Add(definitionContent, "definition");
 
-                _logger.LogInformation("Starting Fast Transcription for file: {FilePath}, Language: {Language} (Attempt {Attempt}/{MaxAttempts})",
-                    filePath, language ?? "auto-detect", attempt + 1, maxRetries + 1);
-                _logger.LogDebug("Fast Transcription Request: {RequestJson}", requestJson);
+                _logger.LogInformation("Starting Fast Transcription. Language: {Language} (Attempt {Attempt}/{MaxAttempts})",
+                    language ?? "auto-detect", attempt + 1, maxRetries + 1);
 
                 // Create request message with authorization header for this specific request only
                 using var requestMessage = new HttpRequestMessage(HttpMethod.Post, apiUrl)
@@ -117,8 +116,8 @@ public class FastTranscriptionRecognizer(IAzureService azureService, ILogger<Fas
                 if (!response.IsSuccessStatusCode)
                 {
                     var errorMessage = $"Fast Transcription API failed with status {response.StatusCode}.";
-                    _logger.LogWarning("Fast Transcription failed. Status: {StatusCode}, Response: {Response}, Attempt: {Attempt}/{MaxAttempts}",
-                        response.StatusCode, responseContent, attempt + 1, maxRetries + 1);
+                    _logger.LogWarning("Fast Transcription failed. Status: {StatusCode}, Attempt: {Attempt}/{MaxAttempts}",
+                        response.StatusCode, attempt + 1, maxRetries + 1);
 
                     // Check if this is a retryable error
                     if (IsRetryableHttpStatus(response.StatusCode) && attempt < maxRetries)
@@ -146,8 +145,8 @@ public class FastTranscriptionRecognizer(IAzureService azureService, ILogger<Fas
             catch (Exception ex) when (IsRetryableException(ex) && attempt < maxRetries)
             {
                 lastException = ex;
-                _logger.LogWarning(ex, "Retryable error occurred during Fast Transcription attempt {Attempt}/{MaxAttempts}: {ErrorMessage}",
-                    attempt + 1, maxRetries + 1, ex.Message);
+                _logger.LogWarning(ex, "Retryable error occurred during Fast Transcription attempt {Attempt}/{MaxAttempts}",
+                    attempt + 1, maxRetries + 1);
 
                 // Calculate delay for next attempt
                 if (attempt < maxRetries)

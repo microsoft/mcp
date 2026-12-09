@@ -303,6 +303,9 @@ public class SttRecognizeCommandTests : IDisposable
         Assert.Equal(expectedText, result.Result.RealtimeContinuousResult.FullText);
         Assert.Equal(expectedText, result.Result.Text);
         Assert.Equal(RecognizerType.Realtime, result.Result.RecognizerType);
+        var logCall = Assert.Single(_logger.ReceivedCalls(), call =>
+            call.GetMethodInfo().Name == nameof(ILogger.Log));
+        Assert.DoesNotContain(testFile, logCall.GetArguments()[2]?.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -607,6 +610,11 @@ public class SttRecognizeCommandTests : IDisposable
             // Assert
             Assert.Equal(expectedStatus, response.Status);
             Assert.Contains(expectedMessage, response.Message);
+            var logCall = Assert.Single(_logger.ReceivedCalls(), call =>
+                call.GetMethodInfo().Name == nameof(ILogger.Log) &&
+                call.GetArguments()[0] is LogLevel.Error);
+            Assert.Same(exceptionToThrow, logCall.GetArguments()[3]);
+            Assert.DoesNotContain(testFile, logCall.GetArguments()[2]?.ToString(), StringComparison.Ordinal);
         }
         finally
         {

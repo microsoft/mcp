@@ -129,7 +129,7 @@ public sealed class MetricsQueryCommand(ILogger<MetricsQueryCommand> logger, IMo
         catch (Exception ex)
         {            // Log error with all relevant context
             _logger.LogError(ex,
-                "Error querying metrics. ResourceGroup: {ResourceGroup}, ResourceType: {ResourceType}, ResourceName: {ResourceName}, MetricNames: {@MetricNames}.",
+                "Error querying metrics. ResourceGroup: {ResourceGroup}, ResourceType: {ResourceType}, ResourceName: {ResourceName}, MetricNames: {MetricNames}.",
                 options.ResourceGroup, options.ResourceType, options.Resource, options.MetricNames);
             HandleException(context, ex);
         }

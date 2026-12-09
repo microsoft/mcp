@@ -5,6 +5,7 @@ using System.Net;
 using Azure.Mcp.Tools.Speech.Commands.Tts;
 using Azure.Mcp.Tools.Speech.Models;
 using Azure.Mcp.Tools.Speech.Services;
+using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Tests.Client;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -77,6 +78,9 @@ public class TtsSynthesizeCommandTests : CommandUnitTestsBase<TtsSynthesizeComma
 
             Assert.Equal(outputFile, result.Result.FilePath);
             Assert.Equal(48000, result.Result.AudioSize);
+            var logCall = Assert.Single(Logger.ReceivedCalls(), call =>
+                call.GetMethodInfo().Name == nameof(ILogger.Log));
+            Assert.DoesNotContain(outputFile, logCall.GetArguments()[2]?.ToString(), StringComparison.Ordinal);
         }
         finally
         {
@@ -183,6 +187,10 @@ public class TtsSynthesizeCommandTests : CommandUnitTestsBase<TtsSynthesizeComma
             // Assert
             Assert.Equal(HttpStatusCode.InternalServerError, response.Status);
             Assert.Contains("synthesis failed", response.Message.ToLower());
+            var logCall = Assert.Single(Logger.ReceivedCalls(), call =>
+                call.GetMethodInfo().Name == nameof(ILogger.Log) &&
+                call.GetArguments()[0] is LogLevel.Error);
+            Assert.DoesNotContain(outputFile, logCall.GetArguments()[2]?.ToString(), StringComparison.Ordinal);
         }
         finally
         {
