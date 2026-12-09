@@ -155,7 +155,11 @@ public class SpeechJsonContractTests
     {
         var result = new TtsSynthesizeCommand.TtsSynthesizeCommandResult(new()
         {
-            FilePath = "speech.wav", AudioSize = 1000, Format = "wav", Voice = "en-US-JennyNeural", Language = "en-US"
+            FilePath = "speech.wav",
+            AudioSize = 1000,
+            Format = "wav",
+            Voice = "en-US-JennyNeural",
+            Language = "en-US"
         });
 
         AssertJsonEqual("""
