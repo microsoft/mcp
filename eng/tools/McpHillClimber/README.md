@@ -79,6 +79,23 @@ Artifacts are written to `.work/hillclimb/<name>-<timestamp>-<id>/` (ignored by 
 Apply an accepted patch with `git apply <patch>`. Remove the run's worktrees (listed in `report.json`)
 with `git worktree remove <path>`, then run `git worktree prune`.
 
+### Summarizing a run
+
+`summarize.mjs` turns a finished run directory into `detailed-summary.md`: outcome, setup (including the
+model the improvement agent actually ran on and its total AI credits), timeline, metrics per phase,
+failed calls grouped by type (wrong command name, unknown arguments, missing option, KQL rejected by the
+service, and so on), each iteration's patch files, changelog text, agent sessions, build or test
+failures, trial grids with the judge's reasons, and the held-out check.
+
+```powershell
+node eng/tools/McpHillClimber/summarize.mjs --run .work/hillclimb/<run>
+```
+
+To share results, `--export <dir>` also copies `report.md`, `report.json`, `plan.json`, each iteration's
+patch, and failing unit-test logs. Exported files replace the run directory, repository, and home paths
+and GUIDs (except in patches); add `--redact <text>` (repeatable) for resource group or other lab names.
+Add your conclusions where the summary's comment says so.
+
 ## Experiment specs
 
 Specs live in `specs/`:
