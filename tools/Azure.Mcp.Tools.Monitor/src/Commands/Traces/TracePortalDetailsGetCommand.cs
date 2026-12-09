@@ -30,7 +30,7 @@ public sealed class TracePortalDetailsGetCommand(ILogger<TracePortalDetailsGetCo
     {
         TracePortalLinkBuilder.ValidateResourceAndTime(options.ResourceId, options.StartTime, validationResult);
         TracePortalLinkBuilder.ValidateOptionalText(options.EventId, "--event-id", validationResult);
-        if (options.TraceId.Length != 32 || !options.TraceId.All(Uri.IsHexDigit) || options.TraceId.All(static c => c == '0'))
+        if (options.TraceId.Length != 32 || !Guid.TryParseExact(options.TraceId, "N", out var traceId) || traceId == Guid.Empty)
         {
             const string message = "--trace-id must be a nonzero 32-hex trace ID from a query result.";
             validationResult.AddError(message, message);
