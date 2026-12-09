@@ -3706,6 +3706,10 @@ azmcp iothub device twin get --subscription <subscription> \
 # --filters (structured predicates; fields are auto-discovered from the twin registry, validated, then
 # compiled). Use --max-count to cap the total items returned; if more matches exist than the cap, the tool
 # returns an error indicating the max-count limit was hit. Omit --max-count to return every match.
+# Alternatively, use --page-size (1 to 100) to request one service page instead of aggregating.
+# Pass nextCursor with the same arguments to continue, even if the current page is empty.
+# Page mode preserves service order and may return duplicates. Structured filters are rediscovered
+# and revalidated on each page. Do not combine --page-size with --max-count.
 # ❌ Destructive | ❌ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp iothub query run --subscription <subscription> \
                        --resource-group <resource-group> \
@@ -3714,7 +3718,7 @@ azmcp iothub query run --subscription <subscription> \
                        [--filters <filters-json>] \
                        [--from <source>] \
                        [--logical-operator <operator>] \
-                       [--max-count <max-count>]
+                       [--max-count <max-count> | --page-size <page-size> [--cursor <cursor>]]
 
 # Get the current IoT Hub-reported health snapshot for message-routing endpoints
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
