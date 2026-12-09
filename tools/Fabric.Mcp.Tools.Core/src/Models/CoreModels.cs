@@ -2,28 +2,39 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Fabric.Mcp.Tools.Core.Models;
+
+#pragma warning disable MSMCPJSON005 // Preserve camelCase wire names when callers provide custom options to the public CoreJsonContext.
 
 /// <summary>
 /// Represents a Fabric item (Lakehouse, Notebook, etc.)
 /// </summary>
 public class FabricItem
 {
+    [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
 
+    [JsonPropertyName("displayName")]
     public string DisplayName { get; set; } = string.Empty;
 
+    [JsonPropertyName("description")]
     public string? Description { get; set; }
 
+    [JsonPropertyName("type")]
     public string Type { get; set; } = string.Empty;
 
+    [JsonPropertyName("workspaceId")]
     public string WorkspaceId { get; set; } = string.Empty;
 
+    [JsonPropertyName("definition")]
     public object? Definition { get; set; }
 
+    [JsonPropertyName("createdDate")]
     public DateTime? CreatedDate { get; set; }
 
+    [JsonPropertyName("lastModifiedDate")]
     public DateTime? LastModifiedDate { get; set; }
 }
 
@@ -32,20 +43,28 @@ public class FabricItem
 /// </summary>
 public class CreateItemRequest
 {
+    [JsonPropertyName("displayName")]
     public string DisplayName { get; set; } = string.Empty;
 
+    [JsonPropertyName("type")]
     public string Type { get; set; } = string.Empty;
 
+    [JsonPropertyName("description")]
     public string? Description { get; set; }
 
+    [JsonPropertyName("definition")]
     public FabricItemDefinition? Definition { get; set; }
 
+    [JsonPropertyName("folderId")]
     public Guid? FolderId { get; set; }
 
+    [JsonPropertyName("creationPayload")]
     public JsonElement? CreationPayload { get; set; }
 
+    [JsonPropertyName("options")]
     public JsonElement? Options { get; set; }
 
+    [JsonPropertyName("sensitivityLabelSettings")]
     public FabricSensitivityLabelSettings? SensitivityLabelSettings { get; set; }
 }
 
@@ -55,12 +74,16 @@ public class CreateItemRequest
 /// </summary>
 public class CatalogSearchRequest
 {
+    [JsonPropertyName("search")]
     public string? Search { get; set; }
 
+    [JsonPropertyName("filter")]
     public string? Filter { get; set; }
 
+    [JsonPropertyName("pageSize")]
     public int? PageSize { get; set; }
 
+    [JsonPropertyName("continuationToken")]
     public string? ContinuationToken { get; set; }
 }
 
@@ -69,8 +92,10 @@ public class CatalogSearchRequest
 /// </summary>
 public class CatalogSearchResponse
 {
+    [JsonPropertyName("value")]
     public List<CatalogEntry> Value { get; set; } = [];
 
+    [JsonPropertyName("continuationToken")]
     public string? ContinuationToken { get; set; }
 }
 
@@ -79,16 +104,22 @@ public class CatalogSearchResponse
 /// </summary>
 public class CatalogEntry
 {
+    [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
 
+    [JsonPropertyName("type")]
     public string Type { get; set; } = string.Empty;
 
+    [JsonPropertyName("catalogEntryType")]
     public string CatalogEntryType { get; set; } = string.Empty;
 
+    [JsonPropertyName("displayName")]
     public string DisplayName { get; set; } = string.Empty;
 
+    [JsonPropertyName("description")]
     public string? Description { get; set; }
 
+    [JsonPropertyName("hierarchy")]
     public CatalogEntryHierarchy? Hierarchy { get; set; }
 }
 
@@ -97,6 +128,7 @@ public class CatalogEntry
 /// </summary>
 public class CatalogEntryHierarchy
 {
+    [JsonPropertyName("workspace")]
     public CatalogWorkspace? Workspace { get; set; }
 }
 
@@ -105,10 +137,14 @@ public class CatalogEntryHierarchy
 /// </summary>
 public class CatalogWorkspace
 {
+    [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
 
+    [JsonPropertyName("displayName")]
     public string DisplayName { get; set; } = string.Empty;
 }
+
+#pragma warning restore MSMCPJSON005
 
 /// <summary>
 /// Configuration and constants for Fabric API endpoints
