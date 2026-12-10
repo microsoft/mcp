@@ -140,7 +140,13 @@ internal static class OAuthProtectedResourceMetadataHelper
 
         if (GetConfiguredMetadataUri(endpointOptions.Resource) is Uri metadataUri)
         {
-            authenticationOptions.ResourceMetadataUri = metadataUri;
+            // The SDK requires the request scheme and host to match an absolute metadata URI. Behind a
+            // TLS-terminating proxy the request arrives over http, so when forwarded headers are enabled
+            // match on the path only. The metadata content and the challenge URL (see
+            // GetChallengeMetadataUrl) still use the configured public resource.
+            authenticationOptions.ResourceMetadataUri = enableForwardedHeaders
+                ? new Uri(metadataUri.AbsolutePath, UriKind.Relative)
+                : metadataUri;
         }
         else if (enableForwardedHeaders)
         {
@@ -178,6 +184,16 @@ internal static class OAuthProtectedResourceMetadataHelper
             $"{resourceUri.GetLeftPart(UriPartial.Authority)}{WellKnownPath}{resourcePath}",
             UriKind.Absolute);
     }
+
+    /// <summary>
+    /// Gets the metadata URL to advertise in 401 challenges when forwarded headers are enabled.
+    /// </summary>
+    /// <param name="request">The current HTTP request.</param>
+    /// <param name="resource">The configured protected resource identifier.</param>
+    /// <returns>The configured metadata URL, or the request-derived URL when no resource is configured.</returns>
+    public static string GetChallengeMetadataUrl(HttpRequest request, string? resource) =>
+        GetConfiguredMetadataUri(resource)?.AbsoluteUri
+            ?? GetRequestResource(request, enableForwardedHeaders: true) + WellKnownPath;
 
     /// <summary>
     /// Creates the request-derived resource URI, optionally using the forwarded scheme.

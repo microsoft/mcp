@@ -538,10 +538,11 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
                 McpHttpEndpointOptions.SectionName);
         }
 
-        if (enableForwardedHeaders && string.IsNullOrWhiteSpace(endpointOptions.Resource))
+        if (enableForwardedHeaders)
         {
-            // Preserve the legacy opt-in for deployments that have not configured a public resource.
-            // Only the discovery URLs use the forwarded scheme; the request itself is unchanged.
+            // Behind a TLS-terminating proxy, the SDK builds the challenge URL from the internal http
+            // request. Point it at the configured public metadata URL, or, without a configured resource,
+            // at the URL derived from X-Forwarded-Proto. The request itself is unchanged.
             app.Use(async (context, next) =>
             {
                 context.Response.OnStarting(() =>
@@ -551,8 +552,9 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
                         context.Response.Headers.WWWAuthenticate =
                             OAuthProtectedResourceMetadataHelper.UpdateResourceMetadataChallenge(
                             context.Response.Headers.WWWAuthenticate,
-                            OAuthProtectedResourceMetadataHelper.GetRequestResource(context.Request, enableForwardedHeaders)
-                                + OAuthProtectedResourceMetadataHelper.WellKnownPath);
+                            OAuthProtectedResourceMetadataHelper.GetChallengeMetadataUrl(
+                                context.Request,
+                                endpointOptions.Resource));
                     }
 
                     return Task.CompletedTask;

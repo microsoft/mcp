@@ -1178,9 +1178,12 @@ export AZURE_MCP_DANGEROUSLY_DISABLE_HTTPS_REDIRECTION=false
 
 A client (e.g., VS Code) that is not pre-configured with authorization details may fetch [OAuth Protected Resource Metadata](https://datatracker.ietf.org/doc/html/rfc9728) from the Azure MCP Server to discover them.
 
-Clients may fail to complete authorization when the server is behind a TLS-terminating reverse proxy (e.g., Azure Container Apps). The proxy forwards requests as http, so the server advertises http authorization URLs in its OAuth Protected Resource Metadata - causing a scheme mismatch that breaks the authorization flow.
+Clients may fail to complete authorization when the server is behind a TLS-terminating reverse proxy (e.g., Azure Container Apps). The proxy forwards requests as http, which causes one of these symptoms:
 
-To fix this, set `AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS` to read the client's original scheme from the `X-Forwarded-Proto` header:
+- Without `McpServer:Resource`, the server advertises http authorization URLs in its OAuth Protected Resource Metadata, causing a scheme mismatch that breaks the authorization flow.
+- With `McpServer:Resource`, requests to the metadata URL (for example, `/.well-known/oauth-protected-resource/mcp`) return `404` because the request scheme does not match the configured `https` resource.
+
+To fix this, set `AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS`. Without `McpServer:Resource`, the server reads the client's original scheme from the `X-Forwarded-Proto` header. With `McpServer:Resource`, the server serves the metadata endpoint by path and advertises the configured public metadata URL. Use this setting only when the server is reachable solely through a trusted proxy:
 
 ```bash
 export AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS=true

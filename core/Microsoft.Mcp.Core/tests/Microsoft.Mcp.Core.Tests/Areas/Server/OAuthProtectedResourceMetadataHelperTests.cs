@@ -177,6 +177,68 @@ public sealed class OAuthProtectedResourceMetadataHelperTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SdkHandler_ConfiguredResourceBehindProxy_ServesMetadataOnlyWithForwardedHeaders(bool enableForwardedHeaders)
+    {
+        McpHttpEndpointOptions endpointOptions = CreateOptions(("McpServer:Resource", "https://mcp.contoso.com/mcp"));
+        McpAuthenticationOptions configuredOptions = new();
+        OAuthProtectedResourceMetadataHelper.ConfigureAuthenticationOptions(
+            configuredOptions,
+            endpointOptions,
+            new MicrosoftIdentityApplicationOptions
+            {
+                ClientId = "client-id",
+                TenantId = "tenant-id",
+                Instance = "https://login.microsoftonline.com"
+            },
+            enableForwardedHeaders);
+        ServiceProvider services = CreateSdkServices(configuredOptions);
+
+        try
+        {
+            DefaultHttpContext metadataContext = CreateContext(
+                services,
+                HttpMethods.Get,
+                "/.well-known/oauth-protected-resource/mcp",
+                scheme: "http",
+                forwardedProto: "https");
+            metadataContext.Request.Host = new HostString("internal-app:8080");
+            IAuthenticationRequestHandler metadataHandler = await GetMcpHandlerAsync(services, metadataContext);
+
+            Assert.Equal(enableForwardedHeaders, await metadataHandler.HandleRequestAsync());
+            if (!enableForwardedHeaders)
+            {
+                return;
+            }
+
+            metadataContext.Response.Body.Position = 0;
+            using JsonDocument metadata = await JsonDocument.ParseAsync(
+                metadataContext.Response.Body,
+                cancellationToken: TestContext.Current.CancellationToken);
+            Assert.Equal("https://mcp.contoso.com/mcp", metadata.RootElement.GetProperty("resource").GetString());
+            Assert.Equal("http", metadataContext.Request.Scheme);
+
+            DefaultHttpContext challengeContext = CreateContext(services, HttpMethods.Post, "/mcp", scheme: "http");
+            challengeContext.Request.Host = new HostString("internal-app:8080");
+            IAuthenticationHandler challengeHandler = await GetMcpHandlerAsync(services, challengeContext);
+            await challengeHandler.ChallengeAsync(new AuthenticationProperties());
+
+            Assert.Equal(
+                "Bearer resource_metadata=\"https://mcp.contoso.com/.well-known/oauth-protected-resource/mcp\"",
+                OAuthProtectedResourceMetadataHelper.UpdateResourceMetadataChallenge(
+                    challengeContext.Response.Headers.WWWAuthenticate,
+                    OAuthProtectedResourceMetadataHelper.GetChallengeMetadataUrl(
+                        challengeContext.Request,
+                        endpointOptions.Resource)).ToString());
+        }
+        finally
+        {
+            await services.DisposeAsync();
+        }
+    }
+
     [Fact]
     public async Task SdkHandler_ServesConfiguredMetadataAndAdvertisesItInChallenge()
     {
