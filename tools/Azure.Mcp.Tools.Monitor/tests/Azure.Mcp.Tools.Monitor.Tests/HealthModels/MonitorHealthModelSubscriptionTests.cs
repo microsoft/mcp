@@ -48,7 +48,7 @@ public class MonitorHealthModelSubscriptionTests
             "inspect" => healthModels.InspectHealthModel(
                 subscription, ResourceGroup, Model, new HealthModelInspectRequest("web", null, null, [], null, null, null, 10, 0), null, cancellationToken),
             "build" => new MonitorHealthModelBuildService(azureService).BuildHealthModel(
-                subscription, ResourceGroup, Model, """{"delete":{"entities":["gone"]}}""", null, cancellationToken),
+                subscription, ResourceGroup, Model, """{"delete":{"entities":["gone"]}}""", cancellationToken: cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(operation)),
         };
         await call;

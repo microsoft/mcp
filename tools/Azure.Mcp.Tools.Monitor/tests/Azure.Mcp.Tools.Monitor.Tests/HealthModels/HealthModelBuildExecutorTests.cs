@@ -35,7 +35,7 @@ public class HealthModelBuildExecutorTests
         var result = await Run(Plan(Manifest().ToJsonString(), client.Live), client, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Empty(result.Errors);
-        Assert.Equal(55, result.Succeeded.Count(item => item.Action == HealthModelBuildAction.Unchanged));
+        Assert.Equal(54, result.Succeeded.Count(item => item.Action == HealthModelBuildAction.Unchanged));
         Assert.Empty(client.Calls);
     }
 
@@ -43,7 +43,7 @@ public class HealthModelBuildExecutorTests
     public async Task RunAsync_StopsAfterAKindWithAFailure_AndSaysWhatTheRestWaitedFor()
     {
         var failing = EntityName("component-1-2");
-        var client = new FakeHealthModelBuildClient(null, Key(HealthModelKind.Entities, failing));
+        var client = new FakeHealthModelBuildClient(null, Key(HealthModelResourceType.Entities, failing));
 
         var result = await Run(Plan(Manifest().ToJsonString()), client, cancellationToken: TestContext.Current.CancellationToken);
 
@@ -53,7 +53,7 @@ public class HealthModelBuildExecutorTests
         Assert.Contains("Invalid property", failed.Message, StringComparison.Ordinal);
         var skipped = result.Errors.Where(error => error.Kind == "relationships").ToList();
         Assert.Equal(26, skipped.Count);
-        Assert.All(skipped, error => Assert.Equal("The build skips this resource because the write of entities fails.", error.Message));
+        Assert.All(skipped, error => Assert.Equal("The build does not try this resource, because the write of entities fails.", error.Message));
         Assert.DoesNotContain(client.Made("put"), call => call.StartsWith("relationships/", StringComparison.Ordinal));
     }
 
@@ -63,16 +63,16 @@ public class HealthModelBuildExecutorTests
     public async Task RunAsync_DeletesOnlyAfterEveryWriteSucceeded(bool writeFails)
     {
         const string manifest = """{"relationships":[{"name":"moved","properties":{"parentEntityName":"hm-test-component-1-1","childEntityName":"hm-test-resource-2"}}],"delete":{"relationships":["link-hm-test-resource-2"]}}""";
-        string[] refused = writeFails ? [Key(HealthModelKind.Relationships, "moved")] : [];
+        string[] refused = writeFails ? [Key(HealthModelResourceType.Relationships, "moved")] : [];
         var client = new FakeHealthModelBuildClient(LiveModel(), refused);
 
         var result = await Run(Plan(manifest, client.Live), client, cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Equal(writeFails, client.Live.ContainsKey(Key(HealthModelKind.Relationships, "link-hm-test-resource-2")));
+        Assert.Equal(writeFails, client.Live.ContainsKey(Key(HealthModelResourceType.Relationships, "link-hm-test-resource-2")));
         if (writeFails)
         {
             Assert.Equal(("moved", "link-hm-test-resource-2"), (result.Errors[0].Name, result.Errors[1].Name));
-            Assert.Equal("The build skips this resource because the write of relationships fails.", result.Errors[1].Message);
+            Assert.Equal("The build does not try this resource, because the write of relationships fails.", result.Errors[1].Message);
             Assert.Empty(result.Succeeded);
         }
         else
@@ -98,12 +98,12 @@ public class HealthModelBuildExecutorTests
     public async Task RunAsync_StopsDeletingAfterAKindWithAFailure()
     {
         const string manifest = """{"delete":{"entities":["hm-test-resource-1"],"relationships":["link-hm-test-resource-2"]}}""";
-        var client = new FakeHealthModelBuildClient(LiveModel(), Key(HealthModelKind.Relationships, "link-hm-test-resource-2"));
+        var client = new FakeHealthModelBuildClient(LiveModel(), Key(HealthModelResourceType.Relationships, "link-hm-test-resource-2"));
 
         var result = await Run(Plan(manifest, client.Live), client, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(["hm-test-resource-1", "link-hm-test-resource-2"], result.Errors.Select(error => error.Name));
-        Assert.Equal("The build skips this resource because the delete of relationships fails.", result.Errors[0].Message);
+        Assert.Equal("The build does not try this resource, because the delete of relationships fails.", result.Errors[0].Message);
         Assert.DoesNotContain(client.Made("delete"), call => call.StartsWith("entities/", StringComparison.Ordinal));
     }
 
@@ -122,43 +122,30 @@ public class HealthModelBuildExecutorTests
         Assert.Equal("HTTP 400 InvalidPayload: Payload validation error: 'Unit' is required.", error.Message);
     }
 
+    // An authorization failure is also an error of one resource. Thus the result still shows the resources that the build changes.
     [Theory]
     [InlineData("timeout")]
     [InlineData("unexpected")]
-    public async Task RunAsync_ReportsANonAuthorizationWriteFailure_AsAnError(string failure)
+    [InlineData("unauthorized")]
+    [InlineData("forbidden")]
+    [InlineData("credential")]
+    public async Task RunAsync_ReportsAWriteFailure_AsAnError(string failure)
     {
         Exception thrown = failure switch
         {
             "timeout" => new TaskCanceledException("The request timed out."),
+            "unauthorized" => new RequestFailedException(401, "Unauthorized\nStatus: 401", "Unauthorized", null),
+            "forbidden" => new RequestFailedException(403, "Forbidden\nStatus: 403", "AuthorizationFailed", null),
+            "credential" => new Azure.Identity.AuthenticationFailedException("The token expired."),
             _ => new NotSupportedException("Not expected."),
         };
-        var client = new FakeHealthModelBuildClient { OnPut = (kind, _, _) => kind == HealthModelKind.Entities ? throw thrown : Task.CompletedTask };
+        var client = new FakeHealthModelBuildClient { OnPut = (type, _, _) => type == HealthModelResourceType.Entities ? throw thrown : Task.CompletedTask };
 
         var result = await Run(Plan(Manifest().ToJsonString()), client, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(1 + 1, result.Succeeded.Count);
         Assert.Equal(27 + 26, result.Errors.Count);
-        Assert.Equal(thrown.Message, result.Errors.First(error => error.Kind == "entities").Message);
-    }
-
-    [Theory]
-    [InlineData("unauthorized")]
-    [InlineData("forbidden")]
-    [InlineData("credential")]
-    public async Task RunAsync_PreservesAuthorizationFailures(string failure)
-    {
-        Exception thrown = failure switch
-        {
-            "unauthorized" => new RequestFailedException(401, "Unauthorized\nStatus: 401", "Unauthorized", null),
-            "forbidden" => new RequestFailedException(403, "Forbidden\nStatus: 403", "AuthorizationFailed", null),
-            _ => new Azure.Identity.AuthenticationFailedException("The token expired."),
-        };
-        var client = new FakeHealthModelBuildClient { OnPut = (kind, _, _) => kind == HealthModelKind.Entities ? throw thrown : Task.CompletedTask };
-
-        var error = await Assert.ThrowsAnyAsync<Exception>(
-            () => Run(Plan(Manifest().ToJsonString()), client, cancellationToken: TestContext.Current.CancellationToken));
-
-        Assert.Same(thrown, error);
+        Assert.Contains(thrown.Message.Split('\n')[0], result.Errors.First(error => error.Kind == "entities").Message, StringComparison.Ordinal);
     }
 
     [Fact]

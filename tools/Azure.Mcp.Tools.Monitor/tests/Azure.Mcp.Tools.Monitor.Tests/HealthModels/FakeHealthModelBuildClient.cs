@@ -2,9 +2,9 @@
 // Licensed under the MIT License.
 
 using System.Collections.Concurrent;
-using System.Text.Json.Nodes;
 using Azure.Mcp.Tools.Monitor.Models.HealthModels;
 using Azure.Mcp.Tools.Monitor.Services;
+using Azure.ResourceManager.CloudHealth;
 using static Azure.Mcp.Tools.Monitor.Tests.HealthModels.HealthModelBuildFixture;
 
 namespace Azure.Mcp.Tools.Monitor.Tests.HealthModels;
@@ -14,56 +14,58 @@ namespace Azure.Mcp.Tools.Monitor.Tests.HealthModels;
 /// deletes an entity, it also removes the entity's relationships. The client returns status 400 when
 /// <paramref name="refused"/> contains the resource key.
 /// </summary>
-internal sealed class FakeHealthModelBuildClient(Dictionary<string, JsonObject>? live = null, params string[] refused) : IHealthModelBuildClient
+internal sealed class FakeHealthModelBuildClient(Dictionary<string, object>? live = null, params string[] refused) : IHealthModelBuildClient
 {
-    private readonly Dictionary<string, JsonObject> _live = live ?? new(StringComparer.Ordinal);
+    private readonly Dictionary<string, object> _live = live ?? new(StringComparer.Ordinal);
 
-    internal Dictionary<string, JsonObject> Live => _live;
+    internal Dictionary<string, object> Live => _live;
 
     /// <summary>The client calls this callback before it stores a resource. The callback can delay a write, make it fail, or cancel it.</summary>
-    internal Func<HealthModelKind, string, CancellationToken, Task>? OnPut { get; init; }
+    internal Func<HealthModelResourceType, string, CancellationToken, Task>? OnPut { get; init; }
 
     /// <summary>The queue records get, put, and delete operations with each resource key in call order.</summary>
     internal ConcurrentQueue<string> Calls { get; } = new();
 
     internal List<string> Made(string call) => [.. Calls.Where(entry => entry.StartsWith(call + " ", StringComparison.Ordinal)).Select(entry => entry[(call.Length + 1)..])];
 
-    public Task<JsonObject?> GetAsync(HealthModelKind kind, string name, CancellationToken cancellationToken)
+    public Task<object?> GetAsync(HealthModelResourceType type, string name, CancellationToken cancellationToken)
     {
-        Calls.Enqueue($"get {Key(kind, name)}");
+        Calls.Enqueue($"get {Key(type, name)}");
         lock (_live)
         {
-            return Task.FromResult(_live.TryGetValue(Key(kind, name), out var found) ? (JsonObject?)found.DeepClone() : null);
+            return Task.FromResult(_live.TryGetValue(Key(type, name), out var found) ? found : null);
         }
     }
 
-    public async Task PutAsync(HealthModelKind kind, string name, JsonObject body, CancellationToken cancellationToken)
+    public async Task PutAsync(HealthModelResourceType type, string name, object data, CancellationToken cancellationToken)
     {
-        Calls.Enqueue($"put {Key(kind, name)}");
-        Refuse(kind, name);
+        Calls.Enqueue($"put {Key(type, name)}");
+        Refuse(type, name);
         if (OnPut is not null)
         {
-            await OnPut(kind, name, cancellationToken);
+            await OnPut(type, name, cancellationToken);
         }
 
         lock (_live)
         {
-            _live[Key(kind, name)] = AsStored(kind, name, body);
+            _live[Key(type, name)] = AsStored(type, name, data);
         }
     }
 
-    public Task DeleteAsync(HealthModelKind kind, string name, CancellationToken cancellationToken)
+    public Task DeleteAsync(HealthModelResourceType type, string name, CancellationToken cancellationToken)
     {
-        Calls.Enqueue($"delete {Key(kind, name)}");
-        Refuse(kind, name);
+        Calls.Enqueue($"delete {Key(type, name)}");
+        Refuse(type, name);
         lock (_live)
         {
-            _live.Remove(Key(kind, name));
-            if (kind == HealthModelKind.Entities)
+            _live.Remove(Key(type, name));
+            if (type == HealthModelResourceType.Entities)
             {
-                foreach (var (key, relationship) in _live.Where(pair => pair.Key.StartsWith("relationships/", StringComparison.OrdinalIgnoreCase)).ToList())
+                foreach (var (key, value) in _live.Where(pair => pair.Key.StartsWith("relationships/", StringComparison.OrdinalIgnoreCase)).ToList())
                 {
-                    if (new[] { "parentEntityName", "childEntityName" }.Any(end => string.Equals(relationship["properties"]?[end]?.GetValue<string>(), name, StringComparison.OrdinalIgnoreCase)))
+                    var relationship = (HealthModelRelationshipData)value;
+                    if (string.Equals(relationship.Properties?.ParentEntityName, name, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(relationship.Properties?.ChildEntityName, name, StringComparison.OrdinalIgnoreCase))
                     {
                         _live.Remove(key);
                     }
@@ -74,9 +76,9 @@ internal sealed class FakeHealthModelBuildClient(Dictionary<string, JsonObject>?
         return Task.CompletedTask;
     }
 
-    private void Refuse(HealthModelKind kind, string name)
+    private void Refuse(HealthModelResourceType type, string name)
     {
-        if (refused.Contains(Key(kind, name)))
+        if (refused.Contains(Key(type, name)))
         {
             throw new RequestFailedException(400, "Invalid property", "InvalidProperty", null);
         }

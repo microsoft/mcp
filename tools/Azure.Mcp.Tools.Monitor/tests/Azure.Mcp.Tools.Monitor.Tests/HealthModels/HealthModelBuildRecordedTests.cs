@@ -94,23 +94,18 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
     {
         var manifest = Manifest();
 
-        // An earlier run can leave all model resources in place. Do not assert which resources the first build creates.
+        // An earlier test or run can create the health model and its resources. Thus the test does not count the model or examine the actions.
         var built = await BuildAsync(manifest);
-        Assert.Equal((200, 9, 0), (Status(built), Succeeded(built).GetArrayLength(), Errors(built).GetArrayLength()));
+        Assert.Equal((200, 8, 0), (Status(built), Succeeded(built).EnumerateArray().Count(item => item.GetProperty("kind").GetString() != "model"), Errors(built).GetArrayLength()));
 
         var settled = await BuildAsync(manifest);
-        Assert.Equal((200, 9), (Status(settled), Count(settled, "Unchanged")));
+        Assert.Equal((200, 8), (Status(settled), Count(settled, "Unchanged")));
 
         var changed = await BuildAsync(StorageEntity(2000000));
         Assert.Equal((200, "storage"), (Status(changed), Names(changed, "Updated")));
 
         var drifted = await BuildAsync(manifest);
-        Assert.Equal(("storage", 8), (Names(drifted, "Updated"), Count(drifted, "Unchanged")));
-
-        var tagged = await BuildAsync("""{"model":{"tags":{"purpose":"build-test"}}}""");
-        Assert.Equal(_model, Names(tagged, "Updated"));
-        var untagged = await BuildAsync("""{"model":{"tags":{"purpose":null}}}""");
-        Assert.Equal(_model, Names(untagged, "Updated"));
+        Assert.Equal(("storage", 7), (Names(drifted, "Updated"), Count(drifted, "Unchanged")));
 
         const string unhook = """{"entities":[{"name":"storage","properties":{"signalGroups":{"azureResource":{"signals":[]}}}}]}""";
         Assert.Equal("storage", Names(await BuildAsync(unhook), "Updated"));
@@ -124,7 +119,7 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         Assert.Equal("checkout-audit", Names(await BuildAsync("""{"delete":{"relationships":["checkout-audit"]}}"""), "Unchanged"));
 
         var restored = await BuildAsync(manifest);
-        Assert.Equal((200, "audit,checkout-audit", 7), (Status(restored), Names(restored, "Created"), Count(restored, "Unchanged")));
+        Assert.Equal((200, "audit,checkout-audit", 6), (Status(restored), Names(restored, "Created"), Count(restored, "Unchanged")));
     }
 
     // The graph includes a multi-parent entity so the run exercises relationship rewiring.
@@ -150,19 +145,20 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
             entities.Add((JsonNode)entity);
         }
 
-        var canonical = new JsonObject
+        var graph = new JsonObject
         {
-            ["model"] = Model(),
             ["authenticationSettings"] = new JsonArray(Authentication()),
             ["entities"] = entities,
             ["relationships"] = new JsonArray([.. edges.Select(edge => (JsonNode)Relationship($"{(edge.Parent == model ? "root" : edge.Parent)}-{edge.Child}", edge.Parent, edge.Child))]),
-            ["delete"] = new JsonObject { ["relationships"] = new JsonArray("moved-res-1") },
-        }.ToJsonString();
+        };
 
-        var built = await BuildInAsync(model, canonical);
+        // A build that creates the health model cannot delete. Thus the first build has no delete section.
+        var built = await BuildInAsync(model, graph.ToJsonString());
+        graph["delete"] = new JsonObject { ["relationships"] = new JsonArray("moved-res-1") };
+        var canonical = graph.ToJsonString();
         Assert.Equal((200, 0), (Status(built), Errors(built).GetArrayLength()));
         var settled = await BuildInAsync(model, canonical);
-        Assert.Equal((200, 1 + 1 + 13 + 13 + 1), (Status(settled), Count(settled, "Unchanged")));
+        Assert.Equal((200, 1 + 13 + 13 + 1), (Status(settled), Count(settled, "Unchanged")));
 
         var changed = new JsonObject
         {
@@ -201,17 +197,6 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         Assert.Equal("storage-transactions", Names(await BuildAsync(Delete), "Unchanged"));
     }
 
-    [Theory]
-    [InlineData("""{"entities":[{"name":"checkout","properties":{"purpose":"Take payment"}}]}""", "does not support property 'properties.purpose'")]
-    [InlineData("""{"model":{"description":"Shop availability"}}""", "does not support property 'description'")]
-    public async Task Should_Refuse_What_Cannot_Be_Sent(string manifest, string expected)
-    {
-        var refused = await BuildAsync(manifest);
-
-        Assert.Equal(400, Status(refused));
-        Assert.Contains(expected, refused.GetProperty("message").GetString(), StringComparison.Ordinal);
-    }
-
     [Fact]
     public async Task Should_Name_A_Model_That_Does_Not_Exist()
     {
@@ -239,7 +224,7 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         Assert.Equal((207, "second"), (Status(partial), Names(partial, "Created")));
         var errors = Errors(partial).EnumerateArray().ToDictionary(error => error.GetProperty("name").GetString()!, error => error.GetProperty("message").GetString()!);
         Assert.Contains("does not match pattern", errors["c1"], StringComparison.Ordinal);
-        Assert.Equal("The build skips this resource because the write of entities fails.", errors["shop-c1"]);
+        Assert.Equal("The build does not try this resource, because the write of entities fails.", errors["shop-c1"]);
         Assert.Contains("azure-rest-api-specs", partial.GetProperty("message").GetString(), StringComparison.Ordinal);
 
         Assert.Equal("second", Names(await BuildAsync("""{"delete":{"authenticationSettings":["second"]}}"""), "Deleted"));
@@ -250,19 +235,10 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
 
     private string Scope => $"/subscriptions/{Settings.SubscriptionId}/resourceGroups/{Settings.ResourceGroupName}/providers";
 
-    private string Identity => $"{Scope}/Microsoft.ManagedIdentity/userAssignedIdentities/{Settings.ResourceBaseName}-hm-id";
-
-    private JsonObject Model() => new()
-    {
-        ["location"] = "swedencentral",
-        ["identity"] = new JsonObject { ["type"] = "UserAssigned", ["userAssignedIdentities"] = new JsonObject { [Identity] = new JsonObject() } },
-        ["tags"] = new JsonObject { ["purpose"] = null },
-    };
-
     private JsonObject Authentication() => new()
     {
         ["name"] = "default",
-        ["properties"] = new JsonObject { ["authenticationKind"] = "ManagedIdentity", ["displayName"] = "Health model managed identity", ["managedIdentityName"] = Identity },
+        ["properties"] = new JsonObject { ["authenticationKind"] = "ManagedIdentity", ["displayName"] = "Health model managed identity", ["managedIdentityName"] = "SystemAssigned" },
     };
 
     private JsonObject StorageSignals(int threshold) => new()
@@ -296,7 +272,6 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
         storage["properties"]!["signalGroups"] = StorageSignals(1000000);
         return new JsonObject
         {
-            ["model"] = Model(),
             ["authenticationSettings"] = new JsonArray(Authentication()),
             ["entities"] = new JsonArray(Entity(_model, "Shop"), Entity("checkout", "Checkout"), storage, Entity("audit", "Audit trail")),
             ["relationships"] = new JsonArray(
@@ -323,6 +298,7 @@ public sealed class HealthModelBuildRecordedTests(ITestOutputHelper output, Test
             { "resource-group", Settings.ResourceGroupName },
             { "health-model", model },
             { "manifest", manifest },
+            { "location", "swedencentral" },
         };
 
         return (await CallToolAsync("monitor_healthmodels_build", arguments, null, root => root))!.Value;

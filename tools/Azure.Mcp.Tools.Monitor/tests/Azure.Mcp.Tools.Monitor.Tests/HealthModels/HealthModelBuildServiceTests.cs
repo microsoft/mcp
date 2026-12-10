@@ -1,9 +1,9 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Nodes;
 using Azure.Mcp.Tools.Monitor.Models.HealthModels;
 using Azure.Mcp.Tools.Monitor.Services;
+using Azure.ResourceManager.CloudHealth;
 using Xunit;
 using static Azure.Mcp.Tools.Monitor.Tests.HealthModels.HealthModelBuildFixture;
 
@@ -11,8 +11,11 @@ namespace Azure.Mcp.Tools.Monitor.Tests.HealthModels;
 
 public class HealthModelBuildServiceTests
 {
-    private static Task<HealthModelBuildResult> Run(FakeHealthModelBuildClient client, string manifest) =>
-        MonitorHealthModelBuildService.RunAsync(client, HealthModelBuildManifest.Parse(manifest, Model), Model, TestContext.Current.CancellationToken);
+    private static async Task<HealthModelBuildResult> Run(FakeHealthModelBuildClient client, string manifest, string? location = Location)
+    {
+        using var parsed = HealthModelBuildManifest.Parse(manifest);
+        return await MonitorHealthModelBuildService.RunAsync(client, parsed, Model, location, TestContext.Current.CancellationToken);
+    }
 
     private static int Count(HealthModelBuildResult result, HealthModelBuildAction action) => result.Succeeded.Count(item => item.Action == action);
 
@@ -27,7 +30,7 @@ public class HealthModelBuildServiceTests
 
         client.Calls.Clear();
         var again = await Run(client, manifest);
-        Assert.Equal((55, 0, 0, 55), (Count(again, HealthModelBuildAction.Unchanged), again.Errors.Count, client.Made("put").Count, client.Made("get").Count));
+        Assert.Equal((54, 0, 0, 55), (Count(again, HealthModelBuildAction.Unchanged), again.Errors.Count, client.Made("put").Count, client.Made("get").Count));
     }
 
     [Fact]
@@ -47,7 +50,7 @@ public class HealthModelBuildServiceTests
     {
         var client = new FakeHealthModelBuildClient();
 
-        var failure = await Assert.ThrowsAsync<ArgumentException>(() => Run(client, """{"entities":[{"name":"api"}],"delete":{"relationships":["old"]}}"""));
+        var failure = await Assert.ThrowsAsync<ArgumentException>(() => Run(client, """{"entities":[{"name":"api"}],"delete":{"relationships":["old"]}}""", location: null));
 
         Assert.Contains("Health model 'hm-test' does not exist", failure.Message, StringComparison.Ordinal);
         Assert.Equal(["get model/hm-test"], client.Calls);
@@ -62,7 +65,7 @@ public class HealthModelBuildServiceTests
 
         Assert.Equal([new HealthModelBuildSuccess("entities", "hm-test-resource-1", HealthModelBuildAction.Deleted)], result.Succeeded);
         Assert.Equal(["entities/hm-test-resource-1"], client.Made("delete"));
-        Assert.DoesNotContain(Key(HealthModelKind.Relationships, "link-hm-test-resource-1"), client.Live.Keys);
+        Assert.DoesNotContain(Key(HealthModelResourceType.Relationships, "link-hm-test-resource-1"), client.Live.Keys);
     }
 
     [Fact]
@@ -80,14 +83,14 @@ public class HealthModelBuildServiceTests
     public async Task RunAsync_ReplacesAnArray_AndKeepsTheRestOfTheResource()
     {
         var client = new FakeHealthModelBuildClient(LiveModel());
-        var entity = Key(HealthModelKind.Entities, EntityName("resource-1"));
+        var entityKey = Key(HealthModelResourceType.Entities, EntityName("resource-1"));
 
         var result = await Run(client, """{"entities":[{"name":"hm-test-resource-1","properties":{"signalGroups":{"azureResource":{"signals":[]}}}}]}""");
 
         Assert.Equal([new HealthModelBuildSuccess("entities", EntityName("resource-1"), HealthModelBuildAction.Updated)], result.Succeeded);
-        var properties = client.Live[entity]["properties"]!;
-        Assert.True(properties["signalGroups"]!["azureResource"]!["signals"] is null or JsonArray { Count: 0 });
-        Assert.Equal(("ui-angular", 40), (properties["displayName"]!.GetValue<string>(), properties["canvasPosition"]!["x"]!.GetValue<int>()));
+        var properties = ((HealthModelEntityData)client.Live[entityKey]).Properties!;
+        Assert.Empty(properties.SignalGroups!.AzureResource!.Signals);
+        Assert.Equal(("ui-angular", 40d), (properties.DisplayName, properties.CanvasPosition!.X));
     }
 
     [Fact]

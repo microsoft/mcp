@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.ClientModel.Primitives;
 using System.Text.Json.Nodes;
 using Azure.Mcp.Tools.Monitor.Models.HealthModels;
 using Azure.Mcp.Tools.Monitor.Services;
@@ -14,6 +15,8 @@ namespace Azure.Mcp.Tools.Monitor.Tests.HealthModels;
 internal static class HealthModelBuildFixture
 {
     internal const string Model = "hm-test";
+
+    internal const string Location = "swedencentral";
 
     internal const string ModelId = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.CloudHealth/healthmodels/" + Model;
 
@@ -55,7 +58,7 @@ internal static class HealthModelBuildFixture
 
     internal static string RelationshipName(string suffix) => $"link-{EntityName(suffix)}";
 
-    internal static string Key(HealthModelKind kind, string name) => HealthModelBuildManifest.Key(kind, name);
+    internal static string Key(HealthModelResourceType type, string name) => HealthModelBuildManifest.Key(type, name);
 
     internal static JsonObject Manifest(bool positions = false)
     {
@@ -109,12 +112,6 @@ internal static class HealthModelBuildFixture
 
         return new JsonObject
         {
-            ["model"] = new JsonObject
-            {
-                ["location"] = "swedencentral",
-                ["tags"] = new JsonObject { ["owner"] = "andre" },
-                ["identity"] = new JsonObject { ["type"] = "SystemAssigned" },
-            },
             ["authenticationSettings"] = new JsonArray(new JsonObject
             {
                 ["name"] = "auth-system",
@@ -125,28 +122,37 @@ internal static class HealthModelBuildFixture
         };
     }
 
-    internal static List<HealthModelBuildStep> Plan(string manifest, Dictionary<string, JsonObject>? live = null) =>
-        HealthModelBuildPlanner.Plan(HealthModelBuildManifest.Parse(manifest, Model), Model, live ?? new());
-
-    internal static Dictionary<string, JsonObject> LiveModel() => Live(Plan(Manifest(positions: true).ToJsonString()));
-
-    internal static Dictionary<string, JsonObject> Live(IEnumerable<HealthModelBuildStep> created) =>
-        new(created.Select(step => KeyValuePair.Create(Key(step.Kind, step.Name), AsStored(step.Kind, step.Name, step.Body!))), StringComparer.Ordinal);
-
-    internal static JsonObject AsStored(HealthModelKind kind, string name, JsonObject body)
+    internal static List<HealthModelBuildStep> Plan(string manifest, Dictionary<string, object>? live = null, string? location = Location)
     {
-        var stored = (JsonObject)body.DeepClone();
+        using var parsed = HealthModelBuildManifest.Parse(manifest);
+        return HealthModelBuildPlanner.Plan(parsed, Model, location, live ?? new());
+    }
+
+    internal static Dictionary<string, object> LiveModel() => Live(Plan(Manifest(positions: true).ToJsonString()));
+
+    internal static Dictionary<string, object> Live(IEnumerable<HealthModelBuildStep> created) =>
+        new(created.Select(step => KeyValuePair.Create(Key(step.Type, step.Name), AsStored(step.Type, step.Name, step.Data!))), StringComparer.Ordinal);
+
+    internal static JsonObject ToJson(object data, ModelReaderWriterOptions? options = null)
+    {
+        using var doc = HealthModelWire.Write(data, options);
+        return JsonNode.Parse(doc.RootElement.GetRawText())!.AsObject();
+    }
+
+    internal static object AsStored(HealthModelResourceType type, string name, object data)
+    {
+        var stored = ToJson(data, SdkModelSchema.Wire);
         stored["name"] = name;
         stored["id"] = $"{ModelId}/{name}";
         if (stored["properties"] is JsonObject properties)
         {
             properties["provisioningState"] = "Succeeded";
-            if (kind == HealthModelKind.Entities)
+            if (type == HealthModelResourceType.Entities)
             {
                 properties["healthState"] = "Healthy";
             }
         }
 
-        return stored;
+        return HealthModelWire.Read(type, BinaryData.FromString(stored.ToJsonString()), ModelReaderWriterOptions.Json);
     }
 }

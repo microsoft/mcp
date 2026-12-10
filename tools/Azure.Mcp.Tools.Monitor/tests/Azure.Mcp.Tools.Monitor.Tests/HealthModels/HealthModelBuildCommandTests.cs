@@ -23,30 +23,32 @@ public class HealthModelBuildCommandTests : SubscriptionCommandUnitTestsBase<Hea
 
     private static readonly HealthModelBuildSuccess s_created = new("entities", "api", HealthModelBuildAction.Created);
     private static readonly HealthModelBuildSuccess s_unchanged = new("entities", "web", HealthModelBuildAction.Unchanged);
-    private static readonly HealthModelBuildError s_refused = new("relationships", "shop-api", "The build skips this resource because the write of entities fails.");
+    private static readonly HealthModelBuildError s_refused = new("relationships", "shop-api", "The build does not try this resource, because the write of entities fails.");
 
-    private Task<CommandResponse> BuildAsync(string manifest = TestManifest) =>
-        ExecuteCommandAsync("--subscription", TestSubscription, "--tenant", TestTenant, "--resource-group", TestResourceGroup, "--health-model", TestHealthModel, "--manifest", manifest);
+    private Task<CommandResponse> BuildAsync(string manifest = TestManifest, params string[] more) =>
+        ExecuteCommandAsync(["--subscription", TestSubscription, "--tenant", TestTenant, "--resource-group", TestResourceGroup, "--health-model", TestHealthModel, "--manifest", manifest, .. more]);
 
     private void Returns(HealthModelBuildResult result) =>
-        Service.BuildHealthModel(TestSubscription, TestResourceGroup, TestHealthModel, Arg.Any<string>(), TestTenant, Arg.Any<CancellationToken>()).Returns(result);
+        Service.BuildHealthModel(TestSubscription, TestResourceGroup, TestHealthModel, Arg.Any<string>(), Arg.Any<string?>(), TestTenant, Arg.Any<CancellationToken>()).Returns(result);
 
-    [Fact]
-    public async Task ExecuteAsync_PassesTheManifestOn_AndReturnsWhatWasDone()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("swedencentral")]
+    public async Task ExecuteAsync_PassesTheManifestOn_AndReturnsWhatWasDone(string? location)
     {
         Returns(new([s_created, s_unchanged], []));
 
-        var response = await BuildAsync();
+        var response = await BuildAsync(TestManifest, location is null ? [] : ["--location", location]);
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
         var result = ValidateAndDeserializeResponse(response, MonitorJsonContext.Default.HealthModelBuildResult);
         Assert.Equal([s_created, s_unchanged], result.Succeeded);
         Assert.Empty(result.Errors);
-        await Service.Received(1).BuildHealthModel(TestSubscription, TestResourceGroup, TestHealthModel, TestManifest, TestTenant, Arg.Any<CancellationToken>());
+        await Service.Received(1).BuildHealthModel(TestSubscription, TestResourceGroup, TestHealthModel, TestManifest, location, TestTenant, Arg.Any<CancellationToken>());
     }
 
     [Theory]
-    [InlineData(true, true, HttpStatusCode.MultiStatus, "Some resource operations do not succeed")]
+    [InlineData(true, true, HttpStatusCode.MultiStatus, "The command changes some resources, but not all")]
     [InlineData(false, true, HttpStatusCode.BadRequest, "The command changes no resource")]
     [InlineData(false, false, HttpStatusCode.BadRequest, "The command changes no resource")]
     public async Task ExecuteAsync_ReportsWhatWentWrong_InItsStatus(bool wrote, bool unchanged, HttpStatusCode status, string message)
@@ -71,7 +73,7 @@ public class HealthModelBuildCommandTests : SubscriptionCommandUnitTestsBase<Hea
         var response = await ExecuteCommandAsync($"--subscription {TestSubscription} --resource-group {TestResourceGroup} --health-model {TestHealthModel} {options}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
-        await Service.DidNotReceive().BuildHealthModel(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await Service.DidNotReceive().BuildHealthModel(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -85,7 +87,7 @@ public class HealthModelBuildCommandTests : SubscriptionCommandUnitTestsBase<Hea
 
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
         Assert.StartsWith("The --manifest value is invalid.", response.Message);
-        await Service.DidNotReceive().BuildHealthModel(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await Service.DidNotReceive().BuildHealthModel(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -97,15 +99,14 @@ public class HealthModelBuildCommandTests : SubscriptionCommandUnitTestsBase<Hea
         var response = await BuildAsync(manifest);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
-        await Service.DidNotReceive().BuildHealthModel(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await Service.DidNotReceive().BuildHealthModel(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
-    [InlineData(404, "ParentResourceNotFound", HttpStatusCode.NotFound, "The command cannot find the health model or resource group.")]
     [InlineData(403, "AuthorizationFailed", HttpStatusCode.Forbidden, "The command cannot build the health model because the caller lacks authorization. If the subscription belongs to another tenant, specify --tenant. ARM reports: Forbidden")]
     public async Task ExecuteAsync_MapsServiceFailures(int status, string code, HttpStatusCode expected, string message)
     {
-        Service.BuildHealthModel(TestSubscription, TestResourceGroup, TestHealthModel, Arg.Any<string>(), TestTenant, Arg.Any<CancellationToken>())
+        Service.BuildHealthModel(TestSubscription, TestResourceGroup, TestHealthModel, Arg.Any<string>(), Arg.Any<string?>(), TestTenant, Arg.Any<CancellationToken>())
             .Returns(Task.FromException<HealthModelBuildResult>(new RequestFailedException(status, "Forbidden\nStatus: 403\nHeaders:", code, null)));
 
         var response = await BuildAsync();
