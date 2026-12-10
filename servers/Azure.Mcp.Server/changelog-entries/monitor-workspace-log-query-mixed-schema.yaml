@@ -1,0 +1,5 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "`monitor workspace log query` failed with `SEM0100: Failed to resolve column or scalar expression named 'TimeGenerated'` for queries that combine classic Application Insights table names with workspace column names (for example `traces | where TimeGenerated > ago(24h)`), because the classic-table fallback ran them against the linked Application Insights resource, whose classic schema uses `timestamp`. Such queries are now retried against the workspace with the classic table names mapped to their `App*` tables (for example `traces` to `AppTraces`), and the original error is returned if that also fails."
+  - section: "Other Changes"
+    description: "In namespace mode, callers invoked the `monitor` tool with guessed command names such as `log query` or `workspace_log_query` because the `monitor` tool description never named its KQL commands; it now states that `command` takes the full name and names `monitor_workspace_log_query` and `monitor_resource_log_query`."

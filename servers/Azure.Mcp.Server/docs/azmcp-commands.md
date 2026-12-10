@@ -4078,11 +4078,12 @@ azmcp monitor workspace list --subscription <subscription> \
 # (e.g., 'or 1==1', 'or true') and management commands (.drop, .alter, .create,
 # .delete, .set, .append, .set-or-append, .set-or-replace, .ingest, .purge, .execute)
 # are rejected.
+# --table is required only when --query is a predefined query name ('recent' or 'errors').
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor resource log query --subscription <subscription> \
                                  --resource-id <resource-id> \
-                                 --table <table> \
                                  --query <kql-query> \
+                                 [--table <table>] \
                                  [--hours <hours>] \
                                  [--limit <limit>]
 
@@ -4091,11 +4092,18 @@ azmcp monitor resource log query --subscription <subscription> \
 # (e.g., 'or 1==1', 'or true') and management commands (.drop, .alter, .create,
 # .delete, .set, .append, .set-or-append, .set-or-replace, .ingest, .purge, .execute)
 # are rejected.
+# --table is required only when --query is a predefined query name ('recent' or 'errors').
+# --resource-group optionally narrows the workspace lookup.
+# Queries that use classic Application Insights table names (e.g., traces, exceptions) run against the
+# single Application Insights resource linked to the workspace; if that classic-schema query cannot resolve a column
+# (e.g., TimeGenerated) or no single linked resource exists, the query is retried against the workspace with the
+# classic table names mapped to their App* tables (e.g., traces -> AppTraces); otherwise the error names the App* table to use.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor workspace log query --subscription <subscription> \
                                   --workspace <workspace> \
-                                  --table <table> \
                                   --query <kql-query> \
+                                  [--resource-group <resource-group>] \
+                                  [--table <table>] \
                                   [--hours <hours>] \
                                   [--limit <limit>]
 

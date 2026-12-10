@@ -126,7 +126,9 @@ public class MonitorSetup : IAreaSetup
             "table types; run KQL queries against workspace and resource logs; retrieve health for monitor entities; " +
             "query metrics and metric definitions; inspect resource activity logs; manage availability web tests; " +
             "and guide instrumentation onboarding and enhancement flows. Covers Azure Monitor observability " +
-            "workflows. Set learn=true to discover sub-commands.",
+            "workflows. Set \"command\" to the full command name: use 'monitor_workspace_log_query' to run KQL " +
+            "against a Log Analytics workspace and 'monitor_resource_log_query' to run KQL against a single resource's " +
+            "logs. Set learn=true to discover all sub-commands.",
             Title);
 
         // Create Monitor subgroups
