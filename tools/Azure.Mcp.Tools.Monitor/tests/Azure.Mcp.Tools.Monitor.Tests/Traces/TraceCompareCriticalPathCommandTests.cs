@@ -69,9 +69,8 @@ public sealed class TraceCompareCriticalPathCommandTests()
     [InlineData("--query Traces --compare-query Traces --percentiles 0", false)]
     public async Task ValidatesIdsFiltersAndGrouping(string args, bool valid)
     {
-        Service.ComparePopulationsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(), Arg.Any<string?>(),
-            Arg.Any<CancellationToken>()).Returns(new TraceQueryResult { Status = "Succeeded", OperationId = "operation" });
+        StubComparison();
+
         var response = await ExecuteCommandAsync($"{Target} {args}");
         Assert.Equal(valid ? HttpStatusCode.OK : HttpStatusCode.BadRequest, response.Status);
         if (!valid)
@@ -89,14 +88,13 @@ public sealed class TraceCompareCriticalPathCommandTests()
     }
 
     [Fact]
-    public async Task ExecuteAsync_NormalizesGuidFormatsContainingCommas()
+    public async Task ExecuteAsync_NormalizesAndDeduplicatesGuidFormatsContainingCommas()
     {
-        Service.ComparePopulationsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(), Arg.Any<string?>(),
-            Arg.Any<CancellationToken>()).Returns(new TraceQueryResult { Status = "Succeeded", OperationId = "operation" });
+        StubComparison();
+
         string id = Guid.Parse(Id).ToString("X");
 
-        var response = await ExecuteCommandAsync($"{Target} --trace-ids \"{id}\" --compare-trace-ids {Id}");
+        var response = await ExecuteCommandAsync($"{Target} --trace-ids \"{id}\" --trace-ids {Id.ToUpperInvariant()} --compare-trace-ids {Id}");
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
         await Service.Received(1).ComparePopulationsAsync("sub", "rg", "amw", "critical-path",
@@ -123,9 +121,8 @@ public sealed class TraceCompareCriticalPathCommandTests()
     [InlineData(100000, 10000)]
     public async Task ClampsMaxResultsToComparisonLimit(int requested, int expected)
     {
-        Service.ComparePopulationsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(), Arg.Any<string?>(),
-            Arg.Any<CancellationToken>()).Returns(new TraceQueryResult { Status = "Succeeded", OperationId = "operation" });
+        StubComparison();
+
 
         var response = await ExecuteCommandAsync($"{Target} --query Traces --compare-query Traces --max-results {requested}");
 
@@ -138,9 +135,8 @@ public sealed class TraceCompareCriticalPathCommandTests()
     [Fact]
     public async Task AcceptsMoreThanFiveValidPercentiles()
     {
-        Service.ComparePopulationsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(), Arg.Any<string?>(),
-            Arg.Any<CancellationToken>()).Returns(new TraceQueryResult { Status = "Succeeded", OperationId = "operation" });
+        StubComparison();
+
 
         var response = await ExecuteCommandAsync(
             $"{Target} --query Traces --compare-query Traces --percentiles 1 2 3 4 5 6");
@@ -161,9 +157,8 @@ public sealed class TraceCompareCriticalPathCommandTests()
     [InlineData("['span.attributes.k8s.pod.label.app.kubernetes.io/name']", "['span.attributes.k8s.pod.label.app.kubernetes.io/name']")]
     public async Task ExecuteAsync_NormalizesGroupingBeforeBuildingCustomPercentiles(string fields, string expected)
     {
-        Service.ComparePopulationsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(), Arg.Any<string?>(),
-            Arg.Any<CancellationToken>()).Returns(new TraceQueryResult { Status = "Succeeded", OperationId = "operation" });
+        StubComparison();
+
 
         var response = await ExecuteCommandAsync(
             $"{Target} --query Traces --compare-query Traces --aggregate-by {fields} --percentiles 25 90");
@@ -174,4 +169,9 @@ public sealed class TraceCompareCriticalPathCommandTests()
             $"Traces | summarize p25=percentile(duration_nano, 25), p90=percentile(duration_nano, 90) by {expected}",
             Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
+
+    private void StubComparison() =>
+        Service.ComparePopulationsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Any<CancellationToken>()).Returns(new TraceQueryResult { Status = "Succeeded", OperationId = "operation" });
 }

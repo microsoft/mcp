@@ -218,11 +218,12 @@ public sealed class TraceComparisonServiceTests()
     [Fact]
     public async Task CriticalPath_DiscoveryDeduplicatesAndPadsIdsWithoutReplacingAggregation()
     {
-        using var current = Page("""{"value":[{"trace_id":"a"},{"trace_id":"a"}],"metadata":{"hasLimitReached":false}}""");
+        using var current = Page("""{"value":[{"trace_id":"a"},{"trace_id":"a"},{"trace_id":"00000000-0000-0000-0000-00000000000A"}],"metadata":{"hasLimitReached":false}}""");
         using var comparison = Page("""{"value":[{"trace_id":"b"}]}""");
         using var handler = new MonitorTracesTestHandler(1, false, resultPages: [current, comparison]);
         var (service, _) = MonitorTracesServiceTests.CreateService(handler);
         var request = Request(false);
+        request.Current.Options = new() { MaxResults = 1 };
         request.Current.Query = "Traces | where duration_nano > 10 $$ <<Traces | where ['span.name'] == 'GET'>>";
         const string aggregation = "Traces | summarize p99=percentile(duration_nano, 99) by ['span.name']";
         await service.ComparePopulationsAsync(MonitorTracesTestHandler.Subscription, "rg", "amw0",
@@ -238,41 +239,6 @@ public sealed class TraceComparisonServiceTests()
         Assert.Equal(new string('0', 31) + "a", body.RootElement.GetProperty("current").GetProperty("traceId").GetString());
         Assert.Equal(new string('0', 31) + "b", body.RootElement.GetProperty("compareTo").GetProperty("traceId").GetString());
         Assert.False(body.RootElement.GetProperty("compareTo").TryGetProperty("query", out _));
-    }
-
-    [Fact]
-    public async Task CriticalPath_DiscoveryDeduplicatesEquivalentGuidFormats()
-    {
-        using var current = Page($$"""{"value":[{"trace_id":"{{Id}}"},{"trace_id":"01234567-89ab-cdef-0123-456789abcdef"}]}""");
-        using var comparison = Page($$"""{"value":[{"trace_id":"{{ComparisonId}}"}]}""");
-        using var handler = new MonitorTracesTestHandler(1, false, resultPages: [current, comparison]);
-        var (service, _) = MonitorTracesServiceTests.CreateService(handler);
-        var request = Request(false);
-        request.Current.Options = new() { MaxResults = 1 };
-
-        await service.ComparePopulationsAsync(MonitorTracesTestHandler.Subscription, "rg", "amw0",
-            "critical-path", request, "Traces", cancellationToken: TestContext.Current.CancellationToken);
-
-        using var body = JsonDocument.Parse(handler.LastSubmitBody!);
-        Assert.Equal(Id, body.RootElement.GetProperty("current").GetProperty("traceId").GetString());
-    }
-
-    [Fact]
-    public async Task CriticalPath_DeduplicatesExplicitIdsBeforeSubmitting()
-    {
-        using var handler = new MonitorTracesTestHandler(1, false);
-        var (service, _) = MonitorTracesServiceTests.CreateService(handler);
-        var request = Request(true);
-        request.Current.Options = new() { MaxResults = 2 };
-        request.Current.TraceId = $"{Id},01234567-89ab-cdef-0123-456789abcdef,{ComparisonId},{ComparisonId.ToUpperInvariant()}";
-        request.CompareTo.TraceId = $"{ComparisonId},{Id},{Id.ToUpperInvariant()}";
-
-        await service.ComparePopulationsAsync(MonitorTracesTestHandler.Subscription, "rg", "amw0",
-            "critical-path", request, "Traces", cancellationToken: TestContext.Current.CancellationToken);
-
-        using var body = JsonDocument.Parse(handler.LastSubmitBody!);
-        Assert.Equal($"{Id},{ComparisonId}", body.RootElement.GetProperty("current").GetProperty("traceId").GetString());
-        Assert.Equal($"{ComparisonId},{Id}", body.RootElement.GetProperty("compareTo").GetProperty("traceId").GetString());
     }
 
     [Theory]
@@ -307,34 +273,19 @@ public sealed class TraceComparisonServiceTests()
     [InlineData("""{"value":[{"trace_id":"a"}],"isPartialResult":true}""")]
     [InlineData("""{"value":[{"trace_id":"a"}],"metadata":{"isSystemLimitHit":true}}""")]
     [InlineData("""{"value":[{"trace_id":"a"}],"metadata":{"hasLimitReached":true}}""")]
+    [InlineData("""{"value":[{"trace_id":"a"}],"nextLink":"more","metadata":{"hasLimitReached":true}}""")]
     [InlineData("""{"value":[]}""")]
     [InlineData("""{"value":[{"trace_id":"invalid"}]}""")]
     public async Task CriticalPath_RejectsIncompleteOrInvalidDiscoveryBeforeComparison(string page)
     {
         using var response = Page(page);
-        using var nextPopulation = Page("""{"value":[{"trace_id":"b"}]}""");
+        using var nextPopulation = Page("""{"value":[{"trace_id":"b"}],"metadata":{"hasLimitReached":false}}""");
         using var handler = new MonitorTracesTestHandler(1, false, resultPages: [response, nextPopulation]);
         var (service, _) = MonitorTracesServiceTests.CreateService(handler);
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.ComparePopulationsAsync(
             MonitorTracesTestHandler.Subscription, "rg", "amw0", "critical-path", Request(false), "Traces | summarize count=count() by ['span.name']",
             cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(1, handler.SubmitCalls);
-        Assert.Equal("/traces:query", handler.SubmitUris[0].AbsolutePath);
-    }
-
-    [Fact]
-    public async Task CriticalPath_DiscoveryPreservesNestedPartialFlagsAcrossPages()
-    {
-        using var firstPage = Page("""{"value":[{"trace_id":"a"}],"nextLink":"more","metadata":{"hasLimitReached":true}}""");
-        using var finalPage = Page("""{"value":[{"trace_id":"b"}],"metadata":{"hasLimitReached":false}}""");
-        using var handler = new MonitorTracesTestHandler(1, false, resultPages: [firstPage, finalPage]);
-        var (service, _) = MonitorTracesServiceTests.CreateService(handler);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ComparePopulationsAsync(
-            MonitorTracesTestHandler.Subscription, "rg", "amw0", "critical-path", Request(false), "Traces",
-            cancellationToken: TestContext.Current.CancellationToken));
-
-        Assert.Single(handler.SubmitUris);
         Assert.Equal("/traces:query", handler.SubmitUris[0].AbsolutePath);
     }
 

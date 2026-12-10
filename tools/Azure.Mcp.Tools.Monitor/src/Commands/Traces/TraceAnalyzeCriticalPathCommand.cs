@@ -45,9 +45,8 @@ public sealed class TraceAnalyzeCriticalPathCommand(
         {
             validationResult.AddError("--aggregate-by accepts bare field references using ASCII letters, digits, underscores, and dots.", "Invalid aggregate-by.");
         }
-        ValidateCriticalPathPercentiles(options.Percentiles, validationResult);
-        TraceQueryValidator.ValidateSubtreePrefixes(
-            options.ExcludeSubtreePrefixes, options.DeprioritizeSubtreePrefixes, validationResult.AddError);
+        ValidateCriticalPathSettings(options.Percentiles, options.ExcludeSubtreePrefixes, options.DeprioritizeSubtreePrefixes, validationResult);
+
     }
 
     public override async Task<CommandResponse> ExecuteAsync(
@@ -56,15 +55,8 @@ public sealed class TraceAnalyzeCriticalPathCommand(
         try
         {
             var query = BuildCriticalPathQuery(options.AggregateBy, options.Percentiles);
-            var body = new TraceQueryOptionsBody
-            {
-                MaxResults = Math.Clamp(options.MaxResults ?? 10, 1, 1000),
-                ResolveTraceLinks = options.ResolveTraceLinks ?? false,
-                IncludeSamples = options.IncludeSamples ?? true,
-                IncludeRollups = options.IncludeRollups ?? false,
-                ExcludeSubtreePrefixes = options.ExcludeSubtreePrefixes,
-                DeprioritizeSubtreePrefixes = options.DeprioritizeSubtreePrefixes,
-            };
+            var body = CreateCriticalPathOptions(Math.Clamp(options.MaxResults ?? 10, 1, 1000), options.ResolveTraceLinks,
+                options.IncludeSamples, options.IncludeRollups, options.ExcludeSubtreePrefixes, options.DeprioritizeSubtreePrefixes);
             var result = await tracesService.CriticalPathAsync(
                 options.Subscription!, options.ResourceGroup, options.Workspace, query,
                 options.StartTime, options.EndTime, options.TraceIds, body,
@@ -80,13 +72,25 @@ public sealed class TraceAnalyzeCriticalPathCommand(
         return context.Response;
     }
 
-    internal static void ValidateCriticalPathPercentiles(int[]? percentiles, ValidationResult result)
+    internal static void ValidateCriticalPathSettings(int[]? percentiles, string[]? exclude, string[]? deprioritize, ValidationResult result)
     {
         if (percentiles?.Any(p => p is < 1 or > 99) == true)
         {
             result.AddError("--percentiles values must be between 1 and 99.", "Invalid percentiles.");
         }
+        TraceQueryValidator.ValidateSubtreePrefixes(exclude, deprioritize, result.AddError);
     }
+
+    internal static TraceQueryOptionsBody CreateCriticalPathOptions(
+        int maxResults, bool? resolveTraceLinks, bool? includeSamples, bool? includeRollups, string[]? exclude, string[]? deprioritize) => new()
+        {
+            MaxResults = maxResults,
+            ResolveTraceLinks = resolveTraceLinks ?? false,
+            IncludeSamples = includeSamples ?? true,
+            IncludeRollups = includeRollups ?? false,
+            ExcludeSubtreePrefixes = exclude,
+            DeprioritizeSubtreePrefixes = deprioritize,
+        };
 
     internal static string BuildCriticalPathQuery(string[]? aggregateBy, int[]? percentiles)
     {
