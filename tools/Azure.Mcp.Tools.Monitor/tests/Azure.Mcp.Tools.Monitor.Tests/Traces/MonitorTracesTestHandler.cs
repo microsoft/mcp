@@ -13,10 +13,8 @@ internal sealed class MonitorTracesTestHandler(
     string endpoint = "https://amw.data.monitor.azure.com",
     string cancelBody = """{"status":"Cancelled"}""",
     IEnumerable<HttpResponseMessage>? resultPages = null,
-    HttpResponseMessage? firstSubmitResponse = null,
-    string accountId = MonitorTracesTestHandler.TraceAccount,
-    string submitBody = """{"operationId":"op-1234"}""",
-    int? stallPollOnCall = null) : HttpMessageHandler
+    HttpResponseMessage? submitResponse = null,
+    string accountId = MonitorTracesTestHandler.TraceAccount) : HttpMessageHandler
 {
     private readonly Queue<HttpResponseMessage> _resultPages = new(resultPages ?? []);
     internal const string Subscription = "00000000-0000-0000-0000-000000000001";
@@ -27,37 +25,28 @@ internal sealed class MonitorTracesTestHandler(
     public int SubmitCalls { get; private set; }
     public int PollCalls { get; private set; }
     public string? LastSubmitBody { get; private set; }
-    public Uri? LastSubmitUri => SubmitUris.LastOrDefault();
+    public Uri? LastSubmitUri { get; private set; }
     public string? LastGraphQuery { get; private set; }
     public Uri? LastDataPlaneUri { get; private set; }
     public Uri? LastWorkspaceUri { get; private set; }
-    public List<Uri> SubmitUris { get; } = [];
-    public List<string?> DataPlaneAuthorizationHeaders { get; } = [];
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (request.RequestUri!.Host != "management.azure.com")
         {
             DataPlaneCalls++;
-            DataPlaneAuthorizationHeaders.Add(request.Headers.Authorization?.ToString());
             LastDataPlaneUri = request.RequestUri;
             if (request.Method == HttpMethod.Post && request.RequestUri.AbsolutePath.Contains("/traces:", StringComparison.Ordinal))
             {
                 SubmitCalls++;
+                LastSubmitUri = request.RequestUri;
                 LastSubmitBody = await request.Content!.ReadAsStringAsync(cancellationToken);
-                SubmitUris.Add(request.RequestUri);
-                return SubmitCalls == 1 && firstSubmitResponse is not null
-                    ? firstSubmitResponse
-                    : new(HttpStatusCode.Accepted) { Content = new StringContent(submitBody) };
+                return submitResponse ?? new(HttpStatusCode.Accepted) { Content = new StringContent("""{"operationId":"op-1234"}""") };
             }
 
             if (request.RequestUri.AbsolutePath.EndsWith("/results", StringComparison.Ordinal))
             {
                 PollCalls++;
-                if (PollCalls == stallPollOnCall)
-                {
-                    await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-                }
                 if (_resultPages.TryDequeue(out var page))
                 {
                     return page;

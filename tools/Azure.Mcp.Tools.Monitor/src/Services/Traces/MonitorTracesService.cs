@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Net;
 using System.Text.Json;
 using Azure.Core;
 using Azure.Core.Pipeline;
@@ -57,9 +56,8 @@ public sealed partial class MonitorTracesService(
     private const string TraceEndpointCacheKey = "trace-endpoint";
     private static readonly TimeSpan EndpointCacheDuration = TimeSpan.FromMinutes(5);
 
-    /// <summary>Resolved account, base URL and authenticated data-plane pipelines.</summary>
-    private sealed record TraceSession(
-        string AmwResourceId, string EndpointBase, string? AccountId, HttpPipeline Pipeline, HttpPipeline ResultsPipeline);
+    /// <summary>Everything a data-plane call needs: resolved account, base URL, token and pipeline.</summary>
+    private sealed record TraceSession(string AmwResourceId, string EndpointBase, string? AccountId, string Token, HttpPipeline Pipeline);
 
     private async Task<TraceSession> OpenSessionAsync(
         string subscription,
@@ -80,37 +78,36 @@ public sealed partial class MonitorTracesService(
             subscription, resourceGroup, workspace, tenant, cancellationToken).ConfigureAwait(false);
         ValidateTraceEndpoint(AzureService, endpointBase);
         TokenCredential credential = await GetCredential(tenant, cancellationToken).ConfigureAwait(false);
+        AccessToken token = await credential.GetTokenAsync(
+            new TokenRequestContext([scope]), cancellationToken).ConfigureAwait(false);
 
         var options = AddDefaultPolicies(new MonitorTracesClientOptions());
         // Per-attempt cap for a slow submit or poll.
         options.Retry.NetworkTimeout = MaxPollBudget;
         options.Transport = new HttpClientTransport(AzureService.GetClient());
-        options.AddPolicy(new BearerTokenAuthenticationPolicy(credential, scope), HttpPipelinePosition.PerRetry);
 
-        var pipeline = HttpPipelineBuilder.Build(options);
-        // The server advances the cursor before sending a page, so retrying can skip data.
-        options.Retry.MaxRetries = 0;
-        return new TraceSession(amwResourceId, endpointBase, accountId, pipeline, HttpPipelineBuilder.Build(options));
+        return new TraceSession(amwResourceId, endpointBase, accountId, token.Token, HttpPipelineBuilder.Build(options));
     }
 
     private async Task<Response> SendDataPlaneAsync(
-        HttpPipeline pipeline,
+        TraceSession session,
         RequestMethod method,
         string url,
         RequestContent? content,
         CancellationToken cancellationToken)
     {
         AzureService.ValidateAzureServiceEndpoint(endpoint: url, serviceType: "monitor-traces");
-        using var request = pipeline.CreateRequest();
+        using var request = session.Pipeline.CreateRequest();
         request.Method = method;
         request.Uri.Reset(new Uri(url));
+        request.Headers.Add("Authorization", $"Bearer {session.Token}");
         if (content is not null)
         {
             request.Headers.Add("Content-Type", "application/json");
             request.Content = content;
         }
 
-        return await pipeline.SendRequestAsync(request, cancellationToken).ConfigureAwait(false);
+        return await session.Pipeline.SendRequestAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     // Carries the backend status so BaseCommand maps it, rather than collapsing everything to 422.
@@ -174,7 +171,7 @@ public sealed partial class MonitorTracesService(
         var session = await OpenSessionAsync(subscription, resourceGroup, workspace, tenant, cancellationToken).ConfigureAwait(false);
         var url = $"{session.EndpointBase}/field-names?api-version={TraceDataPlaneApiVersion}";
 
-        using var response = await SendDataPlaneAsync(session.Pipeline, RequestMethod.Get, url, null, cancellationToken).ConfigureAwait(false);
+        using var response = await SendDataPlaneAsync(session, RequestMethod.Get, url, null, cancellationToken).ConfigureAwait(false);
 
         if (response.IsError)
         {
@@ -299,7 +296,7 @@ public sealed partial class MonitorTracesService(
         var session = await OpenSessionAsync(subscription, resourceGroup, workspace, tenant, cancellationToken).ConfigureAwait(false);
         var url = $"{session.EndpointBase}/operations/{Uri.EscapeDataString(operationId)}:cancel?api-version={TraceDataPlaneApiVersion}";
 
-        using var response = await SendDataPlaneAsync(session.Pipeline, RequestMethod.Post, url, null, cancellationToken).ConfigureAwait(false);
+        using var response = await SendDataPlaneAsync(session, RequestMethod.Post, url, null, cancellationToken).ConfigureAwait(false);
         var content = response.Content.ToString();
 
         if (response.Status == 404)
@@ -467,10 +464,10 @@ public sealed partial class MonitorTracesService(
             Options = options,
         };
 
-        using var content = RequestContent.Create(
+        var content = RequestContent.Create(
             JsonSerializer.SerializeToUtf8Bytes(body, MonitorJsonContext.Default.TraceQueryRequest));
 
-        return await SendSubmitAsync(session, endpointPath, content, cancellationToken);
+        return await SendSubmitAsync(session, endpointPath, content, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<string> SendSubmitAsync(
@@ -480,7 +477,7 @@ public sealed partial class MonitorTracesService(
         CancellationToken cancellationToken)
     {
         var submitUrl = $"{session.EndpointBase}/{endpointPath}?preserveQueryFieldNames=true&api-version={TraceDataPlaneApiVersion}";
-        using var response = await SendDataPlaneAsync(session.Pipeline, RequestMethod.Post, submitUrl, content, cancellationToken);
+        using var response = await SendDataPlaneAsync(session, RequestMethod.Post, submitUrl, content, cancellationToken).ConfigureAwait(false);
         var payload = response.Content.ToString();
 
         if (response.Status != 202)
@@ -488,32 +485,13 @@ public sealed partial class MonitorTracesService(
             throw DataPlaneFailure("query submit", response);
         }
 
-        if (string.IsNullOrWhiteSpace(payload))
+        using var doc = JsonDocument.Parse(payload);
+        if (!doc.RootElement.TryGetProperty("operationId", out var opId) || opId.ValueKind != JsonValueKind.String)
         {
-            throw new HttpRequestException("Trace query submit response is empty.", null, HttpStatusCode.BadGateway);
+            throw new InvalidOperationException($"Trace query submit response missing operationId: {Truncate(payload)}");
         }
 
-        JsonDocument doc;
-        try
-        {
-            doc = JsonDocument.Parse(payload);
-        }
-        catch (JsonException ex)
-        {
-            throw new HttpRequestException("Trace query submit response contains malformed JSON.", ex, HttpStatusCode.BadGateway);
-        }
-        using (doc)
-        {
-            if (doc.RootElement.ValueKind != JsonValueKind.Object
-                || !doc.RootElement.TryGetProperty("operationId", out var opId)
-                || opId.ValueKind != JsonValueKind.String
-                || string.IsNullOrWhiteSpace(opId.GetString()))
-            {
-                throw new HttpRequestException("Trace query submit response is missing a string operationId.", null, HttpStatusCode.BadGateway);
-            }
-
-            return opId.GetString()!;
-        }
+        return opId.GetString()!;
     }
 
     private async Task<TraceQueryResult> PollForResultsAsync(
@@ -530,16 +508,12 @@ public sealed partial class MonitorTracesService(
         TraceQueryPage? payload = null;
         var deadline = dateTimeProvider.UtcNow + MaxPollBudget;
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var remaining = deadline - dateTimeProvider.UtcNow;
-        budget.CancelAfter(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero);
-        bool pollInFlight = false;
+        budget.CancelAfter(MaxPollBudget);
         try
         {
             while (dateTimeProvider.UtcNow < deadline)
             {
-                pollInFlight = true;
-                using var response = await SendDataPlaneAsync(session.ResultsPipeline, RequestMethod.Get, pollUrl, null, budget.Token).ConfigureAwait(false);
-                pollInFlight = false;
+                using var response = await SendDataPlaneAsync(session, RequestMethod.Get, pollUrl, null, budget.Token).ConfigureAwait(false);
                 if (response.Status == 202)
                 {
                     response.Headers.TryGetValue("Retry-After", out var retryAfter);
@@ -579,15 +553,11 @@ public sealed partial class MonitorTracesService(
                 }
             }
         }
-        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested && (budget.IsCancellationRequested || pollInFlight))
+        catch (OperationCanceledException) when (budget.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            if (pollInFlight)
-            {
-                throw new TraceQueryException(CreateResult("Failed"), new TimeoutException("Trace result page timed out.", ex));
-            }
+            // The shared deadline also bounds an in-flight request or Retry-After wait.
         }
-        catch (Exception ex) when ((payload is not null || (pollInFlight && ex is not OperationCanceledException))
-            && ex is HttpRequestException or RequestFailedException or JsonException or OperationCanceledException)
+        catch (Exception ex) when (payload is not null && ex is HttpRequestException or RequestFailedException or JsonException or OperationCanceledException)
         {
             throw new TraceQueryException(CreateResult("Failed"), ex);
         }
