@@ -14,6 +14,7 @@ namespace Azure.Mcp.Tools.Monitor.Validation;
 internal static class TraceValidator
 {
     private const int MaxTraceIds = 1000;
+    private static readonly Regex s_fieldReference = new(@"\A[a-zA-Z_][a-zA-Z0-9_.]*\z", RegexOptions.NonBacktracking);
 
     // Matches Limn: 32 hex characters (a subset of Guid "N") or any GUID format.
     internal static bool IsValidTraceId(string? value) =>
@@ -25,7 +26,8 @@ internal static class TraceValidator
     {
         if (traceIds is null or [])
         {
-            validation.AddError("At least 1 trace ID is required.", "Missing trace IDs.");
+            const string message = "At least 1 trace ID is required.";
+            validation.AddError(message, message);
         }
         else if (traceIds.Length > MaxTraceIds)
         {
@@ -39,13 +41,14 @@ internal static class TraceValidator
 
     internal static bool IsFieldReference(string? value) =>
         value is { Length: > 0 and <= 1024 } &&
-        Regex.IsMatch(value, @"\A[a-zA-Z_][a-zA-Z0-9_.]*\z", RegexOptions.NonBacktracking);
+        s_fieldReference.IsMatch(value);
 
     internal static void ValidateWindow(DateTimeOffset start, DateTimeOffset end, ValidationResult result)
     {
         if (!IsValidWindow(start, end, TimeSpan.FromDays(1)))
         {
-            result.AddError("The time range must be positive and no longer than one day.", "Invalid time range.");
+            const string message = "The time range must be positive and no longer than one day.";
+            result.AddError(message, message);
         }
     }
 

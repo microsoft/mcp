@@ -7,6 +7,7 @@ using System.Text.Json;
 using Azure.Mcp.Tools.Monitor.Commands;
 using Azure.Mcp.Tools.Monitor.Commands.Traces;
 using Azure.Mcp.Tools.Monitor.Models.Traces;
+using Azure.Mcp.Tools.Monitor.Validation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Mcp.Core.Commands;
@@ -86,6 +87,7 @@ public sealed class TracePortalCommandTests
     [InlineData("[]", "--filters")]
     [InlineData("""{"unexpected":[]}""", "--filters")]
     [InlineData("""{"trace":[],"trace":[]}""", "--filters")]
+    [InlineData("""{"trace":[{"field":"first","field":"second","values":["v"]}]}""", "--filters")]
     [InlineData("""{"trace":[{"field":"private.attribute","operator":"Unsupported","values":["v"]}]}""", "--filters")]
     [InlineData("""{"trace":[{"field":"private.attribute","operator":"Equals","values":["v"],"extra":1}]}""", "--filters")]
     [InlineData("""{"trace":[{"field":"private.attribute","operator":99,"values":["v"]}]}""", "Unknown operator")]
@@ -157,6 +159,41 @@ public sealed class TracePortalCommandTests
     }
 
     [Theory]
+    [InlineData("OK", "ok")]
+    [InlineData("Ok", "ok")]
+    [InlineData("ERROR", "error")]
+    [InlineData("ErRoR", "error")]
+    public async Task Metrics_NormalizesStatusCase(string status, string expected)
+    {
+        var result = ReadResult(await ExecuteAsync(Metrics(), "--end-time", End, "--status", status));
+        var parameters = Decode(result.Url, "Microsoft_Azure_Monitoring", "AzureGrafana.ReactView");
+        using var query = JsonDocument.Parse(parameters["QueryParams"].GetString()!);
+        Assert.Equal(expected, query.RootElement.GetProperty("var-status").GetString());
+    }
+
+    [Theory]
+    [InlineData("invalid")]
+    [InlineData("1")]
+    public async Task Metrics_RejectsInvalidStatus(string status) =>
+        Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Metrics(), "--end-time", End, "--status", status)).Status);
+
+    [Fact]
+    public void TraceValidation_UsesSafeMessagesWithoutExposingTraceIds()
+    {
+        var missing = new ValidationResult();
+        TraceValidator.ValidateTraceIds([], missing);
+        Assert.Equal(missing.Errors[0], missing.TelemetrySafeMessage);
+
+        var window = new ValidationResult();
+        TraceValidator.ValidateWindow(DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, window);
+        Assert.Equal(window.Errors[0], window.TelemetrySafeMessage);
+
+        var invalid = new ValidationResult();
+        TraceValidator.ValidateTraceIds(["private-trace-id"], invalid);
+        Assert.DoesNotContain("private-trace-id", invalid.TelemetrySafeMessage);
+    }
+
+    [Theory]
     [InlineData("guid")]
     [InlineData(ResourceId + "/traceContainers/default")]
     [InlineData(ResourceId + "?x=y")]
@@ -223,7 +260,6 @@ public sealed class TracePortalCommandTests
         Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Details())).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Metrics())).Status);
         Assert.Contains("--event-id must be nonempty", (await ExecuteAsync(Details(), "--trace-id", TraceId, "--event-id", " ")).Message);
-        Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Metrics(), "--end-time", End, "--status", "Error")).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await ExecuteAsync(Metrics(), ResourceId,
             "2026-01-01T00:00:00.0000001Z", ["--end-time", "2026-01-01T00:00:00.0000002Z"])).Status);
         AssertRejects(Details(), ["--trace-id", TraceId], "--end-time", End);

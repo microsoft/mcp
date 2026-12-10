@@ -38,11 +38,6 @@ public sealed class TracePortalMetricsGetCommand(ILogger<TracePortalMetricsGetCo
             var message = $"{TraceValidator.Flag(nameof(options.Service))} and {TraceValidator.Flag(nameof(options.Operation))} cannot use the Grafana all-labels value; omit the option to select all.";
             validationResult.AddError(message, message);
         }
-        if (options.Status is not (null or "ok" or "error"))
-        {
-            var message = $"{TraceValidator.Flag(nameof(options.Status))} must be ok or error when supplied.";
-            validationResult.AddError(message, message);
-        }
     }
 
     public override Task<CommandResponse> ExecuteAsync(CommandContext context, TracePortalMetricsGetOptions options, CancellationToken cancellationToken)

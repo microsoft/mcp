@@ -51,7 +51,7 @@ internal static class TracePortalLinkBuilder
             arm.SubscriptionId!, arm.ResourceGroupName!, MonitorTracesService.MonitorAccountResourceType, arm.Name,
             TraceValidator.ParsePortalUtc(options.StartTime).ToString(timestampFormat, CultureInfo.InvariantCulture),
             TraceValidator.ParsePortalUtc(options.EndTime).ToString(timestampFormat, CultureInfo.InvariantCulture),
-            options.Service ?? AllMetricLabels, options.Operation ?? AllMetricLabels, options.Status ?? AllMetricLabels);
+            options.Service ?? AllMetricLabels, options.Operation ?? AllMetricLabels, options.Status?.ToString().ToLowerInvariant() ?? AllMetricLabels);
         return new("metrics", ViewUrl("Microsoft_Azure_Monitoring/AzureGrafana.ReactView",
             ("GalleryType", s_portalWorkspaceType),
             ("ResourceId", options.ResourceId),

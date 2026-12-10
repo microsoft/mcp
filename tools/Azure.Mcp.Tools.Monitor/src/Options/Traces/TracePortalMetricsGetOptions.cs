@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using Azure.Mcp.Tools.Monitor.Models.Traces;
 using Microsoft.Mcp.Core.Options;
 
 namespace Azure.Mcp.Tools.Monitor.Options.Traces;
@@ -23,5 +24,5 @@ public sealed class TracePortalMetricsGetOptions
     public string? Operation { get; set; }
 
     [Option(Description = "Exact trace.status metric label: ok or error; omit for all statuses.")]
-    public string? Status { get; set; }
+    public TraceMetricStatus? Status { get; set; }
 }
