@@ -115,6 +115,16 @@ public sealed class TraceCompareCriticalPathCommandTests()
         Assert.Empty(Service.ReceivedCalls());
     }
 
+    [Fact]
+    public async Task ReportsSubtreePrefixErrorBeforePercentileError()
+    {
+        var response = await ExecuteCommandAsync($"{Target} --query Traces --compare-query Traces --exclude-subtree-prefixes \" \" --percentiles 0");
+
+        int prefix = response.Message.IndexOf("Exclude subtree prefixes", StringComparison.Ordinal);
+        int percentile = response.Message.IndexOf("--percentiles", StringComparison.Ordinal);
+        Assert.True(prefix >= 0 && percentile > prefix, response.Message);
+    }
+
     [Theory]
     [InlineData(0, 1)]
     [InlineData(10001, 10000)]

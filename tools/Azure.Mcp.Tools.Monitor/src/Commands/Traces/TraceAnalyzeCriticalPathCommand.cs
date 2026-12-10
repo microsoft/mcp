@@ -45,8 +45,9 @@ public sealed class TraceAnalyzeCriticalPathCommand(
         {
             validationResult.AddError("--aggregate-by accepts bare field references using ASCII letters, digits, underscores, and dots.", "Invalid aggregate-by.");
         }
-        ValidateCriticalPathSettings(options.Percentiles, options.ExcludeSubtreePrefixes, options.DeprioritizeSubtreePrefixes, validationResult);
-
+        ValidateCriticalPathPercentiles(options.Percentiles, validationResult);
+        TraceQueryValidator.ValidateSubtreePrefixes(
+            options.ExcludeSubtreePrefixes, options.DeprioritizeSubtreePrefixes, validationResult.AddError);
     }
 
     public override async Task<CommandResponse> ExecuteAsync(
@@ -72,13 +73,12 @@ public sealed class TraceAnalyzeCriticalPathCommand(
         return context.Response;
     }
 
-    internal static void ValidateCriticalPathSettings(int[]? percentiles, string[]? exclude, string[]? deprioritize, ValidationResult result)
+    internal static void ValidateCriticalPathPercentiles(int[]? percentiles, ValidationResult result)
     {
         if (percentiles?.Any(p => p is < 1 or > 99) == true)
         {
             result.AddError("--percentiles values must be between 1 and 99.", "Invalid percentiles.");
         }
-        TraceQueryValidator.ValidateSubtreePrefixes(exclude, deprioritize, result.AddError);
     }
 
     internal static TraceQueryOptionsBody CreateCriticalPathOptions(
