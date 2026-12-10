@@ -206,11 +206,13 @@ sample failing arguments and results, and its prompt names the failed calls as t
 `specs/kql-errors.yaml` targets KQL errors from `monitor_resource_log_query` and
 `monitor_workspace_log_query`, such as `SEM0100` when an agent queries `AppTraces` at Function App
 scope and gets the KQL detail inside a raw HTTP dump. `evals/kql-errors/probe.eval.yaml` drives the
-climb with cheap focused prompts ("query the last 24 hours of traces and exceptions"). The four real
+climb with cheap focused prompts ("query the last 24 hours of traces and exceptions"). Their rubric
+checks that the answer comes from queries that succeeded (or says what it couldn't retrieve), not
+how deep the diagnosis goes, so fewer failed calls can't come with worse answers. The four real
 diagnosis prompts that produced most of the failures are held out in `outbound.eval.yaml` and
-`private-storage.eval.yaml` and only confirm an accepted patch. All three use the functions-vnet labs
-below. The probes need telemetry from the last 24 hours, so redeploy a lab with `-Force` if it is
-older.
+`private-storage.eval.yaml`; they judge the full diagnosis and only confirm an accepted patch. All
+three use the functions-vnet labs below. The probes need telemetry from the last 24 hours, so
+redeploy a lab with `-Force` if it is older.
 
 ```powershell
 node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/kql-errors.yaml `

@@ -151,11 +151,12 @@ export function sessionToolErrors(directory, record) {
     return errors;
 }
 
-// The Copilot SDK silently falls back to a default model for unknown model IDs.
+// The Copilot SDK silently falls back to a default model for unknown model IDs. A fallback replaces the requested model
+// for the whole session; other models alongside it are subagents (e.g. the task tool), not a substitution.
 export function modelMismatch(record, model) {
     const usedModels = [...new Set((record.trajectory?.events ?? [])
         .filter(event => event.type === "token_usage" && event.data?.model).map(event => event.data.model))];
-    return usedModels.some(used => used !== model)
+    return usedModels.length && !usedModels.includes(model)
         ? `Requested model ${model} but the agent ran on ${usedModels.join(", ")}.` : undefined;
 }
 

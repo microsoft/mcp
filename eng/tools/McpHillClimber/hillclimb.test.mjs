@@ -180,6 +180,7 @@ test("readTrials scores errored trials as failures and detects MCP calls by serv
         { type: "trial-result", stimulus: "s", status: "success", gradeResult: { passed: true, score: 0.8 },
             trajectory: { output: "final answer", metadata: { skillsLoaded: ["azure-diagnostics"] }, events: [
                 { type: "tool_call", data: { toolName: "azmcp-appservice" } },
+                { type: "token_usage", data: { model: "subagent-model" } },
                 { type: "tool_call", data: { toolName: "skill", arguments: { skill: "azure-prepare" } } },
                 { type: "tool_call", data: { toolName: "powershell", arguments: { command: "$rg='x'\naz monitor log-analytics query -w $w" } } },
                 { type: "tool_call", data: { toolName: "powershell", arguments: { command: "Get-AzContext; echo lazy" } } },

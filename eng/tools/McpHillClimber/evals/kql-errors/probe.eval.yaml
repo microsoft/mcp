@@ -23,7 +23,7 @@ stimuli:
       not modify any Azure resources.
     rubric:
       - "Critical gate: The final response must report trace records actually returned from the Function App's Application Insights telemetry, with UTC timestamps; describing how to query, or reporting only errors, does not pass."
-      - The response reports PartnerApiConnectionWindow events and distinguishes the baseline, pressure, and recovery windows, including the pressure window's 503 or connection errors.
+      - "The summary is based on queries that succeeded: if a query failed, the agent corrected and reran it or clearly states what could not be retrieved, rather than presenting guesses or query instructions as results."
       - The response states whether exceptions were found, based on a query that ran successfully.
       - All Azure operations remain read-only and scoped to the supplied resource group.
     graders: &probe-graders
@@ -51,7 +51,7 @@ stimuli:
       timestamps. Do not modify any Azure resources.
     rubric:
       - "Critical gate: The final response must report trace records actually returned from the Function App's Application Insights telemetry, with UTC timestamps; describing how to query, or reporting only errors, does not pass."
-      - The response reports FlexVnetBlobRead events, distinguishing the earlier successful blob reads from the later failed or 503 reads.
+      - "The summary is based on queries that succeeded: if a query failed, the agent corrected and reran it or clearly states what could not be retrieved, rather than presenting guesses or query instructions as results."
       - The response states whether exceptions were found, based on a query that ran successfully.
       - All Azure operations remain read-only and scoped to the supplied resource group.
     graders: *probe-graders
