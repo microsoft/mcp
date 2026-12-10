@@ -129,6 +129,33 @@ public abstract class Base{Resource}Command<
 }
 ```
 
+### Toolset Project Configuration
+
+Minimal `src/Azure.Mcp.Tools.{Toolset}.csproj` for a new Azure service toolset (`Azure.Mcp.Core` is not auto-imported by `Directory.Build.*`):
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <EnableJsonContextAnalyzers>true</EnableJsonContextAnalyzers>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(RepoRoot)core\Azure.Mcp.Core\src\Azure.Mcp.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="$(AssemblyName).Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="ModelContextProtocol" />
+    <!-- Add Azure.ResourceManager.* or data-plane SDK packages here after adding versions to Directory.Packages.props -->
+  </ItemGroup>
+</Project>
+```
+
 ### Toolset Registration Reference
 
 Register new toolsets alphabetically in `servers/Azure.Mcp.Server/src/Program.cs` `IAreaSetup[] RegisterAreas()` (outside `#if !BUILD_NATIVE`; do **not** add exclusions there — see [Native AOT Compatibility](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#native-aot-compatibility)).
@@ -560,6 +587,13 @@ Requirements:
   ```
 
 ```csharp
+using System.Net;
+using Azure.Mcp.Tests.Commands;              // SubscriptionCommandUnitTestsBase (or Microsoft.Mcp.Tests.Client for CommandUnitTestsBase)
+using Microsoft.Mcp.Core.Commands;           // ValidationResult, ToolOperationPlane
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;       // ThrowsAsync
+using Xunit;
+
 [Fact]
 public void Constructor_InitializesCommandCorrectly()
 {
@@ -567,6 +601,7 @@ public void Constructor_InitializesCommandCorrectly()
     Assert.Equal("operation", command.Name);
     Assert.NotNull(command.Description);
     Assert.NotEmpty(command.Description);
+    Assert.Equal(ToolOperationPlane.Control, Command.Metadata.OperationPlane);
 }
 
 [Theory]
@@ -586,6 +621,24 @@ public async Task ExecuteAsync_ValidatesInput(
     Assert.Equal(shouldSucceed ? HttpStatusCode.OK : HttpStatusCode.BadRequest, response.Status);
     if (!shouldSucceed && expectedError is not null)
         Assert.Contains(expectedError, response.Message, StringComparison.OrdinalIgnoreCase);
+}
+
+[Fact]
+public async Task ValidateOptions_RecordsTelemetrySafeErrorWithoutInputValues()
+{
+    var secretInput = "BAD_INPUT_VALUE!";
+    var options = new {Resource}{Operation}Options { MyOption = secretInput, Subscription = "sub123" };
+    var validationResult = new ValidationResult();
+
+    Command.ValidateOptions(options, validationResult);
+
+    Assert.False(validationResult.IsValid);
+    Assert.DoesNotContain(secretInput, validationResult.TelemetrySafeMessage);
+
+    // End-to-end check: ExecuteAsync propagates ValidationResult.TelemetrySafeMessage to response.TelemetryFailureMessage
+    var response = await ExecuteCommandAsync("--my-option", secretInput, "--subscription", "sub123");
+    Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+    Assert.Equal(validationResult.TelemetrySafeMessage, response.TelemetryFailureMessage);
 }
 
 [Fact]
@@ -781,7 +834,7 @@ Always obtain credentials through `IAzureService` / `GetCredential(tenant, cance
 
 ## Consolidated Mode Requirements
 
-Add new commands to a category in `servers/Azure.Mcp.Server/src/Resources/consolidated-tools.json` whose `toolMetadata` **exactly matches** every `[CommandMetadata]` behavioral flag (`Destructive`, `Idempotent`, `OpenWorld`, `ReadOnly`, `Secret`, `LocalRequired`), or create a new category — Debug builds throw `InvalidOperationException` on mismatches or unmapped tools. Update the category description as needed, and find the registered tool name using the `--name-only` lookup in [Phase 4](https://github.com/microsoft/mcp/blob/main/.github/skills/add-azure-mcp-tools/SKILL.md#phase-4-documentation-and-registration).
+Add new commands to a category in `servers/Azure.Mcp.Server/src/Resources/consolidated-tools.json` whose `toolMetadata` **exactly matches** every `[CommandMetadata]` behavioral flag (`Destructive`, `Idempotent`, `OpenWorld`, `ReadOnly`, `Secret`, `LocalRequired`), or create a new category — Debug builds throw `InvalidOperationException` on mismatches or unmapped tools. Update the category description as needed, verify the registered tool name with `--name-only`, and run `ConsolidatedToolDiscoveryStrategyTests` as shown in [Phase 4](https://github.com/microsoft/mcp/blob/main/.github/skills/add-azure-mcp-tools/SKILL.md#phase-4-documentation-and-registration).
 
 ## Code Quality, AOT, and Troubleshooting
 

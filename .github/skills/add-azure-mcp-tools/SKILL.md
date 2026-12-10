@@ -74,7 +74,7 @@ tools/Azure.Mcp.Tools.{Toolset}/
 
 Required setup steps:
 
-1. If Azure SDK packages are needed, add `<PackageVersion>` to `Directory.Packages.props` **first**, then add `<PackageReference>` (without a version) to `Azure.Mcp.Tools.{Toolset}.csproj`. In the toolset's `src` `.csproj`, set `<IsAotCompatible>true</IsAotCompatible>`, `<EnableJsonContextAnalyzers>true</EnableJsonContextAnalyzers>`, and `<InternalsVisibleTo Include="Azure.Mcp.Tools.{Toolset}.Tests" />` (so unit tests can access the `internal` JSON context).
+1. Create `src/Azure.Mcp.Tools.{Toolset}.csproj` using the [Toolset Project Configuration](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#toolset-project-configuration) template (`IsAotCompatible`, `EnableJsonContextAnalyzers`, `InternalsVisibleTo`, and the `Azure.Mcp.Core` reference). If additional Azure SDK packages are needed, add `<PackageVersion>` to `Directory.Packages.props` **first**, then `<PackageReference>` (without a version) to the `.csproj`.
 2. Register the projects in solution files:
    ```powershell
    pwsh eng/scripts/Update-Solution.ps1 -All
@@ -460,8 +460,15 @@ See [`docs/recorded-tests.md`](https://github.com/microsoft/mcp/blob/main/docs/r
 Build `servers/Azure.Mcp.Server/src` first so `azmcp` is up to date, then complete all applicable documentation and registry updates before evaluating tool descriptions:
 
 1. **Command Reference (`servers/Azure.Mcp.Server/docs/azmcp-commands.md`):**
-   - Add the command in alphabetical order within its service section, documenting parameters (required vs. optional) and any special RBAC or pagination requirements.
-   - Regenerate metadata badges from the built server (CI fails if skipped — run from `eng/scripts` or pass `-AzmcpPath` and `-DocsPath` explicitly):
+   - Add the command in alphabetical order within its service section using a `bash` code block with a `# Description` comment and `azmcp ...` invocation, documenting required vs. optional parameters and any special RBAC or pagination requirements:
+     ````markdown
+     ```bash
+     # Brief description of what the command does
+     azmcp {toolset} {resource} {operation} --subscription <subscription> \
+                                            [--my-option <my-option>]
+     ```
+     ````
+   - Regenerate metadata badges from the built server (inserts the `# ❌ Destructive | ✅ Idempotent | ...` line above `azmcp ...`; CI fails if skipped — run from `eng/scripts` or pass `-AzmcpPath` and `-DocsPath` explicitly):
      ```powershell
      pushd eng/scripts
      ./Update-AzCommandsMetadata.ps1
@@ -473,9 +480,10 @@ Build `servers/Azure.Mcp.Server/src` first so `azmcp` is up to date, then comple
      | {toolset}_{resource}_{operation} | Natural language prompt | none |
      ```
 3. **Consolidated Tools (`servers/Azure.Mcp.Server/src/Resources/consolidated-tools.json`):**
-   - Add the new tool to a consolidated category whose `toolMetadata` **exactly matches** every `[CommandMetadata]` behavioral flag (`Destructive`, `Idempotent`, `OpenWorld`, `ReadOnly`, `Secret`, `LocalRequired`), or create a new category — Debug builds throw `InvalidOperationException` on mismatches or unmapped tools. Update the category description as needed, and verify the exact registered tool name (omit `.exe` on Linux/macOS):
+   - Add the new tool to a consolidated category whose `toolMetadata` **exactly matches** every `[CommandMetadata]` behavioral flag (`Destructive`, `Idempotent`, `OpenWorld`, `ReadOnly`, `Secret`, `LocalRequired`), or create a new category — Debug builds throw `InvalidOperationException` on mismatches or unmapped tools. Update the category description as needed, verify the exact registered tool name (omit `.exe` on Linux/macOS), and run `ConsolidatedToolDiscoveryStrategyTests`:
      ```powershell
      ./servers/Azure.Mcp.Server/src/bin/Debug/net10.0/azmcp.exe tools list --name-only --namespace storage
+     dotnet test servers/Azure.Mcp.Server/tests/Azure.Mcp.Server.Tests -- --filter-class "*ConsolidatedToolDiscoveryStrategyTests"
      ```
 4. **Package README (`servers/Azure.Mcp.Server/README.md`):**
    - Add example prompts under **What can you do with the Azure MCP Server?** (grouped by service) and update **Complete List of Supported Azure Services** if adding a toolset. Validate with:
