@@ -73,7 +73,7 @@ to hill-climb. `specs/appconfig-smoke.yaml` needs only `az login` and is a cheap
 | `--answer-model <id>` | Repeatable; overrides `models.answers` |
 | `--judge-model <id>` | Overrides `models.judges` |
 | `--improvement-model <id>` | Overrides `improvementAgent.model` |
-| `--skills all\|none` | `all` (default) keeps today's behavior. `none` keeps skills out of the run; see below |
+| `--skills none\|all` | `none` (default) keeps skills out of the run; `all` allows them. See below |
 
 Artifacts are written to `.work/hillclimb/<name>-<timestamp>-<id>/` (ignored by Git):
 
@@ -99,13 +99,15 @@ config home and a temp working directory, and loads only skills an evaluation li
 none). Each trial's `skills` field in the results records the skills the runtime loaded and any `skill`
 tool calls, and `report.md` counts trials that used any.
 
-`--skills none` makes this a guarantee, so the results reflect only what the MCP server provides:
+`--skills none`, the default, makes this a guarantee, so the results reflect only what the MCP server
+provides. Pass `--skills all` to allow skills.
 
 - The run fails if any trial loaded or invoked a skill.
-- The improvement agent runs with `COPILOT_PLUGIN_DIR_ONLY=true`, which turns off installed plugin skills
-  for that process only (no settings change). Built-in Copilot CLI skills and this repo's
-  `.github/skills` still load, because turning those off would need a settings file in the candidate
-  worktree. Each session writes the skills it could use to `agent-skills.json`.
+- The improvement agent gets no skills. It runs with `COPILOT_PLUGIN_DIR_ONLY=true`, so installed plugins
+  don't load, and with `--excluded-tools skill`, so the model can't load built-in, personal, or project
+  skills (such as this repo's `.github/skills`). Both apply only to the agent processes the runner
+  starts: your Copilot settings and other sessions are unchanged. Each session writes the skills
+  installed for it to `agent-skills.json`.
 
 Skills are not the only way around the MCP server: the agent under test also has a shell, and may run
 `az` or `azd` there. Each trial's `cliCalls` counts shell commands that ran either, and `report.md`

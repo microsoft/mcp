@@ -346,7 +346,7 @@ export function saveReport(directory, report) {
     fs.writeFileSync(path.join(directory, "report.md"), [
         `# ${report.name}`, "", `Status: **${report.status}**`, "",
         `MCP baseline: \`${report.baselineCommit}\``, `Evaluations: \`${report.evaluationRoot}\` (sha256 \`${report.evaluationDigest}\`)`, "",
-        `Skills: \`${report.skills ?? "all"}\`${report.skills === "none" ? " (plugin skills off for the improvement agent; trials that load a skill fail the run)" : ""}`, "",
+        `Skills: \`${report.skills ?? "all"}\`${report.skills === "none" ? " (no skills for the improvement agent; trials that load a skill fail the run)" : ""}`, "",
         ...(report.baseline ? [`Baseline pass rate: ${percentage(report.baseline.passRate)}; score: ${percentage(report.baseline.score)}.${report.baseline.skillTrials ? ` ${report.baseline.skillTrials} trial(s) loaded or invoked skills.` : ""}${report.baseline.cliCalls ? ` ${report.baseline.cliTrials} of ${report.baseline.count} trials also ran az/azd in a shell (${report.baseline.cliCalls} calls).` : ""}`, ""] : []),
         ...(hasObjective ? [`Baseline matching tool failures per trial: ${failures(report.baseline)}; recovery rate: ${report.baseline.toolFailures.recoveryRate === null ? "-" : percentage(report.baseline.toolFailures.recoveryRate)}.`, ""] : []),
         `| Iteration | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""} az CLI trials / calls | Agent credits | Agent tokens (in / out) | Decision | Notes |`, `| --- | --- | --- |${hasObjective ? " --- |" : ""} --- | --- | --- | --- | --- |`, ...rows, "",
@@ -382,7 +382,7 @@ export async function runHillclimb(options, dependencies = {}) {
     const improvementModel = options.improvementModel ?? spec.improvementAgent?.model;
     const params = { ...spec.evaluations.params, ...options.params };
     const serverName = spec.mcp?.serverName ?? "azmcp";
-    const skills = options.skills ?? "all";
+    const skills = options.skills ?? "none";
     assert(["all", "none"].includes(skills), "--skills must be 'all' or 'none'.");
     assert(new Set(models).size === models.length && models.every(model => typeof model === "string" && model.trim()), "Specify unique answer models.");
     assert(judgeModel?.trim(), "Specify a judge model.");
@@ -678,14 +678,16 @@ function runAgent(options) {
     return improvementRunners[options.spec.improvementAgent?.runner ?? "copilot-cli"](options);
 }
 
-// With --skills none, COPILOT_PLUGIN_DIR_ONLY turns off plugin discovery for this session only, so installed plugins'
-// skills (and MCP servers) do not load. Project skills in the worktree's .github/skills and built-in skills still load.
+// With --skills none (the default), the improvement agent gets no skills for this run only, without changing settings:
+// COPILOT_PLUGIN_DIR_ONLY stops installed plugins (and their skills and MCP servers) from loading, and excluding the
+// skill tool keeps the model from loading built-in, personal or project skills.
 export const agentEnvironment = skills => skills === "none" ? { COPILOT_PLUGIN_DIR_ONLY: "true" } : {};
+export const agentSkillArguments = skills => skills === "none" ? ["--excluded-tools", "skill"] : [];
 
 async function runCopilotCli({ source, prompt, model, spec, skills, addDirectory, directory, deadline }) {
     const usageFile = path.join(directory, "agent-usage.json");
     const env = agentEnvironment(skills);
-    // Records which skills the session can load, as evidence of the setting.
+    // Records the skills installed for this session; with --skills none the model still cannot load any of them.
     await runProcess("copilot", ["skill", "list", "--json"], {
         cwd: source, env, deadline, stdout: path.join(directory, "agent-skills.json"), log: path.join(directory, "agent-skills.log"),
     });
@@ -699,7 +701,7 @@ async function runCopilotCli({ source, prompt, model, spec, skills, addDirectory
         "-p", prompt, "--model", model, "--mode", "autopilot",
         ...allowedAgentTools.flatMap(rule => ["--allow-tool", rule]),
         ...deniedAgentTools.flatMap(rule => ["--deny-tool", rule]),
-        "--disable-builtin-mcps", ...servers.flatMap(name => ["--disable-mcp-server", name]),
+        "--disable-builtin-mcps", ...servers.flatMap(name => ["--disable-mcp-server", name]), ...agentSkillArguments(skills),
         "--no-ask-user", "--no-auto-update", "--sync-session", "off", "--output-format", "json",
         "--usage-output-file", usageFile, "--add-dir", addDirectory,
     ], { cwd: source, env, deadline, log: path.join(directory, "agent.jsonl") });
@@ -723,7 +725,7 @@ async function main() {
             "       [--baseline <ref>] [--answer-model <id> ...] [--judge-model <id>] [--improvement-model <id>]",
             "       [--skills all|none]",
             "Model and baseline flags override the spec; --param overrides evaluations.params.",
-            "--skills none turns off plugin skills for the improvement agent and fails the run if a trial loads a skill.",
+            "--skills none (default) gives the improvement agent no skills and fails the run if a trial loads one; all allows them.",
         ].join("\n"));
         return;
     }

@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { agentEnvironment, assertNoSkillsLoaded, assertScope, decide, failureExcerpt, feedbackPacket, loadSpec, readAgentUsage, runHillclimb, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
+import { agentEnvironment, agentSkillArguments, assertNoSkillsLoaded, assertScope, decide, failureExcerpt, feedbackPacket, loadSpec, readAgentUsage, runHillclimb, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
 import { git, runProcess } from "./process.mjs";
 import { inspectEvaluations, readTrials, toolCallMetrics, vallyConfig } from "./vally.mjs";
 
@@ -201,8 +201,9 @@ test("readTrials scores errored trials as failures and detects MCP calls by serv
     assert.throws(() => readTrials(file, { ...options, repetitions: 4 }), /Incomplete/);
 });
 
-test("--skills none turns off plugin skills for the agent and rejects trials that used skills", async () => {
+test("--skills none gives the agent no skills and rejects trials that used skills", async () => {
     assert.deepEqual([agentEnvironment("none"), agentEnvironment("all")], [{ COPILOT_PLUGIN_DIR_ONLY: "true" }, {}]);
+    assert.deepEqual([agentSkillArguments("none"), agentSkillArguments("all")], [["--excluded-tools", "skill"], []]);
     assert.doesNotThrow(() => assertNoSkillsLoaded([{ ...trial("e", true), skills: [] }, trial("e", true)]));
     assert.throws(() => assertNoSkillsLoaded([{ ...trial("e", true), stimulus: "s", skills: ["azure-prepare"] }]),
         /1 trial\(s\) loaded or invoked skills: e\/s \(azure-prepare\)/);
