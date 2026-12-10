@@ -32,7 +32,6 @@ internal sealed class MonitorTracesTestHandler(
     public Uri? LastDataPlaneUri { get; private set; }
     public Uri? LastWorkspaceUri { get; private set; }
     public List<Uri> SubmitUris { get; } = [];
-    public List<string> SubmitBodies { get; } = [];
     public List<string?> DataPlaneAuthorizationHeaders { get; } = [];
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -47,7 +46,6 @@ internal sealed class MonitorTracesTestHandler(
                 SubmitCalls++;
                 LastSubmitBody = await request.Content!.ReadAsStringAsync(cancellationToken);
                 SubmitUris.Add(request.RequestUri);
-                SubmitBodies.Add(LastSubmitBody);
                 return SubmitCalls == 1 && firstSubmitResponse is not null
                     ? firstSubmitResponse
                     : new(HttpStatusCode.Accepted) { Content = new StringContent(submitBody) };

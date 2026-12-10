@@ -9,17 +9,11 @@ namespace Azure.Mcp.Tools.Monitor.Options.Traces;
 public sealed class TraceCompareCriticalPathOptions()
     : ITraceCompareOptions
 {
-    [Option(Description = "Current population KQL filter query, instead of --trace-ids.")]
-    public string? Query { get; set; }
-
     [Option(Description = "Current population start time, UTC ISO 8601. Each window must be positive and at most 1 day.")]
     public required string StartTime { get; set; }
 
     [Option(Description = "Current population end time, UTC ISO 8601.")]
     public required string EndTime { get; set; }
-
-    [Option(Description = "Comparison population KQL filter query, instead of --compare-trace-ids.")]
-    public string? CompareQuery { get; set; }
 
     [Option(Description = "Comparison start time. Supply both comparison timestamps or neither; omission inherits the current window.")]
     public string? CompareStartTime { get; set; }
@@ -30,11 +24,11 @@ public sealed class TraceCompareCriticalPathOptions()
     [Option(Description = "Maximum distinct trace IDs per population, default 10000, clamped to 1..10000. The backend separately allows at most 1000 IDs per population. Exceeding either limit fails rather than sampling.")]
     public int? MaxResults { get; set; }
 
-    [Option(Description = "Critical-path only: 1..1000 explicit current trace IDs (32 hexadecimal characters or GUIDs), instead of --query.")]
-    public string[]? TraceIds { get; set; }
+    [Option(Description = "Critical-path only: 1..1000 current trace IDs (32 hexadecimal characters or GUIDs).")]
+    public required string[] TraceIds { get; set; }
 
-    [Option(Description = "Critical-path only: 1..1000 explicit comparison trace IDs, instead of --compare-query.")]
-    public string[]? CompareTraceIds { get; set; }
+    [Option(Description = "Critical-path only: 1..1000 comparison trace IDs.")]
+    public required string[] CompareTraceIds { get; set; }
 
     [Option(Description = "Critical-path only: grouping fields. Default span.name; maximum 3. Accepts bare or bracket-quoted field names.")]
     public string[]? AggregateBy { get; set; }
@@ -68,4 +62,9 @@ public sealed class TraceCompareCriticalPathOptions()
 
     [Option(Description = OptionDescriptions.Tenant)]
     public string? Tenant { get; set; }
+
+    // Critical-path compares explicit trace IDs only.
+    string? ITraceCompareOptions.Query => null;
+
+    string? ITraceCompareOptions.CompareQuery => null;
 }

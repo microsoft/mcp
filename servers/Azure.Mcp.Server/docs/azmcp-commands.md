@@ -4390,8 +4390,7 @@ azmcp monitor traces query compare-attributes --subscription <subscription> \
 azmcp monitor traces query compare-critical-path --subscription <subscription> \
                                           --resource-group <resource-group> --workspace <workspace> \
                                           --start-time <iso-8601> --end-time <iso-8601> \
-                                          [--trace-ids <ids> | --query <selection-kql>] \
-                                          [--compare-trace-ids <ids> | --compare-query <selection-kql>] \
+                                          --trace-ids <ids> --compare-trace-ids <ids> \
                                           [--compare-start-time <iso-8601> --compare-end-time <iso-8601>] \
                                           [--aggregate-by <fields>] [--percentiles <values>] \
                                           [--include-samples <true|false>] [--include-rollups <true|false>] \

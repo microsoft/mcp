@@ -18,11 +18,9 @@ public sealed class TraceComparisonServiceTests()
     private const string ComparisonId = "fedcba9876543210fedcba9876543210";
 
     [Fact]
-    public async Task CriticalPath_RefreshesExpiredTokenAcrossDiscoveryAndComparison()
+    public async Task CriticalPath_RefreshesExpiredDataPlaneToken()
     {
-        using var current = Page("""{"value":[{"trace_id":"a"}]}""");
-        using var comparison = Page("""{"value":[{"trace_id":"b"}]}""");
-        using var handler = new MonitorTracesTestHandler(1, false, resultPages: [current, comparison]);
+        using var handler = new MonitorTracesTestHandler(1, false);
         var (service, azureService) = MonitorTracesServiceTests.CreateService(handler);
         TokenCredential credential = await azureService.GetTokenCredentialAsync(null, TestContext.Current.CancellationToken);
         credential.GetTokenAsync(
@@ -32,7 +30,7 @@ public sealed class TraceComparisonServiceTests()
             new AccessToken("fresh-token", DateTimeOffset.UtcNow.AddHours(1)));
 
         await service.ComparePopulationsAsync(MonitorTracesTestHandler.Subscription, "rg", "amw0",
-            "critical-path", Request(false), "Traces | summarize count=count() by ['span.name']",
+            "critical-path", Request(true), "Traces | summarize count=count() by ['span.name']",
             cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("Bearer fresh-token", handler.DataPlaneAuthorizationHeaders[^1]);
@@ -215,146 +213,26 @@ public sealed class TraceComparisonServiceTests()
         Assert.Equal(0, handler.DataPlaneCalls);
     }
 
-    [Fact]
-    public async Task CriticalPath_DiscoveryDeduplicatesAndPadsIdsWithoutReplacingAggregation()
-    {
-        using var current = Page("""{"value":[{"trace_id":"a"},{"trace_id":"a"},{"trace_id":"00000000-0000-0000-0000-00000000000A"}],"metadata":{"hasLimitReached":false}}""");
-        using var comparison = Page("""{"value":[{"trace_id":"b"}]}""");
-        using var handler = new MonitorTracesTestHandler(1, false, resultPages: [current, comparison]);
-        var (service, _) = MonitorTracesServiceTests.CreateService(handler);
-        var request = Request(false);
-        request.Current.Options = new() { MaxResults = 1 };
-        request.Current.Query = "Traces | where duration_nano > 10 $$ <<Traces | where ['span.name'] == 'GET'>>";
-        const string aggregation = "Traces | summarize p99=percentile(duration_nano, 99) by ['span.name']";
-        await service.ComparePopulationsAsync(MonitorTracesTestHandler.Subscription, "rg", "amw0",
-            "critical-path", request, aggregation, cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.Equal(3, handler.SubmitCalls);
-        using var discovery = JsonDocument.Parse(handler.SubmitBodies[0]);
-        Assert.Equal("Traces | where duration_nano > 10 | where start_time_unix_nano > 1767311999999999999 and start_time_unix_nano < 1767315600000000000 | project trace_id $$ <<Traces | where ['span.name'] == 'GET'>>",
-            discovery.RootElement.GetProperty("query").GetString());
-        Assert.Equal(10000, discovery.RootElement.GetProperty("options").GetProperty("maxResults").GetInt32());
-        using var body = JsonDocument.Parse(handler.SubmitBodies[2]);
-        Assert.Equal(aggregation, body.RootElement.GetProperty("current").GetProperty("query").GetString());
-        Assert.Equal(new string('0', 31) + "a", body.RootElement.GetProperty("current").GetProperty("traceId").GetString());
-        Assert.Equal(new string('0', 31) + "b", body.RootElement.GetProperty("compareTo").GetProperty("traceId").GetString());
-        Assert.False(body.RootElement.GetProperty("compareTo").TryGetProperty("query", out _));
-    }
-
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    public async Task CriticalPath_RejectsPopulationsAboveRequestedLimit(bool explicitIds, bool compareTo)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CriticalPath_RejectsPopulationsAboveRequestedLimit(bool compareTo)
     {
-        string oneId = $$"""{"value":[{"trace_id":"{{Id}}"}]}""";
-        string twoIds = $$"""{"value":[{"trace_id":"{{Id}}"},{"trace_id":"{{ComparisonId}}"}]}""";
-        using var current = Page(compareTo ? oneId : twoIds);
-        using var comparison = Page(twoIds);
-        using var handler = new MonitorTracesTestHandler(1, false, resultPages: [current, comparison]);
+        using var handler = new MonitorTracesTestHandler(1, false);
         var (service, _) = MonitorTracesServiceTests.CreateService(handler);
-        var request = Request(explicitIds);
+        var request = Request(true);
         request.Current.Options = new() { MaxResults = 1 };
-        if (explicitIds)
-        {
-            (compareTo ? request.CompareTo : request.Current).TraceId = $"{Id},{ComparisonId}";
-        }
+        (compareTo ? request.CompareTo : request.Current).TraceId = $"{Id},{ComparisonId}";
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ComparePopulationsAsync(
             MonitorTracesTestHandler.Subscription, "rg", "amw0", "critical-path", request, "Traces",
             cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("--max-results", error.Message, StringComparison.Ordinal);
-        Assert.Equal(explicitIds ? 0 : compareTo ? 2 : 1, handler.SubmitCalls);
-    }
-
-    [Theory]
-    [InlineData("""{"value":[{"trace_id":"a"}],"isPartialResult":true}""")]
-    [InlineData("""{"value":[{"trace_id":"a"}],"metadata":{"isSystemLimitHit":true}}""")]
-    [InlineData("""{"value":[{"trace_id":"a"}],"metadata":{"hasLimitReached":true}}""")]
-    [InlineData("""{"value":[{"trace_id":"a"}],"nextLink":"more","metadata":{"hasLimitReached":true}}""")]
-    [InlineData("""{"value":[]}""")]
-    [InlineData("""{"value":[{"trace_id":"invalid"}]}""")]
-    public async Task CriticalPath_RejectsIncompleteOrInvalidDiscoveryBeforeComparison(string page)
-    {
-        using var response = Page(page);
-        using var nextPopulation = Page("""{"value":[{"trace_id":"b"}],"metadata":{"hasLimitReached":false}}""");
-        using var handler = new MonitorTracesTestHandler(1, false, resultPages: [response, nextPopulation]);
-        var (service, _) = MonitorTracesServiceTests.CreateService(handler);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ComparePopulationsAsync(
-            MonitorTracesTestHandler.Subscription, "rg", "amw0", "critical-path", Request(false), "Traces | summarize count=count() by ['span.name']",
-            cancellationToken: TestContext.Current.CancellationToken));
-        Assert.Equal(1, handler.SubmitCalls);
-        Assert.Equal("/traces:query", handler.SubmitUris[0].AbsolutePath);
-    }
-
-    [Theory]
-    [InlineData(1001, true)]
-    [InlineData(10000, false)]
-    public async Task CriticalPath_RejectsOversizedOrCappedDiscovery(int rowCount, bool distinct)
-    {
-        string rows = string.Join(",", Enumerable.Range(0, rowCount).Select(index =>
-            $$"""{"trace_id":"{{(distinct ? index : 0).ToString("x32", System.Globalization.CultureInfo.InvariantCulture)}}" }"""));
-        using var page = Page($$"""{"value":[{{rows}}]}""");
-        using var handler = new MonitorTracesTestHandler(1, false, resultPages: [page]);
-        var (service, _) = MonitorTracesServiceTests.CreateService(handler);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ComparePopulationsAsync(
-            MonitorTracesTestHandler.Subscription, "rg", "amw0", "critical-path", Request(false), "Traces",
-            cancellationToken: TestContext.Current.CancellationToken));
-        Assert.Single(handler.SubmitUris);
-        Assert.Equal("/traces:query", handler.SubmitUris[0].AbsolutePath);
+        Assert.Equal(0, handler.SubmitCalls);
     }
 
     private static HttpResponseMessage Page(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body) };
-
-    [Theory]
-    [InlineData("Traces | where root_span_name == '$$'", "Traces | where root_span_name == '$$' | project trace_id")]
-    [InlineData("Traces | where root_span_name == 'it''s|POST$$' $$ <<Traces | where ['span.name'] == @'it''s|POST$$'>>",
-        "Traces | where root_span_name == 'it''s|POST$$' | project trace_id $$ <<Traces | where ['span.name'] == @'it''s|POST$$'>>")]
-    [InlineData("Traces $$ <<Traces | where ['service.name'] == 'gateway' $$ Traces | where ['service.name'] == 'backend'>>",
-        "Traces | project trace_id $$ <<Traces | where ['service.name'] == 'gateway' $$ Traces | where ['service.name'] == 'backend'>>")]
-    [InlineData("T | where duration_nano > 10 $$ << T | where ['service.name'] == 'gateway' $$ T | where ['service.name'] == 'backend' >>",
-        "T | where duration_nano > 10 | project trace_id $$ << T | where ['service.name'] == 'gateway' $$ T | where ['service.name'] == 'backend' >>")]
-    [InlineData("Traces | where start_time_unix_nano > 0 $$ <<Traces | where ['span.name'] == 'GET'>>",
-        "Traces | where start_time_unix_nano > 0 | project trace_id $$ <<Traces | where ['span.name'] == 'GET'>>")]
-    public async Task CriticalPath_DiscoveryPreservesQuotedSeparatorsForBothPopulations(string query, string expected)
-    {
-        using var current = Page("""{"value":[{"trace_id":"a"}]}""");
-        using var comparison = Page("""{"value":[{"trace_id":"b"}]}""");
-        using var handler = new MonitorTracesTestHandler(1, false, resultPages: [current, comparison]);
-        var (service, _) = MonitorTracesServiceTests.CreateService(handler);
-        var request = new TraceComparisonRequest
-        {
-            Current = new()
-            {
-                Query = query,
-                TimeRange = new() { StartTime = "2026-01-02T00:00:00.1Z", EndTime = "2026-01-02T00:01:00.9Z" },
-                Options = new() { MaxResults = 10000 },
-            },
-            CompareTo = new()
-            {
-                Query = query,
-                TimeRange = new() { StartTime = "2026-01-01T00:00:00.1Z", EndTime = "2026-01-01T00:01:00.9Z" },
-            },
-        };
-        await service.ComparePopulationsAsync(MonitorTracesTestHandler.Subscription, "rg", "amw0",
-            "critical-path", request, "Traces | summarize count=count() by ['span.name']",
-            cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(3, handler.SubmitBodies.Count);
-        for (int index = 0; index < 2; index++)
-        {
-            using var body = JsonDocument.Parse(handler.SubmitBodies[index]);
-            var expectedWindow = index == 0 ? request.Current.TimeRange : request.CompareTo.TimeRange;
-            string windowFilter = index == 0
-                ? " | where start_time_unix_nano > 1767312000099999999 and start_time_unix_nano < 1767312060900000000"
-                : " | where start_time_unix_nano > 1767225600099999999 and start_time_unix_nano < 1767225660900000000";
-            Assert.Equal(expected.Replace(" | project trace_id", windowFilter + " | project trace_id", StringComparison.Ordinal),
-                body.RootElement.GetProperty("query").GetString());
-            Assert.Equal(expectedWindow!.StartTime, body.RootElement.GetProperty("timeRange").GetProperty("startTime").GetString());
-            Assert.Equal(expectedWindow.EndTime, body.RootElement.GetProperty("timeRange").GetProperty("endTime").GetString());
-        }
-    }
 
     private static TraceComparisonRequest Request(bool criticalPath) => new()
     {
