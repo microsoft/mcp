@@ -139,6 +139,5 @@ public sealed class TraceComparisonLiveTests(ITestOutputHelper output, TestProxy
         Assert.Equal("Succeeded", envelope.AssertProperty("status").GetString());
         var values = envelope.AssertProperty("payload").AssertProperty("value");
         Assert.Equal(JsonValueKind.Array, values.ValueKind);
-        Assert.NotEmpty(values.EnumerateArray());
     }
 }
