@@ -17,8 +17,8 @@ For deep-dive patterns, threat details, and troubleshooting, see the [new-comman
 ## Workflow & Scope Decisions
 
 1. **New toolset vs. existing:**
-   - **Adding to an existing toolset?** → Skip to [Phase 1](https://github.com/microsoft/mcp/blob/main/.github/skills/add-azure-mcp-tools/SKILL.md#phase-1-implement-command).
-   - **Creating a new toolset?** → Complete [Phase 0](https://github.com/microsoft/mcp/blob/main/.github/skills/add-azure-mcp-tools/SKILL.md#phase-0-new-toolset-setup-skip-if-adding-to-existing-toolset) first.
+   - **Adding to an existing toolset?** → Skip to [Phase 1](#phase-1-implement-command).
+   - **Creating a new toolset?** → Complete [Phase 0](#phase-0-new-toolset-setup-skip-if-adding-to-existing-toolset) first.
 2. **Azure service vs. non-Azure command:**
 
 | | Azure Service Commands | Non-Azure Commands |
@@ -30,7 +30,7 @@ For deep-dive patterns, threat details, and troubleshooting, see the [new-comman
 | **Live tests** | ✅ Required (recorded) | ❌ Skip |
 | **Unit tests** | ✅ Required | ✅ Required |
 
-3. **Follow phases in order:** [Phase 0](https://github.com/microsoft/mcp/blob/main/.github/skills/add-azure-mcp-tools/SKILL.md#phase-0-new-toolset-setup-skip-if-adding-to-existing-toolset) → [Phase 1](https://github.com/microsoft/mcp/blob/main/.github/skills/add-azure-mcp-tools/SKILL.md#phase-1-implement-command) → [Phase 2](https://github.com/microsoft/mcp/blob/main/.github/skills/add-azure-mcp-tools/SKILL.md#phase-2-unit-tests) → [Phase 3](https://github.com/microsoft/mcp/blob/main/.github/skills/add-azure-mcp-tools/SKILL.md#phase-3-live-tests-azure-service-commands-only) → [Phase 4](https://github.com/microsoft/mcp/blob/main/.github/skills/add-azure-mcp-tools/SKILL.md#phase-4-documentation-and-registration) → [Phase 5](https://github.com/microsoft/mcp/blob/main/.github/skills/add-azure-mcp-tools/SKILL.md#phase-5-tool-description-evaluation) → [Phase 6](https://github.com/microsoft/mcp/blob/main/.github/skills/add-azure-mcp-tools/SKILL.md#phase-6-final-validation) → [Phase 7](https://github.com/microsoft/mcp/blob/main/.github/skills/add-azure-mcp-tools/SKILL.md#phase-7-pr-readiness-checklist).
+3. **Follow phases in order:** [Phase 0](#phase-0-new-toolset-setup-skip-if-adding-to-existing-toolset) → [Phase 1](#phase-1-implement-command) → [Phase 2](#phase-2-unit-tests) → [Phase 3](#phase-3-live-tests-azure-service-commands-only) → [Phase 4](#phase-4-documentation-and-registration) → [Phase 5](#phase-5-tool-description-evaluation) → [Phase 6](#phase-6-final-validation) → [Phase 7](#phase-7-pr-readiness-checklist).
 
 ## Security Invariants (Apply at Every Phase)
 

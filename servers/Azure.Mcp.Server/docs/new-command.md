@@ -7,16 +7,16 @@ This document is the implementation reference for adding new commands ("toolset 
 
 ## Contents
 
-- [Toolset Pattern and Command Architecture](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#toolset-pattern-and-command-architecture)
-- [Options and Validation](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#options-and-validation)
-- [Command Metadata and Result Contracts](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#command-metadata-and-result-contracts)
-- [Error Handling](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#error-handling)
-- [Azure Service Integration and Sovereign Clouds](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#azure-service-integration-and-sovereign-clouds)
-- [Security and Threat Mitigations](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#security-and-threat-mitigations)
-- [Testing Reference](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#testing-reference)
-- [Remote MCP Server Considerations](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#remote-mcp-server-considerations)
-- [Consolidated Mode Requirements](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#consolidated-mode-requirements)
-- [Code Quality, AOT, and Troubleshooting](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#code-quality-aot-and-troubleshooting)
+- [Toolset Pattern and Command Architecture](#toolset-pattern-and-command-architecture)
+- [Options and Validation](#options-and-validation)
+- [Command Metadata and Result Contracts](#command-metadata-and-result-contracts)
+- [Error Handling](#error-handling)
+- [Azure Service Integration and Sovereign Clouds](#azure-service-integration-and-sovereign-clouds)
+- [Security and Threat Mitigations](#security-and-threat-mitigations)
+- [Testing Reference](#testing-reference)
+- [Remote MCP Server Considerations](#remote-mcp-server-considerations)
+- [Consolidated Mode Requirements](#consolidated-mode-requirements)
+- [Code Quality, AOT, and Troubleshooting](#code-quality-aot-and-troubleshooting)
 
 ## Toolset Pattern and Command Architecture
 
@@ -157,7 +157,7 @@ Minimal `src/Azure.Mcp.Tools.{Toolset}.csproj` for a new Azure service toolset (
 
 ### Toolset Registration Reference
 
-Register new toolsets alphabetically in `servers/Azure.Mcp.Server/src/Program.cs` `IAreaSetup[] RegisterAreas()` (outside `#if !BUILD_NATIVE`; do **not** add exclusions there — see [Native AOT Compatibility](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#native-aot-compatibility)).
+Register new toolsets alphabetically in `servers/Azure.Mcp.Server/src/Program.cs` `IAreaSetup[] RegisterAreas()` (outside `#if !BUILD_NATIVE`; do **not** add exclusions there — see [Native AOT Compatibility](#native-aot-compatibility)).
 
 ### Required Files Summary
 
@@ -576,7 +576,7 @@ Requirements:
 ### Unit Testing Patterns
 
 - **Base class:** Inherit `SubscriptionCommandUnitTestsBase<TCommand, TService>` for subscription commands (registers a mock `ISubscriptionResolver` in DI — using `CommandUnitTestsBase` causes DI failures), or `CommandUnitTestsBase<TCommand, TService>` for `AuthenticatedCommand` / `BaseCommand` commands.
-- **Argument-based execution & context reuse:** Prefer `ExecuteCommandAsync("--param", "value")` so `[Option]` registration, `OptionBinder`, `ValidateOptions`, and `ISubscriptionResolver` run end-to-end. Note that `CommandUnitTestsBase` reuses a single `Context` across `ExecuteCommandAsync` calls within one test — create a fresh `CommandContext` or separate test methods when testing error and success cases.
+- **Argument-based execution & context reuse:** Prefer `ExecuteCommandAsync("--my-option", "valid123", "--subscription", "sub123")` so `[Option]` registration, `OptionBinder`, `ValidateOptions`, and `ISubscriptionResolver` run end-to-end. Note that `CommandUnitTestsBase` reuses a single `Context` across `ExecuteCommandAsync` calls within one test — create a fresh `CommandContext` or separate test methods when testing error and success cases.
 - **Mocks & tokens:** Use `Arg.Any<CancellationToken>()` in NSubstitute setups, `TestContext.Current.CancellationToken` when invoking product code, and `Arg.Is(value)` or direct values (never `Arg.Is<T>(x => x == value)`). Never use `CancellationToken.None` or `default`.
 - **Deserialization:** Always use `ValidateAndDeserializeResponse(response, {Toolset}JsonContext.Default.{Resource}{Operation}CommandResult)` — never define custom test models or call context-less `JsonSerializer.Deserialize<TestModel>(json)`.
 - **Environment variable mutation:** If any test mutates environment variables, reference `$(RepoRoot)core\Azure.Mcp.Core\tests\Azure.Mcp.Tests\Azure.Mcp.Tests.csproj` and add `AssemblyAttributes.cs`:
@@ -587,6 +587,7 @@ Requirements:
 
 ```csharp
 using System.Net;
+using Azure.Mcp.Core.Services.Azure;         // ResourceQueryResults<T>
 using Azure.Mcp.Tests.Commands;              // SubscriptionCommandUnitTestsBase (or Microsoft.Mcp.Tests.Client for CommandUnitTestsBase)
 using Microsoft.Mcp.Core.Commands;           // ValidationResult, ToolOperationPlane
 using NSubstitute;
@@ -605,15 +606,20 @@ public void Constructor_InitializesCommandCorrectly()
 
 [Theory]
 [InlineData("", false, "Missing Required options")]
-[InlineData("--param invalid --subscription sub123", false, "Invalid")]
-[InlineData("--param value --subscription sub123", true, null)]
+[InlineData("--my-option BAD_INPUT! --subscription sub123", false, "3–24 lowercase alphanumeric")]
+[InlineData("--my-option valid123 --subscription sub123", true, null)]
 public async Task ExecuteAsync_ValidatesInput(
     string args, bool shouldSucceed, string? expectedError)
 {
     if (shouldSucceed)
     {
-        Service.Operation(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns([]);
+        Service.GetResourcesAsync(
+            Arg.Any<string?>(),
+            Arg.Any<string>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns(new ResourceQueryResults<MyModel>([], false));
     }
 
     var response = await ExecuteCommandAsync(args);
@@ -625,6 +631,7 @@ public async Task ExecuteAsync_ValidatesInput(
 [Fact]
 public async Task ValidateOptions_RecordsTelemetrySafeErrorWithoutInputValues()
 {
+    const string expectedError = "--my-option must be 3–24 lowercase alphanumeric characters.";
     var secretInput = "BAD_INPUT_VALUE!";
     var options = new {Resource}{Operation}Options { MyOption = secretInput, Subscription = "sub123" };
     var validationResult = new ValidationResult();
@@ -632,21 +639,29 @@ public async Task ValidateOptions_RecordsTelemetrySafeErrorWithoutInputValues()
     Command.ValidateOptions(options, validationResult);
 
     Assert.False(validationResult.IsValid);
+    Assert.Equal(expectedError, Assert.Single(validationResult.Errors));
+    Assert.Equal(expectedError, validationResult.TelemetrySafeMessage);
     Assert.DoesNotContain(secretInput, validationResult.TelemetrySafeMessage);
 
-    // End-to-end check: ExecuteAsync propagates ValidationResult.TelemetrySafeMessage to response.TelemetryFailureMessage
+    // End-to-end check: asserting exact expectedError fails if ValidationResult.Errors was mutated directly (falls back to "Invalid options.")
     var response = await ExecuteCommandAsync("--my-option", secretInput, "--subscription", "sub123");
     Assert.Equal(HttpStatusCode.BadRequest, response.Status);
-    Assert.Equal(validationResult.TelemetrySafeMessage, response.TelemetryFailureMessage);
+    Assert.Equal(expectedError, response.Message);
+    Assert.Equal(expectedError, response.TelemetryFailureMessage);
 }
 
 [Fact]
 public async Task ExecuteAsync_DeserializationValidation()
 {
-    Service.Operation(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-        .Returns([]);
+    Service.GetResourcesAsync(
+        Arg.Any<string?>(),
+        Arg.Any<string>(),
+        Arg.Any<string?>(),
+        Arg.Any<string?>(),
+        Arg.Any<CancellationToken>())
+        .Returns(new ResourceQueryResults<MyModel>([], false));
 
-    var response = await ExecuteCommandAsync("--param", "value", "--subscription", "sub123");
+    var response = await ExecuteCommandAsync("--my-option", "valid123", "--subscription", "sub123");
     var result = ValidateAndDeserializeResponse(
         response, {Toolset}JsonContext.Default.{Resource}{Operation}CommandResult);
     Assert.Empty(result.Items);
@@ -655,10 +670,15 @@ public async Task ExecuteAsync_DeserializationValidation()
 [Fact]
 public async Task ExecuteAsync_HandlesServiceError()
 {
-    Service.Operation(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+    Service.GetResourcesAsync(
+        Arg.Any<string?>(),
+        Arg.Any<string>(),
+        Arg.Any<string?>(),
+        Arg.Any<string?>(),
+        Arg.Any<CancellationToken>())
         .ThrowsAsync(new Exception("Test error"));
 
-    var response = await ExecuteCommandAsync("--param", "value", "--subscription", "sub123");
+    var response = await ExecuteCommandAsync("--my-option", "valid123", "--subscription", "sub123");
 
     Assert.Equal(HttpStatusCode.InternalServerError, response.Status);
     Assert.Contains("Test error", response.Message);
@@ -860,7 +880,7 @@ All toolsets and dependencies are validated in CI by the **(Native AOT) Build mo
 - **`"SelfContainedPostScript is not supported if there is no test-resources-post.ps1"`:** Every Azure service toolset must include `tests/test-resources-post.ps1` calling `New-TestSettings`.
 - **`cannot convert from 'CancellationToken' to 'string'`:** Pass named parameter `.GetAsync(resourceName, cancellationToken: cancellationToken)`.
 - **`Operator '?' cannot be applied to 'AzureLocation'` or missing SDK property (`CreationDate`, `Edition`):** `AzureLocation` is a struct (`Location.ToString()`); verify actual SDK names (`CreatedOn`, `EarliestRestoreOn`, `CurrentSku?.Name`).
-- **`MCP server process exited unexpectedly` / `azmcp.exe not found` / `CS5001`:** Verify the test `.csproj` matches [Test Project Configuration](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#test-project-configuration) (including `Azure.Mcp.Server`, `Azure.Mcp.Tests`, and `xunit.v3.mtp-v2`).
+- **`MCP server process exited unexpectedly` / `azmcp.exe not found` / `CS5001`:** Verify the test `.csproj` matches [Test Project Configuration](#test-project-configuration) (including `Azure.Mcp.Server`, `Azure.Mcp.Tests`, and `xunit.v3.mtp-v2`).
 - **Base command errors:** Call `HandleException(context, ex)` (not `context.Response`), match the two-generic logger type `ILogger<Base{Resource}Command<TOptions, TResult>>`, and include `using Microsoft.Mcp.Core.Commands;` for `TrimAnnotations.CommandAnnotations`.
 
 ---
