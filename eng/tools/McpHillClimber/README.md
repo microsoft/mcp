@@ -73,6 +73,7 @@ to hill-climb. `specs/appconfig-smoke.yaml` needs only `az login` and is a cheap
 | `--answer-model <id>` | Repeatable; overrides `models.answers` |
 | `--judge-model <id>` | Overrides `models.judges` |
 | `--improvement-model <id>` | Overrides `improvementAgent.model` |
+| `--skills all\|none` | `all` (default) keeps today's behavior. `none` keeps skills out of the run; see below |
 
 Artifacts are written to `.work/hillclimb/<name>-<timestamp>-<id>/` (ignored by Git):
 
@@ -90,6 +91,21 @@ Artifacts are written to `.work/hillclimb/<name>-<timestamp>-<id>/` (ignored by 
 
 Apply an accepted patch with `git apply <patch>`. Remove the run's worktrees (listed in `report.json`)
 with `git worktree remove <path>`, then run `git worktree prune`.
+
+### Running without skills
+
+The agent under test never sees skills from your machine. Vally gives each trial an empty Copilot
+config home and a temp working directory, and loads only skills an evaluation lists (these specs list
+none). Each trial's `skills` field in the results records the skills the runtime loaded and any `skill`
+tool calls, and `report.md` counts trials that used any.
+
+`--skills none` makes this a guarantee, so the results reflect only what the MCP server provides:
+
+- The run fails if any trial loaded or invoked a skill.
+- The improvement agent runs with `COPILOT_PLUGIN_DIR_ONLY=true`, which turns off installed plugin skills
+  for that process only (no settings change). Built-in Copilot CLI skills and this repo's
+  `.github/skills` still load, because turning those off would need a settings file in the candidate
+  worktree. Each session writes the skills it could use to `agent-skills.json`.
 
 ### Summarizing a run
 

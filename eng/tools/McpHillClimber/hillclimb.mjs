@@ -129,9 +129,18 @@ export function summarize(trials) {
         count: trials.length, passRate: average(trials, "passed"), score: average(trials, "score"),
         mcpInvocationRate: average(trials, "mcpInvoked"),
         executionErrors: trials.filter(trial => trial.executionError).length,
+        skillTrials: trials.filter(trial => trial.skills?.length).length,
         ...(toolFailures && { toolFailures }),
         scenarios: group("scenario"), models: group("model"),
     };
+}
+
+// With --skills none, results must come from the MCP server alone; vally already gives each trial an empty Copilot
+// config home and loads only skills an evaluation lists, so this catches an evaluation or vally change that adds some.
+export function assertNoSkillsLoaded(trials) {
+    const offending = trials.filter(trial => trial.skills?.length);
+    assert(!offending.length, `--skills none, but ${offending.length} trial(s) loaded or invoked skills: ` +
+        offending.slice(0, 3).map(trial => `${trial.scenario}/${trial.stimulus} (${trial.skills.join(", ")})`).join("; "));
 }
 
 export function decide(baseline, incumbent, candidate, spec) {
@@ -334,7 +343,8 @@ export function saveReport(directory, report) {
     fs.writeFileSync(path.join(directory, "report.md"), [
         `# ${report.name}`, "", `Status: **${report.status}**`, "",
         `MCP baseline: \`${report.baselineCommit}\``, `Evaluations: \`${report.evaluationRoot}\` (sha256 \`${report.evaluationDigest}\`)`, "",
-        ...(report.baseline ? [`Baseline pass rate: ${percentage(report.baseline.passRate)}; score: ${percentage(report.baseline.score)}.`, ""] : []),
+        `Skills: \`${report.skills ?? "all"}\`${report.skills === "none" ? " (plugin skills off for the improvement agent; trials that load a skill fail the run)" : ""}`, "",
+        ...(report.baseline ? [`Baseline pass rate: ${percentage(report.baseline.passRate)}; score: ${percentage(report.baseline.score)}.${report.baseline.skillTrials ? ` ${report.baseline.skillTrials} trial(s) loaded or invoked skills.` : ""}`, ""] : []),
         ...(hasObjective ? [`Baseline matching tool failures per trial: ${failures(report.baseline)}; recovery rate: ${report.baseline.toolFailures.recoveryRate === null ? "-" : percentage(report.baseline.toolFailures.recoveryRate)}.`, ""] : []),
         `| Iteration | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""} Agent credits | Agent tokens (in / out) | Decision | Notes |`, `| --- | --- | --- |${hasObjective ? " --- |" : ""} --- | --- | --- | --- |`, ...rows, "",
         ...heldOutSection,
@@ -369,6 +379,8 @@ export async function runHillclimb(options, dependencies = {}) {
     const improvementModel = options.improvementModel ?? spec.improvementAgent?.model;
     const params = { ...spec.evaluations.params, ...options.params };
     const serverName = spec.mcp?.serverName ?? "azmcp";
+    const skills = options.skills ?? "all";
+    assert(["all", "none"].includes(skills), "--skills must be 'all' or 'none'.");
     assert(new Set(models).size === models.length && models.every(model => typeof model === "string" && model.trim()), "Specify unique answer models.");
     assert(judgeModel?.trim(), "Specify a judge model.");
     assert(!improvementEnabled || improvementModel?.trim(), "Specify an improvement model.");
@@ -393,7 +405,7 @@ export async function runHillclimb(options, dependencies = {}) {
     const plan = {
         name: spec.name, baselineCommit, evaluationRoot: spec.evaluations.root, plannedGenerations, plannedJudgeCalls, iterations,
         repetitions: spec.experiment.repetitions, heldOutRepetitions,
-        models, judgeModel, improvementModel: improvementEnabled ? improvementModel : null, serverName,
+        models, judgeModel, improvementModel: improvementEnabled ? improvementModel : null, serverName, skills,
         parameters: Object.keys(params), evaluations, editablePaths: spec.target.editablePaths,
     };
     if (options.dryRun) return plan;
@@ -418,10 +430,14 @@ export async function runHillclimb(options, dependencies = {}) {
         if (patch) git(source, ["apply", "--binary", patch]);
         return source;
     };
-    const runEvaluation = (binary, items, name, repetitions = spec.experiment.repetitions) => evaluateServer({
-        evaluationRoot, binary, evaluations: items, models, judgeModel, params, serverName, objective: spec.objective,
-        repetitions, directory: path.join(directory, name), deadline,
-    });
+    const runEvaluation = async (binary, items, name, repetitions = spec.experiment.repetitions) => {
+        const trials = await evaluateServer({
+            evaluationRoot, binary, evaluations: items, models, judgeModel, params, serverName, objective: spec.objective,
+            repetitions, directory: path.join(directory, name), deadline,
+        });
+        if (skills === "none") assertNoSkillsLoaded(trials);
+        return trials;
+    };
     saveReport(directory, report);
     console.log(`Run artifacts: ${directory}`);
     try {
@@ -447,7 +463,7 @@ export async function runHillclimb(options, dependencies = {}) {
             };
             try {
                 recordUsage("improve", await improve({
-                    source: candidate, artifacts, spec, model: improvementModel, feedback: { trials: feedbackTrials, outcome }, previous, deadline,
+                    source: candidate, artifacts, spec, model: improvementModel, feedback: { trials: feedbackTrials, outcome }, previous, skills, deadline,
                 }));
                 assert(git(candidate, ["rev-parse", "HEAD"]) === baselineCommit, "Improvement agent must not create commits.");
                 let files = changedFiles(candidate);
@@ -474,7 +490,7 @@ export async function runHillclimb(options, dependencies = {}) {
                         (entry.repairs ??= []).push({ attempt, failure: error.message });
                         saveReport(directory, report);
                         recordUsage(`repair-${attempt}`, await repair({
-                            source: candidate, artifacts, directory: stage, spec, model: improvementModel, failure: error.message, excerpt, deadline,
+                            source: candidate, artifacts, directory: stage, spec, model: improvementModel, failure: error.message, excerpt, skills, deadline,
                         }));
                         assert(git(candidate, ["rev-parse", "HEAD"]) === baselineCommit, "Repair agent must not create commits.");
                         const repaired = changedFiles(candidate);
@@ -569,7 +585,7 @@ export function feedbackPacket(spec, trials, outcome) {
     return `${lines.join("\n")}\n`;
 }
 
-async function improveCandidate({ source, artifacts, spec, model, feedback, previous, deadline }) {
+async function improveCandidate({ source, artifacts, spec, model, feedback, previous, skills, deadline }) {
     const packet = path.join(artifacts, "feedback.md");
     fs.writeFileSync(packet, feedbackPacket(spec, feedback.trials, feedback.outcome));
     const objective = spec.objective?.toolFailures;
@@ -609,7 +625,7 @@ async function improveCandidate({ source, artifacts, spec, model, feedback, prev
         ...commandGuidance,
         "The runner will build, run affected toolset unit tests, and evaluate your changes after you finish.",
     ].join("\n");
-    return runAgent({ source, prompt, model, spec, addDirectory: artifacts, directory: artifacts, deadline });
+    return runAgent({ source, prompt, model, spec, skills, addDirectory: artifacts, directory: artifacts, deadline });
 }
 
 function copyPrevious(patch, artifacts) {
@@ -618,7 +634,7 @@ function copyPrevious(patch, artifacts) {
     return copy;
 }
 
-async function repairCandidate({ source, artifacts, directory, spec, model, failure, excerpt, deadline }) {
+async function repairCandidate({ source, artifacts, directory, spec, model, failure, excerpt, skills, deadline }) {
     const prompt = [
         "Your earlier change to this Azure MCP worktree failed the runner's build or unit tests:",
         failure,
@@ -631,7 +647,7 @@ async function repairCandidate({ source, artifacts, directory, spec, model, fail
         ...commandGuidance,
         "Rerun the failing tests until they pass before you finish; the runner will rebuild and rerun them afterward.",
     ].join("\n");
-    return runAgent({ source, prompt, model, spec, addDirectory: artifacts, directory, deadline });
+    return runAgent({ source, prompt, model, spec, skills, addDirectory: artifacts, directory, deadline });
 }
 
 const commandGuidance = [
@@ -659,12 +675,21 @@ function runAgent(options) {
     return improvementRunners[options.spec.improvementAgent?.runner ?? "copilot-cli"](options);
 }
 
-async function runCopilotCli({ source, prompt, model, spec, addDirectory, directory, deadline }) {
+// With --skills none, COPILOT_PLUGIN_DIR_ONLY turns off plugin discovery for this session only, so installed plugins'
+// skills (and MCP servers) do not load. Project skills in the worktree's .github/skills and built-in skills still load.
+export const agentEnvironment = skills => skills === "none" ? { COPILOT_PLUGIN_DIR_ONLY: "true" } : {};
+
+async function runCopilotCli({ source, prompt, model, spec, skills, addDirectory, directory, deadline }) {
     const usageFile = path.join(directory, "agent-usage.json");
+    const env = agentEnvironment(skills);
+    // Records which skills the session can load, as evidence of the setting.
+    await runProcess("copilot", ["skill", "list", "--json"], {
+        cwd: source, env, deadline, stdout: path.join(directory, "agent-skills.json"), log: path.join(directory, "agent-skills.log"),
+    });
     // --disable-builtin-mcps leaves user, workspace and plugin servers (such as an Azure plugin) running, so disable each.
     const serversFile = path.join(directory, "mcp-servers.json");
     await runProcess("copilot", ["mcp", "list", "--json"], {
-        cwd: source, deadline, stdout: serversFile, log: path.join(directory, "mcp-servers.log"),
+        cwd: source, env, deadline, stdout: serversFile, log: path.join(directory, "mcp-servers.log"),
     });
     const servers = Object.keys(JSON.parse(fs.readFileSync(serversFile, "utf8")).mcpServers ?? {});
     await runProcess("copilot", [
@@ -674,7 +699,7 @@ async function runCopilotCli({ source, prompt, model, spec, addDirectory, direct
         "--disable-builtin-mcps", ...servers.flatMap(name => ["--disable-mcp-server", name]),
         "--no-ask-user", "--no-auto-update", "--sync-session", "off", "--output-format", "json",
         "--usage-output-file", usageFile, "--add-dir", addDirectory,
-    ], { cwd: source, deadline, log: path.join(directory, "agent.jsonl") });
+    ], { cwd: source, env, deadline, log: path.join(directory, "agent.jsonl") });
     return readAgentUsage(usageFile);
 }
 
@@ -685,7 +710,7 @@ async function main() {
             repo: { type: "string", default: git(process.cwd(), ["rev-parse", "--show-toplevel"]) },
             baseline: { type: "string" }, param: { type: "string", multiple: true },
             "answer-model": { type: "string", multiple: true }, "judge-model": { type: "string" },
-            "improvement-model": { type: "string" }, "dry-run": { type: "boolean" },
+            "improvement-model": { type: "string" }, skills: { type: "string" }, "dry-run": { type: "boolean" },
             "baseline-only": { type: "boolean" }, help: { type: "boolean" },
         },
     });
@@ -693,7 +718,9 @@ async function main() {
         console.log([
             "Usage: node hillclimb.mjs [--spec <yaml>] [--param KEY=VALUE ...] [--dry-run | --baseline-only]",
             "       [--baseline <ref>] [--answer-model <id> ...] [--judge-model <id>] [--improvement-model <id>]",
+            "       [--skills all|none]",
             "Model and baseline flags override the spec; --param overrides evaluations.params.",
+            "--skills none turns off plugin skills for the improvement agent and fails the run if a trial loads a skill.",
         ].join("\n"));
         return;
     }
@@ -706,6 +733,7 @@ async function main() {
     const result = await runHillclimb({
         spec: loadSpec(values.spec), repo: values.repo, baseline: values.baseline, params,
         models: values["answer-model"], judgeModel: values["judge-model"], improvementModel: values["improvement-model"],
+        skills: values.skills,
         dryRun: values["dry-run"], baselineOnly: values["baseline-only"],
     });
     if (values["dry-run"]) console.log(JSON.stringify(result, null, 2));

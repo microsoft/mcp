@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { assertScope, decide, failureExcerpt, feedbackPacket, loadSpec, readAgentUsage, runHillclimb, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
+import { agentEnvironment, assertNoSkillsLoaded, assertScope, decide, failureExcerpt, feedbackPacket, loadSpec, readAgentUsage, runHillclimb, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
 import { git, runProcess } from "./process.mjs";
 import { inspectEvaluations, readTrials, toolCallMetrics, vallyConfig } from "./vally.mjs";
 
@@ -178,7 +178,10 @@ test("readTrials scores errored trials as failures and detects MCP calls by serv
     fs.writeFileSync(file, [
         { type: "run-start" },
         { type: "trial-result", stimulus: "s", status: "success", gradeResult: { passed: true, score: 0.8 },
-            trajectory: { output: "final answer", events: [{ type: "tool_call", data: { toolName: "azmcp-appservice" } }, { type: "token_usage", data: { model: "m" } }] } },
+            trajectory: { output: "final answer", metadata: { skillsLoaded: ["azure-diagnostics"] }, events: [
+                { type: "tool_call", data: { toolName: "azmcp-appservice" } },
+                { type: "tool_call", data: { toolName: "skill", arguments: { skill: "azure-prepare" } } },
+                { type: "token_usage", data: { model: "m" } }] } },
         { type: "trial-result", stimulus: "s", status: "error", error: "timeout", gradeResult: null,
             trajectory: { events: [{ type: "tool_call", data: { toolName: "azure-appservice" } }] } },
         { type: "trial-result", stimulus: "s", status: "success", gradeResult: { passed: true, score: 1 },
@@ -187,10 +190,20 @@ test("readTrials scores errored trials as failures and detects MCP calls by serv
     const options = { scenario: "e", model: "m", stimuli: ["s"], repetitions: 3, serverName: "azmcp" };
     const [ok, failed, substituted] = readTrials(file, options);
     assert.deepEqual([ok.passed, ok.score, ok.mcpInvoked, ok.answer], [true, 0.8, true, "final answer"]);
+    assert.deepEqual([ok.skills, failed.skills], [["azure-diagnostics", "azure-prepare"], []]);
     assert.deepEqual([failed.passed, failed.score, failed.executionError, failed.mcpInvoked, failed.evidence], [false, 0, true, false, "timeout"]);
     assert.deepEqual([substituted.passed, substituted.executionError], [false, true]);
     assert.match(substituted.evidence, /ran on fallback/);
     assert.throws(() => readTrials(file, { ...options, repetitions: 4 }), /Incomplete/);
+});
+
+test("--skills none turns off plugin skills for the agent and rejects trials that used skills", async () => {
+    assert.deepEqual([agentEnvironment("none"), agentEnvironment("all")], [{ COPILOT_PLUGIN_DIR_ONLY: "true" }, {}]);
+    assert.doesNotThrow(() => assertNoSkillsLoaded([{ ...trial("e", true), skills: [] }, trial("e", true)]));
+    assert.throws(() => assertNoSkillsLoaded([{ ...trial("e", true), stimulus: "s", skills: ["azure-prepare"] }]),
+        /1 trial\(s\) loaded or invoked skills: e\/s \(azure-prepare\)/);
+    await assert.rejects(runHillclimb({ spec: spec(), repo: fileURLToPath(new URL("../../..", import.meta.url)), dryRun: true, skills: "some" },
+        { inspect: () => [] }), /--skills must be 'all' or 'none'/);
 });
 
 test("runHillclimb keeps only in-scope improvements and saves the accepted patch", async () => {

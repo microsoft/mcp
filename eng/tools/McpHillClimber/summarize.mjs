@@ -250,6 +250,7 @@ export function buildSummary(runDirectory, { linkPatch = iteration => path.join(
         ["Agent under test", report.models.join(", ")],
         ["Judge", report.judgeModel],
         ["Improvement agent", `${spec.improvementAgent?.runner ?? "copilot-cli"}, requested \`${report.improvementModel}\`${models.length ? `, ran on \`${models.join("`, `")}\`` : ""}`],
+        ["Skills", report.skills === "none" ? "`none`: plugin skills off for the improvement agent; a trial that loads or invokes a skill fails the run" : `\`${report.skills ?? "all"}\``],
         ...(knownCredits.length ? [["Improvement agent cost", `${number(knownCredits.reduce((total, value) => total + value, 0))} AI credits over ${sessions.length} sessions${knownCredits.length < sessions.length ? ` (${sessions.length - knownCredits.length} unknown)` : ""}`]] : []),
         ...(totalTokens ? [["Improvement agent tokens", tokenText(totalTokens)]] : []),
         ["Development set", `${describe(false)}, ${report.repetitions ?? plan.repetitions} runs each`],

@@ -178,6 +178,12 @@ export function readTrials(file, { scenario, model, stimuli, repetitions, server
         // The Copilot SDK names MCP tools "<server>-<tool>", e.g. "azmcp-appconfig".
         const mcpInvoked = (record.trajectory?.events ?? []).some(event => event.type === "tool_call" &&
             !event.data?.simulated && (event.data?.toolName ?? "").startsWith(`${serverName}-`));
+        // Skills available to the agent (from the runtime's skills_loaded event) and skills it invoked.
+        const skills = [...new Set([
+            ...(record.trajectory?.metadata?.skillsLoaded ?? []),
+            ...(record.trajectory?.events ?? []).filter(event => event.type === "tool_call" && event.data?.toolName === "skill")
+                .map(event => String(event.data?.arguments?.skill ?? "skill")),
+        ])];
         const passed = !executionError && grade.passed;
         const toolFailures = objective?.toolFailures
             ? toolCallMetrics(record.trajectory?.events ?? [], serverName, objective.toolFailures.call,
@@ -185,7 +191,7 @@ export function readTrials(file, { scenario, model, stimuli, repetitions, server
         return {
             scenario, model, stimulus, passed,
             score: executionError ? 0 : grade.score ?? Number(grade.passed),
-            mcpInvoked, executionError, ...(toolFailures && { toolFailures }),
+            mcpInvoked, executionError, skills, ...(toolFailures && { toolFailures }),
             evidence: [mismatch, record.error, grade?.evidence, ...(grade?.details ?? []).filter(detail => !detail.passed).map(detail => detail.evidence)]
                 .filter(Boolean).join("\n").slice(0, 4000),
             answer: String(record.trajectory?.output ?? "").slice(0, 4000),
