@@ -20,7 +20,11 @@ For each run, the runner:
    `dotnet test`, `git status`, and `git diff` to check its change. Web fetch, `az`, `azd`, and Git
    commands that change history, branches, or configuration are denied, and every MCP server the CLI
    would load (user, workspace, plugin, and built-in) is disabled for the session. AI credits are not
-   capped; each session's credits and tokens are recorded instead. When the previous iteration
+   capped; each session's credits and tokens are recorded instead. The prompt is the same for every
+   spec: find each failure's cause and fix it where it lies. That means the code when it mishandles a
+   valid request (preferred), the tool's description or parameters when the model didn't choose or use
+   the right tool, or the error message when the caller's own input is wrong. The spec's objective only
+   changes the metric and the acceptance rule stated in the prompt. When the previous iteration
    produced a change that wasn't kept, the agent gets that patch and the rejection reason so it can
    reuse the useful parts.
    The runner rejects out-of-scope or evaluation-file changes, rebuilds, and runs unit tests for
@@ -175,9 +179,8 @@ turns and input tokens spent before the first successful call. A candidate is ac
   guards still pass (`minimumPassRateImprovementPoints` may be 0).
 
 A smaller failure reduction that passes the guards is kept as a refinement. The improvement agent sees
-sample failing arguments and results. It is asked to find each failure's cause and fix the MCP code so the
-same request succeeds, and to change error messages or tool descriptions only for mistakes in the
-caller's own input that the code can't resolve. `report.md` adds a failures-per-trial column.
+sample failing arguments and results, and its prompt names the failed calls as the primary metric.
+`report.md` adds a failures-per-trial column.
 
 `specs/kql-errors.yaml` targets KQL errors from `monitor_resource_log_query` and
 `monitor_workspace_log_query`, such as `SEM0100` when an agent queries `AppTraces` at Function App
