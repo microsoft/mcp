@@ -20,7 +20,6 @@ public sealed partial class MonitorTracesService
         string workspace,
         string analysis,
         TraceComparisonRequest request,
-        string? criticalPathQuery = null,
         string? tenant = null,
         CancellationToken cancellationToken = default)
     {
@@ -39,13 +38,6 @@ public sealed partial class MonitorTracesService
         request.TraceAccountId = session.AccountId is { Length: > 0 and <= 100 } accountId
             && !string.IsNullOrWhiteSpace(accountId) ? accountId
             : throw new InvalidOperationException("The workspace does not publish a valid accountId required for trace comparisons.");
-        if (analysis == TraceComparisonAnalysis.CriticalPath)
-        {
-            int maxResults = request.Current.Options?.MaxResults ?? 10000;
-            ValidateComparisonIdLimit(request.Current.TraceId!.Split(',').Length, maxResults);
-            ValidateComparisonIdLimit(request.CompareTo.TraceId!.Split(',').Length, maxResults);
-            request.Current.Query = criticalPathQuery;
-        }
 
         using var content = RequestContent.Create(
             JsonSerializer.SerializeToUtf8Bytes(request, MonitorJsonContext.Default.TraceComparisonRequest));
@@ -53,14 +45,5 @@ public sealed partial class MonitorTracesService
 
         // The per-population limit does not cap the joined output.
         return await PollForResultsAsync(session, operationId, 1000, int.MaxValue, false, cancellationToken);
-    }
-
-    private static void ValidateComparisonIdLimit(int count, int maxResults)
-    {
-        if (count > maxResults)
-        {
-            throw new InvalidOperationException(
-                "A critical-path population exceeds --max-results; narrow the selection or increase the limit. No sampled comparison was submitted.");
-        }
     }
 }

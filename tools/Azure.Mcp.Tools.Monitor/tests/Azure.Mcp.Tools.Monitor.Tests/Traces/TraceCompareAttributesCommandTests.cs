@@ -23,7 +23,7 @@ public sealed class TraceCompareAttributesCommandTests()
     public async Task UsesIndependentAttributeEndpointAndOnlyItsOptions(string args, bool valid)
     {
         Service.ComparePopulationsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), "attributes",
-            Arg.Any<TraceComparisonRequest>(), null, Arg.Any<string?>(),
+            Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(),
             Arg.Any<CancellationToken>()).Returns(new TraceQueryResult { Status = "Succeeded", OperationId = "operation" });
         var response = await ExecuteCommandAsync($"{Target} {args}");
         Assert.Equal(valid ? HttpStatusCode.OK : HttpStatusCode.BadRequest, response.Status);

@@ -30,7 +30,7 @@ public sealed class TraceCompareStatisticsCommandTests()
     public async Task ValidatesIndependentPopulationsBeforeService(string args, bool valid)
     {
         Service.ComparePopulationsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(),
             Arg.Any<CancellationToken>()).Returns(new TraceQueryResult { Status = "Succeeded", OperationId = "operation" });
         var response = await ExecuteCommandAsync($"{Target} {args}");
         Assert.Equal(valid ? HttpStatusCode.OK : HttpStatusCode.BadRequest, response.Status);
@@ -44,7 +44,7 @@ public sealed class TraceCompareStatisticsCommandTests()
             Assert.Equal("Succeeded", result.Result.Status);
             await Service.Received(1).ComparePopulationsAsync("sub", "rg", "amw", "statistics",
                 Arg.Is<TraceComparisonRequest>(request => request.Current.Options!.MaxResults == 10000),
-                null, Arg.Any<string?>(), Arg.Any<CancellationToken>());
+                Arg.Any<string?>(), Arg.Any<CancellationToken>());
         }
     }
 
@@ -54,7 +54,7 @@ public sealed class TraceCompareStatisticsCommandTests()
     public async Task ClampsMaxResults(int requested, int expected)
     {
         Service.ComparePopulationsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(),
             Arg.Any<CancellationToken>()).Returns(new TraceQueryResult { Status = "Succeeded", OperationId = "operation" });
 
         var response = await ExecuteCommandAsync($"{Target} --query Traces --compare-query Traces --max-results {requested}");
@@ -62,7 +62,7 @@ public sealed class TraceCompareStatisticsCommandTests()
         Assert.Equal(HttpStatusCode.OK, response.Status);
         await Service.Received(1).ComparePopulationsAsync("sub", "rg", "amw", "statistics",
             Arg.Is<TraceComparisonRequest>(request => request.Current.Options!.MaxResults == expected),
-            null, Arg.Any<string?>(), Arg.Any<CancellationToken>());
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -72,7 +72,7 @@ public sealed class TraceCompareStatisticsCommandTests()
     public async Task SurfacesBackendRejectionWithoutFallback(HttpStatusCode status)
     {
         Service.ComparePopulationsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(),
             Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("Comparison feature disabled or invalid shape.", null, status));
         var response = await ExecuteCommandAsync($"{Target} --query Traces --compare-query Traces");
         Assert.Equal(status, response.Status);
@@ -82,7 +82,7 @@ public sealed class TraceCompareStatisticsCommandTests()
     public async Task PreservesFractionalBoundsForBothPopulations()
     {
         Service.ComparePopulationsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(),
             Arg.Any<CancellationToken>()).Returns(new TraceQueryResult { Status = "Succeeded", OperationId = "operation" });
         var response = await ExecuteCommandAsync("--subscription sub --resource-group rg --workspace amw --query Traces "
             + "--start-time 2026-01-02T00:00:00.100Z --end-time 2026-01-02T00:00:00.900Z "
@@ -94,6 +94,6 @@ public sealed class TraceCompareStatisticsCommandTests()
                 && request.Current.TimeRange.EndTime == "2026-01-02T00:00:00.9Z"
                 && request.CompareTo.TimeRange!.StartTime == "2026-01-01T00:00:00.1234567Z"
                 && request.CompareTo.TimeRange.EndTime == "2026-01-01T00:00:00.9876543Z"),
-            null, Arg.Any<string?>(), Arg.Any<CancellationToken>());
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 }

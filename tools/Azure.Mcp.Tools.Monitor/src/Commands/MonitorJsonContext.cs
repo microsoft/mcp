@@ -29,7 +29,6 @@ namespace Azure.Mcp.Tools.Monitor.Commands;
 [JsonSerializable(typeof(ActivityLogListCommand.ActivityLogListCommandResult))]
 [JsonSerializable(typeof(ActivityLogListResponse))]
 [JsonSerializable(typeof(ActivityLogLocalizableString))]
-[JsonSerializable(typeof(Dictionary<string, JsonElement>))]
 [JsonSerializable(typeof(Dictionary<string, object>))]
 [JsonSerializable(typeof(Dictionary<string, object?>))]
 [JsonSerializable(typeof(GetLearningResourceCommand.GetLearningResourceCommandResult))]

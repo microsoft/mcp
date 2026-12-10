@@ -37,7 +37,6 @@ public interface IMonitorTracesService
         string workspace,
         string analysis,
         TraceComparisonRequest request,
-        string? criticalPathQuery = null,
         string? tenant = null,
         CancellationToken cancellationToken = default);
 

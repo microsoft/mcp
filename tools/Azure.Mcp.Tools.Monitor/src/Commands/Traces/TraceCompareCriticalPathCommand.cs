@@ -33,8 +33,9 @@ public sealed class TraceCompareCriticalPathCommand(
 {
     protected override void ValidatePopulations(TraceCompareCriticalPathOptions options, ValidationResult validationResult)
     {
-        ValidateSelection(options.TraceIds, "current", validationResult);
-        ValidateSelection(options.CompareTraceIds, "comparison", validationResult);
+        int limit = Math.Clamp(options.MaxResults ?? 10000, 1, 10000);
+        ValidateSelection(options.TraceIds, "current", limit, validationResult);
+        ValidateSelection(options.CompareTraceIds, "comparison", limit, validationResult);
         if (options.AggregateBy is { Length: > 3 }
             || options.AggregateBy?.Any(field => !TraceQueryValidator.IsFieldReference(NormalizeField(field), allowCustomAttributeNames: true)) == true)
         {
@@ -45,25 +46,30 @@ public sealed class TraceCompareCriticalPathCommand(
         TraceAnalyzeCriticalPathCommand.ValidateCriticalPathPercentiles(options.Percentiles, validationResult);
     }
 
-    protected override string? CompleteRequest(TraceCompareCriticalPathOptions options, TraceComparisonRequest request)
+    protected override void CompleteRequest(TraceCompareCriticalPathOptions options, TraceComparisonRequest request)
     {
         request.Current.TraceId = NormalizeIds(options.TraceIds);
         request.CompareTo.TraceId = NormalizeIds(options.CompareTraceIds);
         request.Current.Options = TraceAnalyzeCriticalPathCommand.CreateCriticalPathOptions(request.Current.Options!.MaxResults,
             options.ResolveTraceLinks, options.IncludeSamples, options.IncludeRollups, options.ExcludeSubtreePrefixes, options.DeprioritizeSubtreePrefixes);
-        return TraceAnalyzeCriticalPathCommand.BuildCriticalPathQuery(options.AggregateBy?.Select(NormalizeField).ToArray(), options.Percentiles);
+        request.Current.Query = TraceAnalyzeCriticalPathCommand.BuildCriticalPathQuery(options.AggregateBy?.Select(NormalizeField).ToArray(), options.Percentiles);
     }
 
     // Some GUID formats contain commas, so normalize before the backend's comma-separated list.
     private static string NormalizeIds(string[] ids) =>
         string.Join(",", ids.Select(id => Guid.Parse(id.Trim()).ToString("N")).Distinct());
 
-    private static void ValidateSelection(string[]? ids, string population, ValidationResult validation)
+    private static void ValidateSelection(string[]? ids, string population, int limit, ValidationResult validation)
     {
         if (ids is not { Length: >= 1 and <= 1000 } || ids.Any(id =>
             !Guid.TryParse(id.Trim(), out _) && (id.Trim().Length != 32 || !id.Trim().All(Uri.IsHexDigit))))
         {
             string error = $"The {population} population requires 1..1000 trace IDs (32 hexadecimal characters or GUIDs).";
+            validation.AddError(error, error);
+        }
+        else if (ids.Select(id => Guid.Parse(id.Trim())).Distinct().Count() > limit)
+        {
+            string error = $"The {population} population exceeds --max-results; narrow the selection or increase the limit.";
             validation.AddError(error, error);
         }
     }

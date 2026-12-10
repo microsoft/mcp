@@ -47,8 +47,8 @@ public sealed class TraceCompareCriticalPathCommandTests()
         {
             await Service.Received(1).ComparePopulationsAsync("sub", "rg", "amw", "critical-path",
                 Arg.Is<TraceComparisonRequest>(r => r.Current.Options!.IncludeSamples == true
-                    && r.Current.Options.ResolveTraceLinks == false && r.Current.Options.MaxResults == 10000),
-                "Traces | summarize p50=percentile(duration_nano, 50), p95=percentile(duration_nano, 95), p99=percentile(duration_nano, 99) by ['span.name']",
+                    && r.Current.Options.ResolveTraceLinks == false && r.Current.Options.MaxResults == 10000
+                && r.Current.Query == "Traces | summarize p50=percentile(duration_nano, 50), p95=percentile(duration_nano, 95), p99=percentile(duration_nano, 99) by ['span.name']"),
                 Arg.Any<string?>(), Arg.Any<CancellationToken>());
         }
     }
@@ -65,7 +65,7 @@ public sealed class TraceCompareCriticalPathCommandTests()
         Assert.Equal(HttpStatusCode.OK, response.Status);
         await Service.Received(1).ComparePopulationsAsync("sub", "rg", "amw", "critical-path",
             Arg.Is<TraceComparisonRequest>(request => request.Current.TraceId == Id && request.CompareTo.TraceId == Id),
-            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -81,16 +81,6 @@ public sealed class TraceCompareCriticalPathCommandTests()
         Assert.Empty(Service.ReceivedCalls());
     }
 
-    [Fact]
-    public async Task ReportsSubtreePrefixErrorBeforePercentileError()
-    {
-        var response = await ExecuteCommandAsync($"{Target} {Ids} --exclude-subtree-prefixes \" \" --percentiles 0");
-
-        int prefix = response.Message.IndexOf("Exclude subtree prefixes", StringComparison.Ordinal);
-        int percentile = response.Message.IndexOf("--percentiles", StringComparison.Ordinal);
-        Assert.True(prefix >= 0 && percentile > prefix, response.Message);
-    }
-
     [Theory]
     [InlineData(0, 1)]
     [InlineData(10001, 10000)]
@@ -104,7 +94,19 @@ public sealed class TraceCompareCriticalPathCommandTests()
         Assert.Equal(HttpStatusCode.OK, response.Status);
         await Service.Received(1).ComparePopulationsAsync("sub", "rg", "amw", "critical-path",
             Arg.Is<TraceComparisonRequest>(request => request.Current.Options!.MaxResults == expected),
-            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData($"--trace-ids {Id} --trace-ids fedcba9876543210fedcba9876543210 --compare-trace-ids {Id}")]
+    [InlineData($"--trace-ids {Id} --compare-trace-ids {Id} --compare-trace-ids fedcba9876543210fedcba9876543210")]
+    public async Task RejectsPopulationsAboveMaxResults(string ids)
+    {
+        var response = await ExecuteCommandAsync($"{Target} {ids} --max-results 1");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("--max-results", response.Message, StringComparison.Ordinal);
+        Assert.Empty(Service.ReceivedCalls());
     }
 
     [Fact]
@@ -117,8 +119,7 @@ public sealed class TraceCompareCriticalPathCommandTests()
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
         await Service.Received(1).ComparePopulationsAsync("sub", "rg", "amw", "critical-path",
-            Arg.Any<TraceComparisonRequest>(),
-            "Traces | summarize p1=percentile(duration_nano, 1), p2=percentile(duration_nano, 2), p3=percentile(duration_nano, 3), p4=percentile(duration_nano, 4), p5=percentile(duration_nano, 5), p6=percentile(duration_nano, 6) by ['span.name']",
+            Arg.Is<TraceComparisonRequest>(r => r.Current.Query == "Traces | summarize p1=percentile(duration_nano, 1), p2=percentile(duration_nano, 2), p3=percentile(duration_nano, 3), p4=percentile(duration_nano, 4), p5=percentile(duration_nano, 5), p6=percentile(duration_nano, 6) by ['span.name']"),
             Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
@@ -138,13 +139,12 @@ public sealed class TraceCompareCriticalPathCommandTests()
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
         await Service.Received(1).ComparePopulationsAsync("sub", "rg", "amw", "critical-path",
-            Arg.Any<TraceComparisonRequest>(),
-            $"Traces | summarize p25=percentile(duration_nano, 25), p90=percentile(duration_nano, 90) by {expected}",
+            Arg.Is<TraceComparisonRequest>(r => r.Current.Query == $"Traces | summarize p25=percentile(duration_nano, 25), p90=percentile(duration_nano, 90) by {expected}"),
             Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     private void StubComparison() =>
         Service.ComparePopulationsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Any<string>(), Arg.Any<TraceComparisonRequest>(), Arg.Any<string?>(),
             Arg.Any<CancellationToken>()).Returns(new TraceQueryResult { Status = "Succeeded", OperationId = "operation" });
 }

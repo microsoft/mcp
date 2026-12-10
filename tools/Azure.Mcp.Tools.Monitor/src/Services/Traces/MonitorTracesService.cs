@@ -56,7 +56,6 @@ public sealed partial class MonitorTracesService(
     private const string CacheGroup = "monitor";
     private const string TraceEndpointCacheKey = "trace-endpoint";
     private static readonly TimeSpan EndpointCacheDuration = TimeSpan.FromMinutes(5);
-    private static readonly string UtcTimestampFormat = "yyyy-MM-ddTHH:mm:ss." + new string('F', 7) + "'Z'";
 
     /// <summary>Resolved account, base URL and authenticated data-plane pipelines.</summary>
     private sealed record TraceSession(
@@ -683,7 +682,7 @@ public sealed partial class MonitorTracesService(
     {
         // Preserve fractional seconds so compare's embedded selection stays inside the outer window.
         // The data plane requires a trailing 'Z', not DateTimeOffset's +00:00 offset.
-        return value.UtcDateTime.ToString(UtcTimestampFormat, System.Globalization.CultureInfo.InvariantCulture);
+        return value.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.FFFFFFFZ", System.Globalization.CultureInfo.InvariantCulture); // cspell:ignore FFFFFFFZ
     }
 
     private static string Truncate(string content, int max = 1024)

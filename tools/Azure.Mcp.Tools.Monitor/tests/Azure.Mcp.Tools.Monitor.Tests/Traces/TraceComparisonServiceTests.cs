@@ -30,7 +30,7 @@ public sealed class TraceComparisonServiceTests()
             new AccessToken("fresh-token", DateTimeOffset.UtcNow.AddHours(1)));
 
         await service.ComparePopulationsAsync(MonitorTracesTestHandler.Subscription, "rg", "amw0",
-            "critical-path", Request(true), "Traces | summarize count=count() by ['span.name']",
+            "critical-path", Request(true),
             cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("Bearer fresh-token", handler.DataPlaneAuthorizationHeaders[^1]);
@@ -148,7 +148,7 @@ public sealed class TraceComparisonServiceTests()
         request.Current.Options = new() { MaxResults = 1 };
 
         var result = await service.ComparePopulationsAsync(MonitorTracesTestHandler.Subscription, "rg", "amw0",
-            analysis, request, "Traces | summarize p99=percentile(duration_nano, 99) by ['span.name']",
+            analysis, request,
             cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal($"/traces:compare-{analysis}", handler.SubmitUris.Single().AbsolutePath);
@@ -211,25 +211,6 @@ public sealed class TraceComparisonServiceTests()
             MonitorTracesTestHandler.Subscription, "rg", "amw0", "statistics", Request(false),
             cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(0, handler.DataPlaneCalls);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task CriticalPath_RejectsPopulationsAboveRequestedLimit(bool compareTo)
-    {
-        using var handler = new MonitorTracesTestHandler(1, false);
-        var (service, _) = MonitorTracesServiceTests.CreateService(handler);
-        var request = Request(true);
-        request.Current.Options = new() { MaxResults = 1 };
-        (compareTo ? request.CompareTo : request.Current).TraceId = $"{Id},{ComparisonId}";
-
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ComparePopulationsAsync(
-            MonitorTracesTestHandler.Subscription, "rg", "amw0", "critical-path", request, "Traces",
-            cancellationToken: TestContext.Current.CancellationToken));
-
-        Assert.Contains("--max-results", error.Message, StringComparison.Ordinal);
-        Assert.Equal(0, handler.SubmitCalls);
     }
 
     private static HttpResponseMessage Page(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body) };

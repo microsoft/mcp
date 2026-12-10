@@ -26,22 +26,10 @@ public abstract class BaseTraceCompareCommand<
     public override void ValidateOptions(TOptions options, ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
-        void Reject(string message) => validationResult.AddError(message, message);
-        if (options.Workspace?.IndexOfAny(['/', '\\', '?', '#']) >= 0)
-        {
-            Reject("--workspace must be a workspace resource name.");
-        }
         ValidateWindow(options.StartTime, options.EndTime, "current", validationResult);
         if (options.CompareStartTime is not null || options.CompareEndTime is not null)
         {
             ValidateWindow(options.CompareStartTime, options.CompareEndTime, "comparison", validationResult);
-        }
-        foreach (string? query in new[] { options.Query, options.CompareQuery })
-        {
-            if (query is not null && (string.IsNullOrWhiteSpace(query) || query.Length > 100000))
-            {
-                Reject("Population queries must contain 1..100000 characters.");
-            }
         }
         ValidatePopulations(options, validationResult);
     }
@@ -59,8 +47,7 @@ public abstract class BaseTraceCompareCommand<
         }
     }
 
-    // Returns the shared critical-path aggregation, if the analysis needs one.
-    protected virtual string? CompleteRequest(TOptions options, TraceComparisonRequest request) => null;
+    protected virtual void CompleteRequest(TOptions options, TraceComparisonRequest request) { }
 
     public override async Task<CommandResponse> ExecuteAsync(
         CommandContext context, TOptions options, CancellationToken cancellationToken)
@@ -82,10 +69,10 @@ public abstract class BaseTraceCompareCommand<
                     TimeRange = options.CompareStartTime is null ? null : Window(options.CompareStartTime, options.CompareEndTime!),
                 },
             };
-            string? aggregation = CompleteRequest(options, request);
+            CompleteRequest(options, request);
             TraceQueryResult result = await service.ComparePopulationsAsync(
                 options.Subscription!, options.ResourceGroup, options.Workspace, analysis, request,
-                aggregation, options.Tenant, cancellationToken);
+                options.Tenant, cancellationToken);
             context.Response.Results = ResponseResult.Create(new TraceQueryCommandResult(result),
                 MonitorJsonContext.Default.TraceQueryCommandResult);
         }
@@ -99,12 +86,9 @@ public abstract class BaseTraceCompareCommand<
 
     private static TraceQueryTimeRange Window(string start, string end) => new()
     {
-        StartTime = MonitorTracesService.FormatUtc(ParseTime(start)),
-        EndTime = MonitorTracesService.FormatUtc(ParseTime(end)),
+        StartTime = MonitorTracesService.FormatUtc(TraceQueryRunCommand.ParseUtc(start)!.Value),
+        EndTime = MonitorTracesService.FormatUtc(TraceQueryRunCommand.ParseUtc(end)!.Value),
     };
-
-    private static DateTimeOffset ParseTime(string value) =>
-        DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
 
     private static void ValidateWindow(string? start, string? end, string population, ValidationResult validation)
     {
