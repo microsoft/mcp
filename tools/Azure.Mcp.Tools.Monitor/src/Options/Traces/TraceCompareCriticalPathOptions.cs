@@ -33,7 +33,7 @@ public sealed class TraceCompareCriticalPathOptions()
     [Option(Description = "Critical-path only: grouping fields. Default span.name; maximum 3. Accepts bare or bracket-quoted field names.")]
     public string[]? AggregateBy { get; set; }
 
-    [Option(Description = "Critical-path only: up to 5 distinct percentiles, each 1..99. Default 50, 95, 99.")]
+    [Option(Description = "Critical-path percentiles, each 1..99. Default 50, 95, 99.")]
     public int[]? Percentiles { get; set; }
 
     [Option(Description = "Critical-path only: resolve linked traces. Default false.")]
