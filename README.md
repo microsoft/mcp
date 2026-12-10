@@ -208,7 +208,7 @@ This repository contains core libraries, test frameworks, engineering systems, p
 - **DESCRIPTION**: Read and manage Microsoft Entra data, and read Microsoft Intune data, by converting natural-language requests into Microsoft Graph API calls with delegated permissions. The user confirms every write action. Replaces the deprecated Microsoft MCP Server for Enterprise (`https://mcp.svc.cloud.microsoft/enterprise`).
 - **CATEGORY**: `SECURITY`
 - **TYPE**: `REMOTE` - `https://mcp.svc.cloud.microsoft/admin`
-- **INSTALL**: Register an app in your tenant, then configure your client: [Get started](https://learn.microsoft.com/graph/mcp-server/get-started)
+- **INSTALL**: [Get started](https://learn.microsoft.com/graph/mcp-server/get-started)
 
 ### 🛡️ Microsoft Sentinel Data Exploration
 - **DOCUMENTATION**: [Explore Microsoft Sentinel data lake with data exploration collection](https://aka.ms/mcp/data-exploration)
