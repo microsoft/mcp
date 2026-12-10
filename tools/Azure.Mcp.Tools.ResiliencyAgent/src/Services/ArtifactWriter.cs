@@ -5,11 +5,12 @@ using System.Globalization;
 using System.Text;
 using Azure.Mcp.Tools.ResiliencyAgent.Models;
 using Microsoft.Extensions.Logging;
+using Microsoft.Mcp.Core.Services.Host;
 
 namespace Azure.Mcp.Tools.ResiliencyAgent.Services;
 
 /// <inheritdoc />
-public sealed class ArtifactWriter : IArtifactWriter
+public sealed class ArtifactWriter(ILogger<ArtifactWriter> logger, IFileSystem fileSystem, TimeProvider timeProvider) : IArtifactWriter
 {
     /// <summary>
     /// Root folder created under the caller's working directory. Each completed result is published
@@ -20,50 +21,25 @@ public sealed class ArtifactWriter : IArtifactWriter
         encoderShouldEmitUTF8Identifier: false,
         throwOnInvalidBytes: true);
 
-    private readonly ILogger<ArtifactWriter> _logger;
-    private readonly Func<string, Stream> _createFile;
-    private readonly TimeProvider _timeProvider;
-
-    public ArtifactWriter(ILogger<ArtifactWriter> logger)
-        : this(
-            logger,
-            static path => new FileStream(
-                path,
-                FileMode.CreateNew,
-                FileAccess.Write,
-                FileShare.None),
-            TimeProvider.System)
-    {
-    }
-
-    public ArtifactWriter(
-        ILogger<ArtifactWriter> logger,
-        TimeProvider timeProvider)
-        : this(
-            logger,
-            static path => new FileStream(
-                path,
-                FileMode.CreateNew,
-                FileAccess.Write,
-                FileShare.None),
-            timeProvider)
-    {
-    }
+    private readonly ILogger<ArtifactWriter> _logger = logger;
+    private readonly Func<string, Stream> _createFile = path =>
+        fileSystem.Open(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+    private readonly TimeProvider _timeProvider = timeProvider;
 
     internal ArtifactWriter(
         ILogger<ArtifactWriter> logger,
+        IFileSystem fileSystem,
         Func<string, Stream> createFile,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null) : this(logger, fileSystem, timeProvider ?? TimeProvider.System)
     {
-        _logger = logger;
         _createFile = createFile;
-        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public IReadOnlyList<ArtifactWriteResult> Write(
         IEnumerable<AgentArtifact> artifacts,
         string conversationId)
     {
+        fileSystem.ThrowIfAccessNotAllowed();
         List<(AgentArtifact Artifact, string FileName)> prepared = [];
         foreach (AgentArtifact artifact in artifacts)
         {
@@ -87,11 +63,12 @@ public sealed class ArtifactWriter : IArtifactWriter
             return [];
         }
 
-        string root = Path.Combine(Environment.CurrentDirectory, OutputFolderName);
+        string currentDirectory = fileSystem.GetCurrentDirectory();
+        string root = Path.Combine(currentDirectory, OutputFolderName);
         string family = ArtifactSetFamily(prepared.Select(item => item.Artifact));
         DateTimeOffset timestamp = _timeProvider.GetUtcNow();
         string finalDirectory = BuildFinalDirectory(root, family, timestamp);
-        string relativeDirectory = Path.GetRelativePath(Environment.CurrentDirectory, finalDirectory);
+        string relativeDirectory = Path.GetRelativePath(currentDirectory, finalDirectory);
         string temporaryDirectory = Path.Combine(
             root,
             $".{family}-{Guid.NewGuid():N}.tmp");
@@ -105,8 +82,8 @@ public sealed class ArtifactWriter : IArtifactWriter
 
         try
         {
-            Directory.CreateDirectory(root);
-            Directory.CreateDirectory(temporaryDirectory);
+            fileSystem.CreateDirectory(root);
+            fileSystem.CreateDirectory(temporaryDirectory);
             foreach ((AgentArtifact artifact, string fileName) in prepared)
             {
                 string path = Path.Combine(temporaryDirectory, fileName);
@@ -117,14 +94,14 @@ public sealed class ArtifactWriter : IArtifactWriter
             {
                 try
                 {
-                    Directory.Move(temporaryDirectory, finalDirectory);
+                    fileSystem.MoveDirectory(temporaryDirectory, finalDirectory);
                     break;
                 }
-                catch (IOException) when (Directory.Exists(finalDirectory))
+                catch (IOException) when (fileSystem.DirectoryExists(finalDirectory))
                 {
                     timestamp = timestamp.AddMilliseconds(1);
                     finalDirectory = BuildFinalDirectory(root, family, timestamp);
-                    relativeDirectory = Path.GetRelativePath(Environment.CurrentDirectory, finalDirectory);
+                    relativeDirectory = Path.GetRelativePath(currentDirectory, finalDirectory);
                 }
             }
 
@@ -135,12 +112,12 @@ public sealed class ArtifactWriter : IArtifactWriter
                     return new ArtifactWriteResult(
                         item.Artifact,
                         item.FileName,
-                    new WrittenArtifact(
-                        item.FileName,
-                        path,
-                        CreateMarkdownLink(item.FileName, path),
-                        item.Artifact.Format,
-                        item.Artifact.Description),
+                        new WrittenArtifact(
+                            item.FileName,
+                            path,
+                            CreateMarkdownLink(item.FileName, path),
+                            item.Artifact.Format,
+                            item.Artifact.Description),
                         Path.Combine(relativeDirectory, item.FileName));
                 })
                 .ToArray();
@@ -151,6 +128,7 @@ public sealed class ArtifactWriter : IArtifactWriter
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or EncoderFallbackException)
         {
+            fileSystem.ThrowIfAccessNotAllowed();
             _logger.LogWarning(ex, "Could not materialize artifact set under {Root}.", root);
             TryDeleteDirectory(temporaryDirectory);
             return FailureResults(prepared, relativeDirectory);
@@ -360,7 +338,7 @@ public sealed class ArtifactWriter : IArtifactWriter
         {
             try
             {
-                File.Delete(path);
+                fileSystem.DeleteFile(path);
             }
             catch (Exception cleanupException) when (
                 cleanupException is IOException or UnauthorizedAccessException)
@@ -372,13 +350,13 @@ public sealed class ArtifactWriter : IArtifactWriter
         }
     }
 
-    private static void TryDeleteDirectory(string path)
+    private void TryDeleteDirectory(string path)
     {
         try
         {
-            if (Directory.Exists(path))
+            if (fileSystem.DirectoryExists(path))
             {
-                Directory.Delete(path, recursive: true);
+                fileSystem.DeleteDirectory(path, recursive: true);
             }
         }
         catch (Exception cleanupException) when (
