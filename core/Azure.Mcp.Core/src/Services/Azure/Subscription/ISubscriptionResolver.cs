@@ -13,6 +13,9 @@ public interface ISubscriptionResolver
     /// Resolves the subscription from the provided value, falling back to Azure CLI profile
     /// or AZURE_SUBSCRIPTION_ID environment variable.
     /// </summary>
+    /// <exception cref="Microsoft.Mcp.Core.Commands.CommandValidationException">
+    /// Host defaults are unavailable and the provided value is missing, blank, or a placeholder.
+    /// </exception>
     string? ResolveSubscription(string? subscription);
 
     /// <summary>
