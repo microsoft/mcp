@@ -76,6 +76,9 @@ Artifacts are written to `.work/hillclimb/<name>-<timestamp>-<id>/` (ignored by 
 - `evaluations/`: the eval snapshot used by the run (its SHA-256 is in the report)
 - build, test, vally, and agent logs; each agent session's `agent.jsonl` is the CLI's JSON event
   trajectory, including per-call token usage
+- `iteration-N/feedback.md`: the improvement agent's input. It says why the previous candidate was not
+  kept (with build and test errors), then lists the development trials that failed or had failed
+  matching calls, worst first, with failing-call samples, grader evidence, and an answer excerpt
 - `iteration-N/candidate.patch`
 - `agent-usage.json` for each agent session (from `copilot --usage-output-file`); `report.json` records
   each session's AI credits, tokens (input, output, cache read/write, reasoning), and models, and
@@ -172,7 +175,9 @@ turns and input tokens spent before the first successful call. A candidate is ac
   guards still pass (`minimumPassRateImprovementPoints` may be 0).
 
 A smaller failure reduction that passes the guards is kept as a refinement. The improvement agent sees
-sample failing arguments and results, and `report.md` adds a failures-per-trial column.
+sample failing arguments and results. It is asked to find each failure's cause and fix the MCP code so the
+same request succeeds, and to change error messages or tool descriptions only for mistakes in the
+caller's own input that the code can't resolve. `report.md` adds a failures-per-trial column.
 
 `specs/kql-errors.yaml` targets KQL errors from `monitor_resource_log_query` and
 `monitor_workspace_log_query`, such as `SEM0100` when an agent queries `AppTraces` at Function App

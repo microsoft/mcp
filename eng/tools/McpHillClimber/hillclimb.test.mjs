@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { assertScope, decide, failureExcerpt, loadSpec, readAgentUsage, runHillclimb, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
+import { assertScope, decide, failureExcerpt, feedbackPacket, loadSpec, readAgentUsage, runHillclimb, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
 import { git, runProcess } from "./process.mjs";
 import { inspectEvaluations, readTrials, toolCallMetrics, vallyConfig } from "./vally.mjs";
 
@@ -154,12 +154,31 @@ test("decide rejects per-scenario regressions despite overall gains", () => {
     assert.match(decision.reasons[0], /scenarios\/a/);
 });
 
+test("feedbackPacket explains the previous rejection and lists only trials needing attention, worst first", () => {
+    const failures = (failures, calls = 2) => ({ calls, failures, recovered: 0, samples: failures ? [{ arguments: { query: `q${failures}` }, result: "SEM0100" }] : [] });
+    const trials = [
+        { ...trial("clean", true), stimulus: "s", toolFailures: failures(0) },
+        { ...trial("judged", false), stimulus: "s", evidence: "missed the root cause", answer: "It is DNS.", toolFailures: failures(0) },
+        { ...trial("one", true), stimulus: "s", toolFailures: failures(1) },
+        { ...trial("two", false), stimulus: "s", toolFailures: failures(2) },
+    ];
+    const kql = loadSpec(specFile("kql-errors"));
+    const packet = feedbackPacket(kql, trials, { reasons: ["Build failed. See build.log"], excerpt: "error CS1002" });
+    assert.match(packet, /## Previous candidate rejected\n\n- Build failed\. See build\.log\n\nFailing tests and errors:\n\n```text\nerror CS1002\n```/);
+    const order = [...packet.matchAll(/^### \d+\. (\w+):/gm)].map(match => match[1]);
+    assert.deepEqual(order, ["two", "one", "judged"]);
+    assert.match(packet, /3 of 4 trials failed or had failed matching calls; 3 of 8 matching calls failed/);
+    assert.match(packet, /"query": "q2"/);
+    assert.match(packet, /Grader evidence:\n\n> missed the root cause\n\nAnswer excerpt:\n\n> It is DNS\./);
+    assert.match(feedbackPacket(kql, trials, { retained: true, reasons: ["r"] }), /## Previous candidate kept as a refinement/);
+});
+
 test("readTrials scores errored trials as failures and detects MCP calls by server name", () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-")), "trials.jsonl");
     fs.writeFileSync(file, [
         { type: "run-start" },
         { type: "trial-result", stimulus: "s", status: "success", gradeResult: { passed: true, score: 0.8 },
-            trajectory: { events: [{ type: "tool_call", data: { toolName: "azmcp-appservice" } }, { type: "token_usage", data: { model: "m" } }] } },
+            trajectory: { output: "final answer", events: [{ type: "tool_call", data: { toolName: "azmcp-appservice" } }, { type: "token_usage", data: { model: "m" } }] } },
         { type: "trial-result", stimulus: "s", status: "error", error: "timeout", gradeResult: null,
             trajectory: { events: [{ type: "tool_call", data: { toolName: "azure-appservice" } }] } },
         { type: "trial-result", stimulus: "s", status: "success", gradeResult: { passed: true, score: 1 },
@@ -167,7 +186,7 @@ test("readTrials scores errored trials as failures and detects MCP calls by serv
     ].map(value => JSON.stringify(value)).join("\n"));
     const options = { scenario: "e", model: "m", stimuli: ["s"], repetitions: 3, serverName: "azmcp" };
     const [ok, failed, substituted] = readTrials(file, options);
-    assert.deepEqual([ok.passed, ok.score, ok.mcpInvoked], [true, 0.8, true]);
+    assert.deepEqual([ok.passed, ok.score, ok.mcpInvoked, ok.answer], [true, 0.8, true, "final answer"]);
     assert.deepEqual([failed.passed, failed.score, failed.executionError, failed.mcpInvoked, failed.evidence], [false, 0, true, false, "timeout"]);
     assert.deepEqual([substituted.passed, substituted.executionError], [false, true]);
     assert.match(substituted.evidence, /ran on fallback/);

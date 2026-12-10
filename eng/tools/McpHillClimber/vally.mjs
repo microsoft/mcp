@@ -188,6 +188,7 @@ export function readTrials(file, { scenario, model, stimuli, repetitions, server
             mcpInvoked, executionError, ...(toolFailures && { toolFailures }),
             evidence: [mismatch, record.error, grade?.evidence, ...(grade?.details ?? []).filter(detail => !detail.passed).map(detail => detail.evidence)]
                 .filter(Boolean).join("\n").slice(0, 4000),
+            answer: String(record.trajectory?.output ?? "").slice(0, 4000),
         };
     });
 }

@@ -430,8 +430,8 @@ export async function runHillclimb(options, dependencies = {}) {
         const baselineTrials = await runEvaluation(baselineBinary, development, "baseline-results");
         writeJson(path.join(directory, "baseline-trials.json"), baselineTrials);
         report.baseline = summarize(baselineTrials);
-        let incumbent = report.baseline, incumbentPatch, feedback = baselineTrials;
-        let acceptedBinary, previous;
+        let incumbent = report.baseline, incumbentPatch, feedbackTrials = baselineTrials;
+        let acceptedBinary, previous, outcome;
         for (let iteration = 1; iteration <= iterations; iteration++) {
             const candidate = createSource(`candidate-${iteration}`, incumbentPatch);
             const artifacts = path.join(directory, `iteration-${iteration}`);
@@ -447,7 +447,7 @@ export async function runHillclimb(options, dependencies = {}) {
             };
             try {
                 recordUsage("improve", await improve({
-                    source: candidate, artifacts, spec, model: improvementModel, feedback, previous, deadline,
+                    source: candidate, artifacts, spec, model: improvementModel, feedback: { trials: feedbackTrials, outcome }, previous, deadline,
                 }));
                 assert(git(candidate, ["rev-parse", "HEAD"]) === baselineCommit, "Improvement agent must not create commits.");
                 let files = changedFiles(candidate);
@@ -492,7 +492,11 @@ export async function runHillclimb(options, dependencies = {}) {
                 writeJson(path.join(artifacts, "trials.json"), trials);
                 entry.summary = summarize(trials);
                 entry.decision = decide(report.baseline, incumbent, entry.summary, spec);
-                feedback = trials;
+                feedbackTrials = trials;
+                outcome = entry.decision.accepted ? undefined : {
+                    retained: entry.decision.retained,
+                    reasons: entry.decision.reasons.length ? entry.decision.reasons : ["It improved on the incumbent, but not enough to be accepted."],
+                };
                 if (entry.decision.retained) {
                     incumbent = entry.summary;
                     incumbentPatch = patch;
@@ -504,10 +508,7 @@ export async function runHillclimb(options, dependencies = {}) {
             } catch (error) {
                 if (Date.now() >= deadline) throw error;
                 entry.error = error.message;
-                feedback = {
-                    validationFailure: error.message, failureExcerpt: readFailureExcerpt(error.message) ?? undefined,
-                    previousTrials: Array.isArray(feedback) ? feedback : feedback.previousTrials,
-                };
+                outcome = { reasons: [error.message], excerpt: readFailureExcerpt(error.message) ?? undefined };
             }
             // A rejected candidate may still hold useful pieces; the next agent gets its patch to reuse selectively.
             previous = entry.patch && !entry.decision?.retained
@@ -533,28 +534,73 @@ export async function runHillclimb(options, dependencies = {}) {
     return report;
 }
 
+// The improvement agent's input, modeled on GitHub-Copilot-for-Azure's failure packet: why the previous candidate was not
+// kept, then only the trials that need attention, worst first, with grader evidence and the answer the model gave.
+export function feedbackPacket(spec, trials, outcome) {
+    const failedCalls = trial => trial.toolFailures?.failures ?? 0;
+    const quote = text => text.split(/\r?\n/).map(line => `> ${line}`);
+    const lines = ["# Development evaluation feedback", ""];
+    if (outcome) {
+        lines.push(outcome.retained ? "## Previous candidate kept as a refinement, but not accepted" : "## Previous candidate rejected", "",
+            ...outcome.reasons.map(reason => `- ${reason}`), "");
+        if (outcome.excerpt) lines.push("Failing tests and errors:", "", "```text", outcome.excerpt, "```", "");
+    }
+    const attention = trials.filter(trial => !trial.passed || failedCalls(trial))
+        .sort((a, b) => failedCalls(b) - failedCalls(a) || a.score - b.score);
+    const objective = spec.objective?.toolFailures;
+    const calls = trials.reduce((total, trial) => total + (trial.toolFailures?.calls ?? 0), 0);
+    const failures = trials.reduce((total, trial) => total + failedCalls(trial), 0);
+    lines.push("## Trials needing attention", "",
+        `${attention.length} of ${trials.length} trials ${objective ? `failed or had failed matching calls; ${failures} of ${calls} matching calls failed overall` : "failed"}. Worst first.`, "");
+    for (const [index, trial] of attention.entries()) {
+        const metrics = trial.toolFailures;
+        lines.push(`### ${index + 1}. ${trial.scenario}: ${trial.stimulus}`, "",
+            `- Model under test: \`${trial.model}\``,
+            `- Result: ${trial.executionError ? "execution error" : trial.passed ? "passed" : "failed"}, score ${(trial.score * 100).toFixed(1)}%, MCP ${trial.mcpInvoked ? "used" : "not used"}`,
+            ...(metrics?.calls ? [`- Matching calls: ${metrics.failures} of ${metrics.calls} failed, ${metrics.recovered} recovered on the next call`] : []), "");
+        for (const sample of metrics?.samples ?? []) {
+            lines.push("Failed call arguments:", "", "```json", JSON.stringify(sample.arguments ?? {}, null, 2), "```", "",
+                "Result:", "", "```text", sample.result, "```", "");
+        }
+        if (trial.evidence) lines.push("Grader evidence:", "", ...quote(trial.evidence), "");
+        if (trial.answer) lines.push("Answer excerpt:", "", ...quote(trial.answer), "");
+    }
+    if (!attention.length) lines.push("No trial failed or had failed matching calls.", "");
+    return `${lines.join("\n")}\n`;
+}
+
 async function improveCandidate({ source, artifacts, spec, model, feedback, previous, deadline }) {
-    const packet = path.join(artifacts, "feedback.json");
-    writeJson(packet, feedback);
+    const packet = path.join(artifacts, "feedback.md");
+    fs.writeFileSync(packet, feedbackPacket(spec, feedback.trials, feedback.outcome));
     const objective = spec.objective?.toolFailures;
     const prompt = [
-        "Improve Azure MCP implementation and tool descriptions using this development-evaluation feedback.",
-        `Read ${packet}. Only edit these repository-relative files or directory prefixes:`,
+        "Improve the Azure MCP server's code using this development-evaluation feedback.",
+        `Read ${packet} before making changes. It says why the previous candidate was not kept, if there was one, and lists`,
+        "the development trials that need attention, worst first.",
+        "Only edit these repository-relative files or directory prefixes:",
         ...spec.target.editablePaths,
         ...(objective ? [
-            `Primary objective: reduce failed MCP tool calls matching /${objective.call}/ per trial. Each trial's toolFailures`,
-            "field counts them and includes sample failing arguments and results. Help the agent avoid the failing call or",
-            "recover on its next attempt, for example with actionable error messages, guidance in tool descriptions, or",
-            "better parameter handling. Never hide a failure, report a failed operation as successful, or discourage use of the tool.",
-            "The judged pass rate must not regress.",
+            `Objective: fix the causes of failed MCP tool calls matching /${objective.call}/. The feedback gives each trial's`,
+            "count of these calls and sample arguments and results from the model under test.",
+            "1. For each distinct failure, find the cause from the arguments, the error, and the code that handled the call",
+            "   (for example a built-in query, how parameters become the query, or how the resource, workspace, or table is resolved).",
+            "2. Where our code causes the failure, or could correctly handle what the caller asked for, fix the code so the",
+            "   same request succeeds. This is the main goal.",
+            "3. Only where the caller's own input is wrong and the code cannot know what was meant, make the error say what",
+            "   is wrong and how to correct it. Change tool descriptions only to prevent this kind of mistake.",
+            "Never hide a failure, report a failed operation as successful, rename or split tools, or steer callers away from the tool.",
+            "In the changelog entry, state the cause of each failure you fixed.",
+            "The runner accepts the change only if these failures drop and the judged task pass rate does not regress.",
         ] : []),
         `Do not change evaluations under ${spec.evaluations.root}, graders, fixtures, Git configuration, commits, branches, or external repositories.`,
         "Do not use network tools, deploy Azure resources, push, or open a pull request.",
         "Address the general failure mechanism; do not special-case the evaluation prompts.",
+        "Keep the change minimal and consistent with the surrounding code's structure and conventions; prefer one focused",
+        "fix over layers of new guidance.",
         "Follow AGENTS.md. Add focused unit tests for changed behavior and update affected command documentation.",
         "Update existing unit tests whose expectations your change legitimately alters; do not delete or skip tests.",
         ...(previous ? [
-            `The previous candidate was rejected: ${previous.reason}`,
+            "The previous candidate was rejected; the feedback file says why.",
             `Its patch against the baseline commit is ${copyPrevious(previous.patch, artifacts)}; it may include changes already in`,
             "this worktree. Reuse only the parts that helped; do not reapply it wholesale.",
         ] : []),
