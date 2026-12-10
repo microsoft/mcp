@@ -106,9 +106,11 @@ public class HealthModelBuildPlannerTests
     [InlineData("""{"entities":[{"name":"hm-test-resource-1","properties":{"DisplayName":"UI"}}]}""", "entities/hm-test-resource-1: CloudHealth API 2026-11-01 does not support 'properties.DisplayName'. Property names are case-sensitive.")]
     [InlineData("""{"entities":[{"name":"hm-test-resource-1","properties":{"purpose":null}}]}""", "does not support 'properties.purpose'")]
     [InlineData("""{"entities":[{"name":"hm-test-resource-1","tags":{"env":"test"}}]}""", "does not support 'tags'")]
+    [InlineData("""{"relationships":[{"name":"new-link"}]}""", "relationships/new-link: CloudHealth API 2026-11-01 requires 'properties.childEntityName', 'properties.parentEntityName'. Add a value to the manifest.")]
     [InlineData("""{"relationships":[{"name":"new-link","properties":{"parentEntityName":"hm-test"}}]}""", "relationships/new-link: CloudHealth API 2026-11-01 requires 'properties.childEntityName'. Add a value to the manifest.")]
     [InlineData("""{"relationships":[{"name":"link-hm-test-resource-1","properties":{"childEntityName":null}}]}""", "requires 'properties.childEntityName'")]
     [InlineData("""{"entities":[{"name":"new","properties":{"canvasPosition":{}}}]}""", "requires 'properties.canvasPosition.x', 'properties.canvasPosition.y'")]
+    [InlineData("""{"signalDefinitions":[{"name":"new"}]}""", "signalDefinitions/new: CloudHealth API 2026-11-01 requires 'properties.evaluationRules', 'properties.signalKind'. Add a value to the manifest.")]
     [InlineData("""{"signalDefinitions":[{"name":"new","properties":{"queryText":"up"}}]}""", "requires 'properties.evaluationRules', 'properties.signalKind'")]
     public void Plan_RefusesAnUnknownPropertyOrAMissingRequiredOne(string manifest, string expected)
     {

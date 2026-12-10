@@ -24,7 +24,7 @@ public class HealthModelBuildExecutorTests
         Assert.Empty(result.Errors);
         Assert.Equal(55, result.Succeeded.Count(item => item.Action == HealthModelBuildAction.Created));
         Assert.Equal(["model", "authenticationSettings", "entities", "relationships"], client.Made("put").Select(call => call[..call.IndexOf('/')]).Distinct());
-        Assert.Contains(new HealthModelBuildSuccess("entities", EntityName("flow-1"), HealthModelBuildAction.Created), result.Succeeded);
+        Assert.Contains(new HealthModelBuildSuccess(HealthModelResourceType.Entities, EntityName("flow-1"), HealthModelBuildAction.Created), result.Succeeded);
     }
 
     [Fact]
@@ -48,10 +48,10 @@ public class HealthModelBuildExecutorTests
         var result = await Run(Plan(Manifest().ToJsonString()), client, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(55 - 1 - 26, result.Succeeded.Count);
-        var failed = Assert.Single(result.Errors, error => error.Kind == "entities");
+        var failed = Assert.Single(result.Errors, error => error.Kind == HealthModelResourceType.Entities);
         Assert.Equal(failing, failed.Name);
         Assert.Contains("Invalid property", failed.Message, StringComparison.Ordinal);
-        var skipped = result.Errors.Where(error => error.Kind == "relationships").ToList();
+        var skipped = result.Errors.Where(error => error.Kind == HealthModelResourceType.Relationships).ToList();
         Assert.Equal(26, skipped.Count);
         Assert.All(skipped, error => Assert.Equal("The build does not try this resource, because the write of entities fails.", error.Message));
         Assert.DoesNotContain(client.Made("put"), call => call.StartsWith("relationships/", StringComparison.Ordinal));
@@ -118,7 +118,7 @@ public class HealthModelBuildExecutorTests
         var result = await Run(Plan(Manifest().ToJsonString()).Take(1).ToList(), client, cancellationToken: TestContext.Current.CancellationToken);
 
         var error = Assert.Single(result.Errors);
-        Assert.Equal(("model", Model), (error.Kind, error.Name));
+        Assert.Equal((HealthModelResourceType.HealthModel, Model), (error.Kind, error.Name));
         Assert.Equal("HTTP 400 InvalidPayload: Payload validation error: 'Unit' is required.", error.Message);
     }
 
@@ -145,7 +145,7 @@ public class HealthModelBuildExecutorTests
 
         Assert.Equal(1 + 1, result.Succeeded.Count);
         Assert.Equal(27 + 26, result.Errors.Count);
-        Assert.Contains(thrown.Message.Split('\n')[0], result.Errors.First(error => error.Kind == "entities").Message, StringComparison.Ordinal);
+        Assert.Contains(thrown.Message.Split('\n')[0], result.Errors.First(error => error.Kind == HealthModelResourceType.Entities).Message, StringComparison.Ordinal);
     }
 
     [Fact]

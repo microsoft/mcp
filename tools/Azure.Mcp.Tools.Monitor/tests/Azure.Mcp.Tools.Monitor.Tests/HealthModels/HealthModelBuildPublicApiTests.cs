@@ -4,11 +4,14 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Schema;
 using Azure.Core;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tests.Helpers;
+using Azure.Mcp.Tools.Monitor.Commands;
 using Azure.Mcp.Tools.Monitor.Commands.HealthModels;
 using Azure.Mcp.Tools.Monitor.Models.HealthModels;
 using Azure.Mcp.Tools.Monitor.Options.HealthModels;
@@ -29,6 +32,47 @@ public sealed class HealthModelBuildPublicApiTests
     private const string ModelName = "hm";
     private const string ModelPath = $"/subscriptions/{SubscriptionId}/resourceGroups/{ResourceGroup}/providers/Microsoft.CloudHealth/healthmodels/{ModelName}";
 
+    [Fact]
+    public void BuildHealthModel_ResultKind_UsesOneEnumSchemaAndWireName()
+    {
+        string[] kinds = ["model", "authenticationSettings", "signalDefinitions", "entities", "discoveryRules", "relationships"];
+        var schema = JsonSchemaExporter.GetJsonSchemaAsNode(MonitorJsonContext.Default.HealthModelBuildResult);
+        var properties = schema["properties"]!.AsObject();
+
+        foreach (var collection in new[] { "succeeded", "errors" })
+        {
+            var kindSchema = properties[collection]!["items"]!["properties"]!["kind"]!.AsObject();
+            var enumNode = kindSchema["enum"];
+            Assert.NotNull(enumNode);
+            var values = enumNode.AsArray()
+                .Select(value => value!.GetValue<string>());
+            Assert.Equal(kinds, values);
+        }
+
+        var succeeded = kinds.Select(kind => new JsonObject
+        {
+            ["kind"] = kind,
+            ["name"] = kind,
+            ["action"] = "Created",
+        });
+        var errors = kinds.Select(kind => new JsonObject
+        {
+            ["kind"] = kind,
+            ["name"] = kind,
+            ["message"] = "Rejected.",
+        });
+        var input = new JsonObject
+        {
+            ["succeeded"] = new JsonArray([.. succeeded]),
+            ["errors"] = new JsonArray([.. errors]),
+        };
+        var result = JsonSerializer.Deserialize(input.ToJsonString(), MonitorJsonContext.Default.HealthModelBuildResult)!;
+        var output = JsonSerializer.SerializeToElement(result, MonitorJsonContext.Default.HealthModelBuildResult);
+
+        Assert.Equal(kinds, output.GetProperty("succeeded").EnumerateArray().Select(item => item.GetProperty("kind").GetString()));
+        Assert.Equal(kinds, output.GetProperty("errors").EnumerateArray().Select(item => item.GetProperty("kind").GetString()));
+    }
+
     [Theory]
     [InlineData("canvasPosition")]
     [InlineData("icon")]
@@ -42,7 +86,7 @@ public sealed class HealthModelBuildPublicApiTests
         var result = await harness.BuildAsync(manifest);
 
         Assert.Empty(result.Errors);
-        Assert.Equal([new HealthModelBuildSuccess("entities", "web", HealthModelBuildAction.Created)], result.Succeeded);
+        Assert.Equal([new HealthModelBuildSuccess(HealthModelResourceType.Entities, "web", HealthModelBuildAction.Created)], result.Succeeded);
         var put = Assert.Single(harness.Requests(HttpMethod.Put));
         Assert.Equal(ChildPath("entities", "web"), put.Path, ignoreCase: true);
         var sentProperties = JsonNode.Parse(put.Body!)!["properties"]!.AsObject();
@@ -51,19 +95,19 @@ public sealed class HealthModelBuildPublicApiTests
     }
 
     [Theory]
-    [InlineData("entities", "web", """{"entities":[{"name":"web","properties":{}}]}""")]
-    [InlineData("entities", "web", """{"entities":[{"name":"web","properties":{"canvasPosition":null}}]}""")]
-    [InlineData("entities", "web", """{"entities":[{"name":"web","properties":{"icon":null}}]}""")]
-    [InlineData("entities", "web", """{"entities":[{"name":"web","properties":{"alerts":null}}]}""")]
-    [InlineData("entities", "web", """{"entities":[{"name":"web","properties":{"healthObjective":null}}]}""")]
-    [InlineData("entities", "web", """{"entities":[{"name":"web","systemData":{"createdBy":null}}]}""")]
-    [InlineData("authenticationSettings", "auth1", """{"authenticationSettings":[{"name":"auth1","properties":{"displayName":null}}]}""")]
-    [InlineData("signalDefinitions", "metric1", """{"signalDefinitions":[{"name":"metric1","properties":{"dimensionFilter":null}}]}""")]
-    [InlineData("discoveryRules", "rule1", """{"discoveryRules":[{"name":"rule1","properties":{"displayName":null}}]}""")]
-    [InlineData("relationships", "rel1", """{"relationships":[{"name":"rel1","properties":{"displayName":null}}]}""")]
-    [InlineData("entities", "web", """{"entities":[{"name":"web","properties":{"signalGroups":{"azureResource":{"authenticationSetting":null}}}}]}""")]
+    [InlineData(HealthModelResourceType.Entities, "web", """{"entities":[{"name":"web","properties":{}}]}""")]
+    [InlineData(HealthModelResourceType.Entities, "web", """{"entities":[{"name":"web","properties":{"canvasPosition":null}}]}""")]
+    [InlineData(HealthModelResourceType.Entities, "web", """{"entities":[{"name":"web","properties":{"icon":null}}]}""")]
+    [InlineData(HealthModelResourceType.Entities, "web", """{"entities":[{"name":"web","properties":{"alerts":null}}]}""")]
+    [InlineData(HealthModelResourceType.Entities, "web", """{"entities":[{"name":"web","properties":{"healthObjective":null}}]}""")]
+    [InlineData(HealthModelResourceType.Entities, "web", """{"entities":[{"name":"web","systemData":{"createdBy":null}}]}""")]
+    [InlineData(HealthModelResourceType.AuthenticationSettings, "auth1", """{"authenticationSettings":[{"name":"auth1","properties":{"displayName":null}}]}""")]
+    [InlineData(HealthModelResourceType.SignalDefinitions, "metric1", """{"signalDefinitions":[{"name":"metric1","properties":{"dimensionFilter":null}}]}""")]
+    [InlineData(HealthModelResourceType.DiscoveryRules, "rule1", """{"discoveryRules":[{"name":"rule1","properties":{"displayName":null}}]}""")]
+    [InlineData(HealthModelResourceType.Relationships, "rel1", """{"relationships":[{"name":"rel1","properties":{"displayName":null}}]}""")]
+    [InlineData(HealthModelResourceType.Entities, "web", """{"entities":[{"name":"web","properties":{"signalGroups":{"azureResource":{"authenticationSetting":null}}}}]}""")]
     public async Task BuildHealthModel_ExistingResourceClearingAbsentOptionalProperty_ReturnsUnchangedWithoutPut(
-        string expectedKind,
+        HealthModelResourceType expectedKind,
         string expectedName,
         string manifest)
     {
@@ -86,7 +130,7 @@ public sealed class HealthModelBuildPublicApiTests
         var result = await harness.BuildAsync("""{"entities":[{"name":"web","properties":{"canvasPosition":null}}]}""");
 
         Assert.Empty(result.Errors);
-        Assert.Equal([new HealthModelBuildSuccess("entities", "web", HealthModelBuildAction.Updated)], result.Succeeded);
+        Assert.Equal([new HealthModelBuildSuccess(HealthModelResourceType.Entities, "web", HealthModelBuildAction.Updated)], result.Succeeded);
         var put = Assert.Single(harness.Requests(HttpMethod.Put));
         var sentProperties = JsonNode.Parse(put.Body!)!["properties"]!.AsObject();
         Assert.Equal("Web", sentProperties["displayName"]!.GetValue<string>());
@@ -115,7 +159,7 @@ public sealed class HealthModelBuildPublicApiTests
         var result = await harness.BuildAsync(manifest);
 
         Assert.Empty(result.Errors);
-        Assert.Equal([new HealthModelBuildSuccess("entities", "web", HealthModelBuildAction.Created)], result.Succeeded);
+        Assert.Equal([new HealthModelBuildSuccess(HealthModelResourceType.Entities, "web", HealthModelBuildAction.Created)], result.Succeeded);
         var signal = JsonNode.Parse(Assert.Single(harness.Requests(HttpMethod.Put)).Body!)!["properties"]!["signalGroups"]!["azureResource"]!["signals"]![0]!.AsObject();
         Assert.False(signal.ContainsKey("dimensionFilter"));
     }
@@ -123,6 +167,8 @@ public sealed class HealthModelBuildPublicApiTests
     [Theory]
     [InlineData(false, """{"entities":[{"name":"web","properties":{"displayName":"Web","notARealProperty":"x"}}]}""", "'properties.notARealProperty'")]
     [InlineData(true, """{"entities":[{"name":"web","properties":{"displayName":"Web","notARealProperty":"x"}}]}""", "'properties.notARealProperty'")]
+    [InlineData(false, """{"entities":[{"name":"web","properties":{"notARealProperty":null}}]}""", "'properties.notARealProperty'")]
+    [InlineData(true, """{"entities":[{"name":"web","properties":{"notARealProperty":null}}]}""", "'properties.notARealProperty'")]
     [InlineData(true, """{"entities":[{"name":"web","properties":{"unknownOptional":null}}]}""", "'properties.unknownOptional'")]
     [InlineData(true, """{"entities":[{"name":"web","properties":{"DisplayName":"Web"}}]}""", "'properties.DisplayName'")]
     [InlineData(true, """{"entities":[{"name":"web","tags":{"env":"test"}}],"delete":{"relationships":["rel1"]}}""", "'tags'")]
@@ -145,7 +191,7 @@ public sealed class HealthModelBuildPublicApiTests
         var result = await harness.BuildAsync("""{"entities":[{"name":"web","properties":{"displayName":"Web"}}]}""", "swedencentral");
 
         Assert.Empty(result.Errors);
-        Assert.Equal([new HealthModelBuildSuccess("model", ModelName, HealthModelBuildAction.Created), new HealthModelBuildSuccess("entities", "web", HealthModelBuildAction.Created)], result.Succeeded);
+        Assert.Equal([new HealthModelBuildSuccess(HealthModelResourceType.HealthModel, ModelName, HealthModelBuildAction.Created), new HealthModelBuildSuccess(HealthModelResourceType.Entities, "web", HealthModelBuildAction.Created)], result.Succeeded);
         var puts = harness.Requests(HttpMethod.Put);
         Assert.Equal([ModelPath, ChildPath("entities", "web")], puts.Select(put => put.Path), StringComparer.OrdinalIgnoreCase);
         var model = JsonNode.Parse(puts[0].Body!)!;
@@ -180,12 +226,12 @@ public sealed class HealthModelBuildPublicApiTests
     }
 
     [Theory]
-    [InlineData("entities", "web", """{"entities":[{"name":"web","properties":{"tags":{"env":null}}}]}""", HealthModelBuildAction.Unchanged, 0)]
-    [InlineData("entities", "web", """{"entities":[{"name":"web","properties":{"tags":null}}]}""", HealthModelBuildAction.Updated, 1)]
-    [InlineData("relationships", "rel1", """{"relationships":[{"name":"rel1","properties":{"tags":{"env":null}}}]}""", HealthModelBuildAction.Unchanged, 0)]
-    [InlineData("signalDefinitions", "metric1", """{"signalDefinitions":[{"name":"metric1","properties":{"tags":{"env":null}}}]}""", HealthModelBuildAction.Unchanged, 0)]
+    [InlineData(HealthModelResourceType.Entities, "web", """{"entities":[{"name":"web","properties":{"tags":{"env":null}}}]}""", HealthModelBuildAction.Unchanged, 0)]
+    [InlineData(HealthModelResourceType.Entities, "web", """{"entities":[{"name":"web","properties":{"tags":null}}]}""", HealthModelBuildAction.Updated, 1)]
+    [InlineData(HealthModelResourceType.Relationships, "rel1", """{"relationships":[{"name":"rel1","properties":{"tags":{"env":null}}}]}""", HealthModelBuildAction.Unchanged, 0)]
+    [InlineData(HealthModelResourceType.SignalDefinitions, "metric1", """{"signalDefinitions":[{"name":"metric1","properties":{"tags":{"env":null}}}]}""", HealthModelBuildAction.Unchanged, 0)]
     public async Task BuildHealthModel_SupportedTagLocationClearingAbsentTagKey_Succeeds(
-        string expectedKind,
+        HealthModelResourceType expectedKind,
         string expectedName,
         string manifest,
         HealthModelBuildAction expectedAction,
@@ -275,18 +321,18 @@ public sealed class HealthModelBuildPublicApiTests
     }
 
     [Theory]
-    [InlineData("entities", false)]
-    [InlineData("entities", true)]
-    [InlineData("discoveryRules", false)]
-    [InlineData("discoveryRules", true)]
-    public async Task BuildHealthModel_InspectOutputWithReadOnlyFields_IsAcceptedAndStrippedOnPut(string kind, bool seedExisting)
+    [InlineData(HealthModelResourceType.Entities, false)]
+    [InlineData(HealthModelResourceType.Entities, true)]
+    [InlineData(HealthModelResourceType.DiscoveryRules, false)]
+    [InlineData(HealthModelResourceType.DiscoveryRules, true)]
+    public async Task BuildHealthModel_InspectOutputWithReadOnlyFields_IsAcceptedAndStrippedOnPut(HealthModelResourceType kind, bool seedExisting)
     {
         var entityResource = $$$$$"""{"id":"{{{{{ChildPath("entities", "web")}}}}}","name":"web","type":"Microsoft.CloudHealth/healthmodels/entities","systemData":{"lastModifiedBy":"user@contoso.com","lastModifiedByType":"User","lastModifiedAt":"2026-10-28T00:00:00Z"},"properties":{"provisioningState":"Succeeded","displayName":"Web","impact":"Standard","discoveredBy":"rule1","healthState":"Unhealthy","signalGroups":{"azureResource":{"authenticationSetting":"auth1","azureResourceId":"/subscriptions/{{{{{SubscriptionId}}}}}/resourceGroups/{{{{{ResourceGroup}}}}}/providers/Microsoft.Storage/storageAccounts/acct1","azureResourceKind":"Microsoft.Storage/storageAccounts","resourceHealth":{"enabled":"Enabled","signalName":"ResourceHealth-acct1","status":{"healthState":"Healthy","reportedAt":"2026-11-18T13:35:40Z","availabilityState":"Available","summary":"Healthy"}}},"external":{"signals":[{"signalKind":"External","name":"manual-check","status":{"healthState":"Unhealthy","reportedAt":"2026-11-18T13:37:06Z"}}]}},"signalAggregationGroups":[{"name":"g1","aggregationType":"WorstOf","members":["cpu"],"aggregatedHealthState":"Healthy","unresolvedMembers":["missing"]}]}}""";
         var ruleResource = $$$$$"""{"id":"{{{{{ChildPath("discoveryrules", "rule1")}}}}}","name":"rule1","type":"Microsoft.CloudHealth/healthmodels/discoveryrules","systemData":{"createdBy":"user@contoso.com","createdByType":"User","createdAt":"2026-10-27T22:26:24Z"},"properties":{"provisioningState":"Succeeded","displayName":"Rule 1","authenticationSetting":"auth1","discoverRelationships":"Enabled","addRecommendedSignals":"Enabled","specification":{"kind":"ResourceGraphQuery","resourceGraphQuery":"Resources"},"entityName":"discovered-root","error":{"message":"Partial failure","context":["sub-1"]}}}""";
 
         var (live, manifest, expectedName) = kind switch
         {
-            "entities" => (
+            HealthModelResourceType.Entities => (
                 seedExisting
                     ? new Dictionary<string, string>(SeedModel(), StringComparer.OrdinalIgnoreCase) { [ChildPath("entities", "web")] = entityResource }
                     : SeedModel(),
@@ -319,7 +365,7 @@ public sealed class HealthModelBuildPublicApiTests
         Assert.False(sent.ContainsKey("systemData"));
         var sentProps = sent["properties"]!.AsObject();
         Assert.False(sentProps.ContainsKey("provisioningState"));
-        if (kind == "entities")
+        if (kind == HealthModelResourceType.Entities)
         {
             Assert.Equal("Web", sentProps["displayName"]!.GetValue<string>());
             Assert.False(sentProps.ContainsKey("discoveredBy"));

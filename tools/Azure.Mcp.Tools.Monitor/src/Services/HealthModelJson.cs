@@ -39,7 +39,7 @@ internal static class HealthModelJson
             {
                 MergeInto(child, property.Value, keepNull);
             }
-            else if (HasValue(property.Value))
+            else if (keepNull || HasValue(property.Value))
             {
                 var added = new JsonObject();
                 MergeInto(added, property.Value, keepNull);

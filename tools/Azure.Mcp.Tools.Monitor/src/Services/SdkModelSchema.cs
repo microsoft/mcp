@@ -3,6 +3,7 @@
 
 using System.ClientModel.Primitives;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Azure.Mcp.Tools.Monitor.Services;
 
@@ -26,9 +27,21 @@ internal static class SdkModelSchema
     internal static (object Model, List<string> Missing) Read(Type type, BinaryData json, ModelReaderWriterContext context)
     {
         var model = ModelReaderWriter.Read(json, type, Wire, context)!;
-        using var body = Write(model, Wire, context);
         using var given = JsonDocument.Parse(json);
-        return (model, Absent(body.RootElement, Paths(given.RootElement, withNull: false)));
+        var paths = Paths(given.RootElement, withNull: false);
+        var probe = model;
+
+        // The SDK omits a complex property when it is absent. Build an empty properties object to expose its required children.
+        if (!given.RootElement.TryGetProperty("properties", out var properties) || properties.ValueKind == JsonValueKind.Null)
+        {
+            var input = JsonNode.Parse(json.ToString())!.AsObject();
+            input["properties"] = new JsonObject();
+            probe = ModelReaderWriter.Read(BinaryData.FromString(input.ToJsonString()), type, Wire, context)!;
+            paths.Add("properties");
+        }
+
+        using var body = Write(probe, Wire, context);
+        return (model, Absent(body.RootElement, paths));
     }
 
     /// <summary>

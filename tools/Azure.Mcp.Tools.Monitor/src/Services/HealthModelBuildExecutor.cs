@@ -49,8 +49,8 @@ internal static class HealthModelBuildExecutor
         }
 
         return new(
-            [.. steps.Where((_, index) => failures[index] is null).Select(step => new HealthModelBuildSuccess(HealthModelBuildManifest.Section(step.Type), step.Name, step.Action))],
-            [.. steps.Select((step, index) => (step, index)).Where(entry => failures[entry.index] is not null).Select(entry => new HealthModelBuildError(HealthModelBuildManifest.Section(entry.step.Type), entry.step.Name, failures[entry.index]!))]);
+            [.. steps.Where((_, index) => failures[index] is null).Select(step => new HealthModelBuildSuccess(step.Type, step.Name, step.Action))],
+            [.. steps.Select((step, index) => (step, index)).Where(entry => failures[entry.index] is not null).Select(entry => new HealthModelBuildError(entry.step.Type, entry.step.Name, failures[entry.index]!))]);
     }
 
     private static IEnumerable<(string Name, List<(HealthModelBuildStep Step, int Index)> Steps)> Stages(IReadOnlyList<HealthModelBuildStep> steps)

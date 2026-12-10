@@ -63,7 +63,7 @@ public class HealthModelBuildServiceTests
 
         var result = await Run(client, """{"delete":{"entities":["hm-test-resource-1"]}}""");
 
-        Assert.Equal([new HealthModelBuildSuccess("entities", "hm-test-resource-1", HealthModelBuildAction.Deleted)], result.Succeeded);
+        Assert.Equal([new HealthModelBuildSuccess(HealthModelResourceType.Entities, "hm-test-resource-1", HealthModelBuildAction.Deleted)], result.Succeeded);
         Assert.Equal(["entities/hm-test-resource-1"], client.Made("delete"));
         Assert.DoesNotContain(Key(HealthModelResourceType.Relationships, "link-hm-test-resource-1"), client.Live.Keys);
     }
@@ -75,7 +75,7 @@ public class HealthModelBuildServiceTests
 
         var result = await Run(client, """{"delete":{"entities":["ghost"]}}""");
 
-        Assert.Equal([new HealthModelBuildSuccess("entities", "ghost", HealthModelBuildAction.Unchanged)], result.Succeeded);
+        Assert.Equal([new HealthModelBuildSuccess(HealthModelResourceType.Entities, "ghost", HealthModelBuildAction.Unchanged)], result.Succeeded);
         Assert.Empty(client.Made("delete"));
     }
 
@@ -87,7 +87,7 @@ public class HealthModelBuildServiceTests
 
         var result = await Run(client, """{"entities":[{"name":"hm-test-resource-1","properties":{"signalGroups":{"azureResource":{"signals":[]}}}}]}""");
 
-        Assert.Equal([new HealthModelBuildSuccess("entities", EntityName("resource-1"), HealthModelBuildAction.Updated)], result.Succeeded);
+        Assert.Equal([new HealthModelBuildSuccess(HealthModelResourceType.Entities, EntityName("resource-1"), HealthModelBuildAction.Updated)], result.Succeeded);
         var properties = ((HealthModelEntityData)client.Live[entityKey]).Properties!;
         Assert.Empty(properties.SignalGroups!.AzureResource!.Signals);
         Assert.Equal(("ui-angular", 40d), (properties.DisplayName, properties.CanvasPosition!.X));

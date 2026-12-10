@@ -21,9 +21,9 @@ public class HealthModelBuildCommandTests : SubscriptionCommandUnitTestsBase<Hea
     private const string TestHealthModel = "shop";
     private const string TestManifest = """{"entities":[{"name":"api","properties":{"displayName":"API"}}]}""";
 
-    private static readonly HealthModelBuildSuccess s_created = new("entities", "api", HealthModelBuildAction.Created);
-    private static readonly HealthModelBuildSuccess s_unchanged = new("entities", "web", HealthModelBuildAction.Unchanged);
-    private static readonly HealthModelBuildError s_refused = new("relationships", "shop-api", "The build does not try this resource, because the write of entities fails.");
+    private static readonly HealthModelBuildSuccess s_created = new(HealthModelResourceType.Entities, "api", HealthModelBuildAction.Created);
+    private static readonly HealthModelBuildSuccess s_unchanged = new(HealthModelResourceType.Entities, "web", HealthModelBuildAction.Unchanged);
+    private static readonly HealthModelBuildError s_refused = new(HealthModelResourceType.Relationships, "shop-api", "The build does not try this resource, because the write of entities fails.");
 
     private Task<CommandResponse> BuildAsync(string manifest = TestManifest, params string[] more) =>
         ExecuteCommandAsync(["--subscription", TestSubscription, "--tenant", TestTenant, "--resource-group", TestResourceGroup, "--health-model", TestHealthModel, "--manifest", manifest, .. more]);

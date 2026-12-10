@@ -35,6 +35,7 @@ namespace Azure.Mcp.Tools.Monitor.Commands;
 [JsonSerializable(typeof(HealthModelIdentity))]
 [JsonSerializable(typeof(HealthModelInspectResult))]
 [JsonSerializable(typeof(HealthModelListCommand.HealthModelListCommandResult))]
+[JsonSerializable(typeof(HealthModelResourceType))]
 [JsonSerializable(typeof(HealthModelSummary))]
 [JsonSerializable(typeof(IngestionUploadResult))]
 [JsonSerializable(typeof(IngestionValidationIssue))]
