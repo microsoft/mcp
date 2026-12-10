@@ -80,7 +80,7 @@ function FilterTestProjects {
 
         $testProjects = $testProjects | Where-Object {
             $testProjectPath = $_.Relative
-            ($changedPaths | Where-Object { $testProjectPath.StartsWith($_) }).Count -gt 0
+            ($changedPaths | Where-Object { $testProjectPath.StartsWith("$($_.TrimEnd('/'))/") }).Count -gt 0
         }
     }
 
@@ -93,12 +93,15 @@ function FilterTestProjects {
         }
     }
 
-    $normalizedPathFilters = $Paths ? ($Paths | ForEach-Object { "*$($_.Replace('\', '/'))*" }) : @()
+    $normalizedPathFilters = $Paths ? ($Paths | ForEach-Object { $_.Replace('\', '/').TrimStart('./').TrimEnd('/') }) : @()
 
     if($normalizedPathFilters) {
         $testProjects = $testProjects | Where-Object {
             foreach($filter in $normalizedPathFilters) {
-                if ($_.Relative -like $filter) {
+                if ($_.Relative -like "$filter/*" -or
+                    $_.Relative -like "*/$filter/*" -or
+                    $_.Relative -like "*.$filter/*" -or
+                    $_.Relative -like $filter) {
                     return $true
                 }
             }
@@ -350,7 +353,7 @@ try {
     # which aborts coverage collection for the whole test project on Windows.
     $coverageArg = $CollectCoverage ? "--coverlet --coverlet-output-format cobertura --coverlet-exclude '[*.Tests]*'" : ""
     $resultsArg = "--results-directory '$TestResultsPath'"
-    $loggerArg = "--report-xunit-trx --output 'Detailed'"
+    $loggerArg = "--report-xunit-trx --output 'Normal' --no-progress --show-stdout 'Failed' --show-stderr 'Failed'"
     $filterArg = switch ($TestType) {
         'Live' { "--filter-trait 'TestType=Live'" }
         'Unit' { "--filter-not-trait 'TestType=Live'" }
@@ -358,7 +361,7 @@ try {
         default { "" }
     }
 
-    $command = "dotnet test $coverageArg $resultsArg $loggerArg $filterArg"
+    $command = "dotnet test --verbosity quiet $coverageArg $resultsArg $loggerArg $filterArg"
 
     Invoke-LoggedMsBuildCommand -Command $command -AllowedExitCodes @(0, 1)
 }

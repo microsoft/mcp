@@ -43,12 +43,9 @@ public sealed class DeviceProvisioningServiceGetCommand(
         ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
-
-        if (!IsValidServiceName(options.Service))
-        {
-            validationResult.Errors.Add(
-                "--service must be 3-64 characters long, contain only letters, numbers, or hyphens, and start and end with a letter or number.");
-        }
+        DeviceProvisioningInputValidator.ValidateServiceName(
+            options.Service,
+            validationResult);
     }
 
     public override async Task<CommandResponse> ExecuteAsync(
@@ -88,27 +85,4 @@ public sealed class DeviceProvisioningServiceGetCommand(
     public record DeviceProvisioningServiceGetCommandResult(
         DeviceProvisioningServiceDescription DeviceProvisioningService,
         bool AreResultsTruncated);
-
-    private static bool IsValidServiceName(string value)
-    {
-        if (value.Length is < 3 or > 64 ||
-            value[0] == '-' ||
-            value[^1] == '-')
-        {
-            return false;
-        }
-
-        foreach (var ch in value)
-        {
-            var isAlphaNumeric = (ch >= 'a' && ch <= 'z') ||
-                                 (ch >= 'A' && ch <= 'Z') ||
-                                 (ch >= '0' && ch <= '9');
-            if (!isAlphaNumeric && ch != '-')
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
 }

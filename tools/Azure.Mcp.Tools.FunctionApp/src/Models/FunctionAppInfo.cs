@@ -6,11 +6,11 @@ using System.Text.Json.Serialization;
 namespace Azure.Mcp.Tools.FunctionApp.Models;
 
 public record FunctionAppInfo(
-    [property: JsonPropertyName("name")] string? Name,
-    [property: JsonPropertyName("resourceGroupName")] string? ResourceGroupName,
-    [property: JsonPropertyName("location")] string? Location,
-    [property: JsonPropertyName("appServicePlanName")] string? AppServicePlanName,
-    [property: JsonPropertyName("status")] string? Status,
-    [property: JsonPropertyName("defaultHostName")] string? DefaultHostName,
-    [property: JsonPropertyName("tags")] IDictionary<string, string>? Tags
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ResourceGroupName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Location,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? AppServicePlanName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Status,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? DefaultHostName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IDictionary<string, string>? Tags
 );

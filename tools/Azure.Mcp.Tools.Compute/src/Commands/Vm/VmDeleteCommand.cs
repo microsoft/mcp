@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Compute.Options.Vm;
@@ -80,5 +81,5 @@ public sealed class VmDeleteCommand(ILogger<VmDeleteCommand> logger, IComputeSer
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmDeleteCommandResult(string Message, bool Success);
+    public sealed record VmDeleteCommandResult([property: JsonPropertyName("Message")] string Message, [property: JsonPropertyName("Success")] bool Success);
 }

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.CloudArchitect.Options;
 
 namespace Azure.Mcp.Tools.CloudArchitect.Models;
@@ -10,8 +11,8 @@ namespace Azure.Mcp.Tools.CloudArchitect.Models;
 /// </summary>
 public sealed record CloudArchitectResponseObject(
     string DisplayText,
-    string DisplayThought,
-    string DisplayHint,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? DisplayThought,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? DisplayHint,
     int QuestionNumber,
     int TotalQuestions,
     bool NextQuestionNeeded,

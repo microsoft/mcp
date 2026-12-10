@@ -13,8 +13,10 @@ public sealed class EscapeKqlIdentifierTests
     [InlineData("MyTable", "['MyTable']")]
     [InlineData("table_name", "['table_name']")]
     [InlineData("table with spaces", "['table with spaces']")]
-    [InlineData("table'name", "['table''name']")]
-    [InlineData("table''double", "['table''''double']")]
+    [InlineData("table'name", "['table\\'name']")]
+    [InlineData("table''double", "['table\\'\\'double']")]
+    [InlineData("table\\name", "['table\\\\name']")]
+    [InlineData("x\\' ]", "['x\\\\\\' ]']")]
     [InlineData("table\ninjection", "['table\ninjection']")]
     [InlineData("table\rinjection", "['table\rinjection']")]
     [InlineData("table\0injection", "['table\0injection']")]
@@ -27,7 +29,7 @@ public sealed class EscapeKqlIdentifierTests
     [Theory]
     [InlineData("['MyTable']", "['MyTable']")]
     [InlineData("[\"MyTable\"]", "['MyTable']")]
-    [InlineData("['table''name']", "['table''''name']")]
+    [InlineData("['table''name']", "['table\\'\\'name']")]
     public static void EscapeKqlIdentifier_UnescapesAndReescapes(string input, string expected)
     {
         var result = KustoService.EscapeKqlIdentifier(input);

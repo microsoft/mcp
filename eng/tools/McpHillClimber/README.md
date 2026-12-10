@@ -15,9 +15,23 @@ For each run, the runner:
    repo-pinned vally (`eng/common/scripts/eval`). Each vally run gets a generated `.vally.yaml` whose
    `mcp_hillclimb` environment points at the binary under test, in temp directories outside the repo
    so this repo's agent instructions don't leak into the agent under test.
-3. For each iteration, asks Copilot CLI to edit only `target.editablePaths`. Shell, web, and commit
-   access are denied. The runner rejects out-of-scope or evaluation-file changes, rebuilds, and runs
-   unit tests for changed toolsets (excluding `TestType=Live`) before re-evaluating.
+3. For each iteration, asks the improvement agent (Copilot CLI in autopilot mode, in the candidate
+   worktree) to edit only `target.editablePaths`. The agent may write files and run `dotnet build`,
+   `dotnet test`, `git status`, and `git diff` to check its change. Web fetch, `az`, `azd`, and Git
+   commands that change history, branches, or configuration are denied, and every MCP server the CLI
+   would load (user, workspace, plugin, and built-in) is disabled for the session. AI credits are not
+   capped; each session's credits and tokens are recorded instead. The prompt is the same for every
+   spec: find each failure's cause and fix it where it lies. That means the code when it mishandles a
+   valid request (preferred), the tool's description or parameters when the model didn't choose or use
+   the right tool, or the error message when the caller's own input is wrong. The spec's objective only
+   changes the metric and the acceptance rule stated in the prompt. When the previous iteration
+   produced a change that wasn't kept, the agent gets that patch and the rejection reason so it can
+   reuse the useful parts.
+   The runner rejects out-of-scope or evaluation-file changes, rebuilds, and runs unit tests for
+   changed toolsets (excluding `TestType=Live`) before re-evaluating. If the build or tests fail and
+   `improvementAgent.maxTestRepairs` allows it, the agent gets another attempt with the failing tests
+   and compiler errors quoted in its prompt (also saved as `failure-excerpt.txt`) and the full log
+   path; a repair that removes `[Fact]`/`[Theory]` tests or adds `Skip =` is rejected.
 4. Accepts a candidate only when the pass rate improves by the required amount and no scenario or model
    regresses beyond its tolerance. Candidates must also have no execution errors and meet the minimum
    MCP invocation rate. A score-only improvement is kept as the next starting point but is not
@@ -64,11 +78,35 @@ Artifacts are written to `.work/hillclimb/<name>-<timestamp>-<id>/` (ignored by 
 
 - `report.md`, and `report.json` with per-scenario and per-model metrics and decisions
 - `evaluations/`: the eval snapshot used by the run (its SHA-256 is in the report)
-- build, test, vally, and agent logs
+- build, test, vally, and agent logs; each agent session's `agent.jsonl` is the CLI's JSON event
+  trajectory, including per-call token usage
+- `iteration-N/feedback.md`: the improvement agent's input. It says why the previous candidate was not
+  kept (with build and test errors), then lists the development trials that failed or had failed
+  matching calls, worst first, with failing-call samples, grader evidence, and an answer excerpt
 - `iteration-N/candidate.patch`
+- `agent-usage.json` for each agent session (from `copilot --usage-output-file`); `report.json` records
+  each session's AI credits, tokens (input, output, cache read/write, reasoning), and models, and
+  `report.md` sums credits and input/output tokens per iteration
 
 Apply an accepted patch with `git apply <patch>`. Remove the run's worktrees (listed in `report.json`)
 with `git worktree remove <path>`, then run `git worktree prune`.
+
+### Summarizing a run
+
+`summarize.mjs` turns a finished run directory into `detailed-summary.md`: outcome, setup (including the
+model the improvement agent actually ran on and its total AI credits and tokens), timeline, metrics per phase,
+failed calls grouped by type (wrong command name, unknown arguments, missing option, KQL rejected by the
+service, and so on), each iteration's patch files, changelog text, agent sessions, build or test
+failures, trial grids with the judge's reasons, and the held-out check.
+
+```powershell
+node eng/tools/McpHillClimber/summarize.mjs --run .work/hillclimb/<run>
+```
+
+To share results, `--export <dir>` also copies `report.md`, `report.json`, `plan.json`, each iteration's
+patch, and failing unit-test logs. Exported files replace the run directory, repository, and home paths
+and GUIDs (except in patches); add `--redact <text>` (repeatable) for resource group or other lab names.
+Add your conclusions where the summary's comment says so.
 
 ## Experiment specs
 
@@ -90,11 +128,14 @@ models:
   judges: [claude-sonnet-5]      # exactly one; used by prompt graders
 improvementAgent:
   enabled: true                  # false behaves like --baseline-only
+  runner: copilot-cli            # optional (default); the only runner so far
   model: claude-opus-5.5
+  maxTestRepairs: 2              # optional (default 0); repair attempts after a build or unit-test failure
 mcp:
   serverName: azmcp              # optional; MCP tools appear to the agent as "<serverName>-<tool>"
 experiment:
   repetitions: 2                 # trials per stimulus and model
+  heldOutRepetitions: 5          # optional; trials per held-out stimulus and model (default: repetitions)
 acceptance:                      # percentage points, except the rate (0-1)
   minimumPassRateImprovementPoints: 5
   maximumScenarioRegressionPoints: 0
@@ -115,7 +156,6 @@ limits:                          # checked before any work starts, except durati
   maxAnswerGenerations: 100
   maxJudgeCalls: 100
   maxDurationMinutes: 240
-  maxAgentCreditsPerIteration: 10
 ```
 
 Keep editable paths as narrow as the failures you are targeting. Review each accepted patch like any
@@ -139,7 +179,8 @@ turns and input tokens spent before the first successful call. A candidate is ac
   guards still pass (`minimumPassRateImprovementPoints` may be 0).
 
 A smaller failure reduction that passes the guards is kept as a refinement. The improvement agent sees
-sample failing arguments and results, and `report.md` adds a failures-per-trial column.
+sample failing arguments and results, and its prompt names the failed calls as the primary metric.
+`report.md` adds a failures-per-trial column.
 
 `specs/kql-errors.yaml` targets KQL errors from `monitor_resource_log_query` and
 `monitor_workspace_log_query`, such as `SEM0100` when an agent queries `AppTraces` at Function App
@@ -217,7 +258,11 @@ Ongoing cost is mainly the private endpoint, storage, and Log Analytics; the app
 instances.
 
 Use a subscription dedicated to testing. The agent under test has the signed-in user's Azure access, and
-the evals' read-only requirements are enforced by graders after the fact, not by permissions.
+the evals' read-only requirements are enforced by graders after the fact, not by permissions. Those
+graders match mutating `az` commands with `args.command`, which vally tests against the raw shell
+command. Don't use a tool-calls `pattern` for this: vally tests it against the JSON-serialized
+arguments, where a multiline script is one line, so a read-only command and a later unrelated word
+such as `$start` would match.
 
 The MCP server under test authenticates with the Azure CLI's default subscription and tenant, not the Az
 PowerShell context that `New-TestResources.ps1` uses. Before a run, make the lab subscription the CLI

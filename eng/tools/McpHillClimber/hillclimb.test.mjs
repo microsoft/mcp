@@ -7,8 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { assertScope, decide, loadSpec, runHillclimb, summarize, validateSpec } from "./hillclimb.mjs";
-import { git } from "./process.mjs";
+import { assertScope, decide, failureExcerpt, feedbackPacket, loadSpec, readAgentUsage, runHillclimb, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
+import { git, runProcess } from "./process.mjs";
 import { inspectEvaluations, readTrials, toolCallMetrics, vallyConfig } from "./vally.mjs";
 
 const specFile = name => new URL(`specs/${name}.yaml`, import.meta.url);
@@ -63,6 +63,63 @@ test("validateSpec rejects editable paths outside MCP sources or containing eval
     const evaluations = { ...spec().evaluations, root: "tools/Azure.Mcp.Tools.Kusto/tests" };
     assert.throws(() => validateSpec({ ...spec(), evaluations }), /must not contain evaluations.root/);
     assert.throws(() => validateSpec({ ...spec(), models: { answers: ["a"], judges: ["j1", "j2"] } }), /exactly one judge/);
+    assert.throws(() => validateSpec({ ...spec(), improvementAgent: { ...spec().improvementAgent, runner: "other" } }), /runner must be one of: copilot-cli/);
+});
+
+test("failureExcerpt keeps failing tests with their messages and compiler errors, without stack frames", () => {
+    const testLog = [
+        "Running tests from C:\\w\\Tests.dll (net10.0|x64)",
+        "failed Azure.Mcp.Tools.Monitor.Tests.Log.WorkspaceLogQueryCommandTests.ExecuteAsync_WithoutTable_Succeeds (30ms)",
+        "  from C:\\w\\Tests.dll (net10.0|x64)",
+        "  NSubstitute.Exceptions.AmbiguousArgumentsException : Cannot determine argument specifications to use.",
+        "      QueryWorkspaceLogs(\"sub\", \"ws\", *<null>*)",
+        "    at NSubstitute.Core.Arguments.ArgumentSpecificationsFactory.Create()",
+        "    at WorkspaceLogQueryCommandTests.cs:264",
+        "Test run summary: Failed!",
+    ].join("\r\n");
+    assert.equal(failureExcerpt(testLog), [
+        "failed Azure.Mcp.Tools.Monitor.Tests.Log.WorkspaceLogQueryCommandTests.ExecuteAsync_WithoutTable_Succeeds (30ms)",
+        "  NSubstitute.Exceptions.AmbiguousArgumentsException : Cannot determine argument specifications to use.",
+        "      QueryWorkspaceLogs(\"sub\", \"ws\", *<null>*)",
+    ].join("\n"));
+    const error = "C:\\w\\Tool.cs(12,5): error CS1002: ; expected [C:\\w\\Tool.csproj]";
+    assert.equal(failureExcerpt(`Restore complete\n${error}\n${error}\nBuild FAILED.`), error);
+    assert.equal(failureExcerpt("a\n\nb\nc", 2), "b\nc");
+});
+
+test("readAgentUsage converts the CLI usage export to AI credits and tokens", () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-usage-"));
+    try {
+        const file = path.join(directory, "usage.json");
+        const usage = (inputTokens, outputTokens) => ({ usage: { inputTokens, outputTokens, cacheReadTokens: 10, cacheWriteTokens: 1, reasoningTokens: 2 } });
+        fs.writeFileSync(file, JSON.stringify({ totalNanoAiu: 2_500_000_000, aiCreditsStatus: "complete", modelMetrics: { a: usage(100, 5), b: usage(50, 3) } }));
+        assert.deepEqual(readAgentUsage(file), {
+            file, aiCredits: 2.5, status: "complete", models: ["a", "b"],
+            tokens: { input: 150, output: 8, cacheRead: 20, cacheWrite: 2, reasoning: 4 },
+        });
+        fs.writeFileSync(file, "{}");
+        assert.deepEqual(readAgentUsage(file), { file, aiCredits: null, tokens: null, models: [], status: "unknown" });
+        assert.equal(readAgentUsage(path.join(directory, "missing.json")).status, "missing");
+    } finally {
+        fs.rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test("runProcess forwards each argument separately through the Windows copilot shim", { skip: process.platform !== "win32" }, async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-shim-"));
+    try {
+        fs.writeFileSync(path.join(directory, "echo.cjs"), "console.log(JSON.stringify(process.argv.slice(2)));");
+        fs.writeFileSync(path.join(directory, "copilot.ps1"), `& "${process.execPath}" "${path.join(directory, "echo.cjs")}" $args`);
+        const args = ["-p", 'a "quoted" prompt', "--allow-tool", "shell(dotnet test:*)", "--add-dir", path.join(directory, "a b")];
+        const log = path.join(directory, "log.txt");
+        await runProcess("copilot", args, {
+            cwd: directory, log, deadline: Date.now() + 60_000,
+            env: { PATH: `${directory}${path.delimiter}${process.env.PATH}` },
+        });
+        assert.deepEqual(JSON.parse(fs.readFileSync(log, "utf8")), args);
+    } finally {
+        fs.rmSync(directory, { recursive: true, force: true });
+    }
 });
 
 test("assertScope rejects evaluation files even under editable prefixes", () => {
@@ -97,12 +154,31 @@ test("decide rejects per-scenario regressions despite overall gains", () => {
     assert.match(decision.reasons[0], /scenarios\/a/);
 });
 
+test("feedbackPacket explains the previous rejection and lists only trials needing attention, worst first", () => {
+    const failures = (failures, calls = 2) => ({ calls, failures, recovered: 0, samples: failures ? [{ arguments: { query: `q${failures}` }, result: "SEM0100" }] : [] });
+    const trials = [
+        { ...trial("clean", true), stimulus: "s", toolFailures: failures(0) },
+        { ...trial("judged", false), stimulus: "s", evidence: "missed the root cause", answer: "It is DNS.", toolFailures: failures(0) },
+        { ...trial("one", true), stimulus: "s", toolFailures: failures(1) },
+        { ...trial("two", false), stimulus: "s", toolFailures: failures(2) },
+    ];
+    const kql = loadSpec(specFile("kql-errors"));
+    const packet = feedbackPacket(kql, trials, { reasons: ["Build failed. See build.log"], excerpt: "error CS1002" });
+    assert.match(packet, /## Previous candidate rejected\n\n- Build failed\. See build\.log\n\nFailing tests and errors:\n\n```text\nerror CS1002\n```/);
+    const order = [...packet.matchAll(/^### \d+\. (\w+):/gm)].map(match => match[1]);
+    assert.deepEqual(order, ["two", "one", "judged"]);
+    assert.match(packet, /3 of 4 trials failed or had failed matching calls; 3 of 8 matching calls failed/);
+    assert.match(packet, /"query": "q2"/);
+    assert.match(packet, /Grader evidence:\n\n> missed the root cause\n\nAnswer excerpt:\n\n> It is DNS\./);
+    assert.match(feedbackPacket(kql, trials, { retained: true, reasons: ["r"] }), /## Previous candidate kept as a refinement/);
+});
+
 test("readTrials scores errored trials as failures and detects MCP calls by server name", () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-")), "trials.jsonl");
     fs.writeFileSync(file, [
         { type: "run-start" },
         { type: "trial-result", stimulus: "s", status: "success", gradeResult: { passed: true, score: 0.8 },
-            trajectory: { events: [{ type: "tool_call", data: { toolName: "azmcp-appservice" } }, { type: "token_usage", data: { model: "m" } }] } },
+            trajectory: { output: "final answer", events: [{ type: "tool_call", data: { toolName: "azmcp-appservice" } }, { type: "token_usage", data: { model: "m" } }] } },
         { type: "trial-result", stimulus: "s", status: "error", error: "timeout", gradeResult: null,
             trajectory: { events: [{ type: "tool_call", data: { toolName: "azure-appservice" } }] } },
         { type: "trial-result", stimulus: "s", status: "success", gradeResult: { passed: true, score: 1 },
@@ -110,7 +186,7 @@ test("readTrials scores errored trials as failures and detects MCP calls by serv
     ].map(value => JSON.stringify(value)).join("\n"));
     const options = { scenario: "e", model: "m", stimuli: ["s"], repetitions: 3, serverName: "azmcp" };
     const [ok, failed, substituted] = readTrials(file, options);
-    assert.deepEqual([ok.passed, ok.score, ok.mcpInvoked], [true, 0.8, true]);
+    assert.deepEqual([ok.passed, ok.score, ok.mcpInvoked, ok.answer], [true, 0.8, true, "final answer"]);
     assert.deepEqual([failed.passed, failed.score, failed.executionError, failed.mcpInvoked, failed.evidence], [false, 0, true, false, "timeout"]);
     assert.deepEqual([substituted.passed, substituted.executionError], [false, true]);
     assert.match(substituted.evidence, /ran on fallback/);
@@ -155,6 +231,94 @@ test("runHillclimb keeps only in-scope improvements and saves the accepted patch
         assert.ok(fs.existsSync(path.join(report.directory, "report.md")));
         assert.ok(fs.existsSync(path.join(report.directory, "evaluations", "e.eval.yaml")));
         assert.match(report.evaluationDigest, /^[0-9a-f]{64}$/);
+    } finally {
+        git(repo, ["worktree", "prune"]);
+        fs.rmSync(repo, { recursive: true, force: true });
+    }
+});
+
+test("testWeakening flags removed or skipped tests but allows changed expectations", () => {
+    const before = "[Fact]\npublic void A() {}\n[Theory]\n[InlineData(1)]\npublic void B(int x) {}\n";
+    assert.equal(testWeakening(before, before.replace("{}", "{ Assert.True(true); }")), null);
+    assert.equal(testWeakening(before, `${before}[Fact]\npublic void C() {}\n`), null);
+    assert.equal(testWeakening(before, "[Theory]\n[InlineData(1)]\npublic void B(int x) {}\n"), "removed tests");
+    assert.equal(testWeakening(before, before.replace("[Fact]", "[Fact(Skip = \"flaky\")]")), "skipped tests");
+    assert.equal(testWeakening(before, ""), "removed tests");
+});
+
+test("runHillclimb repairs failing unit tests, rejects weakened tests, and sizes held-out runs separately", async () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-repo-"));
+    git(repo, ["init", "--quiet"]);
+    const tool = path.join("tools", "Azure.Mcp.Tools.Kusto");
+    fs.mkdirSync(path.join(repo, tool, "tests"), { recursive: true });
+    fs.writeFileSync(path.join(repo, tool, "Tool.cs"), "old\n");
+    fs.writeFileSync(path.join(repo, tool, "tests", "ToolTests.cs"), "[Fact] A\n[Fact] B\n");
+    fs.mkdirSync(path.join(repo, "evals"));
+    fs.writeFileSync(path.join(repo, "evals", "e.eval.yaml"), "stimuli: []\n");
+    fs.writeFileSync(path.join(repo, ".gitignore"), ".work/\n");
+    git(repo, ["add", "."]);
+    git(repo, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "init"]);
+    const run = {
+        ...spec(), evaluations: { root: "evals", development: ["e.eval.yaml"] },
+        experiment: { repetitions: 1, heldOutRepetitions: 3 },
+        improvementAgent: { ...spec().improvementAgent, maxTestRepairs: 1 },
+        limits: { ...spec().limits, maxIterations: 2 },
+    };
+    const inspect = () => [
+        { relative: "e.eval.yaml", stimuli: ["s"], judgeCalls: 1, heldOut: false },
+        { relative: "h.eval.yaml", stimuli: ["s"], judgeCalls: 1, heldOut: true },
+    ];
+    const plan = await runHillclimb({ spec: run, repo, dryRun: true }, { inspect });
+    // Development: 1 stimulus x 1 repetition x 3 passes; held-out: 1 stimulus x 3 repetitions x 2 servers.
+    assert.deepEqual([plan.plannedGenerations, plan.heldOutRepetitions], [3 + 6, 3]);
+    const repetitions = [];
+    let iteration = 0;
+    const excerpts = [], previous = [];
+    const log = path.join(repo, "tests.log");
+    fs.writeFileSync(log, "failed ToolTests.B (1ms)\n  Expected new but was old\n    at ToolTests.cs:2\n");
+    try {
+        const report = await runHillclimb({ spec: { ...run, evaluations: { ...run.evaluations, heldOut: ["h.eval.yaml"] } }, repo }, {
+            inspect,
+            build: async source => source,
+            test: async source => {
+                if (!fs.readFileSync(path.join(source, tool, "tests", "ToolTests.cs"), "utf8").includes("fixed")) {
+                    throw new Error(`dotnet exited 1. See ${log}`);
+                }
+            },
+            improve: async ({ source, previous: rejected }) => {
+                iteration++;
+                previous.push(rejected);
+                fs.writeFileSync(path.join(source, tool, "Tool.cs"), "new\n");
+                return { aiCredits: 1.5, tokens: { input: 1_200_000, output: 35_000, cacheRead: 0, cacheWrite: 0, reasoning: 0 }, status: "complete" };
+            },
+            repair: async ({ source, excerpt }) => {
+                excerpts.push(excerpt);
+                // The first iteration deletes a failing test; the second fixes its expectation.
+                const content = iteration === 1 ? "[Fact] A fixed\n" : "[Fact] A fixed\n[Fact] B\n";
+                fs.writeFileSync(path.join(source, tool, "tests", "ToolTests.cs"), content);
+                return { aiCredits: null, status: "missing" };
+            },
+            evaluate: async ({ binary, repetitions: count }) => {
+                repetitions.push(count);
+                const fixed = fs.readFileSync(path.join(binary, tool, "Tool.cs"), "utf8") === "new\n";
+                return [trial("e.eval.yaml", fixed)];
+            },
+        });
+        assert.equal(report.status, "accepted", report.error);
+        assert.match(report.iterations[0].error, /weakened tests: .*ToolTests\.cs \(removed tests\)/);
+        assert.equal(report.iterations[1].repairs.length, 1);
+        assert.equal(report.iterations[1].decision.accepted, true);
+        assert.deepEqual(excerpts, Array(2).fill("failed ToolTests.B (1ms)\n  Expected new but was old"));
+        // The rejected first candidate is offered to the second iteration with its rejection reason.
+        assert.equal(previous[0], undefined);
+        assert.equal(previous[1].patch, report.iterations[0].patch);
+        assert.match(previous[1].reason, /weakened tests/);
+        assert.deepEqual(report.iterations[1].agentUsage.map(item => [item.stage, item.aiCredits]), [["improve", 1.5], ["repair-1", null]]);
+        assert.equal(report.iterations[1].agentCredits, 1.5);
+        assert.equal(report.iterations[1].agentTokens.input, 1_200_000);
+        assert.match(fs.readFileSync(path.join(report.directory, "report.md"), "utf8"), /\| 2 \| 100\.0% \| 100\.0% \| 1\.50 \| 1\.2M \/ 35k \| Accepted \|/);
+        assert.match(fs.readFileSync(report.acceptedPatch, "utf8"), /\+\[Fact\] A fixed/);
+        assert.deepEqual(repetitions, [1, 1, 3, 3]);
     } finally {
         git(repo, ["worktree", "prune"]);
         fs.rmSync(repo, { recursive: true, force: true });

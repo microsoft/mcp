@@ -1,11 +1,13 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
+
 namespace Azure.Mcp.Tools.Communication.Models;
 
 public sealed record SmsResult(
-    string? MessageId,
-    string? To,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? MessageId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? To,
     bool Successful,
     int HttpStatusCode,
-    string? ErrorMessage);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ErrorMessage);

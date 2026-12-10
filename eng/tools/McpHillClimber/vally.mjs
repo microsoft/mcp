@@ -87,7 +87,8 @@ const resultText = result => typeof result === "string" ? result : JSON.stringif
 const failedResult = result => !result || result.data?.success === false ||
     /"status"\s*:\s*[45]\d\d\b/.test(resultText(result.data?.result));
 
-export function toolCallMetrics(events, serverName, callPattern, errors = new Map()) {
+// Returns the MCP calls matching `callPattern` in trajectory order, with whether each failed and its result text.
+export function matchingToolCalls(events, serverName, callPattern, errors = new Map()) {
     const pattern = compilePattern(callPattern);
     const results = new Map(events.filter(event => event.type === "tool_result").map(event => [event.data?.toolCallId, event]));
     const calls = [];
@@ -103,12 +104,17 @@ export function toolCallMetrics(events, serverName, callPattern, errors = new Ma
         const result = results.get(event.data.toolCallId);
         const failed = failedResult(result);
         const text = result?.data?.result === undefined ? errors.get(event.data.toolCallId) ?? "" : resultText(result.data.result);
-        calls.push({ args, failed, result: text });
+        calls.push({ name, args, failed, result: text });
         if (!failed && turnsToSuccess === null) {
             turnsToSuccess = turns;
             inputTokensToSuccess = inputTokens;
         }
     }
+    return { calls, turnsToSuccess, inputTokensToSuccess };
+}
+
+export function toolCallMetrics(events, serverName, callPattern, errors = new Map()) {
+    const { calls, turnsToSuccess, inputTokensToSuccess } = matchingToolCalls(events, serverName, callPattern, errors);
     const failures = calls.filter(call => call.failed);
     return {
         calls: calls.length,
@@ -122,7 +128,7 @@ export function toolCallMetrics(events, serverName, callPattern, errors = new Ma
 
 // vally's trajectory omits the error text of failed tool calls; the Copilot session log beside the results keeps it at
 // <run>/<eval name>/<stimulus folder>/<model>/<trial index>/events.jsonl. Best effort: returns an empty map if absent.
-function sessionToolErrors(directory, record) {
+export function sessionToolErrors(directory, record) {
     const errors = new Map();
     const normalize = value => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const stimulus = normalize(record.stimulus);
@@ -145,6 +151,14 @@ function sessionToolErrors(directory, record) {
     return errors;
 }
 
+// The Copilot SDK silently falls back to a default model for unknown model IDs.
+export function modelMismatch(record, model) {
+    const usedModels = [...new Set((record.trajectory?.events ?? [])
+        .filter(event => event.type === "token_usage" && event.data?.model).map(event => event.data.model))];
+    return usedModels.some(used => used !== model)
+        ? `Requested model ${model} but the agent ran on ${usedModels.join(", ")}.` : undefined;
+}
+
 export function readTrials(file, { scenario, model, stimuli, repetitions, serverName, objective }) {
     const records = fs.readFileSync(file, "utf8").split(/\r?\n/).filter(line => line.trim()).map(line => JSON.parse(line));
     const trials = records.filter(record => record.type === "trial-result");
@@ -153,12 +167,8 @@ export function readTrials(file, { scenario, model, stimuli, repetitions, server
     return trials.map(record => {
         const stimulus = record.stimulus ?? record.trajectory?.stimulus?.name;
         const grade = record.gradeResult;
-        // The Copilot SDK silently falls back to a default model for unknown model IDs.
-        const usedModels = [...new Set((record.trajectory?.events ?? [])
-            .filter(event => event.type === "token_usage" && event.data?.model).map(event => event.data.model))];
-        const modelMismatch = usedModels.some(used => used !== model)
-            ? `Requested model ${model} but the agent ran on ${usedModels.join(", ")}.` : undefined;
-        const executionError = record.status === "error" || Boolean(modelMismatch);
+        const mismatch = modelMismatch(record, model);
+        const executionError = record.status === "error" || Boolean(mismatch);
         if (!expected.get(stimulus) || !["success", "error"].includes(record.status) ||
             (!executionError && typeof grade?.passed !== "boolean") ||
             (grade?.score !== undefined && (!Number.isFinite(grade.score) || grade.score < 0 || grade.score > 1))) {
@@ -176,8 +186,9 @@ export function readTrials(file, { scenario, model, stimuli, repetitions, server
             scenario, model, stimulus, passed,
             score: executionError ? 0 : grade.score ?? Number(grade.passed),
             mcpInvoked, executionError, ...(toolFailures && { toolFailures }),
-            evidence: [modelMismatch, record.error, grade?.evidence, ...(grade?.details ?? []).filter(detail => !detail.passed).map(detail => detail.evidence)]
+            evidence: [mismatch, record.error, grade?.evidence, ...(grade?.details ?? []).filter(detail => !detail.passed).map(detail => detail.evidence)]
                 .filter(Boolean).join("\n").slice(0, 4000),
+            answer: String(record.trajectory?.output ?? "").slice(0, 4000),
         };
     });
 }
