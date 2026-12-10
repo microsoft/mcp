@@ -1269,6 +1269,7 @@ azmcp appservice webapp diagnostic list --subscription "my-subscription" \
 
 ```bash
 # Diagnose an App Service Web App with detector
+# Results include the detector's table columns, rows, and rendering settings when available.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp appservice webapp diagnostic diagnose --subscription <subscription> \
                                             --resource-group <resource-group> \
@@ -1357,9 +1358,9 @@ azmcp azurebackup vault create --subscription <subscription> \
                                --vault-type <vault-type> \
                                [--sku <sku>] \
                                [--enable-public-network-access <true|false>] \
-                               [--storage-type <storage-type>]
+                               [--storage-type <GeoRedundant|LocallyRedundant|ZoneRedundant>]
 
-# Retrieves backup vault information. When --vault and --resource-group are specified, returns detailed information about a single vault including type, location, SKU, storage redundancy, and managed identity details when configured. Identity details include the identity type, principal ID, tenant ID, and attached user-assigned identities with their resource IDs, principal IDs, and client IDs. When omitted, lists all backup vaults (RSV and Backup vaults) in the subscription. Optionally filter by --vault-type ('rsv' or 'dpp') and/or --resource-group to narrow the listing results. Use --expand to include extended posture fields: 'security' (encryption key URI and cross-region restore state; DPP vaults additionally return encryption state — RSV vaults omit it because the vault GET API does not return an explicit state field), 'mua' (Multi-User Authorization / Resource Guard link), or 'all'.
+# Retrieves backup vault information. When --vault and --resource-group are specified, returns detailed information about a single vault including type, location, SKU, storage redundancy, and managed identity details when configured. Identity details include the identity type, principal ID, tenant ID, and attached user-assigned identities with their resource IDs, principal IDs, and client IDs. When omitted, lists all backup vaults (RSV and Backup vaults) in the subscription. Optionally filter by --vault-type ('rsv' or 'dpp') and/or --resource-group to narrow the listing results. Use --expand to include extended posture fields: 'security' (encryption key URI and cross-region restore state; DPP vaults additionally return encryption state — RSV vaults omit it because the vault GET API does not return an explicit state field; for RSV vaults the cross-region restore state is reconciled with the backup storage configuration, reported as enabled when either source reports it enabled, and any disagreement is explained in 'crossRegionRestoreNote'), 'mua' (Multi-User Authorization / Resource Guard link), or 'all'.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp azurebackup vault get --subscription <subscription> \
                             [--resource-group <resource-group>] \
@@ -1370,7 +1371,11 @@ azmcp azurebackup vault get --subscription <subscription> \
 # Updates vault-level settings including soft delete, immutability, managed identity, and public network
 # access. Use --identity-type with --user-assigned-identity (comma-separated user-assigned identity
 # resource IDs) to attach user-assigned managed identities. Use --public-network-access ('Enabled' or
-# 'Disabled') to control the Recovery Services vault networking access toggle (RSV only).
+# 'Disabled') to control the Recovery Services vault networking access toggle (RSV only). Use --redundancy
+# ('GeoRedundant', 'LocallyRedundant', or 'ZoneRedundant') to set Recovery Services vault storage redundancy
+# through the vault API (properties.redundancySettings); the stored value is verified by read-back.
+# Redundancy can change only before any item is protected, and LocallyRedundant/ZoneRedundant require
+# Cross-Region Restore to be disabled. 'vault create --storage-type' sets the same property on the new vault.
 # ✅ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp azurebackup vault update --subscription <subscription> \
                                --resource-group <resource-group> \
@@ -1383,7 +1388,7 @@ azmcp azurebackup vault update --subscription <subscription> \
                                [--user-assigned-identity <user-assigned-identity>] \
                                [--public-network-access <Enabled|Disabled>] \
                                [--tags <tags>] \
-                               [--redundancy <redundancy>]
+                               [--redundancy <GeoRedundant|LocallyRedundant|ZoneRedundant>]
 ```
 
 #### Private Endpoint (RSV only)
@@ -1449,6 +1454,10 @@ azmcp azurebackup vault privateendpoint approve-reject --subscription <subscript
 # Creates a backup policy for a specified workload type with schedule and retention rules.
 # Supports daily/weekly/hourly schedules, multi-tier retention (daily/weekly/monthly/yearly), and archive
 # tiering for Recovery Services vaults (RSV). Backup vaults (DPP) do not currently support archive tiering.
+# Azure VM limits are validated before the request is sent: instant recovery 1-5 days for Standard policies
+# (exactly 5 for Standard Weekly) or 1-30 days for Enhanced policies (Enhanced Hourly: up to 17 days with
+# 6 snapshots per day, such as every 4 hours over 24 hours, and up to 22 days with 4-5), never longer than
+# daily retention; daily retention 7-9999 days; weekly up to 5163 weeks; monthly up to 1188 months; yearly up to 99 years.
 # ✅ Destructive | ❌ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp azurebackup policy create --subscription <subscription> \
                                 --resource-group <resource-group> \
@@ -1537,7 +1546,7 @@ azmcp azurebackup policy update --subscription <subscription> \
                                 [--hourly-window-start-time <HH:mm>] \
                                 [--hourly-window-duration-hours <4-24>] \
                                 [--policy-sub-type <Standard|Enhanced>] \
-                                [--instant-rp-retention-days <1-30>] \
+                                [--instant-rp-retention-days <1-5 Standard|1-30 Enhanced>] \
                                 [--instant-rp-resource-group <name-prefix>] \
                                 [--snapshot-consistency <ApplicationConsistent|CrashConsistent>] \
                                 [--archive-tier-after-days <int-at-least-45>] \
@@ -1563,10 +1572,11 @@ azmcp azurebackup policy get --subscription <subscription> \
 - An explicitly supplied `--hourly-window-start-time` is local `HH:mm` converted to UTC, as required by the [Enhanced-policy documentation](https://learn.microsoft.com/azure/backup/backup-azure-vms-enhanced-policy#tab/powershell). The effective time zone is supplied `--time-zone`, otherwise the existing policy time zone, otherwise UTC. For example, `08:00` in `India Standard Time` becomes `2000-01-01T02:30:00Z`. Conversion uses local `2000-01-01` time-zone rules, not today's DST offset, and may cross a UTC date boundary. Unknown time zones and invalid or ambiguous local times on that baseline are rejected; future seasonal DST adjustments are not calculated. An omitted hourly start retains its exact timestamp even when the time zone changes; resupply it to reinterpret a local time.
 - Daily/Weekly schedules accept comma-separated `HH:mm` values with `--schedule-times`, or one time with legacy `--schedule-time`. Omission retains all existing times (including the window start when leaving Hourly); explicit schedule changes reconcile all retention times. Azure enforces schedule-specific limits. These two flags are mutually exclusive and cannot be used for Hourly; use `--hourly-window-start-time` instead. Daily/Weekly parsing retains its existing clock-value encoding without the hourly UTC conversion: the [REST example](https://learn.microsoft.com/azure/backup/backup-azure-arm-userestapi-createorupdatepolicy#tab/azure-vm) encodes Standard Weekly 10:00 Pacific as `10:00:00Z` with `timeZone: Pacific Standard Time`. This fix does not establish new Enhanced Daily/Weekly semantics. When leaving Hourly, supply an explicit local schedule time if reusing the unchanged UTC window timestamp would be inappropriate.
 - Explicit `--schedule-frequency Weekly` always requires `--schedule-days-of-week`; an existing Weekly schedule can retain its days when frequency is omitted. Schedule days are not valid for Daily/Hourly. On schedule or retention updates, Weekly requires positive weekly retention whose days are a subset of backup schedule days. Setting weekly retention requires both `--weekly-retention-weeks` and `--weekly-retention-days-of-week`.
-- Removing positive daily retention when switching to Weekly requires that explicit weekly retention pair, even when a weekly tier already exists. Daily retention is then removed; Weekly cannot accept `--daily-retention-days`. Daily/Hourly schedule or retention updates require positive daily retention: supply `--daily-retention-days` (`1`–`9999`) if absent, such as when leaving Weekly.
+- Removing positive daily retention when switching to Weekly requires that explicit weekly retention pair, even when a weekly tier already exists. Daily retention is then removed; Weekly cannot accept `--daily-retention-days`. Daily/Hourly schedule or retention updates require positive daily retention: supply `--daily-retention-days` (`7`–`9999` for Azure VM policies) if absent, such as when leaving Weekly.
 - Schedule, retention, or instant recovery updates resulting in a **Standard Weekly** policy require effective instant recovery retention of **5 days**. Specify `--instant-rp-retention-days 5` unless the existing value is already 5. Omission preserves the existing value; it is never automatically changed. Tags-only and time-zone-only updates are not blocked by this precondition, which does not apply to Enhanced policies.
 - Monthly retention requires a count plus either absolute day-of-month selectors (`1`–`28` or `Last`) or both relative week-of-month and day-of-week selectors. Yearly retention additionally requires months of the year. Do not mix absolute and relative selectors. Retention-only updates preserve existing retention times; explicit schedule updates reconcile retention times and remove incompatible schedule branches.
-- `--instant-rp-retention-days` accepts `1`–`30`, subject to Azure's schedule- and subtype-specific limits. `--instant-rp-resource-group` is a name prefix (1–50 letters, digits, underscores, or hyphens), not a resource ID. `ApplicationConsistent` restores default application-consistent behavior; `CrashConsistent` requests ARM `OnlyCrashConsistent`.
+- `--instant-rp-retention-days` accepts `1`–`5` for Standard (V1) Daily policies, exactly `5` for Standard Weekly policies, and `1`–`30` for Enhanced (V2) policies, and cannot exceed the effective daily retention. Enhanced Hourly schedules are further capped by snapshots per day ([Enhanced-policy documentation](https://learn.microsoft.com/azure/backup/backup-azure-vms-enhanced-policy)): up to `17` days with 6 snapshots per day (for example, every 4 hours over 24 hours) and up to `22` days with 4–5. Hourly schedule changes are checked against the existing value. These limits are checked against the fetched policy before the update is sent, because Azure otherwise rejects them as `UserErrorInvalidRequestParameter` without naming the parameter (`NO_PARAM`). `--instant-rp-resource-group` is a name prefix (1–50 letters, digits, underscores, or hyphens), not a resource ID. `ApplicationConsistent` restores default application-consistent behavior; `CrashConsistent` requests ARM `OnlyCrashConsistent`.
+- If Azure still returns `UserErrorInvalidRequestParameter`, the error names the parameter when Azure provides it, lists the options that were supplied, and states the Azure VM policy limits so the request can be corrected.
 - Archive modes are **`TierAfter` or `TierRecommended`, not `CopyOnExpiry`**. `TierAfter` requires at least 45 days, supplied via `--archive-tier-after-days` or retained from an existing `TierAfter` duration in days. Archive days alone select `TierAfter`. `TierRecommended` cannot be combined with archive days.
 - `--smart-tier true` selects `TierRecommended`; **`--smart-tier false` disables archive tiering** (`DoNotTier`). Either value is mutually exclusive with both archive flags. Omission preserves existing tiering. Azure enforces remaining service-side limits and vault security restrictions.
 
@@ -1574,6 +1584,7 @@ azmcp azurebackup policy get --subscription <subscription> \
 
 ```bash
 # Retrieves protected item information. When --protected-item is specified, returns detailed information about a single backup instance including protection status, datasource details, policy assignment, lifecycle and recovery metadata, and workload-specific extended properties returned by Azure Backup. When --protected-item is omitted, lists all protected items in the vault. The explicit response contract mirrors the current Azure Backup SDK surface and must be revisited when the SDK version changes.
+# For Recovery Services vaults, --protected-item and --container also accept friendly names (for example, a VM or storage account name); they are resolved to the full names from the protected item list.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp azurebackup protecteditem get --subscription <subscription> \
                                     --resource-group <resource-group> \
@@ -1675,6 +1686,8 @@ azmcp azurebackup backup status --subscription <subscription> \
 
 ```bash
 # Retrieves backup job information. When --job is specified, returns detailed information about a single job. When omitted, lists all backup jobs in the vault.
+# For a single failed or partially failed job, the response also includes 'errorDetails' (error code, title, message, and recommendations), 'dynamicErrorMessage' (RSV), and 'failedTasks' (failed or warning tasks).
+# --job accepts a job ID (GUID) or the full backup job resource ID returned by job listings; a resource ID must match --subscription, --resource-group, --vault and, if specified, --vault-type.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp azurebackup job get --subscription <subscription> \
                           --resource-group <resource-group> \
@@ -1715,6 +1728,7 @@ azmcp azurebackup container list-available --subscription <subscription> \
 
 ```bash
 # Retrieves recovery point information for a protected item. When --recovery-point is specified, returns a single recovery point. When omitted, lists all available recovery points.
+# For Recovery Services vaults, --protected-item and --container also accept friendly names (for example, a VM or storage account name); they are resolved to the full names from the protected item list.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp azurebackup recoverypoint get --subscription <subscription> \
                                     --resource-group <resource-group> \
@@ -3261,6 +3275,17 @@ azmcp deploy plan get --project-name <project-name> \
 azmcp deviceprovisioning service get --subscription <subscription> \
                                         --resource-group <resource-group> \
                                         --service <device-provisioning-service-name>
+
+# Get a point-in-time stored registration-state snapshot for one to 10 devices.
+# Reports cohort progress, assigned-Hub distribution, expected-Hub mismatches, and exceptional devices.
+# The command does not poll, register devices, prove IoT Hub connectivity, or infer matched enrollments or retries.
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp deviceprovisioning onboarding status --subscription <subscription> \
+                                           --resource-group <resource-group> \
+                                           --service <device-provisioning-service-name> \
+                                           --registration-ids <registration-id>... \
+                                           [--expected-hub <iot-hub-hostname>] \
+                                           [--include-device-details <true-or-false>]
 
 # Validate one existing individual enrollment or an enrollment group with an optional manifest of up to 10 devices.
 # X.509 validation resolves verified DPS CA references and checks the complete public chain, registration identity,
@@ -5128,6 +5153,7 @@ azmcp resiliency recoveryplan validateforoperation --service-group <service-grou
 # Configure recoveryplan resource inclusions, exclusions, removals, recovery groups, identities, and protection settings. At least one JSON array is required.
 # First inclusion requires matching protection type and settings. CustomRunbook requires failover and reprotect runbook resource IDs.
 # AzureSiteRecovery is supported for virtual machines and requires disk reprotect details. Existing configuration is preserved on sparse updates.
+# ASR test-failover parameters are not required for inclusion or re-inclusion; when supplied, testFailoverParams.networkResourceId must identify a Microsoft.Network/virtualNetworks resource.
 # ✅ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp resiliency recoveryplan resource update --service-group <service-group> \
                                                 --recoveryplan <recoveryplan> \
@@ -5362,6 +5388,101 @@ azmcp resiliencyagent arm review --request <request> \
 azmcp resiliencyagent terraform review --request <request> \
                                         [--attachment-ids <attachment-id>] \
                                         [--conversation-id <conversation-id>]
+
+# Inspect zonal-resiliency goals and goal-resource participation
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent goals get --request <request> \
+                                 [--conversation-id <conversation-id>]
+
+# Assign or delete a goal, attach SLIs, or change goal-resource participation
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent goals manage --request <request> \
+                                    [--conversation-id <conversation-id>]
+
+# Inspect Standard Usage Plans and Service Group enrollment
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent usageplan get --request <request> \
+                                      [--conversation-id <conversation-id>]
+
+# Create or attach a Standard Usage Plan
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent usageplan manage --request <request> \
+                                         [--conversation-id <conversation-id>]
+
+# Inspect Service Group metadata, criticality, hierarchy, and members
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent servicegroup get --request <request> \
+                                         [--conversation-id <conversation-id>]
+
+# Create or update an ordinary Azure Service Group
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent servicegroup manage --request <request> \
+                                            [--conversation-id <conversation-id>]
+
+# Check Azure zonal posture, prerequisites, and blockers
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent zonalresiliency get --request <request> \
+                                           [--conversation-id <conversation-id>]
+
+# Apply Azure zone-redundancy configuration changes
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent zonalresiliency manage --request <request> \
+                                              [--conversation-id <conversation-id>]
+
+# Generate existing-resource zonal-resiliency remediation scripts
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent zonalresiliency generate --request <request> \
+                                                [--conversation-id <conversation-id>]
+
+# Inspect Discovery Agents, access, saved results, and plans
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent discovery get --request <request> \
+                                      [--conversation-id <conversation-id>]
+
+# Configure and run Discovery or edit arrangement plans
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent discovery manage --request <request> \
+                                         [--conversation-id <conversation-id>]
+
+# Execute the latest persisted plan after confirmation
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent discovery execute --request <request> \
+                                          [--conversation-id <conversation-id>]
+
+# Assess Backup coverage and eligibility or provide recovery guidance
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent dataresiliency get --request <request> \
+                                          [--conversation-id <conversation-id>]
+
+# Orchestrate multi-step Backup readiness and confirmed changes
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent dataresiliency manage --request <request> \
+                                            [--conversation-id <conversation-id>]
+
+# Generate customer-run Azure Backup automation
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent dataresiliency generate --request <request> \
+                                              [--conversation-id <conversation-id>]
+
+# Inspect and check Azure resilience drills
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent drills get --request <request> \
+                                  [--conversation-id <conversation-id>]
+
+# Create or configure an Azure resilience drill
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent drills manage --request <request> \
+                                     [--conversation-id <conversation-id>]
+
+# Compare Azure Recovery Plans and analyze recovery history
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent recoveryplans get --request <request> \
+                                         [--conversation-id <conversation-id>]
+
+# Create or configure an Azure Recovery Plan
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent recoveryplans manage --request <request> \
+                                            [--conversation-id <conversation-id>]
 ```
 
 ### Azure Resource Group Operations

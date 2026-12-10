@@ -45,7 +45,7 @@ public class RecoveryPlanGetCommandTests : CommandUnitTestsBase<RecoveryPlanGetC
 
         var result = ValidateAndDeserializeResponse(response, ResilienceManagementJsonContext.Default.RecoveryPlanGetCommandResult);
         Assert.Null(result.RecoveryPlans);
-        Assert.Equal("plan1", result.RecoveryPlan.GetProperty("name").GetString());
+        Assert.Equal("plan1", result.RecoveryPlan!.Value.GetProperty("name").GetString());
     }
 
     [Fact]

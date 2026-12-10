@@ -10,6 +10,7 @@ using ModelContextProtocol.Protocol;
 
 namespace Microsoft.Mcp.Core.Models.Command;
 
+#pragma warning disable MSMCPJSON005 // Explicit names preserve the public JSON contract with caller-supplied options.
 public class CommandResponse
 {
     [JsonPropertyName("status")]
@@ -41,6 +42,7 @@ public class CommandResponse
     [JsonIgnore]
     public IList<ContentBlock>? McpContent { get; set; }
 }
+#pragma warning restore MSMCPJSON005
 
 [JsonConverter(typeof(ResultConverter))]
 public sealed class ResponseResult(object? result, JsonTypeInfo typeInfo)

@@ -74,26 +74,19 @@ tools/Azure.Mcp.Tools.{Toolset}/
 
 Required setup steps:
 
-1. If Azure SDK packages are needed, add `<PackageVersion>` to `Directory.Packages.props` **first**, then add `<PackageReference>` (without a version) to `Azure.Mcp.Tools.{Toolset}.csproj`.
+1. If Azure SDK packages are needed, add `<PackageVersion>` to `Directory.Packages.props` **first**, then add `<PackageReference>` (without a version) to `Azure.Mcp.Tools.{Toolset}.csproj`. In the toolset's `src` `.csproj`, set `<IsAotCompatible>true</IsAotCompatible>`, `<EnableJsonContextAnalyzers>true</EnableJsonContextAnalyzers>`, and `<InternalsVisibleTo Include="Azure.Mcp.Tools.{Toolset}.Tests" />` (so unit tests can access the `internal` JSON context).
 2. Register the projects in solution files:
    ```powershell
    pwsh eng/scripts/Update-Solution.ps1 -All
    ```
 3. Register the toolset in `servers/Azure.Mcp.Server/src/Program.cs` `RegisterAreas()` in **alphabetical order** (outside the `#if !BUILD_NATIVE` block — do not add new exclusions there).
-4. Choose the command base class:
+4. Choose the command base class for Phase 1:
    - **Commands needing an Azure subscription** (most ARM/ARG tools) → inherit `SubscriptionCommand<TOptions, TResult>` and inject `ISubscriptionResolver`.
    - **Commands needing Azure authentication without `--subscription`** (e.g., data-plane tools using `--account` + `--tenant`) → inherit `AuthenticatedCommand<TOptions, TResult>`.
    - **Commands not needing Azure authentication** (CLI wrappers, documentation, best-practice advisors) → inherit `BaseCommand<TOptions, TResult>` directly.
    - Add an intermediate base command only when sharing real cross-command logic (validation/error handling).
-5. Implement `{Toolset}Setup : IAreaSetup` and register both the service and command as singletons in `ConfigureServices`:
-   ```csharp
-   public void ConfigureServices(IServiceCollection services)
-   {
-       services.AddSingleton<I{Toolset}Service, {Toolset}Service>();
-       services.AddSingleton<{Resource}{Operation}Command>();
-   }
-   ```
-6. Configure `Azure.Mcp.Tools.{Toolset}.Tests.csproj` with `<IsTestProject>true</IsTestProject>`, `<OutputType>Exe</OutputType>`, `<HasUnitTests>true</HasUnitTests>`, `<HasLiveTests>true</HasLiveTests>` (for Azure service commands), and a `<ProjectReference>` to both the toolset `.csproj` and `$(RepoRoot)servers\Azure.Mcp.Server\src\Azure.Mcp.Server.csproj` (see [Test Project Configuration](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#test-project-configuration)).
+5. Scaffold `{Toolset}Setup : IAreaSetup` (empty `ConfigureServices` and root `CommandGroup` in `RegisterCommands` initially; register services and commands in Phase 1e).
+6. Configure `Azure.Mcp.Tools.{Toolset}.Tests.csproj` using the complete template in [Test Project Configuration](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#test-project-configuration) (`OutputType=Exe`, `HasUnitTests`/`HasLiveTests`, references to the toolset, `Azure.Mcp.Server`, and `Azure.Mcp.Tests`, plus the MTP/xUnit/NSubstitute/Coverlet packages).
 
 **GATE:** `dotnet build servers/Azure.Mcp.Server/src` must pass.
 
@@ -133,11 +126,11 @@ Rules:
 - Keep options classes **flat POCOs** (no inheritance); implement `ISubscriptionOption` when subscription resolution is needed (`ISubscriptionOption` provides `Subscription` only — add `Tenant` separately if accepted).
 - Decorate every bound property with `[Option(Description = "...")]` (`OptionBinder` auto-converts names to `--kebab-case`; specify `Name` only when default conversion is wrong) or `[OptionContainer<TContainer>(Prefix = "prefix")]` for nested objects. Unattributed properties are ignored; do not create a static `{Toolset}OptionDefinitions` class.
 - Use `OptionDescriptions.X` for shared descriptions (`Subscription`, `Tenant`, `ResourceGroup`, `AuthMethod`, `Scope`), or a toolset `{Toolset}OptionDescriptions` constants class for options reused across commands.
-- Use `required` for required options and nullable types (`?`) for optional options; non-nullable value types (e.g., `int`) default to `0` without `required`. Note that optional string options skip automatic blank-string rejection — reject blank values in `ValidateOptions` when the contract requires it.
-- Naming & order: use `subscription` (never `subscriptionId`), `resourceGroup` (never `resourceGroupName`), singular nouns (`server`, `--account`, not `-name`), aligned with Azure SDK parameters and sibling commands. Order command-specific options first, then `ResourceGroup`, `Subscription`, `Tenant`, `AuthMethod`.
-- **Cursor pagination (when exposing paged results):** Follow the [cursor pagination guide](https://github.com/microsoft/mcp/blob/main/docs/tool-pagination.md). Implement `ICursorOption` for `--cursor`, bind fixed arguments with `PaginationCursor`, return `nextCursor` when another page exists, document fixed vs. overridable arguments, and test continuation and completion.
+- Use `required` for required options and nullable types (`?`) for optional options; non-nullable value types (e.g., `int`) default to `0` without `required`. Optional string options skip automatic blank-string rejection — reject supplied blank values in `ValidateOptions` when the contract requires it.
+- Naming & order: use `subscription` (never `subscriptionId`), `resourceGroup` (never `resourceGroupName`), singular nouns (`server` not `serverName`, `--account` not `--account-name`), aligned with Azure SDK parameters and sibling commands. Order command-specific options first, then `ResourceGroup`, `Subscription`, `Tenant`, `AuthMethod`.
+- **Cursor pagination (when exposing paged results):** Follow [`docs/tool-pagination.md`](https://github.com/microsoft/mcp/blob/main/docs/tool-pagination.md). Implement `ICursorOption` for `--cursor`, bind fixed arguments with `PaginationCursor`, return `nextCursor` when another page exists, document fixed vs. overridable arguments, and test continuation and completion.
 
-See [Options and Validation](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#options-and-validation) for mutually exclusive, enum, and interface-constrained patterns.
+See [Options and Validation](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#options-and-validation) for mutually exclusive, constrained, and interface-constrained patterns.
 
 ### 1b. Service Interface and Implementation
 
@@ -171,18 +164,24 @@ public class {Toolset}Service(IAzureService azureService)
         string? tenant = null,
         CancellationToken cancellationToken = default)
     {
+        var additionalFilter = string.IsNullOrEmpty(myOption)
+            ? null
+            : $"name =~ '{EscapeKqlString(myOption)}'";
+
         return await ExecuteResourceQueryAsync(
             "Microsoft.{Provider}/{resourceType}",
             resourceGroup,
             subscription,
             ConvertToModel,
+            additionalFilter: additionalFilter,
             tenant: tenant,
             cancellationToken: cancellationToken);
     }
 
     private static MyModel ConvertToModel(JsonElement item)
     {
-        var data = MyModelData.FromJson(item);
+        var data = MyModelData.FromJson(item)
+            ?? throw new InvalidOperationException("Failed to deserialize resource data.");
         return new MyModel(
             Name: data.ResourceName,
             Id: data.ResourceId,
@@ -192,7 +191,8 @@ public class {Toolset}Service(IAzureService azureService)
 }
 ```
 
-2. **Signature, `CancellationToken`, and SDK rules:**
+2. **Credentials, signatures, `CancellationToken`, and SDK rules:**
+   - Obtain Azure credentials only through `IAzureService` / `GetCredential(tenant, cancellationToken)` / `IAzureTokenCredentialProvider` — **never instantiate `DefaultAzureCredential` directly** (bypasses OBO and playback credentials).
    - Align parameters one per line with blank lines between methods; always place `CancellationToken` last (use `= default` only when other parameters have defaults, and pass it explicitly at call sites).
    - Propagate `CancellationToken` to all async calls and use `.WithCancellation(cancellationToken)` on `await foreach` — never pass `CancellationToken.None` or `default`.
    - Use `AzureService.GetSubscription(subscription, tenant, cancellationToken: cancellationToken)` and `await subscriptionResource.GetResourceGroupAsync(resourceGroup, cancellationToken)`; access ARM resources through collections (e.g., `.GetSqlServers().GetAsync(name, cancellationToken: cancellationToken)`).
@@ -203,10 +203,9 @@ public class {Toolset}Service(IAzureService azureService)
    - Without `IAzureService`, inject `IEndpointValidator` (register with `services.AddEndpointValidation()`). Use `EndpointValidator.ValidateExternalUrl(url, allowedHosts)` for known external hosts and `ValidatePublicTargetUrl(url)` for arbitrary public targets. Never construct a production validator or pass a namespace manually.
    - Control-plane ARM calls use `ResourceIdentifier` or ARM collection helpers — never string-interpolate IDs.
 4. **Long-running operations (when applicable):**
-   - Start with `WaitUntil.Started` and await `BaseAzureService.WaitForLroCompletionAsync(lroOperation, cancellationToken)` so playback tests skip polling delays.
+   - Start with `await Service.LroAsync(WaitUntil.Started, cancellationToken)` and await `BaseAzureService.WaitForLroCompletionAsync(lroOperation, cancellationToken)` so playback tests skip polling delays.
 5. **Secure resource provisioning defaults (for create / create-or-update):**
-   - Explicitly set private network access, HTTPS-only + TLS ≥ 1.2, and Managed Identity/RBAC in the typed SDK request model (do not rely on service defaults).
-   - On create-or-update, preserve existing security settings when options are omitted. Expose weaker settings only via explicit, narrowly named opt-in options (e.g., `--allow-public-network-access`, `--enable-local-auth`) with documented security consequences. See [Secure Resource Provisioning Defaults](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#secure-resource-provisioning-defaults).
+   - Explicitly set private network access, HTTPS-only + TLS ≥ 1.2, and Managed Identity/RBAC in the typed SDK request model, preserve existing security settings on update when options are omitted, and expose weaker settings only via explicit opt-in options. See [Secure Resource Provisioning Defaults](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#secure-resource-provisioning-defaults).
 6. **HttpClient usage:**
    - Obtain HTTP clients via `IHttpClientFactory.CreateClient()` (or `AzureService.GetClient()`) so test-proxy recording and SSRF policies apply.
 
@@ -284,47 +283,33 @@ public sealed class {Resource}{Operation}Command(
 
 Rules:
 - **Two-generic pattern:** Make the class `sealed` with a primary constructor; inherit `SubscriptionCommand<TOptions, TResult>`, `AuthenticatedCommand<TOptions, TResult>` (Azure auth without `--subscription`), or `BaseCommand<TOptions, TResult>` (no Azure auth). `ExecuteAsync` takes pre-bound `TOptions` — never `ParseResult`, `RegisterOptions()`, `BindOptions()`, or manual `Validate()`.
-- **Metadata (`[CommandMetadata]`):** Generate a fresh GUID `Id`, classify `OperationPlane` (`Control`, `Data`, `Both`, or `NotApplicable` — ARM setup lookups do not make a data-plane tool `Both`), and declare all behavioral properties even when using defaults. Cross-check against [CommandMetadata Properties and Validation](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#commandmetadata-properties-and-validation) (set `Secret = true` whenever keys, tokens, secrets, or credential metadata may be returned; `OpenWorld = false` for Azure APIs).
+- **Metadata (`[CommandMetadata]`):** Generate a fresh literal GUID `Id`, classify `OperationPlane` (`Control`, `Data`, `Both`, or `NotApplicable` — ARM setup lookups do not make a data-plane tool `Both`), keep the full tool name ≤ 48 characters, write a clear `Description` (without repeating the service name redundantly; list required options and return format), and declare all behavioral properties. Cross-check against [CommandMetadata Properties and Validation](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#commandmetadata-properties-and-validation).
 - **Structured output:** Declare the result record `public` inside the command, override `ResultTypeInfo`, and call `SetResult(context, ...)` for success (see [`docs/output-schema-migration.md`](https://github.com/microsoft/mcp/blob/main/docs/output-schema-migration.md)). Return `[]` for null/empty array payloads.
 - **Stateless & transport-agnostic:** Never store per-request state in fields, inspect `HttpContext`, or branch on transport (`ASPNETCORE_URLS`). Pass `options.Tenant` through to services.
-- **Logging & error handling:** Never log `{@Options}` or secret values; log only known-safe fields individually. Always call `HandleException(context, ex)` in `catch`. `BaseCommand` and `AuthenticatedCommand` already map standard HTTP/ARM/MSAL/OBO/timeout errors — override `GetErrorMessage`/`GetStatusCode` only for service-specific cases, and never strip `OnBehalfOfUserTokenRequiredException` from 403 or leak raw tokens (see [Error Handling](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#error-handling)).
-- **Custom validation & telemetry safety:** Override `ValidateOptions` for resource-specific naming rules (length, character/category checks), mutual exclusivity, and allowed values — prefer deterministic checks first. Always add errors with `ValidationResult.AddError(message, telemetrySafeMessage)`:
-  - Static caller text without tool parameter values can be passed for both arguments.
-  - If the caller message includes any tool parameter value (even non-secret ones), pass a separate static `telemetrySafeMessage` without parameter values, identifiers, secrets, or exception text.
-  - **Never** mutate `ValidationResult.Errors` directly — any untracked error makes `TelemetrySafeMessage` fall back to `"Invalid options."` for the entire result. See [Telemetry-Safe Validation Errors](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#telemetry-safe-validation-errors).
+- **Logging & error handling:** Never log `{@Options}` or secret values; log only known-safe fields individually. Always call `HandleException(context, ex)` in `catch`. `BaseCommand` and `AuthenticatedCommand` already map standard HTTP/ARM/MSAL/OBO/timeout errors — override `GetErrorMessage`/`GetStatusCode` only for service-specific cases, and never remap `OnBehalfOfUserTokenRequiredException` away from 403. Because `_logger.LogError(ex, ...)` logs the exception chain and `BaseCommand.HandleException` serializes `ex.Message` into `response.Results`, replace exceptions whose message may contain tokens/secrets with a safe exception (without retaining the sensitive inner exception) *before* logging and calling `HandleException` (see [Error Handling](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#error-handling)).
+- **Custom validation & telemetry safety:** Override `ValidateOptions` for resource-specific naming rules, mutual exclusivity, and allowed values (deterministic checks first). Always add errors with `ValidationResult.AddError(message, telemetrySafeMessage)` — never mutate `ValidationResult.Errors` directly (untracked errors cause `TelemetrySafeMessage` to fall back to `"Invalid options."`). See [Telemetry-Safe Validation Errors](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#telemetry-safe-validation-errors).
 
 ```csharp
 public override void ValidateOptions({Resource}{Operation}Options options, ValidationResult validationResult)
 {
     base.ValidateOptions(options, validationResult);
 
-    if (options.Account is not null && !IsValidStorageAccountName(options.Account))
+    if (options.MyOption is not null &&
+        (options.MyOption.Length is < 3 or > 24 || !options.MyOption.All(static c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9'))))
     {
-        const string message = "--account must be 3–24 lowercase alphanumeric characters (storage account naming rule).";
+        const string message = "--my-option must be 3–24 lowercase alphanumeric characters.";
         validationResult.AddError(message, message);
     }
 }
 ```
 
-- **Intermediate base commands:** Add `Base{Toolset}Command<TOptions, TResult>` with interface constraints (e.g., `where TOptions : class, ISubscriptionOption, I{Toolset}Option`) only for real shared validation/behavior — never merely for option binding. See [Intermediate Base Commands](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#intermediate-base-commands).
+- **Intermediate base commands:** Add `Base{Toolset}Command<TOptions, TResult>` with interface constraints only for real shared validation/behavior (see [Intermediate Base Commands](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#intermediate-base-commands)).
 
 ### 1d. JSON Serialization Context
 
 File: `src/Commands/{Toolset}JsonContext.cs`
 
-```csharp
-[JsonSerializable(typeof({Resource}{Operation}Command.{Resource}{Operation}CommandResult))]
-[JsonSerializable(typeof(MyModel))]
-[JsonSourceGenerationOptions(
-    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
-    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
-internal partial class {Toolset}JsonContext : JsonSerializerContext;
-```
-
-Rules:
-- One context per toolset; filename must match class name.
-- Include only types serialized as top-level result payloads, with `[JsonSerializable]` attributes sorted alphabetically by model name.
-- Use `{Toolset}JsonContext.Default.{CommandResult}` via `ResultTypeInfo` and `SetResult` (never context-less `JsonSerializer.Deserialize<T>()`).
+Register `{Resource}{Operation}Command.{Resource}{Operation}CommandResult` (and any other type explicitly passed to `JsonSerializer` / `JsonTypeInfo`) in the toolset's single `JsonSerializerContext`, sorted by ordinal resolved type name, with `CamelCase` + `WhenWritingNull` defaults. Set `<EnableJsonContextAnalyzers>true</EnableJsonContextAnalyzers>` in the toolset's `src` `.csproj` for new toolsets or migrated areas. See [JSON Serialization Context](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#json-serialization-context) for the canonical template and `MSMCPJSON001`–`MSMCPJSON007` analyzer rules.
 
 ### 1e. Register Command
 
@@ -373,13 +358,13 @@ File: `tests/Azure.Mcp.Tools.{Toolset}.Tests/{Resource}/{Resource}{Operation}Com
 - **Invoke via CLI args:** Prefer `ExecuteCommandAsync("--my-option", "val", ...)` so option registration, `OptionBinder`, `ValidateOptions`, and `ISubscriptionResolver` are all exercised.
 - **Mocks & tokens:** Use `Arg.Any<CancellationToken>()` in NSubstitute setups, `TestContext.Current.CancellationToken` when calling real code, and `Arg.Is(value)` or direct values (never `Arg.Is<T>(x => x == value)`). Never use `CancellationToken.None` or `default`.
 - **Deserialization:** Always use `ValidateAndDeserializeResponse(response, {Toolset}JsonContext.Default.{Resource}{Operation}CommandResult)` — never custom test models.
-- **Required test cases** (see [Unit Testing Patterns](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#unit-testing-patterns) for the full test template):
+- **Required test cases** (see [Unit Testing Patterns](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#unit-testing-patterns) for the full test template and `CommandUnitTestsBase` details):
   1. Constructor & metadata (`Name`, `Description`, relevant `Metadata` flags).
-  2. Valid/invalid input binding, missing required options, and negative security cases (malformed names, invalid hosts/queries).
-  3. Custom `ValidateOptions` assertions checking **both** caller `Errors` and `TelemetrySafeMessage` (verify supplied values do not leak into telemetry).
+  2. Valid/invalid input binding, missing required options, option propagation to the service, and negative security cases (malformed names, invalid hosts/queries).
+  3. Custom `ValidateOptions` assertions checking **both** caller `Errors` and `TelemetrySafeMessage` (always pass `--subscription` for `SubscriptionCommand` tests so base-class missing-subscription validation does not mask custom `TelemetrySafeMessage`, and verify supplied values do not leak into telemetry).
   4. For create / create-or-update commands: no-option secure defaults, each downgrade opt-in option, and create-or-update omission preserving existing security settings.
-  5. Deserialization of result payloads.
-  6. Service errors (`InternalServerError`) and `RequestFailedException` (`NotFound`, `Forbidden`, etc.).
+  5. Deserialization of result payloads using `{Toolset}JsonContext.Default.{Resource}{Operation}CommandResult`.
+  6. Service errors (`InternalServerError`) and `RequestFailedException` (`NotFound`, `Forbidden`, etc.), asserting the full serialized response when sanitizing sensitive exceptions.
 
 > Note: This repository uses **Microsoft.Testing.Platform** (`global.json`). Run targeted tests with `-- --filter-class`, not MSBuild `--filter`.
 
@@ -394,7 +379,7 @@ Skip this phase for non-Azure commands (CLI wrappers, best practices, documentat
 ### 3a. Test Infrastructure
 
 1. Create `tools/Azure.Mcp.Tools.{Toolset}/tests/test-resources.bicep` with minimal SKUs, `baseName`, `testApplicationOid`, and RBAC role assignments (see [Test Infrastructure Templates](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#test-infrastructure-templates)).
-2. Create `tools/Azure.Mcp.Tools.{Toolset}/tests/test-resources-post.ps1` (required even if template-only).
+2. Create `tools/Azure.Mcp.Tools.{Toolset}/tests/test-resources-post.ps1` using the `New-TestSettings` template (required even if no extra setup is needed).
 3. Validate template syntax:
    ```powershell
    az bicep build --file tools/Azure.Mcp.Tools.{Toolset}/tests/test-resources.bicep
@@ -411,11 +396,6 @@ public class {Toolset}CommandTests(ITestOutputHelper output, TestProxyFixture fi
     [Fact]
     public async Task {Resource}{Operation}_ReturnsExpectedResult()
     {
-        if (await AssertLocalToolIsUnavailableInHttpMode("{toolset}_{resource}_{operation}"))
-        {
-            return;
-        }
-
         var result = await CallToolAsync(
             "{toolset}_{resource}_{operation}",
             new()
@@ -423,6 +403,7 @@ public class {Toolset}CommandTests(ITestOutputHelper output, TestProxyFixture fi
                 ["subscription"] = Settings.SubscriptionId,
                 ["resource-group"] = Settings.ResourceGroupName,
                 ["tenant"] = Settings.TenantId,
+                ["my-option"] = Settings.ResourceBaseName,
             });
 
         var items = result.AssertProperty("items");
@@ -431,11 +412,16 @@ public class {Toolset}CommandTests(ITestOutputHelper output, TestProxyFixture fi
 }
 ```
 
-Key rules:
-- **Inherit `RecordedCommandTestsBase`:** If overriding `InitializeAsync` or `DisposeAsync`, always `await base.DisposeAsync()` / `base.InitializeAsync()`.
-- **`LocalRequired = true` tools:** Start every recorded test with `if (await AssertLocalToolIsUnavailableInHttpMode(toolName)) return;` (do not duplicate HTTP-mode exclusion logic).
-- **Determinism & sanitizers:** Always pass `Settings.TenantId` when needed, wrap dynamic values (`Guid`, timestamps) in `RegisterOrRetrieveVariable`, and use sanitizer-safe assertions (`AssertProperty`, `TryGetProperty`) or `SanitizeAndRecord`. For create/update tools, verify the resulting secure resource state when practical.
-- **HTTP recording:** Ensure service HTTP clients come from `IHttpClientFactory.CreateClient()`.
+For **`LocalRequired = true` tools only**, add this guard at the start of every recorded test (do **not** add it to remote-capable `LocalRequired = false` tools, where it fails in HTTP mode):
+
+```csharp
+if (await AssertLocalToolIsUnavailableInHttpMode("{toolset}_{resource}_{operation}"))
+{
+    return;
+}
+```
+
+Follow the lifecycle, sanitizer, and `RegisterOrRetrieveVariable` rules in [Recorded Test Lifecycle and Pitfalls](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#recorded-test-lifecycle-and-pitfalls). For create/update tools, verify the resulting secure resource state when practical; for OBO-sensitive tools, also test allowed and denied user RBAC permissions.
 
 ### 3c. Deploy, Record, Verify Playback, and Push
 
@@ -448,7 +434,7 @@ Key rules:
      "Tag": ""
    }
    ```
-2. Deploy test resources:
+2. Deploy test resources (also generates `.testsettings.json` via `test-resources-post.ps1`):
    ```powershell
    ./eng/scripts/Deploy-TestResources.ps1 -Paths "{Toolset}"
    ```
@@ -456,14 +442,14 @@ Key rules:
    ```powershell
    dotnet test tools/Azure.Mcp.Tools.{Toolset}/tests/Azure.Mcp.Tools.{Toolset}.Tests -- --filter-trait "TestType=Live"
    ```
-4. Locate and inspect recordings (`.proxy\Azure.Sdk.Tools.TestProxy config locate -a ...`) for secrets or unsanitized values.
+4. Locate and inspect recordings (`./.proxy/Azure.Sdk.Tools.TestProxy.exe config locate -a ...`; omit `.exe` on Linux/macOS) for secrets or unsanitized values.
 5. Set `"TestMode": "Playback"` in `.testsettings.json` and re-run the command above to confirm playback passes.
-6. Push recordings and commit the updated `assets.json`:
+6. Push recordings and commit the updated `assets.json` (omit `.exe` on Linux/macOS):
    ```powershell
-   .proxy\Azure.Sdk.Tools.TestProxy push -a tools\Azure.Mcp.Tools.{Toolset}\tests\Azure.Mcp.Tools.{Toolset}.Tests\assets.json
+   ./.proxy/Azure.Sdk.Tools.TestProxy.exe push -a tools/Azure.Mcp.Tools.{Toolset}/tests/Azure.Mcp.Tools.{Toolset}.Tests/assets.json
    ```
 
-See [`docs/recorded-tests.md`](https://github.com/microsoft/mcp/blob/main/docs/recorded-tests.md) and [Recorded Test Pitfalls](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#recorded-test-pitfalls) for `AzureCliCredential` fallback, 12-hour RG expiry, and sanitizer details.
+See [`docs/recorded-tests.md`](https://github.com/microsoft/mcp/blob/main/docs/recorded-tests.md) for the complete recording/playback workflow.
 
 **GATE:** Live tests pass in both `Record` and `Playback` modes.
 
@@ -475,9 +461,11 @@ Build `servers/Azure.Mcp.Server/src` first so `azmcp` is up to date, then comple
 
 1. **Command Reference (`servers/Azure.Mcp.Server/docs/azmcp-commands.md`):**
    - Add the command in alphabetical order within its service section, documenting parameters (required vs. optional) and any special RBAC or pagination requirements.
-   - Regenerate metadata badges from the built server (CI fails if skipped):
+   - Regenerate metadata badges from the built server (CI fails if skipped — run from `eng/scripts` or pass `-AzmcpPath` and `-DocsPath` explicitly):
      ```powershell
-     ./eng/scripts/Update-AzCommandsMetadata.ps1
+     pushd eng/scripts
+     ./Update-AzCommandsMetadata.ps1
+     popd
      ```
 2. **Test Prompts (`servers/Azure.Mcp.Server/docs/e2eTestPrompts.md`):**
    - Add 2–3 natural language prompts in alphabetical order (both service sections and tool names):
@@ -485,9 +473,9 @@ Build `servers/Azure.Mcp.Server/src` first so `azmcp` is up to date, then comple
      | {toolset}_{resource}_{operation} | Natural language prompt | none |
      ```
 3. **Consolidated Tools (`servers/Azure.Mcp.Server/src/Resources/consolidated-tools.json`):**
-   - Add the new tool to its matching consolidated category (or propose a new category if none fits) and update descriptions. Verify the exact tool name from `servers/Azure.Mcp.Server/src/bin/Debug/net10.0`:
+   - Add the new tool to a consolidated category whose `toolMetadata` **exactly matches** every `[CommandMetadata]` behavioral flag (`Destructive`, `Idempotent`, `OpenWorld`, `ReadOnly`, `Secret`, `LocalRequired`), or create a new category — Debug builds throw `InvalidOperationException` on mismatches or unmapped tools. Update the category description as needed, and verify the exact registered tool name (omit `.exe` on Linux/macOS):
      ```powershell
-     ./azmcp[.exe] tools list --name --namespace <tool_area>
+     ./servers/Azure.Mcp.Server/src/bin/Debug/net10.0/azmcp.exe tools list --name-only --namespace storage
      ```
 4. **Package README (`servers/Azure.Mcp.Server/README.md`):**
    - Add example prompts under **What can you do with the Azure MCP Server?** (grouped by service) and update **Complete List of Supported Azure Services** if adding a toolset. Validate with:
@@ -499,7 +487,7 @@ Build `servers/Azure.Mcp.Server/src` first so `azmcp` is up to date, then comple
 6. **CODEOWNERS (new toolsets only — `.github/CODEOWNERS`):**
    - Add `/tools/Azure.Mcp.Tools.{Toolset}/ @your-team`.
 
-**GATE:** `./eng/scripts/Update-AzCommandsMetadata.ps1` succeeds.
+**GATE:** `pushd eng/scripts; ./Update-AzCommandsMetadata.ps1; popd` succeeds.
 
 ---
 
@@ -536,9 +524,9 @@ pushd eng/tools/ToolDescriptionEvaluator
 popd
 ```
 
-Target: **Top 3 ranking** and confidence score **≥ 0.4** (`>= 0.6` is excellent). If `< 0.4`, refine `[CommandMetadata].Description` with action verbs, specific Azure service/resource nouns, output fields, and common synonyms, then re-test.
+Target: **Top 3 ranking** and confidence score **≥ 0.4** (`≥ 0.6` is excellent). If `< 0.4`, refine `[CommandMetadata].Description` with action verbs, specific Azure service/resource nouns, output fields, and common synonyms, then re-test.
 
-**GATE:** Score ≥ 0.4 and top 3 ranking (or manual check that the description is specific and action-oriented if Azure OpenAI credentials are unavailable).
+**GATE:** Score ≥ 0.4 and top 3 ranking for all related prompts (record results in the PR description — required before PR merge for Azure MCP tools; if Azure OpenAI credentials are unavailable locally, manually verify specificity as a temporary local fallback and mark the PR checklist item pending).
 
 ---
 
@@ -551,18 +539,21 @@ Run all checks in order after all code and documentation edits are complete:
 dotnet build tools/Azure.Mcp.Tools.{Toolset}/src
 
 # 2. Format & clean unused usings
-dotnet format Microsoft.Mcp.slnx --verify-no-changes --include "tools/Azure.Mcp.Tools.{Toolset}/**"
+dotnet format Microsoft.Mcp.slnx --verify-no-changes --exclude-diagnostics IL2026 IL3050 --include "tools/Azure.Mcp.Tools.{Toolset}/**"
 
 # 3. Unit tests (no regressions)
 dotnet test tools/Azure.Mcp.Tools.{Toolset}/tests/Azure.Mcp.Tools.{Toolset}.Tests -- --filter-not-trait "TestType=Live"
 
-# 4. Spell check
-.\eng\common\spelling\Invoke-Cspell.ps1
+# 4. Spell check changed files
+git diff origin/main --name-only | .\eng\common\spelling\Invoke-Cspell.ps1
 
-# 5. Full local verification (C#, README/npx packages)
+# 5. Repo static checks (solution sync, 48-char tool name limit, unique GUID IDs)
+./eng/scripts/Analyze-Code.ps1
+
+# 6. Full local verification (C#, README/npx packages)
 ./eng/scripts/Build-Local.ps1 -VerifyNpx
 
-# 6. Native AOT check
+# 7. Native AOT check
 ./eng/scripts/Build-Local.ps1 -IncludeNative
 ```
 
@@ -580,16 +571,17 @@ Verify applicable items before opening a PR (**one tool per PR**):
 - [ ] Flat `[Option]` POCO (`ISubscriptionOption` when needed); two-generic command (`sealed`, primary constructor, `ResultTypeInfo` + `SetResult`, `HandleException`)
 - [ ] `ValidateOptions` uses `ValidationResult.AddError(message, telemetrySafeMessage)` only (never mutates `Errors`)
 - [ ] `CancellationToken` propagated as final parameter across all async methods and `.WithCancellation(...)`
-- [ ] Command & service registered as singletons in `{Toolset}Setup.cs`; no per-request state, transport checks, or `HttpContext` usage
-- [ ] **New toolsets only:** packages in `Directory.Packages.props` + `.csproj`, `Update-Solution.ps1 -All` run, alphabetical registration in `Program.cs` `RegisterAreas()`, `.github/CODEOWNERS` entry added
+- [ ] Credentials come only from `IAzureService`/`IAzureTokenCredentialProvider` (never direct `DefaultAzureCredential`); no per-request state, transport checks, or `HttpContext` usage
+- [ ] Command & service registered as singletons in `{Toolset}Setup.cs`; `<EnableJsonContextAnalyzers>true</EnableJsonContextAnalyzers>` enabled where applicable
+- [ ] **New toolsets only:** packages in `Directory.Packages.props` + `.csproj`, complete test `.csproj` (including `Azure.Mcp.Tests` and MTP/xUnit packages), `Update-Solution.ps1 -All` run, alphabetical registration in `Program.cs` `RegisterAreas()`, `.github/CODEOWNERS` entry added
 
 ### Testing
-- [ ] Unit tests inherit the right base class (`SubscriptionCommandUnitTestsBase` vs `CommandUnitTestsBase`), test validation + `TelemetrySafeMessage` + negative security cases, and use `{Toolset}JsonContext`
-- [ ] **Azure service commands only:** `test-resources.bicep` + `test-resources-post.ps1` exist and validate; `RecordedCommandTestsBase` tests pass in Playback (`AssertLocalToolIsUnavailableInHttpMode` for `LocalRequired = true`); recordings pushed and `assets.json` committed
+- [ ] Unit tests inherit the right base class (`SubscriptionCommandUnitTestsBase` vs `CommandUnitTestsBase`), verify option propagation, validation + `TelemetrySafeMessage`, negative security cases, and use `{Toolset}JsonContext`
+- [ ] **Azure service commands only:** `test-resources.bicep` + `test-resources-post.ps1` (calling `New-TestSettings`) exist and validate; `RecordedCommandTestsBase` tests pass in Playback (`AssertLocalToolIsUnavailableInHttpMode` for `LocalRequired = true`; verify OBO RBAC where applicable); recordings pushed and `assets.json` committed
 - [ ] **Create / create-or-update commands only:** tests verify no-option secure defaults, each opt-in downgrade option, and create-or-update omission behavior
 
 ### Security & Documentation
-- [ ] Resource-specific input validation, endpoint validation (`IAzureService`/`IEndpointValidator`), safe logging (no `{@Options}`), non-revealing errors, and `Secret = true` wherever sensitive data may be returned
+- [ ] Resource-specific input validation, endpoint validation (`IAzureService`/`IEndpointValidator`), safe logging (no `{@Options}`), sanitized non-revealing errors (including `ExceptionResult`), and `Secret = true` wherever sensitive data may be returned
 - [ ] **If AI generated any code:** prompt included [AI security requirements](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#using-ai-to-generate-tool-code) and output was reviewed
-- [ ] `azmcp-commands.md` + `Update-AzCommandsMetadata.ps1`, `e2eTestPrompts.md` (alphabetical), `consolidated-tools.json`, `README.md`, and changelog entry (`-ChangelogPath`) updated
-- [ ] Phase 5 (`ToolDescriptionEvaluator` ≥ 0.4, top 3) and Phase 6 (`build`, `format`, `test`, `cspell`, `Build-Local.ps1 -VerifyNpx`, `Build-Local.ps1 -IncludeNative`) all green
+- [ ] `azmcp-commands.md` + `Update-AzCommandsMetadata.ps1`, `e2eTestPrompts.md` (alphabetical), `consolidated-tools.json` (exact `toolMetadata` match), `README.md`, and changelog entry (`-ChangelogPath`) updated
+- [ ] Phase 5 (`ToolDescriptionEvaluator` ≥ 0.4, top 3) and Phase 6 (`build`, `format`, `test`, `cspell`, `Analyze-Code.ps1`, `Build-Local.ps1 -VerifyNpx`, `Build-Local.ps1 -IncludeNative`) all green

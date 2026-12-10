@@ -25,6 +25,26 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands.ToolLoading;
 
 public class ServerToolLoaderTests
 {
+    [Fact]
+    public async Task CallToolHandler_WithAnnotatedExternalResult_PreservesContent()
+    {
+        var client = new MockMcpClientBuilder()
+            .AddTool("account_get", "Get account", () => new CallToolResult
+            {
+                Content = [new TextContentBlock { Text = "Result", Annotations = new Annotations { Priority = 0.5f } }],
+                IsError = false
+            });
+        await using var loader = CreateToolLoaderWithMockClient(new ServerRuntimeConfiguration(), client, "storage");
+
+        var result = await loader.CallToolHandler(
+            CreateCallToolRequestWithCommand("storage", "account_get"), TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsError);
+        var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
+        Assert.Equal("Result", content.Text);
+        Assert.Equal(0.5f, Assert.IsType<Annotations>(content.Annotations).Priority);
+    }
+
     private static (ServerToolLoader toolLoader, IMcpDiscoveryStrategy mockDiscoveryStrategy) CreateToolLoaderAndDiscoveryStrategy()
     {
         var mockDiscoveryStrategy = Substitute.For<IMcpDiscoveryStrategy>();
@@ -47,8 +67,12 @@ public class ServerToolLoaderTests
     [Fact]
     public async Task CallToolHandler_WithoutListToolsFirst_ShouldSucceed()
     {
-        // Arrange - use real RegistryDiscoveryStrategy since ServerToolLoader depends on it
-        var toolLoader = CreateToolLoader();
+        var client = new MockMcpClientBuilder()
+            .AddTool("microsoft_docs_search", "Search documentation", () => new CallToolResult
+            {
+                Content = [new TextContentBlock { Text = "Local search result" }]
+            });
+        await using var toolLoader = CreateToolLoaderWithMockClient(new ServerRuntimeConfiguration(), client, "documentation");
         var request = McpTestUtilities.CreateToolCallRequest("documentation", new Dictionary<string, object?>
         {
             { "intent", "search for information about implementing MCP servers" },
@@ -916,6 +940,28 @@ public class ServerToolLoaderTests
     }
 
     #region Telemetry tests
+
+    [Theory]
+    [InlineData(true, "loopback-test-server")]
+    [InlineData(false, "storage")]
+    public async Task CallToolHandler_WithOptionalServerInfo_RecordsToolSource(bool includeServerInfo, string expectedServerName)
+    {
+        var client = new MockMcpClientBuilder()
+            .AddTool("account_get", "Get account", "Test result")
+            .Build(includeServerInfo);
+        var discoveryStrategy = new MockMcpDiscoveryStrategyBuilder()
+            .AddServer("storage", "storage", "Storage server", client)
+            .Build();
+        await using var toolLoader = CreateToolLoader(discoveryStrategy);
+        using var activity = new Activity("test-activity").Start();
+
+        var result = await toolLoader.CallToolHandler(
+            CreateCallToolRequestWithCommand("storage", "account_get"), TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsError);
+        Assert.Equal("Test result", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+        activity.AssertTagEquals(TagName.ToolSource, "external." + expectedServerName);
+    }
 
     [Fact]
     public async Task ServerToolLoader_HasServerToolParameters_WhenToolDoesNotGetCalled()
