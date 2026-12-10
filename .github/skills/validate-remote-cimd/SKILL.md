@@ -38,7 +38,7 @@ Confirm these before running anything:
 | GitHub CLI with the `gist` scope | `gh auth status` (add the scope with `gh auth refresh -s gist`) |
 | .NET SDK from `global.json` | `dotnet --version` |
 | Node.js 20+ | `node --version` |
-| Rights to create app registrations and approve CIMD clients in the tenant | Application Administrator or equivalent |
+| Rights to create app registrations and configure delegated permissions | Application Administrator or equivalent |
 
 ## Inputs
 
@@ -49,7 +49,7 @@ Ask the user for anything not already provided:
 - **Location**: defaults to `eastus2`.
 - **ServerAppClientId**: an existing server app registration to reuse. By default the script creates one.
 - **ReaderScope**: scope to grant the server identity `Reader` on, such as `/subscriptions/<id>/resourceGroups/<rg>`. Needed only to call tools that read Azure resources.
-- **GistId**: an existing gist to reuse. Reusing keeps the client identity stable, so it doesn't need approval again.
+- **GistId**: an existing gist to reuse. Reusing keeps the client identity URL stable, so Entra recognizes the same CIMD client.
 
 ## Steps
 
@@ -81,11 +81,7 @@ Use `-SkipBuild` to redeploy configuration without rebuilding the image.
 
 This creates or updates a public gist with a `client.json` whose `client_id` equals its own raw URL, `https://gist.githubusercontent.com/<user>/<gist-id>/raw/client.json`. The raw URL is cached, so the script polls until the new content is served. That can take a few minutes.
 
-### 3. Approve the CIMD client (manual)
-
-Entra must allow the client before sign-in works. Follow [Manage Client ID Metadata Document clients](https://learn.microsoft.com/entra/agent-id/manage-client-id-metadata-document-clients) for the gist URL recorded in the state file (`cimdUrl`), and grant consent for the `Mcp.Tools.ReadWrite` scope of the server app. Don't continue until the user confirms this is done.
-
-### 4. Scaffold the client
+### 3. Scaffold the client
 
 ```powershell
 ./.github/skills/validate-remote-cimd/scripts/New-CimdTestClient.ps1
@@ -93,14 +89,16 @@ Entra must allow the client before sign-in works. Follow [Manage Client ID Metad
 
 This copies `templates/client.ts` and `templates/package.json` to `.work/cimd/client` and runs `npm install`. The client uses `@modelcontextprotocol/sdk` 1.32.2: it sets `clientMetadataUrl` on its OAuth provider, uses PKCE with a loopback redirect, and connects over Streamable HTTP.
 
-### 5. Run and verify
+### 4. Run and verify
 
 ```powershell
 ./.github/skills/validate-remote-cimd/scripts/Invoke-CimdTestClient.ps1
 ./.github/skills/validate-remote-cimd/scripts/Invoke-CimdTestClient.ps1 -Tool <tool-name> -ToolArgs '{"subscription":"<sub>"}'
 ```
 
-The preflight checks fail fast with a specific message. Then `client.ts` opens a browser for sign-in. Run the first command to list tools, then pick a tool from the output and run the second command with that tool's arguments.
+The preflight checks fail fast with a specific message. Then `client.ts` opens a browser for sign-in. On first sign-in, Entra discovers the CIMD URL and creates the client identity if tenant policy allows it. The user may be prompted to consent to `Mcp.Tools.ReadWrite`; if tenant policy requires admin approval, an administrator must grant the client access before the sign-in can complete. The separate pre-approval process is only needed for tenants that require clients to be added by an administrator.
+
+Run the first command to list tools, then pick a tool from the output and run the second command with that tool's arguments.
 
 Expected results:
 
@@ -108,13 +106,13 @@ Expected results:
 - The token has `aud` equal to the server app's client ID or Application ID URI, `scp` containing `Mcp.Tools.ReadWrite`, and `ver` of `2.0`.
 - `tools/list` returns tools, and the optional tool call succeeds.
 
-### 6. Clean up
+### 5. Clean up
 
 ```powershell
 ./.github/skills/validate-remote-cimd/scripts/Remove-CimdResources.ps1 [-DeleteAppRegistration] [-DeleteGist]
 ```
 
-Keep the gist and app registration to validate again later without approving the client again.
+Keep the gist and app registration to validate again later with the same client identity URL.
 
 ## Troubleshooting
 
@@ -126,7 +124,7 @@ Keep the gist and app registration to validate again later without approving the
 | `AADSTS9010010` | The `resource` parameter doesn't match the Application ID URI or scope, often because of a trailing slash. `McpServer__Resource`, the Application ID URI, and the scope prefix must be identical. |
 | Can't set the Application ID URI | Tenant policy may require a verified domain. Use a tenant that allows `azurecontainerapps.io` URIs, or use a custom domain. |
 | Redirect URI mismatch | `REDIRECT_URL` must exactly match `redirect_uris` in `client.json`. Republish with the same `-RedirectUri`. |
-| Client not allowed or consent required | Step 3 wasn't completed for this exact gist URL. |
+| Client not allowed or consent required | The tenant's consent policy may require an administrator to add the CIMD client or grant `Mcp.Tools.ReadWrite`. See [Manage Client ID Metadata Document clients](https://learn.microsoft.com/entra/agent-id/manage-client-id-metadata-document-clients). If the gist URL changed, the new URL is a different client identity. |
 | Entra can't read the metadata document | The gist raw URL is served as `text/plain`. If Entra rejects it, host `client.json` on GitHub Pages and set `cimdUrl` in the state file. |
 | Token `ver` is `1.0` | `requestedAccessTokenVersion` isn't 2 on the server app registration. |
 | Server returns 403 on a tool call | The managed identity lacks RBAC on the target. Rerun the deployment with `-ReaderScope`. |

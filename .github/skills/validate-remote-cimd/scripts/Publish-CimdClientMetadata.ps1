@@ -88,4 +88,4 @@ Write-CimdState -State $state -Path $StatePath
 
 Write-Host ''
 Write-Host "Client metadata document: $cimdUrl"
-Write-Host 'Next: approve this client in the tenant (see SKILL.md), then run New-CimdTestClient.ps1.'
+Write-Host 'Next: run New-CimdTestClient.ps1, then Invoke-CimdTestClient.ps1. Entra discovers the CIMD client on first sign-in; tenant policy may require an administrator to add the client or grant consent.'
