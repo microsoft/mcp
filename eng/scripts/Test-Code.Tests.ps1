@@ -10,7 +10,7 @@ BeforeAll {
             throw "Unable to parse $file"
         }
         foreach ($name in @('FilterTestProjects', 'CreateTestSolution', 'Get-TestProjects', 'Get-ChangedTestPaths',
-                'Get-ServerProjectGraph', 'Get-ServersToPublish', 'GetServersFromBuildInfo')) {
+                'Get-ServerProjectGraph', 'Get-ServersToPublish', 'GetServersFromBuildInfo', 'BuildServer')) {
             $definition = $ast.Find({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -19,6 +19,11 @@ BeforeAll {
                 Set-Item -Path "Function:$name" -Value $definition.Body.GetScriptBlock()
             }
         }
+    }
+
+    function Invoke-LoggedMsBuildCommand {
+        param([string] $Command, [switch] $GroupOutput)
+        $script:capturedPublishCommand = $Command
     }
 
     function New-TestProjectFixture {
@@ -231,6 +236,68 @@ Describe 'PR server publish selection' {
         $ServerName = $null
         $ReleaseBuild = $false
         @(GetServersFromBuildInfo).name | Should -Be $servers.name
+    }
+}
+
+Describe 'BuildServer runtime-scoped publish' {
+    BeforeEach {
+        $OutputPath = Join-Path $TestDrive 'publish-output'
+        $PlatformName = $null
+        $ReleaseBuild = $true
+        $SelfContained = $true
+        $SingleFile = $true
+        $ReadyToRun = $false
+        $SmokeTest = $false
+        $script:capturedPublishCommand = $null
+        Mock Test-Path { $true }
+    }
+
+    It 'limits <kind> publish to the requested runtime' -ForEach @(
+        @{ kind = 'trimmed'; trimmed = $true; native = $false }
+        @{ kind = 'native'; trimmed = $false; native = $true }
+    ) {
+        param($kind, $trimmed, $native)
+        $server = @{
+            name = 'Azure.Mcp.Server'
+            path = 'servers/Azure.Mcp.Server/src/Azure.Mcp.Server.csproj'
+            version = '1.0.0'
+            cliName = 'azmcp'
+            platforms = @(@{
+                    name = 'windows-x64'
+                    dotnetOs = 'win'
+                    architecture = 'x64'
+                    extension = '.exe'
+                    artifactPath = 'win-x64'
+                    trimmed = $trimmed
+                    native = $native
+                })
+        }
+
+        BuildServer $server
+
+        $script:capturedPublishCommand | Should -Match '/p:RuntimeIdentifiers=win-x64'
+    }
+
+    It 'does not override runtime identifiers for an untrimmed publish' {
+        $server = @{
+            name = 'Azure.Mcp.Server'
+            path = 'servers/Azure.Mcp.Server/src/Azure.Mcp.Server.csproj'
+            version = '1.0.0'
+            cliName = 'azmcp'
+            platforms = @(@{
+                    name = 'windows-x64'
+                    dotnetOs = 'win'
+                    architecture = 'x64'
+                    extension = '.exe'
+                    artifactPath = 'win-x64'
+                    trimmed = $false
+                    native = $false
+                })
+        }
+
+        BuildServer $server
+
+        $script:capturedPublishCommand | Should -Not -Match '/p:RuntimeIdentifiers='
     }
 }
 

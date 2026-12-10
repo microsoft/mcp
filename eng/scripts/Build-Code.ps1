@@ -96,6 +96,10 @@ function BuildServer($server) {
             $command += " /p:PublishTrimmed=true"
         }
 
+        if ($platform.trimmed -or $platform.native) {
+            $command += " /p:RuntimeIdentifiers=$runtime"
+        }
+
         if ($platform.native) {
             $command += " /p:BuildNative=true"
         }
