@@ -1269,6 +1269,7 @@ azmcp appservice webapp diagnostic list --subscription "my-subscription" \
 
 ```bash
 # Diagnose an App Service Web App with detector
+# Results include the detector's table columns, rows, and rendering settings when available.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp appservice webapp diagnostic diagnose --subscription <subscription> \
                                             --resource-group <resource-group> \
@@ -3274,6 +3275,17 @@ azmcp deploy plan get --project-name <project-name> \
 azmcp deviceprovisioning service get --subscription <subscription> \
                                         --resource-group <resource-group> \
                                         --service <device-provisioning-service-name>
+
+# Get a point-in-time stored registration-state snapshot for one to 10 devices.
+# Reports cohort progress, assigned-Hub distribution, expected-Hub mismatches, and exceptional devices.
+# The command does not poll, register devices, prove IoT Hub connectivity, or infer matched enrollments or retries.
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp deviceprovisioning onboarding status --subscription <subscription> \
+                                           --resource-group <resource-group> \
+                                           --service <device-provisioning-service-name> \
+                                           --registration-ids <registration-id>... \
+                                           [--expected-hub <iot-hub-hostname>] \
+                                           [--include-device-details <true-or-false>]
 
 # Validate one existing individual enrollment or an enrollment group with an optional manifest of up to 10 devices.
 # X.509 validation resolves verified DPS CA references and checks the complete public chain, registration identity,
@@ -5405,6 +5417,71 @@ azmcp resiliencyagent servicegroup get --request <request> \
 # Create or update an ordinary Azure Service Group
 # ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
 azmcp resiliencyagent servicegroup manage --request <request> \
+                                            [--conversation-id <conversation-id>]
+
+# Check Azure zonal posture, prerequisites, and blockers
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent zonalresiliency get --request <request> \
+                                           [--conversation-id <conversation-id>]
+
+# Apply Azure zone-redundancy configuration changes
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent zonalresiliency manage --request <request> \
+                                              [--conversation-id <conversation-id>]
+
+# Generate existing-resource zonal-resiliency remediation scripts
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent zonalresiliency generate --request <request> \
+                                                [--conversation-id <conversation-id>]
+
+# Inspect Discovery Agents, access, saved results, and plans
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent discovery get --request <request> \
+                                      [--conversation-id <conversation-id>]
+
+# Configure and run Discovery or edit arrangement plans
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent discovery manage --request <request> \
+                                         [--conversation-id <conversation-id>]
+
+# Execute the latest persisted plan after confirmation
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent discovery execute --request <request> \
+                                          [--conversation-id <conversation-id>]
+
+# Assess Backup coverage and eligibility or provide recovery guidance
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent dataresiliency get --request <request> \
+                                          [--conversation-id <conversation-id>]
+
+# Orchestrate multi-step Backup readiness and confirmed changes
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent dataresiliency manage --request <request> \
+                                            [--conversation-id <conversation-id>]
+
+# Generate customer-run Azure Backup automation
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent dataresiliency generate --request <request> \
+                                              [--conversation-id <conversation-id>]
+
+# Inspect and check Azure resilience drills
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent drills get --request <request> \
+                                  [--conversation-id <conversation-id>]
+
+# Create or configure an Azure resilience drill
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent drills manage --request <request> \
+                                     [--conversation-id <conversation-id>]
+
+# Compare Azure Recovery Plans and analyze recovery history
+# ❌ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent recoveryplans get --request <request> \
+                                         [--conversation-id <conversation-id>]
+
+# Create or configure an Azure Recovery Plan
+# ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+azmcp resiliencyagent recoveryplans manage --request <request> \
                                             [--conversation-id <conversation-id>]
 ```
 

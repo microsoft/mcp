@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed SRE Agent tools to validate the data-plane endpoint and resolved request URI for memory uploads and all data-plane calls, redact secrets in string maps, arrays, and snake_case or header keys in connector responses, and require `https://` URIs for `--cluster-url` and HTTP MCP connector `--endpoint` values."

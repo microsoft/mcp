@@ -2,12 +2,12 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.AppService.Commands;
 using Azure.Mcp.Tools.AppService.Commands.Webapp.Diagnostic;
 using Azure.Mcp.Tools.AppService.Models;
 using Azure.Mcp.Tools.AppService.Services;
-using Azure.ResourceManager.AppService.Models;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
@@ -26,11 +26,9 @@ public class DetectorDiagnoseCommandTests : SubscriptionCommandUnitTestsBase<Det
     [InlineData("2023-01-01T00:00:00Z", "2023-01-02T00:00:00Z", "PT1H")]
     public async Task ExecuteAsync_WithValidParameters_CallsServiceWithCorrectArguments(string? startDateTimeString, string? endDateTimeString, string? interval)
     {
-        var dataset = new DiagnosticDataset()
-        {
-            Table = new DataTableResponseObject(),
-            RenderingProperties = new DiagnosticDataRendering()
-        };
+        using var table = JsonDocument.Parse("""{"columns": [], "rows": []}""");
+        using var rendering = JsonDocument.Parse("""{"type": 7}""");
+        var dataset = new DetectorDataset(table.RootElement, rendering.RootElement);
         var expectedValue = new DiagnosisResults([dataset], new DetectorDetails("id", "name", "type", "description", "category", ["analysisType1", "analysisType2"]));
 
         var startTime = startDateTimeString != null ? DateTimeOffset.Parse(startDateTimeString).ToUniversalTime() : (DateTimeOffset?)null;
@@ -76,8 +74,9 @@ public class DetectorDiagnoseCommandTests : SubscriptionCommandUnitTestsBase<Det
         var result = ValidateAndDeserializeResponse(response, AppServiceJsonContext.Default.DetectorDiagnoseResult);
 
         Assert.NotNull(result);
-        Assert.Single(result.Diagnoses.Datasets);
-        Assert.NotNull(result.Diagnoses.Datasets[0]);
+        var actualDataset = Assert.Single(result.Diagnoses.Datasets);
+        Assert.NotNull(actualDataset.Table);
+        Assert.NotNull(actualDataset.RenderingProperties);
         Assert.Equal(expectedValue.Detector.Id, result.Diagnoses.Detector.Id);
         Assert.Equal(expectedValue.Detector.Name, result.Diagnoses.Detector.Name);
         Assert.Equal(expectedValue.Detector.Type, result.Diagnoses.Detector.Type);

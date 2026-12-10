@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed IoT Operations instance list responses to include `areResultsTruncated` when false."

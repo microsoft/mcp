@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AppService.Options.Webapp;
@@ -119,5 +120,6 @@ public sealed class WebappChangeStateCommand(ILogger<WebappChangeStateCommand> l
         return context.Response;
     }
 
-    public sealed record WebappChangeStateResult(string StateChangeStatus);
+    public sealed record WebappChangeStateResult(
+        [property: JsonPropertyName("StateChangeStatus")] string StateChangeStatus);
 }

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.BicepSchema.Options;
 using Azure.Mcp.Tools.BicepSchema.Services;
 using Azure.Mcp.Tools.BicepSchema.Services.ResourceProperties.Entities;
@@ -65,5 +66,7 @@ public sealed class BicepSchemaGetCommand(ILogger<BicepSchemaGetCommand> logger)
 
     }
 
-    public sealed record BicepSchemaGetCommandResult(List<ComplexType> BicepSchemaResult);
+    public sealed record BicepSchemaGetCommandResult(
+        [property: JsonPropertyName("BicepSchemaResult")]
+        List<ComplexType> BicepSchemaResult);
 }

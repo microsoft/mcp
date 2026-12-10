@@ -7,6 +7,7 @@ using Microsoft.Mcp.Core.Models.Option;
 
 namespace Microsoft.Mcp.Core.Models.Command;
 
+#pragma warning disable MSMCPJSON005 // Explicit names preserve the public JSON contract with caller-supplied options.
 public class CommandInfo
 {
     [JsonPropertyName("id")]
@@ -33,3 +34,4 @@ public class CommandInfo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ToolMetadata? Metadata { get; set; }
 }
+#pragma warning restore MSMCPJSON005

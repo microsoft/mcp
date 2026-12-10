@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text;
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -164,13 +165,13 @@ public sealed class FileReadCommand(
 
     public sealed record FileReadCommandResult(
         string FilePath,
-        string? Content,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Content,
         string Message,
-        string? ContentFilePath,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentFilePath,
         bool InlineContentTruncated,
-        long? ContentLength,
-        string? ContentType,
-        string? Charset);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? ContentLength,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentType,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Charset);
 }
 
 public sealed class FileReadOptions

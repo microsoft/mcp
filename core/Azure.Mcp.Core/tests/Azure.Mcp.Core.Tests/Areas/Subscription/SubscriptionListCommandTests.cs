@@ -6,7 +6,10 @@ using System.Text.Json;
 using Azure.Mcp.Core.Areas.Subscription.Commands;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tests.Commands;
+using Azure.ResourceManager.Models;
 using Azure.ResourceManager.Resources;
+using Azure.ResourceManager.Resources.Models;
+using Microsoft.Mcp.Core.Models;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
@@ -15,6 +18,34 @@ namespace Azure.Mcp.Core.Tests.Areas.Subscription;
 
 public class SubscriptionListCommandTests : SubscriptionCommandUnitTestsBase<SubscriptionListCommand, IAzureService>
 {
+    [Theory]
+    [InlineData(false, false, """{"subscriptions":[{"subscriptionId":"sub1","displayName":"Subscription 1","state":null,"tenantId":null,"isDefault":false}]}""")]
+    [InlineData(true, true, """{"subscriptions":[{"subscriptionId":"sub1","displayName":"Subscription 1","state":"Enabled","tenantId":"11111111-2222-3333-4444-555555555555","isDefault":true}]}""")]
+    public async Task ExecuteAsync_SerializesResultsWithPreviousWireFormat(bool includeMetadata, bool isDefault, string expectedJson)
+    {
+        Service.GetSubscriptions(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns([ResourceManagerModelFactory.SubscriptionData(
+                subscriptionId: "sub1",
+                displayName: "Subscription 1",
+                state: includeMetadata ? SubscriptionState.Enabled : null,
+                tenantId: includeMetadata ? Guid.Parse("11111111-2222-3333-4444-555555555555") : null)]);
+        Service.GetDefaultSubscriptionId().Returns(isDefault ? "sub1" : null);
+
+        var result = await ExecuteCommandAsync();
+
+        Assert.Equal(HttpStatusCode.OK, result.Status);
+        Assert.NotNull(result.Results);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            result.Results.Write(writer);
+        }
+        Assert.Equal(expectedJson, System.Text.Encoding.UTF8.GetString(stream.ToArray()));
+        Assert.Null(Command.ResultTypeInfo);
+        var wireResponse = JsonSerializer.SerializeToElement(result, ModelsJsonContext.Default.CommandResponse);
+        Assert.Equal(expectedJson, wireResponse.GetProperty("results").GetRawText());
+    }
+
     [Fact]
     public async Task ExecuteAsync_NoParameters_ReturnsSubscriptions()
     {
@@ -85,6 +116,8 @@ public class SubscriptionListCommandTests : SubscriptionCommandUnitTestsBase<Sub
         Assert.NotNull(result);
         Assert.Equal(HttpStatusCode.OK, result.Status);
         Assert.NotNull(result.Results);
+        var payload = JsonSerializer.SerializeToElement(result.Results);
+        Assert.Empty(payload.GetProperty("subscriptions").EnumerateArray());
     }
 
     [Fact]
