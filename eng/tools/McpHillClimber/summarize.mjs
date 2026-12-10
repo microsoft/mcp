@@ -132,7 +132,8 @@ function metricsRow(label, summary, baseline, extra) {
     const change = failures && base ? ` (${failures.failuresPerTrial <= base ? "−" : "+"}${Math.abs((1 - failures.failuresPerTrial / base) * 100).toFixed(0)}%)` : "";
     return [label, percent(summary?.passRate), percent(summary?.score),
         failures ? `${number(failures.failuresPerTrial)}${label === "Baseline" ? "" : change}` : "-",
-        percent(failures?.recoveryRate), number(failures?.meanTurnsToSuccess, 1), tokens(failures?.meanInputTokensToSuccess), ...extra];
+        percent(failures?.recoveryRate), number(failures?.meanTurnsToSuccess, 1), tokens(failures?.meanInputTokensToSuccess),
+        summary?.cliCalls === undefined ? "-" : `${summary.cliTrials} / ${summary.cliCalls}`, ...extra];
 }
 
 function trialGrid(trials) {
@@ -284,7 +285,7 @@ export function buildSummary(runDirectory, { linkPatch = iteration => path.join(
     out.push(table(["Time", "Phase", "Length"], steps), "");
 
     out.push("## Development set results", "");
-    out.push(table(["", "Pass rate", "Score", "Failed calls / trial", "Recovery on next call", "Turns to first success", "Input tokens to first success", "Agent credits", "Decision"], [
+    out.push(table(["", "Pass rate", "Score", "Failed calls / trial", "Recovery on next call", "Turns to first success", "Input tokens to first success", "az CLI trials / calls", "Agent credits", "Decision"], [
         metricsRow("Baseline", report.baseline, undefined, ["-", "-"]),
         ...iterations.map(item => metricsRow(`Iteration ${item.iteration}`, item.summary, report.baseline, [credits(item), decisionText(item)])),
     ]), "");

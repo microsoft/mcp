@@ -130,6 +130,8 @@ export function summarize(trials) {
         mcpInvocationRate: average(trials, "mcpInvoked"),
         executionErrors: trials.filter(trial => trial.executionError).length,
         skillTrials: trials.filter(trial => trial.skills?.length).length,
+        cliTrials: trials.filter(trial => trial.cliCalls).length,
+        cliCalls: trials.reduce((total, trial) => total + (trial.cliCalls ?? 0), 0),
         ...(toolFailures && { toolFailures }),
         scenarios: group("scenario"), models: group("model"),
     };
@@ -325,8 +327,9 @@ export function saveReport(directory, report) {
     const cell = text => String(text ?? "").replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
     const notes = item => cell(item.error ?? item.decision?.reasons?.join("; "));
     const credits = item => item.agentCredits === undefined || item.agentCredits === null ? "-" : item.agentCredits.toFixed(2);
+    const cli = summary => summary?.cliCalls === undefined ? "-" : `${summary.cliTrials} / ${summary.cliCalls}`;
     const tokens = item => item.agentTokens ? `${formatTokens(item.agentTokens.input)} / ${formatTokens(item.agentTokens.output)}` : "-";
-    const rows = report.iterations.map(item => `| ${item.iteration} | ${item.summary ? percentage(item.summary.passRate) : "-"} | ${item.summary ? percentage(item.summary.score) : "-"} |${hasObjective ? ` ${failures(item.summary)} |` : ""} ${credits(item)} | ${tokens(item)} | ${item.decision?.accepted ? "Accepted" : item.decision?.retained ? "Refined" : "Rejected"} | ${notes(item)} |`);
+    const rows = report.iterations.map(item => `| ${item.iteration} | ${item.summary ? percentage(item.summary.passRate) : "-"} | ${item.summary ? percentage(item.summary.score) : "-"} |${hasObjective ? ` ${failures(item.summary)} |` : ""} ${cli(item.summary)} | ${credits(item)} | ${tokens(item)} | ${item.decision?.accepted ? "Accepted" : item.decision?.retained ? "Refined" : "Rejected"} | ${notes(item)} |`);
     const heldOut = report.heldOut;
     const heldOutRow = (label, summary) => `| ${label} | ${percentage(summary.passRate)} | ${percentage(summary.score)} |${hasObjective ? ` ${failures(summary)} |` : ""}`;
     const heldOutScenarioRows = heldOut ? Object.keys(heldOut.baseline.scenarios ?? {}).map(name => {
@@ -344,9 +347,9 @@ export function saveReport(directory, report) {
         `# ${report.name}`, "", `Status: **${report.status}**`, "",
         `MCP baseline: \`${report.baselineCommit}\``, `Evaluations: \`${report.evaluationRoot}\` (sha256 \`${report.evaluationDigest}\`)`, "",
         `Skills: \`${report.skills ?? "all"}\`${report.skills === "none" ? " (plugin skills off for the improvement agent; trials that load a skill fail the run)" : ""}`, "",
-        ...(report.baseline ? [`Baseline pass rate: ${percentage(report.baseline.passRate)}; score: ${percentage(report.baseline.score)}.${report.baseline.skillTrials ? ` ${report.baseline.skillTrials} trial(s) loaded or invoked skills.` : ""}`, ""] : []),
+        ...(report.baseline ? [`Baseline pass rate: ${percentage(report.baseline.passRate)}; score: ${percentage(report.baseline.score)}.${report.baseline.skillTrials ? ` ${report.baseline.skillTrials} trial(s) loaded or invoked skills.` : ""}${report.baseline.cliCalls ? ` ${report.baseline.cliTrials} of ${report.baseline.count} trials also ran az/azd in a shell (${report.baseline.cliCalls} calls).` : ""}`, ""] : []),
         ...(hasObjective ? [`Baseline matching tool failures per trial: ${failures(report.baseline)}; recovery rate: ${report.baseline.toolFailures.recoveryRate === null ? "-" : percentage(report.baseline.toolFailures.recoveryRate)}.`, ""] : []),
-        `| Iteration | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""} Agent credits | Agent tokens (in / out) | Decision | Notes |`, `| --- | --- | --- |${hasObjective ? " --- |" : ""} --- | --- | --- | --- |`, ...rows, "",
+        `| Iteration | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""} az CLI trials / calls | Agent credits | Agent tokens (in / out) | Decision | Notes |`, `| --- | --- | --- |${hasObjective ? " --- |" : ""} --- | --- | --- | --- | --- |`, ...rows, "",
         ...heldOutSection,
         ...(report.acceptedPatch ? [`Accepted patch: \`${report.acceptedPatch}\``, ""] : []),
         ...(report.error ? [`Failure: ${report.error}`, ""] : []),

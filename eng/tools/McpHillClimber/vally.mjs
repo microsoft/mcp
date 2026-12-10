@@ -184,6 +184,10 @@ export function readTrials(file, { scenario, model, stimuli, repetitions, server
             ...(record.trajectory?.events ?? []).filter(event => event.type === "tool_call" && event.data?.toolName === "skill")
                 .map(event => String(event.data?.arguments?.skill ?? "skill")),
         ])];
+        // Shell tool calls (powershell/bash) that ran the Azure CLI or azd; these answers did not come from MCP alone.
+        const cliCalls = (record.trajectory?.events ?? []).filter(event => event.type === "tool_call" &&
+            !(event.data?.toolName ?? "").startsWith(`${serverName}-`) && typeof event.data?.arguments?.command === "string" &&
+            /(?:^|[\s;|&(])azd?(?:\.cmd|\.exe)?(?=\s|$)/im.test(event.data.arguments.command)).length;
         const passed = !executionError && grade.passed;
         const toolFailures = objective?.toolFailures
             ? toolCallMetrics(record.trajectory?.events ?? [], serverName, objective.toolFailures.call,
@@ -191,7 +195,7 @@ export function readTrials(file, { scenario, model, stimuli, repetitions, server
         return {
             scenario, model, stimulus, passed,
             score: executionError ? 0 : grade.score ?? Number(grade.passed),
-            mcpInvoked, executionError, skills, ...(toolFailures && { toolFailures }),
+            mcpInvoked, executionError, skills, cliCalls, ...(toolFailures && { toolFailures }),
             evidence: [mismatch, record.error, grade?.evidence, ...(grade?.details ?? []).filter(detail => !detail.passed).map(detail => detail.evidence)]
                 .filter(Boolean).join("\n").slice(0, 4000),
             answer: String(record.trajectory?.output ?? "").slice(0, 4000),

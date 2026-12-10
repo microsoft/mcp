@@ -107,6 +107,11 @@ tool calls, and `report.md` counts trials that used any.
   `.github/skills` still load, because turning those off would need a settings file in the candidate
   worktree. Each session writes the skills it could use to `agent-skills.json`.
 
+Skills are not the only way around the MCP server: the agent under test also has a shell, and may run
+`az` or `azd` there. Each trial's `cliCalls` counts shell commands that ran either, and `report.md`
+and `detailed-summary.md` show trials that did and total calls (`az CLI trials / calls`), so you can
+see how many trials relied on more than MCP. These calls are only measured, not blocked.
+
 ### Summarizing a run
 
 `summarize.mjs` turns a finished run directory into `detailed-summary.md`: outcome, setup (including the

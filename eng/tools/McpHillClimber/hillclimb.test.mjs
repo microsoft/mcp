@@ -181,6 +181,8 @@ test("readTrials scores errored trials as failures and detects MCP calls by serv
             trajectory: { output: "final answer", metadata: { skillsLoaded: ["azure-diagnostics"] }, events: [
                 { type: "tool_call", data: { toolName: "azmcp-appservice" } },
                 { type: "tool_call", data: { toolName: "skill", arguments: { skill: "azure-prepare" } } },
+                { type: "tool_call", data: { toolName: "powershell", arguments: { command: "$rg='x'\naz monitor log-analytics query -w $w" } } },
+                { type: "tool_call", data: { toolName: "powershell", arguments: { command: "Get-AzContext; echo lazy" } } },
                 { type: "token_usage", data: { model: "m" } }] } },
         { type: "trial-result", stimulus: "s", status: "error", error: "timeout", gradeResult: null,
             trajectory: { events: [{ type: "tool_call", data: { toolName: "azure-appservice" } }] } },
@@ -191,6 +193,7 @@ test("readTrials scores errored trials as failures and detects MCP calls by serv
     const [ok, failed, substituted] = readTrials(file, options);
     assert.deepEqual([ok.passed, ok.score, ok.mcpInvoked, ok.answer], [true, 0.8, true, "final answer"]);
     assert.deepEqual([ok.skills, failed.skills], [["azure-diagnostics", "azure-prepare"], []]);
+    assert.deepEqual([ok.cliCalls, failed.cliCalls], [1, 0]);
     assert.deepEqual([failed.passed, failed.score, failed.executionError, failed.mcpInvoked, failed.evidence], [false, 0, true, false, "timeout"]);
     assert.deepEqual([substituted.passed, substituted.executionError], [false, true]);
     assert.match(substituted.evidence, /ran on fallback/);
@@ -329,7 +332,7 @@ test("runHillclimb repairs failing unit tests, rejects weakened tests, and sizes
         assert.deepEqual(report.iterations[1].agentUsage.map(item => [item.stage, item.aiCredits]), [["improve", 1.5], ["repair-1", null]]);
         assert.equal(report.iterations[1].agentCredits, 1.5);
         assert.equal(report.iterations[1].agentTokens.input, 1_200_000);
-        assert.match(fs.readFileSync(path.join(report.directory, "report.md"), "utf8"), /\| 2 \| 100\.0% \| 100\.0% \| 1\.50 \| 1\.2M \/ 35k \| Accepted \|/);
+        assert.match(fs.readFileSync(path.join(report.directory, "report.md"), "utf8"), /\| 2 \| 100\.0% \| 100\.0% \| 0 \/ 0 \| 1\.50 \| 1\.2M \/ 35k \| Accepted \|/);
         assert.match(fs.readFileSync(report.acceptedPatch, "utf8"), /\+\[Fact\] A fixed/);
         assert.deepEqual(repetitions, [1, 1, 3, 3]);
     } finally {
