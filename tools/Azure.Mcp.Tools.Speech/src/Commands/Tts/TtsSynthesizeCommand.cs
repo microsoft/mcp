@@ -108,8 +108,7 @@ public sealed partial class TtsSynthesizeCommand(ILogger<TtsSynthesizeCommand> l
                 cancellationToken);
 
             _logger.LogInformation(
-                "Successfully synthesized speech to file: {File}. Audio size: {Size} bytes, Voice: {Voice}",
-                result.FilePath,
+                "Successfully synthesized speech to file. Audio size: {Size} bytes, Voice: {Voice}",
                 result.AudioSize,
                 result.Voice);
 
@@ -121,7 +120,7 @@ public sealed partial class TtsSynthesizeCommand(ILogger<TtsSynthesizeCommand> l
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error synthesizing speech to file: {File}", options.OutputAudio);
+            _logger.LogError(ex, "Error synthesizing speech to file.");
             HandleException(context, ex);
         }
 

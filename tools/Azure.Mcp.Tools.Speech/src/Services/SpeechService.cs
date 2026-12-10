@@ -76,7 +76,7 @@ public class SpeechService(
             }
 
             // Use Realtime Transcription as fallback or primary choice
-            _logger.LogInformation("Using Realtime Transcription for language '{Language}' with file '{FilePath}'", language, filePath);
+            _logger.LogInformation("Using Realtime Transcription for language '{Language}'", language);
             var realtimeResult = await _realtimeTranscriptionRecognizer.RecognizeAsync(
                 endpoint, filePath, locale, phrases, format, profanity, cancellationToken);
 

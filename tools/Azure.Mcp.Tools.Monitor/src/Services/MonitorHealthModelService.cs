@@ -118,9 +118,8 @@ public class MonitorHealthModelService(IAzureService azureService, ILogger<Monit
         catch (RequestFailedException ex)
         {
             _logger.LogWarning(ex,
-                "Could not resolve root-entity health for health model '{HealthModel}'; returning null healthState. Error: {Message}",
-                rootEntityName,
-                ex.Message);
+                "Could not resolve root-entity health for health model '{HealthModel}'; returning null healthState.",
+                rootEntityName);
             return null;
         }
     }

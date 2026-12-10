@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Removed customer queries, local audio file paths, response bodies, and embedded exception text from affected log messages."

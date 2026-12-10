@@ -396,8 +396,8 @@ public class CommandFactory : ICommandFactory
             }
             catch (Exception ex)
             {
-                _logger.LogError("An exception occurred while executing '{Command}'. Exception: {Exception}",
-                    command.Name, ex);
+                _logger.LogError(ex, "An exception occurred while executing '{Command}'.",
+                    command.Name);
                 activity?.SetStatus(ActivityStatusCode.Error)
                     ?.SetTagIfNotExists(TagName.ExceptionType, ex.GetType().ToString())
                     ?.SetTagIfNotExists(TagName.ExceptionStackTrace, ex.StackTrace);

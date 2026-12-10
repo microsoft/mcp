@@ -145,7 +145,7 @@ public sealed class KeyValueGetCommand(...)
         }
         catch (Exception ex)
         {
-            _logger.LogError("An exception occurred processing command. Exception: {Exception}", ex);
+            _logger.LogError("An exception occurred processing command. ExceptionType: {ExceptionType}", ex.GetType().Name);
             HandleException(context, ex);
         }
 
@@ -176,7 +176,7 @@ public sealed class KeyValueGetCommand(...)
         }
         catch (Exception ex)
         {
-            _logger.LogError("An exception occurred processing command. Exception: {Exception}", ex);
+            _logger.LogError("An exception occurred processing command. ExceptionType: {ExceptionType}", ex.GetType().Name);
             HandleException(context, ex);
         }
 
@@ -188,6 +188,16 @@ public sealed class KeyValueGetCommand(...)
 That is the entire change. The five App Configuration commands (`AccountListCommand`,
 `KeyValueGetCommand`, `KeyValueSetCommand`, `KeyValueDeleteCommand`, `KeyValueLockSetCommand`) were each
 migrated with exactly these three edits.
+
+The `After` example uses metadata-only logging because its catch-all may receive exceptions with sensitive
+details. When exception details are known to be safe for the configured logging sinks, pass the exception
+through the logger's exception argument rather than as a message-template value:
+
+```csharp
+_logger.LogError(ex, "An exception occurred processing command.");
+```
+
+Otherwise, log only safe metadata such as the exception type or status code, as in the examples above.
 
 ## Variations and gotchas
 

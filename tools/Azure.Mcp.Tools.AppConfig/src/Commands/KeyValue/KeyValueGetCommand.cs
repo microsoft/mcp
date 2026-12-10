@@ -69,7 +69,7 @@ public sealed class KeyValueGetCommand(ILogger<KeyValueGetCommand> logger, IAppC
         }
         catch (Exception ex)
         {
-            _logger.LogError("An exception occurred processing command. Exception: {Exception}", ex);
+            _logger.LogError(ex, "An exception occurred processing command.");
             HandleException(context, ex);
         }
 

@@ -76,9 +76,9 @@ public class QuotaService : BaseAzureService, IQuotaService
                 catch (Exception exception)
                 {
                     _logger.LogWarning(
-                        "Error fetching quota for provider {Provider}: {Error}",
-                        provider,
-                        exception.Message);
+                        exception,
+                        "Error fetching quota for provider {Provider}",
+                        provider);
                     return resourceTypesForProvider.Select(resourceType =>
                         new KeyValuePair<string, List<UsageInfo>>(
                             resourceType,
