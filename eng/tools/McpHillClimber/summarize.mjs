@@ -5,8 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { failureExcerpt, readAgentUsage } from "./hillclimb.mjs";
-import { matchingToolCalls, sessionToolErrors } from "./vally.mjs";
+import { failureExcerpt, formatTokens, readAgentUsage, sumTokens } from "./hillclimb.mjs";
+import { matchingToolCalls, modelMismatch, sessionToolErrors } from "./vally.mjs";
 
 // Groups a failed MCP call by why it failed. `detail` names what the agent got wrong, for the breakdown tables.
 export function classifyFailure(text) {
@@ -61,10 +61,11 @@ function readPhase(directory, plan) {
             const stimulus = record.stimulus ?? record.trajectory?.stimulus?.name;
             const calls = call ? matchingToolCalls(record.trajectory?.events ?? [], plan.serverName, call,
                 sessionToolErrors(path.dirname(file), record)).calls : [];
+            const error = record.status === "error" ? String(record.error ?? "execution error") : modelMismatch(record, record.model);
             trials.push({
                 scenario: scenarioOf.get(stimulus) ?? record.evalName, stimulus, model: record.model, index: record.trialIndex,
-                passed: record.status === "success" && record.gradeResult?.passed === true,
-                error: record.status === "error" ? String(record.error ?? "execution error") : undefined,
+                passed: !error && record.status === "success" && record.gradeResult?.passed === true,
+                error,
                 failedGraders: (record.gradeResult?.details ?? []).filter(detail => !detail.passed)
                     .map(detail => ({ name: `${detail.name ?? detail.graderType}${detail.label ? ` (${detail.label})` : ""}`, evidence: detail.evidence })),
                 failures: calls.filter(item => item.failed).map(item => classifyFailure(item.result)),
@@ -96,8 +97,9 @@ function agentSession(directory) {
     const printed = text.match(/AI Credits\s+([\d.]+)\s+\(([^)]+)\)/);
     const changes = text.match(/Changes\s+\+(\d+)\s+-(\d+)/);
     return {
-        model: text.match(/Using model "([^"]+)"/)?.[1],
+        model: usage.models.join(", ") || text.match(/Using model "([^"]+)"/)?.[1],
         aiCredits: usage.aiCredits ?? (printed ? Number(printed[1]) : null),
+        tokens: usage.tokens,
         duration: printed?.[2],
         changes: changes ? `+${changes[1]} -${changes[2]}` : undefined,
     };
@@ -224,6 +226,8 @@ export function buildSummary(runDirectory, { linkPatch = iteration => path.join(
     };
     const sessions = iterations.flatMap(item => item.agents);
     const knownCredits = sessions.map(agent => agent.aiCredits).filter(value => typeof value === "number");
+    const totalTokens = sumTokens(sessions.map(agent => agent.tokens));
+    const tokenText = tokens => `${formatTokens(tokens.input)} input (${formatTokens(tokens.cacheRead)} cached), ${formatTokens(tokens.output)} output tokens`;
 
     const out = [];
     out.push(`# ${report.name} hill-climb, ${day}: detailed summary`, "");
@@ -247,6 +251,7 @@ export function buildSummary(runDirectory, { linkPatch = iteration => path.join(
         ["Judge", report.judgeModel],
         ["Improvement agent", `${spec.improvementAgent?.runner ?? "copilot-cli"}, requested \`${report.improvementModel}\`${models.length ? `, ran on \`${models.join("`, `")}\`` : ""}`],
         ...(knownCredits.length ? [["Improvement agent cost", `${number(knownCredits.reduce((total, value) => total + value, 0))} AI credits over ${sessions.length} sessions${knownCredits.length < sessions.length ? ` (${sessions.length - knownCredits.length} unknown)` : ""}`]] : []),
+        ...(totalTokens ? [["Improvement agent tokens", tokenText(totalTokens)]] : []),
         ["Development set", `${describe(false)}, ${report.repetitions ?? plan.repetitions} runs each`],
         ["Held-out set", `${describe(true)}, ${report.heldOutRepetitions ?? plan.heldOutRepetitions ?? report.repetitions} runs each`],
         ...(objective ? [["Objective", `Failed calls matching \`${objective.call}\`: at least ${objective.minimumReductionPercent}% fewer per trial, pass rate down at most ${objective.maximumPassRateRegressionPoints} points, success rate down at most ${objective.maximumSuccessRateRegressionPoints} points`]] : []),
@@ -255,7 +260,7 @@ export function buildSummary(runDirectory, { linkPatch = iteration => path.join(
         ["Unit-test repairs", String(spec.improvementAgent?.maxTestRepairs ?? 0)],
     ]), "");
     if (models.some(model => model !== report.improvementModel)) {
-        out.push(`> The improvement agent did not run on the requested model. Copilot CLI printed "Using model "${models.join(", ")}"", which an administrator setting can force.`, "");
+        out.push(`> The improvement agent did not run on the requested model; it ran on \`${models.join("`, `")}\`. Runs before the Copilot CLI argument-forwarding fix ignored \`--model\`; otherwise an administrator setting can force a model.`, "");
     }
 
     out.push("## Timeline (local time)", "");
@@ -297,7 +302,7 @@ export function buildSummary(runDirectory, { linkPatch = iteration => path.join(
         out.push(...item.patchFacts.files.map(file => `- \`${file}\``), "");
         if (item.patchFacts.changelog.length) out.push("Its changelog entry says:", "", ...item.patchFacts.changelog.map(text => `> ${text}`), "");
         for (const [index, agent] of item.agents.entries()) {
-            out.push(`- ${index ? `Repair ${index}` : "Change"} session: ${[agent.model && `model \`${agent.model}\``, agent.aiCredits !== null && `${number(agent.aiCredits)} AI credits`, agent.duration, agent.changes && `${agent.changes} lines`].filter(Boolean).join(", ")}`);
+            out.push(`- ${index ? `Repair ${index}` : "Change"} session: ${[agent.model && `model \`${agent.model}\``, agent.aiCredits !== null && `${number(agent.aiCredits)} AI credits`, agent.tokens && tokenText(agent.tokens), agent.duration, agent.changes && `${agent.changes} lines`].filter(Boolean).join(", ")}`);
         }
         if (item.agents.length) out.push("");
         // Repeated failures are common when a repair doesn't work; show each distinct one once.

@@ -73,8 +73,8 @@ export function validateSpec(spec) {
         "improvementAgent.maxTestRepairs must be a non-negative integer.");
     assert(agent.runner === undefined || Object.hasOwn(improvementRunners, agent.runner),
         `improvementAgent.runner must be one of: ${Object.keys(improvementRunners).join(", ")}.`);
-    assert(Number.isFinite(spec.limits.maxAgentCreditsPerIteration) && spec.limits.maxAgentCreditsPerIteration > 0,
-        "limits.maxAgentCreditsPerIteration must be positive.");
+    assert(spec.limits.maxAgentCreditsPerIteration === undefined,
+        "limits.maxAgentCreditsPerIteration is no longer supported: agent credits and tokens are tracked in the report, not capped.");
     const toolFailures = spec.objective?.toolFailures;
     assert(spec.objective === undefined || (toolFailures && typeof toolFailures === "object"), "objective must define toolFailures.");
     if (toolFailures) {
@@ -244,13 +244,33 @@ function readFailureExcerpt(message) {
 }
 
 const nanoAiuPerAiCredit = 1_000_000_000;
+const tokenKinds = { input: "inputTokens", output: "outputTokens", cacheRead: "cacheReadTokens", cacheWrite: "cacheWriteTokens", reasoning: "reasoningTokens" };
 
-// Summarizes a Copilot CLI --usage-output-file export; the credit total is null when the CLI did not report one.
+// Adds token counts by kind, skipping sessions that did not report them; null when none did.
+export function sumTokens(items) {
+    const known = items.filter(Boolean);
+    return known.length ? Object.fromEntries(Object.keys(tokenKinds).map(kind =>
+        [kind, known.reduce((total, item) => total + (item[kind] ?? 0), 0)])) : null;
+}
+
+// Summarizes a Copilot CLI --usage-output-file export; credits and tokens are null when the CLI did not report them.
 export function readAgentUsage(file) {
     let usage;
-    try { usage = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return { file, aiCredits: null, status: "missing" }; }
+    try { usage = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return { file, aiCredits: null, tokens: null, models: [], status: "missing" }; }
     const nano = usage?.totalNanoAiu;
-    return { file, aiCredits: Number.isFinite(nano) ? nano / nanoAiuPerAiCredit : null, status: usage?.aiCreditsStatus ?? "unknown" };
+    const metrics = Object.values(usage?.modelMetrics ?? {}).map(model => model?.usage).filter(Boolean);
+    const tokens = sumTokens(metrics.map(item => Object.fromEntries(Object.entries(tokenKinds)
+        .map(([kind, property]) => [kind, Number.isFinite(item[property]) ? item[property] : 0]))));
+    return {
+        file, aiCredits: Number.isFinite(nano) ? nano / nanoAiuPerAiCredit : null, tokens,
+        models: Object.keys(usage?.modelMetrics ?? {}), status: usage?.aiCreditsStatus ?? "unknown",
+    };
+}
+
+// Formats a token count compactly, for example 1.2M or 35k.
+export function formatTokens(value) {
+    if (!Number.isFinite(value)) return "-";
+    return value >= 1e6 ? `${(value / 1e6).toFixed(1)}M` : value >= 1e3 ? `${Math.round(value / 1e3)}k` : String(value);
 }
 
 const unitTestProject = toolset => path.join("tools", toolset, "tests", `${toolset}.Tests`, `${toolset}.Tests.csproj`);
@@ -296,7 +316,8 @@ export function saveReport(directory, report) {
     const cell = text => String(text ?? "").replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
     const notes = item => cell(item.error ?? item.decision?.reasons?.join("; "));
     const credits = item => item.agentCredits === undefined || item.agentCredits === null ? "-" : item.agentCredits.toFixed(2);
-    const rows = report.iterations.map(item => `| ${item.iteration} | ${item.summary ? percentage(item.summary.passRate) : "-"} | ${item.summary ? percentage(item.summary.score) : "-"} |${hasObjective ? ` ${failures(item.summary)} |` : ""} ${credits(item)} | ${item.decision?.accepted ? "Accepted" : item.decision?.retained ? "Refined" : "Rejected"} | ${notes(item)} |`);
+    const tokens = item => item.agentTokens ? `${formatTokens(item.agentTokens.input)} / ${formatTokens(item.agentTokens.output)}` : "-";
+    const rows = report.iterations.map(item => `| ${item.iteration} | ${item.summary ? percentage(item.summary.passRate) : "-"} | ${item.summary ? percentage(item.summary.score) : "-"} |${hasObjective ? ` ${failures(item.summary)} |` : ""} ${credits(item)} | ${tokens(item)} | ${item.decision?.accepted ? "Accepted" : item.decision?.retained ? "Refined" : "Rejected"} | ${notes(item)} |`);
     const heldOut = report.heldOut;
     const heldOutRow = (label, summary) => `| ${label} | ${percentage(summary.passRate)} | ${percentage(summary.score)} |${hasObjective ? ` ${failures(summary)} |` : ""}`;
     const heldOutScenarioRows = heldOut ? Object.keys(heldOut.baseline.scenarios ?? {}).map(name => {
@@ -315,7 +336,7 @@ export function saveReport(directory, report) {
         `MCP baseline: \`${report.baselineCommit}\``, `Evaluations: \`${report.evaluationRoot}\` (sha256 \`${report.evaluationDigest}\`)`, "",
         ...(report.baseline ? [`Baseline pass rate: ${percentage(report.baseline.passRate)}; score: ${percentage(report.baseline.score)}.`, ""] : []),
         ...(hasObjective ? [`Baseline matching tool failures per trial: ${failures(report.baseline)}; recovery rate: ${report.baseline.toolFailures.recoveryRate === null ? "-" : percentage(report.baseline.toolFailures.recoveryRate)}.`, ""] : []),
-        `| Iteration | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""} Agent credits | Decision | Notes |`, `| --- | --- | --- |${hasObjective ? " --- |" : ""} --- | --- | --- |`, ...rows, "",
+        `| Iteration | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""} Agent credits | Agent tokens (in / out) | Decision | Notes |`, `| --- | --- | --- |${hasObjective ? " --- |" : ""} --- | --- | --- | --- |`, ...rows, "",
         ...heldOutSection,
         ...(report.acceptedPatch ? [`Accepted patch: \`${report.acceptedPatch}\``, ""] : []),
         ...(report.error ? [`Failure: ${report.error}`, ""] : []),
@@ -422,6 +443,7 @@ export async function runHillclimb(options, dependencies = {}) {
                 (entry.agentUsage ??= []).push({ stage, ...usage });
                 const known = entry.agentUsage.filter(item => item.aiCredits !== null);
                 entry.agentCredits = known.length ? known.reduce((total, item) => total + item.aiCredits, 0) : null;
+                entry.agentTokens = sumTokens(entry.agentUsage.map(item => item.tokens));
             };
             try {
                 recordUsage("improve", await improve({
@@ -565,15 +587,17 @@ async function repairCandidate({ source, artifacts, directory, spec, model, fail
 }
 
 const commandGuidance = [
-    "You may run only `dotnet build` and `dotnet test`, from the worktree root, one command at a time (no `cd` or chaining).",
+    "You may run only `dotnet build`, `dotnet test`, `git status`, and `git diff`, from the worktree root, one command at a time (no `cd` or chaining).",
     "To check a toolset, build and run its unit tests, for example:",
     `dotnet ${unitTestArguments(unitTestProject("Azure.Mcp.Tools.<Toolset>")).join(" ")}`,
     "Other shell commands, Git commands that change history, Azure CLIs, and network tools are denied.",
 ];
 
-// Write access plus build and unit-test commands; anything else that would need approval is denied in -p mode, and these
-// explicit denials win over any allow rule.
-export const allowedAgentTools = ["write", "shell(dotnet build:*)", "shell(dotnet test:*)"];
+// Write access, build and unit-test commands, and read-only git inspection; anything else that would need approval is
+// denied in -p mode, and these explicit denials win over any allow rule.
+export const allowedAgentTools = [
+    "write", "shell(dotnet build:*)", "shell(dotnet test:*)", "shell(git status:*)", "shell(git diff:*)",
+];
 export const deniedAgentTools = [
     "web_fetch", "shell(az:*)", "shell(azd:*)",
     ...["commit", "push", "branch", "checkout", "switch", "reset", "rebase", "merge", "stash", "tag", "worktree", "remote", "config"]
@@ -589,13 +613,19 @@ function runAgent(options) {
 
 async function runCopilotCli({ source, prompt, model, spec, addDirectory, directory, deadline }) {
     const usageFile = path.join(directory, "agent-usage.json");
+    // --disable-builtin-mcps leaves user, workspace and plugin servers (such as an Azure plugin) running, so disable each.
+    const serversFile = path.join(directory, "mcp-servers.json");
+    await runProcess("copilot", ["mcp", "list", "--json"], {
+        cwd: source, deadline, stdout: serversFile, log: path.join(directory, "mcp-servers.log"),
+    });
+    const servers = Object.keys(JSON.parse(fs.readFileSync(serversFile, "utf8")).mcpServers ?? {});
     await runProcess("copilot", [
         "-p", prompt, "--model", model, "--mode", "autopilot",
         ...allowedAgentTools.flatMap(rule => ["--allow-tool", rule]),
         ...deniedAgentTools.flatMap(rule => ["--deny-tool", rule]),
-        "--disable-builtin-mcps", "--no-ask-user", "--no-auto-update", "--sync-session", "off", "--output-format", "json",
-        "--usage-output-file", usageFile,
-        "--max-ai-credits", String(spec.limits.maxAgentCreditsPerIteration), "--add-dir", addDirectory,
+        "--disable-builtin-mcps", ...servers.flatMap(name => ["--disable-mcp-server", name]),
+        "--no-ask-user", "--no-auto-update", "--sync-session", "off", "--output-format", "json",
+        "--usage-output-file", usageFile, "--add-dir", addDirectory,
     ], { cwd: source, deadline, log: path.join(directory, "agent.jsonl") });
     return readAgentUsage(usageFile);
 }

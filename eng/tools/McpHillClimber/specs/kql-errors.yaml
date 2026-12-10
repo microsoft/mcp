@@ -73,4 +73,3 @@ limits:
   maxAnswerGenerations: 80
   maxJudgeCalls: 80
   maxDurationMinutes: 360
-  maxAgentCreditsPerIteration: 10

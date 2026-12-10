@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { assertScope, decide, failureExcerpt, loadSpec, readAgentUsage, runHillclimb, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
-import { git } from "./process.mjs";
+import { git, runProcess } from "./process.mjs";
 import { inspectEvaluations, readTrials, toolCallMetrics, vallyConfig } from "./vally.mjs";
 
 const specFile = name => new URL(`specs/${name}.yaml`, import.meta.url);
@@ -87,15 +87,36 @@ test("failureExcerpt keeps failing tests with their messages and compiler errors
     assert.equal(failureExcerpt("a\n\nb\nc", 2), "b\nc");
 });
 
-test("readAgentUsage converts the CLI usage export to AI credits", () => {
+test("readAgentUsage converts the CLI usage export to AI credits and tokens", () => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-usage-"));
     try {
         const file = path.join(directory, "usage.json");
-        fs.writeFileSync(file, JSON.stringify({ totalNanoAiu: 2_500_000_000, aiCreditsStatus: "complete" }));
-        assert.deepEqual(readAgentUsage(file), { file, aiCredits: 2.5, status: "complete" });
+        const usage = (inputTokens, outputTokens) => ({ usage: { inputTokens, outputTokens, cacheReadTokens: 10, cacheWriteTokens: 1, reasoningTokens: 2 } });
+        fs.writeFileSync(file, JSON.stringify({ totalNanoAiu: 2_500_000_000, aiCreditsStatus: "complete", modelMetrics: { a: usage(100, 5), b: usage(50, 3) } }));
+        assert.deepEqual(readAgentUsage(file), {
+            file, aiCredits: 2.5, status: "complete", models: ["a", "b"],
+            tokens: { input: 150, output: 8, cacheRead: 20, cacheWrite: 2, reasoning: 4 },
+        });
         fs.writeFileSync(file, "{}");
-        assert.deepEqual(readAgentUsage(file), { file, aiCredits: null, status: "unknown" });
+        assert.deepEqual(readAgentUsage(file), { file, aiCredits: null, tokens: null, models: [], status: "unknown" });
         assert.equal(readAgentUsage(path.join(directory, "missing.json")).status, "missing");
+    } finally {
+        fs.rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test("runProcess forwards each argument separately through the Windows copilot shim", { skip: process.platform !== "win32" }, async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-shim-"));
+    try {
+        fs.writeFileSync(path.join(directory, "echo.cjs"), "console.log(JSON.stringify(process.argv.slice(2)));");
+        fs.writeFileSync(path.join(directory, "copilot.ps1"), `& "${process.execPath}" "${path.join(directory, "echo.cjs")}" $args`);
+        const args = ["-p", 'a "quoted" prompt', "--allow-tool", "shell(dotnet test:*)", "--add-dir", path.join(directory, "a b")];
+        const log = path.join(directory, "log.txt");
+        await runProcess("copilot", args, {
+            cwd: directory, log, deadline: Date.now() + 60_000,
+            env: { PATH: `${directory}${path.delimiter}${process.env.PATH}` },
+        });
+        assert.deepEqual(JSON.parse(fs.readFileSync(log, "utf8")), args);
     } finally {
         fs.rmSync(directory, { recursive: true, force: true });
     }
@@ -249,7 +270,7 @@ test("runHillclimb repairs failing unit tests, rejects weakened tests, and sizes
                 iteration++;
                 previous.push(rejected);
                 fs.writeFileSync(path.join(source, tool, "Tool.cs"), "new\n");
-                return { aiCredits: 1.5, status: "complete" };
+                return { aiCredits: 1.5, tokens: { input: 1_200_000, output: 35_000, cacheRead: 0, cacheWrite: 0, reasoning: 0 }, status: "complete" };
             },
             repair: async ({ source, excerpt }) => {
                 excerpts.push(excerpt);
@@ -275,7 +296,8 @@ test("runHillclimb repairs failing unit tests, rejects weakened tests, and sizes
         assert.match(previous[1].reason, /weakened tests/);
         assert.deepEqual(report.iterations[1].agentUsage.map(item => [item.stage, item.aiCredits]), [["improve", 1.5], ["repair-1", null]]);
         assert.equal(report.iterations[1].agentCredits, 1.5);
-        assert.match(fs.readFileSync(path.join(report.directory, "report.md"), "utf8"), /\| 2 \| 100\.0% \| 100\.0% \| 1\.50 \| Accepted \|/);
+        assert.equal(report.iterations[1].agentTokens.input, 1_200_000);
+        assert.match(fs.readFileSync(path.join(report.directory, "report.md"), "utf8"), /\| 2 \| 100\.0% \| 100\.0% \| 1\.50 \| 1\.2M \/ 35k \| Accepted \|/);
         assert.match(fs.readFileSync(report.acceptedPatch, "utf8"), /\+\[Fact\] A fixed/);
         assert.deepEqual(repetitions, [1, 1, 3, 3]);
     } finally {

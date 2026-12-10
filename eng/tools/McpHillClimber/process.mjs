@@ -35,11 +35,12 @@ export async function runProcess(command, args, { cwd, env = {}, log, stdout, de
     // Machine-readable stdout (for example JSONL) must not be interleaved with diagnostics.
     const output = stdout ? fs.openSync(stdout, "wx") : descriptor;
     // PowerShell passes argument data to Windows npm/copilot shims without cmd.exe interpolation.
+    // Splat a variable: `@(...)` would pass every argument as one array that the shim joins into a single string.
     const shim = process.platform === "win32" && /^(npm|copilot)$/.test(command);
     const executable = shim ? "pwsh" : command;
     const arguments_ = shim
         ? ["-NoProfile", "-NonInteractive", "-CommandWithArgs",
-            "& $args[0] @($args | Select-Object -Skip 1); exit $LASTEXITCODE", command, ...args]
+            "$command, $rest = $args; & $command @rest; exit $LASTEXITCODE", command, ...args]
         : args;
     try {
         await new Promise((resolve, reject) => {

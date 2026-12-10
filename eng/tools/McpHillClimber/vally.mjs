@@ -151,6 +151,14 @@ export function sessionToolErrors(directory, record) {
     return errors;
 }
 
+// The Copilot SDK silently falls back to a default model for unknown model IDs.
+export function modelMismatch(record, model) {
+    const usedModels = [...new Set((record.trajectory?.events ?? [])
+        .filter(event => event.type === "token_usage" && event.data?.model).map(event => event.data.model))];
+    return usedModels.some(used => used !== model)
+        ? `Requested model ${model} but the agent ran on ${usedModels.join(", ")}.` : undefined;
+}
+
 export function readTrials(file, { scenario, model, stimuli, repetitions, serverName, objective }) {
     const records = fs.readFileSync(file, "utf8").split(/\r?\n/).filter(line => line.trim()).map(line => JSON.parse(line));
     const trials = records.filter(record => record.type === "trial-result");
@@ -159,12 +167,8 @@ export function readTrials(file, { scenario, model, stimuli, repetitions, server
     return trials.map(record => {
         const stimulus = record.stimulus ?? record.trajectory?.stimulus?.name;
         const grade = record.gradeResult;
-        // The Copilot SDK silently falls back to a default model for unknown model IDs.
-        const usedModels = [...new Set((record.trajectory?.events ?? [])
-            .filter(event => event.type === "token_usage" && event.data?.model).map(event => event.data.model))];
-        const modelMismatch = usedModels.some(used => used !== model)
-            ? `Requested model ${model} but the agent ran on ${usedModels.join(", ")}.` : undefined;
-        const executionError = record.status === "error" || Boolean(modelMismatch);
+        const mismatch = modelMismatch(record, model);
+        const executionError = record.status === "error" || Boolean(mismatch);
         if (!expected.get(stimulus) || !["success", "error"].includes(record.status) ||
             (!executionError && typeof grade?.passed !== "boolean") ||
             (grade?.score !== undefined && (!Number.isFinite(grade.score) || grade.score < 0 || grade.score > 1))) {
@@ -182,7 +186,7 @@ export function readTrials(file, { scenario, model, stimuli, repetitions, server
             scenario, model, stimulus, passed,
             score: executionError ? 0 : grade.score ?? Number(grade.passed),
             mcpInvoked, executionError, ...(toolFailures && { toolFailures }),
-            evidence: [modelMismatch, record.error, grade?.evidence, ...(grade?.details ?? []).filter(detail => !detail.passed).map(detail => detail.evidence)]
+            evidence: [mismatch, record.error, grade?.evidence, ...(grade?.details ?? []).filter(detail => !detail.passed).map(detail => detail.evidence)]
                 .filter(Boolean).join("\n").slice(0, 4000),
         };
     });
