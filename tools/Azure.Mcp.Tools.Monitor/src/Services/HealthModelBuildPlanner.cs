@@ -3,111 +3,113 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Azure.Core;
 using Azure.Mcp.Tools.Monitor.Models.HealthModels;
+using Azure.ResourceManager.CloudHealth;
+using Azure.ResourceManager.Models;
 
 namespace Azure.Mcp.Tools.Monitor.Services;
 
-/// <summary>Creates a build plan from the manifest and the named live resources. The planner does not perform I/O.</summary>
+/// <summary>Makes the build steps from the manifest and the live resources. The planner does no I/O. It finds all mistakes before the build writes.</summary>
 internal static class HealthModelBuildPlanner
 {
-    // The output from inspect can contain fields that the service sets. These fields do not describe a change.
-    private static readonly string[] s_envelope = ["name", "id", "type", "systemData", "etag"];
-    private static readonly HashSet<string> s_serviceOwned = new(StringComparer.Ordinal) { "provisioningState", "healthState", "status", "discoveredBy", "entityName", "error", "principalId", "tenantId", "clientId" };
-
-    internal static List<HealthModelBuildStep> Plan(HealthModelBuildManifest manifest, string healthModel, IReadOnlyDictionary<string, JsonObject> live)
+    internal static List<HealthModelBuildStep> Plan(
+        HealthModelBuildManifest manifest,
+        string healthModel,
+        string? location,
+        IReadOnlyDictionary<string, object> live)
     {
-        // A misspelled model name must not make a delete appear successful.
-        if (!live.ContainsKey(HealthModelBuildManifest.Key(HealthModelKind.HealthModel, healthModel))
-            && manifest.Writes.All(write => write.Kind != HealthModelKind.HealthModel)
-            && manifest.Writes.Count + manifest.Deletes.Count > 0)
+        var steps = new List<HealthModelBuildStep>();
+        if (live.GetValueOrDefault(HealthModelBuildManifest.Key(HealthModelResourceType.HealthModel, healthModel)) is not HealthModelData model)
         {
-            throw new ArgumentException($"Health model '{healthModel}' does not exist. Check --health-model, --resource-group, and --subscription. To create the health model, add a model section with its location.");
+            steps.Add(PlanModel(manifest, healthModel, location));
+        }
+        else if (location is not null && model.Location != new AzureLocation(location))
+        {
+            throw new ArgumentException(
+                $"Health model '{healthModel}' is in {model.Location}, not in {location}. Remove --location, or make sure that --health-model is correct.");
         }
 
         var mistakes = new List<string>();
-        var steps = manifest.Writes.Select(write => PlanWrite(write.Kind, write.Name, write.Body, live, mistakes)).ToList();
-        steps.AddRange(manifest.Deletes.Select(delete => new HealthModelBuildStep(
-            delete.Kind,
-            delete.Name,
-            live.ContainsKey(HealthModelBuildManifest.Key(delete.Kind, delete.Name)) ? HealthModelBuildAction.Deleted : HealthModelBuildAction.Unchanged)));
-        return mistakes.Count > 0 ? throw HealthModelBuildManifest.Invalid(mistakes) : steps;
+        steps.AddRange(manifest.Writes.Select(write => PlanWrite(write.Type, write.Name, write.Body, live, mistakes)));
+        steps.AddRange(manifest.Deletes.Select(delete =>
+            new HealthModelBuildStep(
+                delete.Type,
+                delete.Name,
+                live.ContainsKey(HealthModelBuildManifest.Key(delete.Type, delete.Name))
+                    ? HealthModelBuildAction.Deleted
+                    : HealthModelBuildAction.Unchanged)));
+
+        return mistakes.Count > 0
+            ? throw HealthModelBuildManifest.Invalid(mistakes)
+            : steps;
     }
 
-    private static HealthModelBuildStep PlanWrite(HealthModelKind kind, string name, JsonObject body, IReadOnlyDictionary<string, JsonObject> live, List<string> mistakes)
+    // The build creates a health model only when the caller sets --location. Thus a misspelled name cannot create a model.
+    private static HealthModelBuildStep PlanModel(HealthModelBuildManifest manifest, string healthModel, string? location)
     {
-        var key = HealthModelBuildManifest.Key(kind, name);
-        var current = live.GetValueOrDefault(key);
+        if (location is null)
+        {
+            throw new ArgumentException(
+                $"Health model '{healthModel}' does not exist. Make sure that --health-model, --resource-group, and --subscription are correct. To create the health model, set --location.");
+        }
+
+        if (manifest.Deletes.Count > 0)
+        {
+            throw new ArgumentException(
+                $"Health model '{healthModel}' does not exist, thus it has no resources to delete. Remove the delete section, or make sure that --health-model is correct.");
+        }
+
+        // An authentication setting uses an identity of the health model. Thus a new health model gets a system-assigned identity.
+        var data = new HealthModelData(new AzureLocation(location))
+        {
+            Identity = new ManagedServiceIdentity(ManagedServiceIdentityType.SystemAssigned),
+        };
+        return new(HealthModelResourceType.HealthModel, healthModel, HealthModelBuildAction.Created, data);
+    }
+
+    private static HealthModelBuildStep PlanWrite(
+        HealthModelResourceType type,
+        string name,
+        JsonElement patch,
+        IReadOnlyDictionary<string, object> live,
+        List<string> mistakes)
+    {
+        var key = HealthModelBuildManifest.Key(type, name);
         try
         {
-            var desired = kind == HealthModelKind.HealthModel ? NormalizeTagKeys(current, body) : body;
-            var after = HealthModelWire.Writable(kind, HealthModelJson.Merge(current, desired));
-            var before = current is null ? null : HealthModelWire.Writable(kind, current);
+            using var before = live.TryGetValue(key, out var current) ? HealthModelWire.Write(current) : null;
+            var dataType = HealthModelWire.DataType(type);
 
-            var kept = HealthModelJson.Paths(after, includeEmpty: true);
-            var returned = HealthModelJson.Paths(current, includeEmpty: true);
-            var unknown = HealthModelJson.Paths(body, includeEmpty: true)
-                .Where(path => !ContainsPath(kept, path) && !ContainsPath(returned, path) && !ServiceOwned(path) && !IsTagPath(path))
-                .Order(StringComparer.Ordinal)
-                .ToList();
+            // The live resource gives the discriminator of a partial manifest resource, for example the signalKind of a signal.
+            var unknown = SdkModelSchema.UnknownPaths(dataType, Json(HealthModelJson.Merge(before?.RootElement, patch, keepNull: true)), HealthModelWire.Context);
+            var (data, missing) = SdkModelSchema.Read(dataType, Json(HealthModelJson.Merge(before?.RootElement, patch)), HealthModelWire.Context);
             if (unknown.Count > 0)
             {
-                var kindOfProperty = unknown.Count == 1 ? "property" : "properties";
-                var names = string.Join(", ", unknown.Select(path => $"'{path}'"));
-                mistakes.Add($"{key}: CloudHealth API {HealthModelApi.Version} does not support {kindOfProperty} {names}. Correct or remove {(unknown.Count == 1 ? "it" : "them")}.");
+                mistakes.Add($"{key}: CloudHealth API {HealthModelApi.Version} does not support {Quote(unknown)}. Property names are case-sensitive.");
             }
 
-            return new(kind, name, before is null ? HealthModelBuildAction.Created : JsonNode.DeepEquals(before, after) ? HealthModelBuildAction.Unchanged : HealthModelBuildAction.Updated, after);
+            if (missing.Count > 0)
+            {
+                mistakes.Add($"{key}: CloudHealth API {HealthModelApi.Version} requires {Quote(missing)}. Add a value to the manifest.");
+            }
+
+            using var after = HealthModelWire.Write(data);
+            var action = before is null
+                ? HealthModelBuildAction.Created
+                : JsonElement.DeepEquals(before.RootElement, after.RootElement)
+                    ? HealthModelBuildAction.Unchanged
+                    : HealthModelBuildAction.Updated;
+            return new(type, name, action, data);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or FormatException or JsonException or ArgumentException or InvalidCastException or KeyNotFoundException)
+        catch (Exception ex) when (SdkModelSchema.IsReadError(ex))
         {
             mistakes.Add($"{key} is not a valid object: {ex.Message.Split('\n')[0].Trim()}");
-            return new(kind, name, HealthModelBuildAction.Unchanged);
+            return new(type, name, HealthModelBuildAction.Unchanged);
         }
     }
 
-    private static JsonObject NormalizeTagKeys(JsonObject? current, JsonObject desired)
-    {
-        if (current?["tags"] is not JsonObject liveTags || desired["tags"] is not JsonObject requestedTags)
-        {
-            return desired;
-        }
+    private static BinaryData Json(JsonObject json) => BinaryData.FromString(json.ToJsonString());
 
-        JsonObject? normalized = null;
-        foreach (var asked in requestedTags.Select(property => property.Key))
-        {
-            var liveKey = liveTags.Select(property => property.Key).FirstOrDefault(key => string.Equals(key, asked, StringComparison.OrdinalIgnoreCase));
-            if (liveKey is not null && !string.Equals(liveKey, asked, StringComparison.Ordinal))
-            {
-                normalized ??= (JsonObject)desired.DeepClone();
-                var tags = (JsonObject)normalized["tags"]!;
-                var value = tags[asked];
-                tags.Remove(asked);
-                tags[liveKey] = value;
-            }
-        }
-
-        return normalized ?? desired;
-    }
-
-    private static bool ServiceOwned(string path)
-    {
-        var segments = path.Split('.');
-        return s_envelope.Contains(segments[0]) || segments.Any(s_serviceOwned.Contains);
-    }
-
-    private static bool ContainsPath(HashSet<string> paths, string path)
-    {
-        var slash = path.IndexOf('/');
-        return paths.Any(kept =>
-            kept == path
-            || kept.StartsWith(path + '.', StringComparison.Ordinal)
-            || (slash > 0
-                && kept.IndexOf('/') == slash
-                && kept[..slash] == path[..slash]
-                && (kept[slash..].Equals(path[slash..], StringComparison.OrdinalIgnoreCase)
-                    || kept[slash..].StartsWith(path[slash..] + '.', StringComparison.OrdinalIgnoreCase))));
-    }
-
-    private static bool IsTagPath(string path) =>
-        path.Split('.').Any(segment => string.Equals(segment, "tags", StringComparison.Ordinal));
+    private static string Quote(List<string> paths) => string.Join(", ", paths.Select(path => $"'{path}'"));
 }

@@ -12,6 +12,6 @@ public enum HealthModelBuildAction
     Updated,
     Deleted,
 
-    /// <summary>The build does not write the resource. The live resource already matches the manifest, or the resource to delete is absent.</summary>
+    /// <summary>The build does not write to the resource. The live resource is the same as the manifest, or the resource to delete does not exist.</summary>
     Unchanged,
 }

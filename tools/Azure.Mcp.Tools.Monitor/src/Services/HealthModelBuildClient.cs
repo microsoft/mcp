@@ -1,8 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.ClientModel.Primitives;
-using System.Text.Json.Nodes;
 using Azure.Core;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.Monitor.Models.HealthModels;
@@ -12,7 +10,7 @@ using Azure.ResourceManager.Resources;
 
 namespace Azure.Mcp.Tools.Monitor.Services;
 
-/// <summary>Calls the CloudHealth SDK for a build. The client starts each write and waits for completion. Playback tests do not poll in real time.</summary>
+/// <summary>Calls the CloudHealth SDK for a build. The client starts each write and waits until it completes. Playback tests do not wait for the poll interval.</summary>
 internal sealed class HealthModelBuildClient(IAzureService azureService, ArmClient armClient, ResourceIdentifier modelId)
     : BaseAzureService(azureService), IHealthModelBuildClient
 {
@@ -20,50 +18,44 @@ internal sealed class HealthModelBuildClient(IAzureService azureService, ArmClie
 
     private HealthModelCollection Models => armClient.GetResourceGroupResource(modelId.Parent).GetHealthModels();
 
-    public async Task<JsonObject?> GetAsync(HealthModelKind kind, string name, CancellationToken cancellationToken) => kind switch
+    public async Task<object?> GetAsync(HealthModelResourceType type, string name, CancellationToken cancellationToken) => type switch
     {
-        HealthModelKind.HealthModel => Json(await Models.GetIfExistsAsync(name, cancellationToken), resource => resource.Data),
-        HealthModelKind.AuthenticationSettings => Json(await Model.GetHealthModelAuthenticationSettings().GetIfExistsAsync(name, cancellationToken), resource => resource.Data),
-        HealthModelKind.SignalDefinitions => Json(await Model.GetHealthModelSignalDefinitions().GetIfExistsAsync(name, cancellationToken), resource => resource.Data),
-        HealthModelKind.Entities => Json(await Model.GetHealthModelEntities().GetIfExistsAsync(name, cancellationToken: cancellationToken), resource => resource.Data),
-        HealthModelKind.DiscoveryRules => Json(await Model.GetHealthModelDiscoveryRules().GetIfExistsAsync(name, cancellationToken), resource => resource.Data),
-        HealthModelKind.Relationships => Json(await Model.GetHealthModelRelationships().GetIfExistsAsync(name, cancellationToken: cancellationToken), resource => resource.Data),
-        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        HealthModelResourceType.HealthModel => Data(await Models.GetIfExistsAsync(name, cancellationToken), resource => resource.Data),
+        HealthModelResourceType.AuthenticationSettings => Data(await Model.GetHealthModelAuthenticationSettings().GetIfExistsAsync(name, cancellationToken), resource => resource.Data),
+        HealthModelResourceType.SignalDefinitions => Data(await Model.GetHealthModelSignalDefinitions().GetIfExistsAsync(name, cancellationToken), resource => resource.Data),
+        HealthModelResourceType.Entities => Data(await Model.GetHealthModelEntities().GetIfExistsAsync(name, cancellationToken: cancellationToken), resource => resource.Data),
+        HealthModelResourceType.DiscoveryRules => Data(await Model.GetHealthModelDiscoveryRules().GetIfExistsAsync(name, cancellationToken), resource => resource.Data),
+        HealthModelResourceType.Relationships => Data(await Model.GetHealthModelRelationships().GetIfExistsAsync(name, cancellationToken: cancellationToken), resource => resource.Data),
+        _ => throw new ArgumentOutOfRangeException(nameof(type)),
     };
 
-    public Task PutAsync(HealthModelKind kind, string name, JsonObject body, CancellationToken cancellationToken) => kind switch
+    public Task PutAsync(HealthModelResourceType type, string name, object data, CancellationToken cancellationToken) => type switch
     {
-        HealthModelKind.HealthModel => PutAsync<HealthModelData, HealthModelResource>(Models.CreateOrUpdateAsync, name, body, cancellationToken),
-        HealthModelKind.AuthenticationSettings => PutAsync<HealthModelAuthenticationSettingData, HealthModelAuthenticationSettingResource>(Model.GetHealthModelAuthenticationSettings().CreateOrUpdateAsync, name, body, cancellationToken),
-        HealthModelKind.SignalDefinitions => PutAsync<HealthModelSignalDefinitionData, HealthModelSignalDefinitionResource>(Model.GetHealthModelSignalDefinitions().CreateOrUpdateAsync, name, body, cancellationToken),
-        HealthModelKind.Entities => PutAsync<HealthModelEntityData, HealthModelEntityResource>(Model.GetHealthModelEntities().CreateOrUpdateAsync, name, body, cancellationToken),
-        HealthModelKind.DiscoveryRules => PutAsync<HealthModelDiscoveryRuleData, HealthModelDiscoveryRuleResource>(Model.GetHealthModelDiscoveryRules().CreateOrUpdateAsync, name, body, cancellationToken),
-        HealthModelKind.Relationships => PutAsync<HealthModelRelationshipData, HealthModelRelationshipResource>(Model.GetHealthModelRelationships().CreateOrUpdateAsync, name, body, cancellationToken),
-        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        HealthModelResourceType.HealthModel => PutAsync(Models.CreateOrUpdateAsync(WaitUntil.Started, name, (HealthModelData)data, cancellationToken), cancellationToken),
+        HealthModelResourceType.AuthenticationSettings => PutAsync(Model.GetHealthModelAuthenticationSettings().CreateOrUpdateAsync(WaitUntil.Started, name, (HealthModelAuthenticationSettingData)data, cancellationToken), cancellationToken),
+        HealthModelResourceType.SignalDefinitions => PutAsync(Model.GetHealthModelSignalDefinitions().CreateOrUpdateAsync(WaitUntil.Started, name, (HealthModelSignalDefinitionData)data, cancellationToken), cancellationToken),
+        HealthModelResourceType.Entities => PutAsync(Model.GetHealthModelEntities().CreateOrUpdateAsync(WaitUntil.Started, name, (HealthModelEntityData)data, cancellationToken), cancellationToken),
+        HealthModelResourceType.DiscoveryRules => PutAsync(Model.GetHealthModelDiscoveryRules().CreateOrUpdateAsync(WaitUntil.Started, name, (HealthModelDiscoveryRuleData)data, cancellationToken), cancellationToken),
+        HealthModelResourceType.Relationships => PutAsync(Model.GetHealthModelRelationships().CreateOrUpdateAsync(WaitUntil.Started, name, (HealthModelRelationshipData)data, cancellationToken), cancellationToken),
+        _ => throw new ArgumentOutOfRangeException(nameof(type)),
     };
 
-    public async Task DeleteAsync(HealthModelKind kind, string name, CancellationToken cancellationToken) =>
-        await WaitForLroCompletionAsync(await (kind switch
+    public async Task DeleteAsync(HealthModelResourceType type, string name, CancellationToken cancellationToken) =>
+        await WaitForLroCompletionAsync(await (type switch
         {
-            HealthModelKind.AuthenticationSettings => armClient.GetHealthModelAuthenticationSettingResource(modelId.AppendChildResource("authenticationsettings", name)).DeleteAsync(WaitUntil.Started, cancellationToken),
-            HealthModelKind.SignalDefinitions => armClient.GetHealthModelSignalDefinitionResource(modelId.AppendChildResource("signaldefinitions", name)).DeleteAsync(WaitUntil.Started, cancellationToken),
-            HealthModelKind.Entities => armClient.GetHealthModelEntityResource(modelId.AppendChildResource("entities", name)).DeleteAsync(WaitUntil.Started, cancellationToken),
-            HealthModelKind.DiscoveryRules => armClient.GetHealthModelDiscoveryRuleResource(modelId.AppendChildResource("discoveryrules", name)).DeleteAsync(WaitUntil.Started, cancellationToken),
-            HealthModelKind.Relationships => armClient.GetHealthModelRelationshipResource(modelId.AppendChildResource("relationships", name)).DeleteAsync(WaitUntil.Started, cancellationToken),
-            _ => throw new ArgumentOutOfRangeException(nameof(kind), "A build deletes the resources of a health model, not the model."),
+            HealthModelResourceType.AuthenticationSettings => armClient.GetHealthModelAuthenticationSettingResource(modelId.AppendChildResource(HealthModelBuildManifest.Section(type).ToLowerInvariant(), name)).DeleteAsync(WaitUntil.Started, cancellationToken),
+            HealthModelResourceType.SignalDefinitions => armClient.GetHealthModelSignalDefinitionResource(modelId.AppendChildResource(HealthModelBuildManifest.Section(type).ToLowerInvariant(), name)).DeleteAsync(WaitUntil.Started, cancellationToken),
+            HealthModelResourceType.Entities => armClient.GetHealthModelEntityResource(modelId.AppendChildResource(HealthModelBuildManifest.Section(type).ToLowerInvariant(), name)).DeleteAsync(WaitUntil.Started, cancellationToken),
+            HealthModelResourceType.DiscoveryRules => armClient.GetHealthModelDiscoveryRuleResource(modelId.AppendChildResource(HealthModelBuildManifest.Section(type).ToLowerInvariant(), name)).DeleteAsync(WaitUntil.Started, cancellationToken),
+            HealthModelResourceType.Relationships => armClient.GetHealthModelRelationshipResource(modelId.AppendChildResource(HealthModelBuildManifest.Section(type).ToLowerInvariant(), name)).DeleteAsync(WaitUntil.Started, cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(type), "The build deletes only the resources of a health model. It does not delete the health model."),
         }), cancellationToken);
 
-    private static JsonObject? Json<TResource, TData>(NullableResponse<TResource> response, Func<TResource, TData> dataOf)
-        where TResource : class
-        where TData : class, IPersistableModel<TData> =>
-        response.HasValue ? HealthModelWire.Json(dataOf(response.Value!)) : null;
+    private static object? Data<TResource>(NullableResponse<TResource> response, Func<TResource, object> dataOf)
+        where TResource : class =>
+        response.HasValue ? dataOf(response.Value!) : null;
 
-    private async Task PutAsync<TData, TResource>(
-        Func<WaitUntil, string, TData, CancellationToken, Task<ArmOperation<TResource>>> createOrUpdate,
-        string name,
-        JsonObject body,
-        CancellationToken cancellationToken)
-        where TData : class, IPersistableModel<TData>
+    private async Task PutAsync<TResource>(Task<ArmOperation<TResource>> start, CancellationToken cancellationToken)
         where TResource : notnull =>
-        await WaitForLroCompletionAsync(await createOrUpdate(WaitUntil.Started, name, HealthModelWire.Read<TData>(body), cancellationToken), cancellationToken);
+        await WaitForLroCompletionAsync(await start, cancellationToken);
 }

@@ -10,5 +10,5 @@ public sealed record HealthModelBuildError(
     string Kind,
     [property: Description("This value contains the resource name.")]
     string Name,
-    [property: Description("This value contains the CloudHealth API message when the API rejects the resource. If the build does not try the resource, this value identifies the dependency that blocks it.")]
+    [property: Description("This value contains the CloudHealth API message when the API rejects the operation or the stage in the validation where the build command failed.")]
     string Message);

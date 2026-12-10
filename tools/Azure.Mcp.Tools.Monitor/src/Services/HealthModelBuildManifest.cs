@@ -2,75 +2,77 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Azure.Mcp.Tools.Monitor.Models.HealthModels;
 
 namespace Azure.Mcp.Tools.Monitor.Services;
 
-/// <summary>Stores parsed build actions. The record keeps resource bodies as CloudHealth SDK JSON until the build runs.</summary>
+/// <summary>Contains the parsed manifest. Each write body is an element of <see cref="Document"/>, thus the manifest must stay open while the build runs.</summary>
 internal sealed record HealthModelBuildManifest(
-    IReadOnlyList<(HealthModelKind Kind, string Name, JsonObject Body)> Writes,
-    IReadOnlyList<(HealthModelKind Kind, string Name)> Deletes)
+    JsonDocument Document,
+    IReadOnlyList<(HealthModelResourceType Type, string Name, JsonElement Body)> Writes,
+    IReadOnlyList<(HealthModelResourceType Type, string Name)> Deletes) : IDisposable
 {
     internal const int MaxLength = 1_000_000;
     internal const int MaxNamed = 1_000;
     private const int MaxDepth = 64;
     private const int MaxErrors = 8;
 
-    private static readonly Dictionary<string, HealthModelKind> s_kinds = Enum.GetValues<HealthModelKind>().ToDictionary(Section, StringComparer.OrdinalIgnoreCase);
+    // The manifest has a section for each child resource type. The health model itself has no section.
+    private static readonly Dictionary<string, HealthModelResourceType> s_types = Enum.GetValues<HealthModelResourceType>()
+        .Where(type => type != HealthModelResourceType.HealthModel)
+        .ToDictionary(Section, StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Returns the manifest section and result kind for a resource kind.</summary>
-    internal static string Section(HealthModelKind kind) => kind switch
+    public void Dispose() => Document.Dispose();
+
+    /// <summary>Returns the manifest section of a resource type. The result also uses this name. The health model has the name "model".</summary>
+    internal static string Section(HealthModelResourceType type) => type switch
     {
-        HealthModelKind.HealthModel => "model",
-        HealthModelKind.AuthenticationSettings => "authenticationSettings",
-        HealthModelKind.SignalDefinitions => "signalDefinitions",
-        HealthModelKind.Entities => "entities",
-        HealthModelKind.DiscoveryRules => "discoveryRules",
-        HealthModelKind.Relationships => "relationships",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The health model resource kind is unknown."),
+        HealthModelResourceType.HealthModel => "model",
+        _ when Enum.IsDefined(type) => JsonNamingPolicy.CamelCase.ConvertName(type.ToString()),
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "The health model resource type is unknown."),
     };
 
-    /// <summary>Returns a case-insensitive resource key from its section and name.</summary>
-    internal static string Key(HealthModelKind kind, string name) => $"{Section(kind)}/{name.ToLowerInvariant()}";
+    /// <summary>Returns the key of a resource from its section and name. Azure resource names are not case-sensitive, thus the key is in lowercase.</summary>
+    internal static string Key(HealthModelResourceType type, string name) => $"{Section(type)}/{name.ToLowerInvariant()}";
 
     internal static ArgumentException Invalid(IReadOnlyList<string> mistakes) =>
         new("The --manifest value is invalid. " + string.Join(' ', mistakes.Take(MaxErrors)) + (mistakes.Count > MaxErrors ? $" ({mistakes.Count - MaxErrors} more)" : string.Empty));
 
-    internal static HealthModelBuildManifest Parse(string json, string healthModel)
+    internal static HealthModelBuildManifest Parse(string json)
     {
         var mistakes = new List<string>();
-        var writes = new List<(HealthModelKind, string, JsonObject)>();
-        var deletes = new List<(HealthModelKind, string)>();
+        if (Root(json, mistakes) is not { } doc)
+        {
+            throw Invalid(mistakes);
+        }
+
+        var writes = new List<(HealthModelResourceType, string, JsonElement)>();
+        var deletes = new List<(HealthModelResourceType, string)>();
         var sections = new HashSet<string>(StringComparer.Ordinal);
         var written = new HashSet<string>(StringComparer.Ordinal);
         var deleted = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var (section, value) in Root(json, mistakes) ?? [])
+        foreach (var property in doc.RootElement.EnumerateObject())
         {
-            var sectionKey = section.ToLowerInvariant();
+            var sectionKey = property.Name.ToLowerInvariant();
             if (!sections.Add(sectionKey))
             {
-                var sectionName = s_kinds.TryGetValue(sectionKey, out var duplicateKind) ? Section(duplicateKind) : sectionKey;
+                var sectionName = s_types.TryGetValue(sectionKey, out var duplicateType) ? Section(duplicateType) : sectionKey;
                 mistakes.Add($"'{sectionName}' is in the manifest twice.");
                 continue;
             }
 
-            if (section.Equals("delete", StringComparison.OrdinalIgnoreCase))
+            if (property.Name.Equals("delete", StringComparison.OrdinalIgnoreCase))
             {
-                AddDeletes(value, deletes, deleted, mistakes);
+                AddDeletes(property.Value, deletes, deleted, mistakes);
             }
-            else if (!s_kinds.TryGetValue(section, out var kind))
+            else if (!s_types.TryGetValue(property.Name, out var type))
             {
-                mistakes.Add($"'{section}' is not a manifest section. The valid sections are {string.Join(", ", s_kinds.Keys)} and delete.");
-            }
-            else if (kind == HealthModelKind.HealthModel)
-            {
-                AddModel(value, healthModel, writes, mistakes);
+                mistakes.Add($"'{property.Name}' is not a manifest section. The valid sections are {string.Join(", ", s_types.Keys)}, and delete.");
             }
             else
             {
-                AddWrites(kind, value, writes, written, mistakes);
+                AddWrites(type, property.Value, writes, written, mistakes);
             }
         }
 
@@ -80,10 +82,16 @@ internal sealed record HealthModelBuildManifest(
         }
 
         mistakes.AddRange(written.Where(deleted.Contains).Select(key => $"The manifest requests both a write and a delete for {key}."));
-        return mistakes.Count > 0 ? throw Invalid(mistakes) : new(writes, deletes);
+        if (mistakes.Count > 0)
+        {
+            doc.Dispose();
+            throw Invalid(mistakes);
+        }
+
+        return new(doc, writes, deletes);
     }
 
-    private static JsonObject? Root(string json, List<string> mistakes)
+    private static JsonDocument? Root(string json, List<string> mistakes)
     {
         if (json.Length > MaxLength)
         {
@@ -94,11 +102,13 @@ internal sealed record HealthModelBuildManifest(
         try
         {
             var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, AllowDuplicateProperties = false, MaxDepth = MaxDepth };
-            if (JsonNode.Parse(json, documentOptions: options) is JsonObject root)
+            var doc = JsonDocument.Parse(json, options);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object)
             {
-                return root;
+                return doc;
             }
 
+            doc.Dispose();
             mistakes.Add("The manifest must be a JSON object.");
         }
         catch (JsonException ex)
@@ -109,65 +119,58 @@ internal sealed record HealthModelBuildManifest(
         return null;
     }
 
-    private static void AddModel(JsonNode? value, string healthModel, List<(HealthModelKind, string, JsonObject)> writes, List<string> mistakes)
+    private static void AddWrites(HealthModelResourceType type, JsonElement value, List<(HealthModelResourceType, string, JsonElement)> writes, HashSet<string> written, List<string> mistakes)
     {
-        if (value is JsonObject body)
+        if (value.ValueKind != JsonValueKind.Array)
         {
-            writes.Add((HealthModelKind.HealthModel, healthModel, body));
-        }
-        else
-        {
-            mistakes.Add("The model section must be an object.");
-        }
-    }
-
-    private static void AddWrites(HealthModelKind kind, JsonNode? value, List<(HealthModelKind, string, JsonObject)> writes, HashSet<string> written, List<string> mistakes)
-    {
-        if (value is not JsonArray array)
-        {
-            mistakes.Add($"The {Section(kind)} section must contain an array of objects. Each object must have a name.");
+            mistakes.Add($"The {Section(type)} section must contain an array of objects. Each object must have a name.");
             return;
         }
 
-        for (var index = 0; index < array.Count; index++)
+        foreach (var (index, item) in value.EnumerateArray().Index())
         {
-            if (array[index] is JsonObject body && Text(body["name"]) is { Length: > 0 } name)
+            if (item.ValueKind == JsonValueKind.Object && item.TryGetProperty("name", out var nameValue) && Text(nameValue) is { Length: > 0 } name)
             {
-                writes.Add((kind, name, body));
-                AddKey(Key(kind, name), written, mistakes);
+                writes.Add((type, name, item));
+                AddKey(Key(type, name), written, mistakes);
             }
             else
             {
-                mistakes.Add($"The {Section(kind)}[{index}] entry must be an object with a name.");
+                mistakes.Add($"The {Section(type)}[{index}] entry must be an object with a name.");
             }
         }
     }
 
-    private static void AddDeletes(JsonNode? value, List<(HealthModelKind, string)> deletes, HashSet<string> deleted, List<string> mistakes)
+    private static void AddDeletes(JsonElement value, List<(HealthModelResourceType, string)> deletes, HashSet<string> deleted, List<string> mistakes)
     {
-        if (value is not JsonObject kinds)
+        if (value.ValueKind != JsonValueKind.Object)
         {
             mistakes.Add("The delete property must be an object, such as {entities: [names]}.");
             return;
         }
 
-        foreach (var (section, names) in kinds)
+        var types = new HashSet<HealthModelResourceType>();
+        foreach (var property in value.EnumerateObject())
         {
-            if (!s_kinds.TryGetValue(section, out var kind) || kind == HealthModelKind.HealthModel)
+            if (!s_types.TryGetValue(property.Name, out var type))
             {
-                mistakes.Add($"The delete.{section} property does not identify a resource kind that can be deleted. The valid kinds are {string.Join(", ", s_kinds.Where(pair => pair.Value != HealthModelKind.HealthModel).Select(pair => pair.Key))}.");
+                mistakes.Add($"The delete.{property.Name} property does not identify a resource type that the build can delete. The valid types are {string.Join(", ", s_types.Keys)}.");
             }
-            else if (names is JsonArray list && list.All(name => Text(name) is { Length: > 0 }))
+            else if (!types.Add(type))
             {
-                foreach (var name in list.Select(Text))
+                mistakes.Add($"'delete.{Section(type)}' is in the manifest twice.");
+            }
+            else if (property.Value.ValueKind == JsonValueKind.Array && property.Value.EnumerateArray().All(name => Text(name) is { Length: > 0 }))
+            {
+                foreach (var name in property.Value.EnumerateArray())
                 {
-                    deletes.Add((kind, name!));
-                    AddKey(Key(kind, name!), deleted, mistakes);
+                    deletes.Add((type, name.GetString()!));
+                    AddKey(Key(type, name.GetString()!), deleted, mistakes);
                 }
             }
             else
             {
-                mistakes.Add($"The delete.{section} property must be an array of names.");
+                mistakes.Add($"The delete.{property.Name} property must be an array of names.");
             }
         }
     }
@@ -180,5 +183,5 @@ internal sealed record HealthModelBuildManifest(
         }
     }
 
-    private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+    private static string? Text(JsonElement element) => element.ValueKind == JsonValueKind.String ? element.GetString() : null;
 }

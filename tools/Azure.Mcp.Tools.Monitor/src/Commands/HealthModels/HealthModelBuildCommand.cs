@@ -18,11 +18,14 @@ namespace Azure.Mcp.Tools.Monitor.Commands.HealthModels;
     Name = "build",
     Title = "Build the Resources of an Azure Monitor Health Model",
     Description = """
-        Create, update, or delete Azure Monitor health model resources from a CloudHealth manifest. Set the unhealthy
-        threshold for a signal on an entity. Create a model. Rename an entity by changing its display name. Move an entity by
-        changing its canvas x or y position. Add or remove tags. Change rollups or relationships. Delete child resources.
-        The manifest uses the object shapes that 'inspect' returns. It merges named resources. A null value removes a property.
-        An array replaces the live array. Use 'inspect' to investigate a model. Use 'get' to read the model resource.
+        Create, update, or delete the resources of an Azure Monitor health model from a CloudHealth manifest.
+        The manifest uses the object shapes that 'inspect' returns. The command merges each named resource with the live resource.
+        A null value removes a property. An array replaces the live array.
+        Set the unhealthy threshold of a signal. Rename an entity with its display name. Move an entity with its canvas position.
+        Add or remove entity tags. Change rollups or relationships. Delete resources.
+        To create the health model, set --location. The command does not change or delete an existing health model.
+        Before the command writes, it stops when a property name is unknown or when a required property has no value.
+        Use 'inspect' to examine a model. Use 'get' to read the model resource.
         """,
     OperationPlane = ToolOperationPlane.Control,
     Destructive = true,
@@ -42,11 +45,10 @@ public sealed class HealthModelBuildCommand(IMonitorHealthModelBuildService buil
 
         try
         {
-            HealthModelBuildManifest.Parse(options.Manifest, options.HealthModel);
+            using var _ = HealthModelBuildManifest.Parse(options.Manifest);
         }
         catch (ArgumentException ex)
         {
-            // The caller message includes the manifest. The telemetry message does not include it.
             validationResult.AddError(ex.Message, "The --manifest value is invalid.");
         }
     }
@@ -57,14 +59,14 @@ public sealed class HealthModelBuildCommand(IMonitorHealthModelBuildService buil
     {
         try
         {
-            var result = await _buildService.BuildHealthModel(options.Subscription!, options.ResourceGroup, options.HealthModel, options.Manifest, options.Tenant, cancellationToken);
+            var result = await _buildService.BuildHealthModel(options.Subscription!, options.ResourceGroup, options.HealthModel, options.Manifest, options.Location, options.Tenant, cancellationToken);
             SetResult(context, result);
             (context.Response.Status, context.Response.Message) = result switch
             {
                 { Errors.Count: 0 } => (context.Response.Status, context.Response.Message),
                 { Succeeded: var done } when done.Any(item => item.Action != HealthModelBuildAction.Unchanged) =>
-                    (HttpStatusCode.MultiStatus, $"Some resource operations do not succeed. The errors contain the CloudHealth API messages. The contract at {HealthModelApi.Contract} defines the accepted values. Correct the manifest. Run it again to finish the remaining work."),
-                _ => (HttpStatusCode.BadRequest, $"The command changes no resource. The errors contain the CloudHealth API messages. The contract at {HealthModelApi.Contract} defines the accepted values."),
+                    (HttpStatusCode.MultiStatus, $"The command changes some resources, but not all. Each error gives the CloudHealth API message. The contract at {HealthModelApi.Contract} defines the accepted values. Correct the manifest, then run it again to finish the work."),
+                _ => (HttpStatusCode.BadRequest, $"The command changes no resource. Each error gives the CloudHealth API message. The contract at {HealthModelApi.Contract} defines the accepted values."),
             };
         }
         catch (Exception ex)
@@ -77,8 +79,6 @@ public sealed class HealthModelBuildCommand(IMonitorHealthModelBuildService buil
 
     protected override string GetErrorMessage(Exception ex) => ex switch
     {
-        RequestFailedException { Status: 404 } =>
-            "The command cannot find the health model or resource group. Verify both names and your access permissions.",
         RequestFailedException { Status: 403 } reqEx =>
             HealthModelAuthorization.Message("build the health model", reqEx),
         _ => base.GetErrorMessage(ex)

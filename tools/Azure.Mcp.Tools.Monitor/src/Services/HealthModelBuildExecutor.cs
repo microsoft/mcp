@@ -7,7 +7,10 @@ using Azure.Mcp.Tools.Monitor.Models.HealthModels;
 
 namespace Azure.Mcp.Tools.Monitor.Services;
 
-/// <summary>Runs one dependency stage at a time. The executor skips later stages after a stage fails.</summary>
+/// <summary>
+/// Runs the stages one at a time. A stage contains the writes or the deletes of one resource type, and it runs them in parallel.
+/// When a stage fails, the executor does not start the later stages.
+/// </summary>
 internal static class HealthModelBuildExecutor
 {
     private const int MaxDetails = 3;
@@ -20,7 +23,7 @@ internal static class HealthModelBuildExecutor
         {
             if (waitedFor is not null)
             {
-                stage.ForEach(entry => failures[entry.Index] = $"The build skips this resource because the {waitedFor} fails.");
+                stage.ForEach(entry => failures[entry.Index] = $"The build does not try this resource, because the {waitedFor} fails.");
                 continue;
             }
 
@@ -32,20 +35,13 @@ internal static class HealthModelBuildExecutor
                     try
                     {
                         await (entry.Step.Action == HealthModelBuildAction.Deleted
-                            ? client.DeleteAsync(entry.Step.Kind, entry.Step.Name, token)
-                            : client.PutAsync(entry.Step.Kind, entry.Step.Name, entry.Step.Body!, token));
-                    }
-                    catch (RequestFailedException ex) when (ex.Status is 401 or 403)
-                    {
-                        throw;
-                    }
-                    catch (Azure.Identity.AuthenticationFailedException)
-                    {
-                        throw;
+                            ? client.DeleteAsync(entry.Step.Type, entry.Step.Name, token)
+                            : client.PutAsync(entry.Step.Type, entry.Step.Name, entry.Step.Data!, token));
                     }
                     catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                     {
-                        // A parallel stage can finish some writes before another resource fails.
+                        // Other steps of the stage can finish before this step fails. Thus an authorization failure is also
+                        // an error of one resource, and the result shows each resource that the build changes.
                         failures[entry.Index] = Reason(ex);
                     }
                 });
@@ -53,25 +49,25 @@ internal static class HealthModelBuildExecutor
         }
 
         return new(
-            [.. steps.Where((_, index) => failures[index] is null).Select(step => new HealthModelBuildSuccess(HealthModelBuildManifest.Section(step.Kind), step.Name, step.Action))],
-            [.. steps.Select((step, index) => (step, index)).Where(entry => failures[entry.index] is not null).Select(entry => new HealthModelBuildError(HealthModelBuildManifest.Section(entry.step.Kind), entry.step.Name, failures[entry.index]!))]);
+            [.. steps.Where((_, index) => failures[index] is null).Select(step => new HealthModelBuildSuccess(HealthModelBuildManifest.Section(step.Type), step.Name, step.Action))],
+            [.. steps.Select((step, index) => (step, index)).Where(entry => failures[entry.index] is not null).Select(entry => new HealthModelBuildError(HealthModelBuildManifest.Section(entry.step.Type), entry.step.Name, failures[entry.index]!))]);
     }
 
     private static IEnumerable<(string Name, List<(HealthModelBuildStep Step, int Index)> Steps)> Stages(IReadOnlyList<HealthModelBuildStep> steps)
     {
         var entries = steps.Select((step, index) => (Step: step, Index: index)).ToList();
-        foreach (var kind in entries.Where(entry => entry.Step.Action is HealthModelBuildAction.Created or HealthModelBuildAction.Updated).GroupBy(entry => entry.Step.Kind).OrderBy(group => group.Key))
+        foreach (var type in entries.Where(entry => entry.Step.Action is HealthModelBuildAction.Created or HealthModelBuildAction.Updated).GroupBy(entry => entry.Step.Type).OrderBy(group => group.Key))
         {
-            yield return ($"write of {HealthModelBuildManifest.Section(kind.Key)}", [.. kind]);
+            yield return ($"write of {HealthModelBuildManifest.Section(type.Key)}", [.. type]);
         }
 
-        foreach (var kind in entries.Where(entry => entry.Step.Action == HealthModelBuildAction.Deleted).GroupBy(entry => entry.Step.Kind).OrderByDescending(group => group.Key))
+        foreach (var type in entries.Where(entry => entry.Step.Action == HealthModelBuildAction.Deleted).GroupBy(entry => entry.Step.Type).OrderByDescending(group => group.Key))
         {
-            yield return ($"delete of {HealthModelBuildManifest.Section(kind.Key)}", [.. kind]);
+            yield return ($"delete of {HealthModelBuildManifest.Section(type.Key)}", [.. type]);
         }
     }
 
-    // Preserve API field details because the SDK message also contains transport headers.
+    // The first line of the SDK message is the API message. The other lines contain HTTP headers. The API puts field details in error.details.
     private static string Reason(Exception ex)
     {
         var sentence = ex.Message.Split('\n')[0].Trim();

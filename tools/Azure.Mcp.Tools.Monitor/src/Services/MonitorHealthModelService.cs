@@ -329,7 +329,7 @@ public class MonitorHealthModelService(IAzureService azureService, ILogger<Monit
     private static readonly JsonElement EmptyObject = JsonDocument.Parse("{}").RootElement.Clone();
 
     private static HealthModelEntityResource Entity(ArmClient armClient, ResourceIdentifier modelId, string name) =>
-        armClient.GetHealthModelEntityResource(modelId.AppendChildResource("entities", name));
+        armClient.GetHealthModelEntityResource(HealthModelEntityResource.CreateResourceIdentifier(modelId.SubscriptionId!, modelId.ResourceGroupName!, modelId.Name, name));
 
     private static JsonElement Body(Response response)
     {
