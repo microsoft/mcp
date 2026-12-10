@@ -204,7 +204,7 @@ This repository contains core libraries, test frameworks, engineering systems, p
 
 ### 🔐 Microsoft MCP Server for IT Admins
 - **DOCUMENTATION**: [Overview of Microsoft MCP Server for IT Admins](https://learn.microsoft.com/graph/mcp-server/overview)
-- **REPOSITORY**: [microsoft/EnterpriseMCP](https://aka.ms/MCPServerForITAdmins)
+- **REPOSITORY**: [https://aka.ms/MCPServerForITAdmins](https://aka.ms/MCPServerForITAdmins)
 - **DESCRIPTION**: Read and manage Microsoft Entra data, and read Microsoft Intune data, by converting natural-language requests into Microsoft Graph API calls with delegated permissions. The user confirms every write action. Replaces the deprecated Microsoft MCP Server for Enterprise (`https://mcp.svc.cloud.microsoft/enterprise`).
 - **CATEGORY**: `SECURITY`
 - **TYPE**: `REMOTE` - `https://mcp.svc.cloud.microsoft/admin`
