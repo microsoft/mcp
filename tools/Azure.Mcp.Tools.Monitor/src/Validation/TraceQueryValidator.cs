@@ -22,27 +22,4 @@ internal static class TraceQueryValidator
             result.AddError("The time range must be positive and no longer than one day.", "Invalid time range.");
         }
     }
-
-    public static void ValidateSubtreePrefixes(
-        string[]? excludePrefixes,
-        string[]? deprioritizePrefixes,
-        Action<string, string> addError)
-    {
-        if (excludePrefixes?.Any(string.IsNullOrWhiteSpace) == true)
-        {
-            addError("Exclude subtree prefixes must not be empty or whitespace.", "Invalid exclude subtree prefixes.");
-        }
-        if (deprioritizePrefixes?.Any(string.IsNullOrWhiteSpace) == true)
-        {
-            addError("Deprioritize subtree prefixes must not be empty or whitespace.", "Invalid deprioritize subtree prefixes.");
-        }
-        if (excludePrefixes is { } excludes
-            && deprioritizePrefixes is { } lowerPriorityPrefixes
-            && !excludes.Any(string.IsNullOrWhiteSpace)
-            && !lowerPriorityPrefixes.Any(string.IsNullOrWhiteSpace)
-            && excludes.Intersect(lowerPriorityPrefixes, StringComparer.Ordinal).Any())
-        {
-            addError("The exact same subtree prefix cannot appear in both prefix lists.", "Conflicting subtree prefixes.");
-        }
-    }
 }

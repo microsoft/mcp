@@ -46,8 +46,22 @@ public sealed class TraceAnalyzeCriticalPathCommand(
             validationResult.AddError("--aggregate-by accepts bare field references using ASCII letters, digits, underscores, and dots.", "Invalid aggregate-by.");
         }
         ValidateCriticalPathPercentiles(options.Percentiles, validationResult);
-        TraceQueryValidator.ValidateSubtreePrefixes(
-            options.ExcludeSubtreePrefixes, options.DeprioritizeSubtreePrefixes, validationResult.AddError);
+        if (options.ExcludeSubtreePrefixes?.Any(string.IsNullOrWhiteSpace) == true)
+        {
+            validationResult.AddError("Exclude subtree prefixes must not be empty or whitespace.", "Invalid exclude subtree prefixes.");
+        }
+        if (options.DeprioritizeSubtreePrefixes?.Any(string.IsNullOrWhiteSpace) == true)
+        {
+            validationResult.AddError("Deprioritize subtree prefixes must not be empty or whitespace.", "Invalid deprioritize subtree prefixes.");
+        }
+        if (options.ExcludeSubtreePrefixes is { } excludePrefixes
+            && options.DeprioritizeSubtreePrefixes is { } deprioritizePrefixes
+            && !excludePrefixes.Any(string.IsNullOrWhiteSpace)
+            && !deprioritizePrefixes.Any(string.IsNullOrWhiteSpace)
+            && excludePrefixes.Intersect(deprioritizePrefixes, StringComparer.Ordinal).Any())
+        {
+            validationResult.AddError("The exact same subtree prefix cannot appear in both prefix lists.", "Conflicting subtree prefixes.");
+        }
     }
 
     public override async Task<CommandResponse> ExecuteAsync(
@@ -56,8 +70,15 @@ public sealed class TraceAnalyzeCriticalPathCommand(
         try
         {
             var query = BuildCriticalPathQuery(options.AggregateBy, options.Percentiles);
-            var body = CreateCriticalPathOptions(Math.Clamp(options.MaxResults ?? 10, 1, 1000), options.ResolveTraceLinks,
-                options.IncludeSamples, options.IncludeRollups, options.ExcludeSubtreePrefixes, options.DeprioritizeSubtreePrefixes);
+            var body = new TraceQueryOptionsBody
+            {
+                MaxResults = Math.Clamp(options.MaxResults ?? 10, 1, 1000),
+                ResolveTraceLinks = options.ResolveTraceLinks ?? false,
+                IncludeSamples = options.IncludeSamples ?? true,
+                IncludeRollups = options.IncludeRollups ?? false,
+                ExcludeSubtreePrefixes = options.ExcludeSubtreePrefixes,
+                DeprioritizeSubtreePrefixes = options.DeprioritizeSubtreePrefixes,
+            };
             var result = await tracesService.CriticalPathAsync(
                 options.Subscription!, options.ResourceGroup, options.Workspace, query,
                 options.StartTime, options.EndTime, options.TraceIds, body,
@@ -80,17 +101,6 @@ public sealed class TraceAnalyzeCriticalPathCommand(
             result.AddError("--percentiles values must be between 1 and 99.", "Invalid percentiles.");
         }
     }
-
-    internal static TraceQueryOptionsBody CreateCriticalPathOptions(
-        int maxResults, bool? resolveTraceLinks, bool? includeSamples, bool? includeRollups, string[]? exclude, string[]? deprioritize) => new()
-        {
-            MaxResults = maxResults,
-            ResolveTraceLinks = resolveTraceLinks ?? false,
-            IncludeSamples = includeSamples ?? true,
-            IncludeRollups = includeRollups ?? false,
-            ExcludeSubtreePrefixes = exclude,
-            DeprioritizeSubtreePrefixes = deprioritize,
-        };
 
     internal static string BuildCriticalPathQuery(string[]? aggregateBy, int[]? percentiles)
     {

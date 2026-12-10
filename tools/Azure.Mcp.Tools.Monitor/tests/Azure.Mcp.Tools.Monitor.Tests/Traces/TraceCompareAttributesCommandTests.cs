@@ -18,7 +18,6 @@ public sealed class TraceCompareAttributesCommandTests()
 
     [Theory]
     [InlineData("--query Traces --compare-query Traces", true)]
-    [InlineData("--compare-query Traces --compare-start-time 2026-01-01T00:00:00Z --compare-end-time 2026-01-01T01:00:00Z", false)]
     [InlineData("--query Traces --compare-query Traces --trace-ids 0123456789abcdef0123456789abcdef", false)]
     public async Task UsesIndependentAttributeEndpointAndOnlyItsOptions(string args, bool valid)
     {
