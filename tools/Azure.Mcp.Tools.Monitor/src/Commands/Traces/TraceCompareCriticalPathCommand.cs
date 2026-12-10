@@ -41,20 +41,8 @@ public sealed class TraceCompareCriticalPathCommand(
         {
             validationResult.AddError("--aggregate-by accepts at most 3 valid field names.", "--aggregate-by accepts at most 3 valid field names.");
         }
-        if (options.ExcludeSubtreePrefixes?.Any(string.IsNullOrWhiteSpace) == true)
-        {
-            validationResult.AddError("Exclude subtree prefixes must not be empty or whitespace.", "Invalid exclude subtree prefixes.");
-        }
-        if (options.DeprioritizeSubtreePrefixes?.Any(string.IsNullOrWhiteSpace) == true)
-        {
-            validationResult.AddError("Deprioritize subtree prefixes must not be empty or whitespace.", "Invalid deprioritize subtree prefixes.");
-        }
-        if (options.ExcludeSubtreePrefixes is { } excludePrefixes && options.DeprioritizeSubtreePrefixes is { } deprioritizePrefixes
-            && !excludePrefixes.Any(string.IsNullOrWhiteSpace) && !deprioritizePrefixes.Any(string.IsNullOrWhiteSpace)
-            && excludePrefixes.Intersect(deprioritizePrefixes, StringComparer.Ordinal).Any())
-        {
-            validationResult.AddError("The exact same subtree prefix cannot appear in both prefix lists.", "Conflicting subtree prefixes.");
-        }
+        TraceAnalyzeCriticalPathCommand.ValidateSubtreePrefixes(
+            options.ExcludeSubtreePrefixes, options.DeprioritizeSubtreePrefixes, (message, _) => validationResult.AddError(message, message));
         TraceAnalyzeCriticalPathCommand.ValidateCriticalPathPercentiles(options.Percentiles, validationResult);
     }
 
@@ -62,15 +50,8 @@ public sealed class TraceCompareCriticalPathCommand(
     {
         request.Current.TraceId = NormalizeIds(options.TraceIds);
         request.CompareTo.TraceId = NormalizeIds(options.CompareTraceIds);
-        request.Current.Options = new()
-        {
-            MaxResults = request.Current.Options!.MaxResults,
-            ResolveTraceLinks = options.ResolveTraceLinks ?? false,
-            IncludeSamples = options.IncludeSamples ?? true,
-            IncludeRollups = options.IncludeRollups ?? false,
-            ExcludeSubtreePrefixes = options.ExcludeSubtreePrefixes,
-            DeprioritizeSubtreePrefixes = options.DeprioritizeSubtreePrefixes,
-        };
+        request.Current.Options = TraceAnalyzeCriticalPathCommand.CreateCriticalPathOptions(request.Current.Options!.MaxResults,
+            options.ResolveTraceLinks, options.IncludeSamples, options.IncludeRollups, options.ExcludeSubtreePrefixes, options.DeprioritizeSubtreePrefixes);
         request.Current.Query = TraceAnalyzeCriticalPathCommand.BuildCriticalPathQuery(options.AggregateBy?.Select(NormalizeField).ToArray(), options.Percentiles);
     }
 
