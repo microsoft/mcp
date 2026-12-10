@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <EnableJsonContextAnalyzers>true</EnableJsonContextAnalyzers>
     <Version>0.0.12</Version>
     <CliName>mcptmp</CliName>
     <AssemblyTitle>Template MCP Server</AssemblyTitle>

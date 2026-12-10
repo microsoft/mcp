@@ -136,7 +136,6 @@ Minimal `src/Azure.Mcp.Tools.{Toolset}.csproj` for a new Azure service toolset (
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <EnableJsonContextAnalyzers>true</EnableJsonContextAnalyzers>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
@@ -308,7 +307,7 @@ Register every type explicitly serialized via `JsonSerializer` or exposed as `Re
 internal partial class {Toolset}JsonContext : JsonSerializerContext;
 ```
 
-**JSON context Roslyn analyzers (`MSMCPJSON001`–`MSMCPJSON007`):** Enabled by default in Core production projects and opt-in elsewhere via `<EnableJsonContextAnalyzers>true</EnableJsonContextAnalyzers>` in the toolset's `src` `.csproj` (recommended for all new toolsets and migrated areas; see [`eng/analyzers/Microsoft.Mcp.Analyzers/README.md`](https://github.com/microsoft/mcp/blob/main/eng/analyzers/Microsoft.Mcp.Analyzers/README.md)). They enforce `CamelCase` + `WhenWritingNull` defaults, single context per assembly, filename/class match, ordinal registration sorting, and removing redundant `[JsonPropertyName]` (except consecutive-uppercase acronyms like `ETag`) and redundant `[JsonIgnore]` attributes. Remove resolved inline `#pragma` suppressions when migrating; keep justified scoped pragmas only for intentional external API contract differences (the analyzer does not enforce top-level-result-only registrations).
+**JSON context Roslyn analyzers (`MSMCPJSON001`–`MSMCPJSON007`):** Enabled by default for all production `src` projects under `core`, `tools`, and `servers` via `Directory.Build.targets` — no project file setting is needed (see [`eng/analyzers/Microsoft.Mcp.Analyzers/README.md`](https://github.com/microsoft/mcp/blob/main/eng/analyzers/Microsoft.Mcp.Analyzers/README.md)). They enforce `CamelCase` + `WhenWritingNull` defaults, single context per assembly, filename/class match, ordinal registration sorting, and removing redundant `[JsonPropertyName]` (except consecutive-uppercase acronyms like `ETag`) and redundant `[JsonIgnore]` attributes. Keep justified scoped `#pragma` suppressions only for intentional external API contract differences (the analyzer does not enforce top-level-result-only registrations).
 
 ## Error Handling
 

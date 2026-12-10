@@ -1244,7 +1244,7 @@ public class CommandFactoryToolLoaderTests
         Assert.NotNull(result);
         Assert.False(result.IsError);
         var responseText = ((TextContentBlock)result.Content.First()).Text;
-        var response = JsonSerializer.Deserialize<CommandResponse>(responseText);
+        var response = JsonSerializer.Deserialize(responseText, ModelsJsonContext.Default.CommandResponse);
         Assert.Equal(HttpStatusCode.OK, response!.Status);
         Assert.Equal("Secret test response", response.Message);
 

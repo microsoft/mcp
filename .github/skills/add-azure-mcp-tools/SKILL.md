@@ -74,7 +74,7 @@ tools/Azure.Mcp.Tools.{Toolset}/
 
 Required setup steps:
 
-1. Create `src/Azure.Mcp.Tools.{Toolset}.csproj` using the [Toolset Project Configuration](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#toolset-project-configuration) template (`IsAotCompatible`, `EnableJsonContextAnalyzers`, `InternalsVisibleTo`, and the `Azure.Mcp.Core` reference). If additional Azure SDK packages are needed, add `<PackageVersion>` to `Directory.Packages.props` **first**, then `<PackageReference>` (without a version) to the `.csproj`.
+1. Create `src/Azure.Mcp.Tools.{Toolset}.csproj` using the [Toolset Project Configuration](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#toolset-project-configuration) template (`IsAotCompatible`, `InternalsVisibleTo`, and the `Azure.Mcp.Core` reference). If additional Azure SDK packages are needed, add `<PackageVersion>` to `Directory.Packages.props` **first**, then `<PackageReference>` (without a version) to the `.csproj`.
 2. Register the projects in solution files:
    ```powershell
    pwsh eng/scripts/Update-Solution.ps1 -All
@@ -309,7 +309,7 @@ public override void ValidateOptions({Resource}{Operation}Options options, Valid
 
 File: `src/Commands/{Toolset}JsonContext.cs`
 
-Register `{Resource}{Operation}Command.{Resource}{Operation}CommandResult` (and any other type explicitly passed to `JsonSerializer` / `JsonTypeInfo`) in the toolset's single `JsonSerializerContext`, sorted by ordinal resolved type name, with `CamelCase` + `WhenWritingNull` defaults. Set `<EnableJsonContextAnalyzers>true</EnableJsonContextAnalyzers>` in the toolset's `src` `.csproj` for new toolsets or migrated areas. See [JSON Serialization Context](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#json-serialization-context) for the canonical template and `MSMCPJSON001`–`MSMCPJSON007` analyzer rules.
+Register `{Resource}{Operation}Command.{Resource}{Operation}CommandResult` (and any other type explicitly passed to `JsonSerializer` / `JsonTypeInfo`) in the toolset's single `JsonSerializerContext`, sorted by ordinal resolved type name, with `CamelCase` + `WhenWritingNull` defaults. The [JSON context analyzers](https://github.com/microsoft/mcp/blob/main/eng/analyzers/Microsoft.Mcp.Analyzers/README.md) (`MSMCPJSON001`–`MSMCPJSON007`) are on by default for production `src` projects under `core`, `tools`, and `servers`, so no project-file opt-in is needed. See [JSON Serialization Context](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#json-serialization-context) for the canonical template and analyzer rules.
 
 ### 1e. Register Command
 
@@ -580,7 +580,7 @@ Verify applicable items before opening a PR (**one tool per PR**):
 - [ ] `ValidateOptions` uses `ValidationResult.AddError(message, telemetrySafeMessage)` only (never mutates `Errors`)
 - [ ] `CancellationToken` propagated as final parameter across all async methods and `.WithCancellation(...)`
 - [ ] Credentials come only from `IAzureService`/`IAzureTokenCredentialProvider` (never direct `DefaultAzureCredential`); no per-request state, transport checks, or `HttpContext` usage
-- [ ] Command & service registered as singletons in `{Toolset}Setup.cs`; `<EnableJsonContextAnalyzers>true</EnableJsonContextAnalyzers>` enabled where applicable
+- [ ] Command & service registered as singletons in `{Toolset}Setup.cs`; `{Toolset}JsonContext` satisfies default `MSMCPJSON001`–`MSMCPJSON007` analyzer rules
 - [ ] **New toolsets only:** packages in `Directory.Packages.props` + `.csproj`, complete test `.csproj` (including `Azure.Mcp.Tests` and MTP/xUnit packages), `Update-Solution.ps1 -All` run, alphabetical registration in `Program.cs` `RegisterAreas()`, `.github/CODEOWNERS` entry added
 
 ### Testing
