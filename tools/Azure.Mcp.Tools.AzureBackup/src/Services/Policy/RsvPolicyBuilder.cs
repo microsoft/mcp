@@ -102,12 +102,12 @@ public static class RsvPolicyBuilder
     private static FileShareProtectionPolicy BuildFileShare(PolicyCreateRequest req)
     {
         var scheduleTimes = ParseScheduleTimes(req.ScheduleTimes);
-        // AFS supports the same Daily / Weekly / Hourly schedule shapes as IaasVm via SimpleSchedulePolicyV2.
-        // When --schedule-frequency Hourly is supplied, emit a V2 hourly schedule; otherwise fall back
-        // to the simple daily/weekly shape that the long-standing AFS policies use.
         var freq = ParseScheduleRunType(req.ScheduleFrequency, defaultDaily: true);
+
+        // Azure Files hourly policies use SimpleSchedulePolicy with an hourlySchedule. The service rejects
+        // SimpleSchedulePolicyV2 for AzureStorage policies (UserErrorInvalidRequestParameter).
         BackupSchedulePolicy schedule = freq == ScheduleRunType.Hourly
-            ? new SimpleSchedulePolicyV2 { ScheduleRunFrequency = freq, HourlySchedule = BuildHourlySchedule(req) }
+            ? new SimpleSchedulePolicy { ScheduleRunFrequency = freq, HourlySchedule = BuildHourlySchedule(req) }
             : BuildSimpleSchedule(req, scheduleTimes);
 
         var retention = BuildLongTermRetention(req, scheduleTimes, freq);
