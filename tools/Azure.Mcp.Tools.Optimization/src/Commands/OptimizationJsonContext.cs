@@ -7,14 +7,15 @@ using Azure.Mcp.Tools.Optimization.Models;
 
 namespace Azure.Mcp.Tools.Optimization.Commands;
 
-[JsonSerializable(typeof(RecommendationListCommand.RecommendationListResult))]
-[JsonSerializable(typeof(RecommendationAlternativesCommand.RecommendationAlternativesResult))]
-[JsonSerializable(typeof(RecommendationExplanationResult))]
 [JsonSerializable(typeof(AlternativeRecommendation))]
 [JsonSerializable(typeof(CostSavingsRecommendation))]
-[JsonSerializable(typeof(SubscriptionOption))]
+[JsonSerializable(typeof(DiskRecommendationSummary))]
+[JsonSerializable(typeof(RecommendationAlternativesCommand.RecommendationAlternativesResult))]
+[JsonSerializable(typeof(RecommendationExplanationResult))]
+[JsonSerializable(typeof(RecommendationListCommand.RecommendationListResult))]
 [JsonSerializable(typeof(RecommendationUtilization))]
 [JsonSerializable(typeof(SkuConfiguration))]
+[JsonSerializable(typeof(SubscriptionOption))]
 [JsonSerializable(typeof(UtilizationThresholds))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,

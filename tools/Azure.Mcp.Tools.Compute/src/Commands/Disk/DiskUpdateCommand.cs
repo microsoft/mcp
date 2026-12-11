@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Compute.Models;
@@ -151,5 +152,5 @@ public sealed class DiskUpdateCommand(ILogger<DiskUpdateCommand> logger, IComput
     /// <summary>
     /// Result record for the disk update command.
     /// </summary>
-    public sealed record DiskUpdateCommandResult(DiskInfo Disk);
+    public sealed record DiskUpdateCommandResult([property: JsonPropertyName("Disk")] DiskInfo Disk);
 }

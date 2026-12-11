@@ -31,17 +31,17 @@ public class HealthModelListCommandTests : SubscriptionCommandUnitTestsBase<Heal
         var response = await ExecuteCommandAsync("--subscription", TestSubscription);
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
-        var result = ValidateAndDeserializeResponse(response, MonitorJsonContext.Default.ListHealthModelSummary);
-        Assert.Equal(2, result.Count);
-        Assert.Equal("hm-one", result[0].Name);
-        Assert.Equal("rg1", result[0].ResourceGroup);
-        Assert.Equal("eastus2", result[0].Location);
-        Assert.Equal("Succeeded", result[0].ProvisioningState);
-        Assert.Equal("Provisioning", result[1].ProvisioningState);
+        var result = ValidateAndDeserializeResponse(response, MonitorJsonContext.Default.HealthModelListCommandResult);
+        Assert.Equal(2, result.HealthModels.Count);
+        Assert.Equal("hm-one", result.HealthModels[0].Name);
+        Assert.Equal("rg1", result.HealthModels[0].ResourceGroup);
+        Assert.Equal("eastus2", result.HealthModels[0].Location);
+        Assert.Equal("Succeeded", result.HealthModels[0].ProvisioningState);
+        Assert.Equal("Provisioning", result.HealthModels[1].ProvisioningState);
 
         // Lean by construction: each serialized item carries ONLY the summary keys (no ARM envelope).
-        var json = System.Text.Json.JsonSerializer.Serialize(result, MonitorJsonContext.Default.ListHealthModelSummary);
-        var array = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsArray();
+        var json = System.Text.Json.JsonSerializer.Serialize(result, MonitorJsonContext.Default.HealthModelListCommandResult);
+        var array = System.Text.Json.Nodes.JsonNode.Parse(json)!["healthModels"]!.AsArray();
         Assert.All(array, item =>
         {
             var keys = ((System.Text.Json.Nodes.JsonObject)item!).Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal).ToArray();
@@ -59,5 +59,20 @@ public class HealthModelListCommandTests : SubscriptionCommandUnitTestsBase<Heal
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
         await Service.Received(1).ListHealthModels(Arg.Any<string>(), Arg.Is(TestResourceGroup), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(404, "ResourceGroupNotFound", "Resource group not found.")]
+    [InlineData(403, "AuthorizationFailed", "Authorization failed listing health models. Details: Forbidden")]
+    public async Task ExecuteAsync_MapsServiceFailures(int status, string errorCode, string message)
+    {
+        Service.ListHealthModels(TestSubscription, TestResourceGroup, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<List<HealthModelSummary>>(new RequestFailedException(status, "Forbidden\nHeaders:\nx-ms-request-id: 1", errorCode, null)));
+
+        var response = await ExecuteCommandAsync("--subscription", TestSubscription, "--resource-group", TestResourceGroup);
+
+        Assert.Equal((HttpStatusCode)status, response.Status);
+        Assert.StartsWith(message, response.Message);
+        Assert.DoesNotContain("x-ms-request-id", response.Message);
     }
 }

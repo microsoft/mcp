@@ -2,13 +2,19 @@
 // Licensed under the MIT License.
 
 using System.CommandLine;
+using System.CommandLine.Parsing;
+using System.Diagnostics;
+using System.Net;
 using System.Text.Json;
+using Azure.Mcp.Core.Tests.Areas.Server;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Mcp.Core.Areas;
+using Microsoft.Mcp.Core.Areas.Server.Commands;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Configuration;
+using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Core.Services.Telemetry;
 using Microsoft.Mcp.Tests;
 using NSubstitute;
@@ -61,6 +67,91 @@ public class CommandFactoryTests
 
         // Assert
         Assert.Equal('_', separator);
+    }
+
+    [Fact]
+    public async Task RootCommand_InvokeCliCommand_UsesClientAwareTelemetry()
+    {
+        using var activity = new Activity("test").Start();
+        _telemetryService.StartActivity(ActivityName.ToolExecuted, null, null).Returns(activity);
+
+        var command = Substitute.For<IBaseCommand>();
+        command.Id.Returns("00000000-0000-0000-0000-000000000001");
+        command.Name.Returns("directCommand");
+        command.GetCommand().Returns(new Command("directCommand"));
+        command.Validate(Arg.Any<CommandResult>(), Arg.Any<CommandResponse?>()).Returns(new ValidationResult());
+        command.ExecuteAsync(
+            Arg.Any<CommandContext>(),
+            Arg.Any<ParseResult>(),
+            Arg.Any<CancellationToken>())
+            .Returns(new CommandResponse { Status = HttpStatusCode.OK });
+
+        var area = Substitute.For<IAreaSetup>();
+        area.Name.Returns("name1");
+        area.RegisterCommands(Arg.Any<IServiceProvider>()).Returns(_ =>
+        {
+            var group = new CommandGroup("name1", "Test root");
+            group.AddCommand("directCommand", command);
+            return group;
+        });
+
+        var factory = new CommandFactory(
+            _serviceProvider,
+            [area],
+            _telemetryService,
+            _configurationOptions,
+            _logger);
+
+        var exitCode = await factory.RootCommand.Parse(["name1", "directCommand"])
+            .InvokeAsync(null, TestContext.Current.CancellationToken);
+
+        Assert.Equal((int)HttpStatusCode.OK, exitCode);
+        _telemetryService.Received(1).StartActivity(ActivityName.ToolExecuted, null, null);
+        Assert.Equal("cli", activity.GetTagItem(TagName.ServerMode));
+    }
+
+    [Fact]
+    public async Task RootCommand_ServerStartFailure_WritesResponseToStandardError()
+    {
+        // A file where the support log directory is expected makes the host fail to start.
+        var supportLogsPath = Path.GetTempFileName();
+        try
+        {
+            var area = Substitute.For<IAreaSetup>();
+            area.Name.Returns("server");
+            area.RegisterCommands(Arg.Any<IServiceProvider>()).Returns(_ =>
+            {
+                var group = new CommandGroup("server", "Server commands");
+                group.AddCommand("start", new ServerStartCommand());
+                return group;
+            });
+
+            var factory = new CommandFactory(
+                _serviceProvider,
+                [area],
+                _telemetryService,
+                _configurationOptions,
+                _logger);
+
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            var error = new StringWriter();
+
+            var exitCode = await factory.RootCommand
+                .Parse(["server", "start", "--dangerously-write-support-logs-to-dir", supportLogsPath])
+                .InvokeAsync(new InvocationConfiguration { Error = error }, timeout.Token);
+
+            Assert.NotEqual((int)HttpStatusCode.OK, exitCode);
+            var errorOutput = error.ToString();
+            Assert.NotEmpty(errorOutput);
+            using var response = JsonDocument.Parse(errorOutput);
+            Assert.Equal(exitCode, response.RootElement.GetProperty("status").GetInt32());
+            Assert.False(string.IsNullOrWhiteSpace(response.RootElement.GetProperty("message").GetString()));
+        }
+        finally
+        {
+            File.Delete(supportLogsPath);
+        }
     }
 
     [Theory]
@@ -287,7 +378,7 @@ public class CommandFactoryTests
         var name1Group = factory.RootGroup.SubGroup.First(g => g.Name == "name1");
         // The leaf command is in the subgroup Commands collection
         var leafCommand = name1Group.Commands.Values.FirstOrDefault();
-        var leafSystemCommand = leafCommand?.GetCommand();
+        var leafSystemCommand = leafCommand?.Command.GetCommand();
         var learnOption = leafSystemCommand?.Options.FirstOrDefault(CommandFactory.IsLearnOption);
 
         // Assert
@@ -502,7 +593,6 @@ public class CommandFactoryTests
         directCommand2.Name.Returns(nameof(directCommand2));
         directCommand2.GetCommand().Returns(new Command(nameof(directCommand2)));
 
-
         var directCommand3 = Substitute.For<IBaseCommand>();
         directCommand3.Name.Returns(nameof(directCommand3));
         directCommand3.GetCommand().Returns(new Command(nameof(directCommand3)));
@@ -512,12 +602,12 @@ public class CommandFactoryTests
         directCommand4.GetCommand().Returns(new Command(nameof(directCommand4)));
 
         // Add commands to each group
-        group.Commands.Add(nameof(directCommand), directCommand);
+        group.AddCommand(nameof(directCommand), directCommand);
 
-        subGroup.Commands.Add(nameof(directCommand2), directCommand2);
-        subGroup.Commands.Add(nameof(directCommand3), directCommand3);
+        subGroup.AddCommand(nameof(directCommand2), directCommand2);
+        subGroup.AddCommand(nameof(directCommand3), directCommand3);
 
-        subGroup2.Commands.Add(nameof(directCommand4), directCommand4);
+        subGroup2.AddCommand(nameof(directCommand4), directCommand4);
 
         // Make subgroups
         group.SubGroup.Add(subGroup);
@@ -546,7 +636,7 @@ public class CommandFactoryTests
         baseCommand.Name.Returns("directCommand");
         baseCommand.GetCommand().Returns(command);
 
-        group.Commands.Add("directCommand", baseCommand);
+        group.AddCommand("directCommand", baseCommand);
         return group;
     }
 }

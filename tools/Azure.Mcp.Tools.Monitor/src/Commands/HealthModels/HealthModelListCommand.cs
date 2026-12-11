@@ -27,7 +27,7 @@ namespace Azure.Mcp.Tools.Monitor.Commands.HealthModels;
     Secret = false,
     LocalRequired = false)]
 public sealed class HealthModelListCommand(IMonitorHealthModelService healthModelService, ISubscriptionResolver subscriptionResolver)
-    : SubscriptionCommand<HealthModelListOptions, List<HealthModelSummary>>(subscriptionResolver)
+    : SubscriptionCommand<HealthModelListOptions, HealthModelListCommand.HealthModelListCommandResult>(subscriptionResolver)
 {
     private readonly IMonitorHealthModelService _healthModelService = healthModelService;
 
@@ -41,7 +41,9 @@ public sealed class HealthModelListCommand(IMonitorHealthModelService healthMode
                 options.Tenant,
                 cancellationToken);
 
-            context.Response.Results = ResponseResult.Create(models, MonitorJsonContext.Default.ListHealthModelSummary);
+            context.Response.Results = ResponseResult.Create(
+                new(models),
+                MonitorJsonContext.Default.HealthModelListCommandResult);
         }
         catch (Exception ex)
         {
@@ -50,4 +52,15 @@ public sealed class HealthModelListCommand(IMonitorHealthModelService healthMode
 
         return context.Response;
     }
+
+    protected override string GetErrorMessage(Exception ex) => ex switch
+    {
+        RequestFailedException { Status: 404 } =>
+            "Resource group not found. Verify the resource group name and that you have access",
+        RequestFailedException { Status: 403 } reqEx =>
+            $"Authorization failed listing health models. Details: {reqEx.Message.Split('\n')[0].Trim()}",
+        _ => base.GetErrorMessage(ex)
+    };
+
+    public sealed record HealthModelListCommandResult(List<HealthModelSummary> HealthModels);
 }

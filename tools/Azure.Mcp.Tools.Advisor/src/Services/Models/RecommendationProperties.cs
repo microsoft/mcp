@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.Advisor.Services.Models;
 
@@ -39,7 +38,6 @@ internal sealed class RecommendationProperties
     public DateTimeOffset? CreatedTime { get; set; }
 
     /// <summary> The time the recommendation was last updated. </summary>
-    [JsonPropertyName("lastUpdated")]
     public DateTimeOffset? LastUpdated { get; set; }
 
     /// <summary> The time Advisor last refreshed the recommendation evaluation. </summary>
@@ -69,4 +67,21 @@ internal sealed class RecommendationProperties
     public JsonElement? ResourceWorkload { get; set; }
     public string? SourceSystem { get; set; }
     public string? Notes { get; set; }
+
+    /// <summary> The Azure service group that contains the recommendation. </summary>
+    public string? ServiceGroupId { get; set; }
+
+    /// <summary> The criticality tier (e.g., Critical, High). Absent for unscored recommendations. </summary>
+    public string? Criticality { get; set; }
+
+    /// <summary> The criticalityScore value. Absent for unscored recommendations. </summary>
+    public double? CriticalityScore { get; set; }
+
+    /// <summary> The time the criticality score last changed. </summary>
+    public DateTimeOffset? ScoreChangedAt { get; set; }
+
+    /// <summary> The savings enrichment payload. Omitted when no savings enrichment is available. </summary>
+    public JsonElement? Savings { get; set; }
+
+    public JsonElement? SignalBreakdown { get; set; }
 }

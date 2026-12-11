@@ -33,6 +33,17 @@
     <Project Path="core/Template.Mcp.Core/src/Template.Mcp.Core.csproj" />
   </Folder>
   <Folder Name="/eng/" />
+  <Folder Name="/eng/analyzers/" />
+  <Folder Name="/eng/analyzers/Microsoft.Mcp.Analyzers/" />
+  <Folder Name="/eng/analyzers/Microsoft.Mcp.Analyzers/inventory/">
+    <Project Path="eng/analyzers/Microsoft.Mcp.Analyzers/inventory/Microsoft.Mcp.Analyzers.Inventory.csproj" />
+  </Folder>
+  <Folder Name="/eng/analyzers/Microsoft.Mcp.Analyzers/src/">
+    <Project Path="eng/analyzers/Microsoft.Mcp.Analyzers/src/Microsoft.Mcp.Analyzers.csproj" />
+  </Folder>
+  <Folder Name="/eng/analyzers/Microsoft.Mcp.Analyzers/tests/">
+    <Project Path="eng/analyzers/Microsoft.Mcp.Analyzers/tests/Microsoft.Mcp.Analyzers.Tests.csproj" />
+  </Folder>
   <Folder Name="/eng/tools/" />
   <Folder Name="/eng/tools/CopilotCliTester/" />
   <Folder Name="/eng/tools/CopilotCliTester/src/">
@@ -78,6 +89,9 @@
   </Folder>
   <Folder Name="/servers/" />
   <Folder Name="/servers/Azure.Mcp.Server/" />
+  <Folder Name="/servers/Azure.Mcp.Server/perf/">
+    <Project Path="servers/Azure.Mcp.Server/perf/Azure.Mcp.Server.PerformanceBenchmarks/Azure.Mcp.Server.PerformanceBenchmarks.csproj" />
+  </Folder>
   <Folder Name="/servers/Azure.Mcp.Server/src/">
     <Project Path="servers/Azure.Mcp.Server/src/Azure.Mcp.Server.csproj" />
   </Folder>
@@ -257,6 +271,13 @@
   <Folder Name="/tools/Azure.Mcp.Tools.Deploy/tests/">
     <Project Path="tools/Azure.Mcp.Tools.Deploy/tests/Azure.Mcp.Tools.Deploy.Tests/Azure.Mcp.Tools.Deploy.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/Azure.Mcp.Tools.DeviceProvisioning/" />
+  <Folder Name="/tools/Azure.Mcp.Tools.DeviceProvisioning/src/">
+    <Project Path="tools/Azure.Mcp.Tools.DeviceProvisioning/src/Azure.Mcp.Tools.DeviceProvisioning.csproj" />
+  </Folder>
+  <Folder Name="/tools/Azure.Mcp.Tools.DeviceProvisioning/tests/">
+    <Project Path="tools/Azure.Mcp.Tools.DeviceProvisioning/tests/Azure.Mcp.Tools.DeviceProvisioning.Tests/Azure.Mcp.Tools.DeviceProvisioning.Tests.csproj" />
+  </Folder>
   <Folder Name="/tools/Azure.Mcp.Tools.DeviceRegistry/" />
   <Folder Name="/tools/Azure.Mcp.Tools.DeviceRegistry/src/">
     <Project Path="tools/Azure.Mcp.Tools.DeviceRegistry/src/Azure.Mcp.Tools.DeviceRegistry.csproj" />
@@ -334,6 +355,13 @@
   <Folder Name="/tools/Azure.Mcp.Tools.IoTHub/tests/">
     <Project Path="tools/Azure.Mcp.Tools.IoTHub/tests/Azure.Mcp.Tools.IoTHub.Tests/Azure.Mcp.Tools.IoTHub.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/Azure.Mcp.Tools.IoTOperations/" />
+  <Folder Name="/tools/Azure.Mcp.Tools.IoTOperations/src/">
+    <Project Path="tools/Azure.Mcp.Tools.IoTOperations/src/Azure.Mcp.Tools.IoTOperations.csproj" />
+  </Folder>
+  <Folder Name="/tools/Azure.Mcp.Tools.IoTOperations/tests/">
+    <Project Path="tools/Azure.Mcp.Tools.IoTOperations/tests/Azure.Mcp.Tools.IoTOperations.Tests/Azure.Mcp.Tools.IoTOperations.Tests.csproj" />
+  </Folder>
   <Folder Name="/tools/Azure.Mcp.Tools.KeyVault/" />
   <Folder Name="/tools/Azure.Mcp.Tools.KeyVault/src/">
     <Project Path="tools/Azure.Mcp.Tools.KeyVault/src/Azure.Mcp.Tools.KeyVault.csproj" />
@@ -383,6 +411,13 @@
   <Folder Name="/tools/Azure.Mcp.Tools.MySql/tests/">
     <Project Path="tools/Azure.Mcp.Tools.MySql/tests/Azure.Mcp.Tools.MySql.Tests/Azure.Mcp.Tools.MySql.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/Azure.Mcp.Tools.NetAppFiles/" />
+  <Folder Name="/tools/Azure.Mcp.Tools.NetAppFiles/src/">
+    <Project Path="tools/Azure.Mcp.Tools.NetAppFiles/src/Azure.Mcp.Tools.NetAppFiles.csproj" />
+  </Folder>
+  <Folder Name="/tools/Azure.Mcp.Tools.NetAppFiles/tests/">
+    <Project Path="tools/Azure.Mcp.Tools.NetAppFiles/tests/Azure.Mcp.Tools.NetAppFiles.Tests/Azure.Mcp.Tools.NetAppFiles.Tests.csproj" />
+  </Folder>
   <Folder Name="/tools/Azure.Mcp.Tools.Optimization/" />
   <Folder Name="/tools/Azure.Mcp.Tools.Optimization/src/">
     <Project Path="tools/Azure.Mcp.Tools.Optimization/src/Azure.Mcp.Tools.Optimization.csproj" />
@@ -431,6 +466,13 @@
   </Folder>
   <Folder Name="/tools/Azure.Mcp.Tools.ResilienceManagement/tests/">
     <Project Path="tools/Azure.Mcp.Tools.ResilienceManagement/tests/Azure.Mcp.Tools.ResilienceManagement.Tests/Azure.Mcp.Tools.ResilienceManagement.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/Azure.Mcp.Tools.ResiliencyAgent/" />
+  <Folder Name="/tools/Azure.Mcp.Tools.ResiliencyAgent/src/">
+    <Project Path="tools/Azure.Mcp.Tools.ResiliencyAgent/src/Azure.Mcp.Tools.ResiliencyAgent.csproj" />
+  </Folder>
+  <Folder Name="/tools/Azure.Mcp.Tools.ResiliencyAgent/tests/">
+    <Project Path="tools/Azure.Mcp.Tools.ResiliencyAgent/tests/Azure.Mcp.Tools.ResiliencyAgent.Tests/Azure.Mcp.Tools.ResiliencyAgent.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/Azure.Mcp.Tools.ResourceHealth/" />
   <Folder Name="/tools/Azure.Mcp.Tools.ResourceHealth/src/">

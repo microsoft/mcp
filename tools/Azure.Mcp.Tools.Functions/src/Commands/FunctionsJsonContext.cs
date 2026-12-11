@@ -10,19 +10,17 @@ namespace Azure.Mcp.Tools.Functions.Commands;
 /// <summary>
 /// AOT-safe JSON serialization context for Functions commands, CDN manifest, and GitHub API.
 /// </summary>
+[JsonSerializable(typeof(Dictionary<string, RuntimeVersionInfo>))]
+[JsonSerializable(typeof(FunctionTemplateResult))]
+[JsonSerializable(typeof(GitHubTreeItem))]
+[JsonSerializable(typeof(GitHubTreeResponse))]
 [JsonSerializable(typeof(LanguageListResult))]
-[JsonSerializable(typeof(List<LanguageListResult>))]
+[JsonSerializable(typeof(List<GitHubTreeItem>))]
 [JsonSerializable(typeof(ProjectTemplateResult))]
-[JsonSerializable(typeof(List<ProjectTemplateResult>))]
-[JsonSerializable(typeof(TemplateManifest))]
-[JsonSerializable(typeof(TemplateManifestEntry))]
 [JsonSerializable(typeof(TemplateGetCommand.TemplateGetCommandResult))]
 [JsonSerializable(typeof(TemplateListResult))]
-[JsonSerializable(typeof(FunctionTemplateResult))]
+[JsonSerializable(typeof(TemplateManifest))]
+[JsonSerializable(typeof(TemplateManifestEntry))]
 [JsonSerializable(typeof(TemplateSummary))]
-[JsonSerializable(typeof(Dictionary<string, RuntimeVersionInfo>))]
-[JsonSerializable(typeof(GitHubTreeResponse))]
-[JsonSerializable(typeof(GitHubTreeItem))]
-[JsonSerializable(typeof(List<GitHubTreeItem>))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal partial class FunctionsJsonContext : JsonSerializerContext;

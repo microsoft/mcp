@@ -14,7 +14,7 @@ The definition consists of one required part and two optional parts as shown in 
 |---|---|---|---|
 | `map.json` | [MapDetails](#mapdetails) (JSON) | true | Contains the core map details that define the Map item. |
 | `queries` | [Directory](#queries-directory-layersourcekql-file) | false | Contains a list of Kusto query files that are part of map layer sources. Each Kusto query file (.kql) belongs to an individual layer in the map item and must be named using the convention `layerSource-<layerSourceId>.kql`, where `<layerSourceId>` matches the corresponding layer source identifier in `map.json`. |
-| `.platform`| [PlatformDetails](#platformdetails) (JSON) | false | Contains platform/environment metadata that describes the common details of the Map item. |
+| `.platform`| [PlatformDetails](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/map-definition#platformdetails) (JSON) | false | Contains platform/environment metadata that describes the common details of the Map item. |
 
 The service resolves layer queries by looking for files under the `queries` directory whose names follow this pattern. For example, a layer source with ID `00000000-0000-0000-0000-000000000000` in `map.json` is associated with the file `queries/layerSource-00000000-0000-0000-0000-000000000000.kql`.
 
@@ -26,7 +26,7 @@ The service resolves layer queries by looking for files under the `queries` dire
     "parts": [
       {
         "path": "map.json",
-        "payload": "ew0KICAiJHNjaGVtYSI6ICJodHRwczovL2RldmVsb3Blci5taWNyb3NvZnQuY29tL2pzb24tc2NoZW1hcy9mYWJyaWMvaXRlbS9tYXAvZGVmaW5pdGlvbi8yLjAuMC9zY2hlbWEuanNvbiIsDQogICJiYXNlbWFwIjoge30sDQogICJkYXRhU291cmNlcyI6IFtdLA0KICAiaWNvblNvdXJjZXMiOiBbXSwNCiAgImxheWVyU291cmNlcyI6IFtdLA0KICAibGF5ZXJTZXR0aW5ncyI6IFtdDQp9",
+        "payload": "ewogICIkc2NoZW1hIjogImh0dHBzOi8vZGV2ZWxvcGVyLm1pY3Jvc29mdC5jb20vanNvbi1zY2hlbWFzL2ZhYnJpYy9pdGVtL21hcC9kZWZpbml0aW9uLzIuMS4wL3NjaGVtYS5qc29uIiwKICAiYmFzZW1hcCI6IHt9LAogICJkYXRhU291cmNlcyI6IFtdLAogICJpY29uU291cmNlcyI6IFtdLAogICJsYXllclNvdXJjZXMiOiBbXSwKICAibGF5ZXJTZXR0aW5ncyI6IFtdCn0=",
         "payloadType": "InlineBase64"
       }
     ]
@@ -42,16 +42,11 @@ The service resolves layer queries by looking for files under the `queries` dire
     "parts": [
       {
         "path": "map.json",
-        "payload": "ew0KICAiJHNjaGVtYSI6ICJodHRwczovL2RldmVsb3Blci5taWNyb3NvZnQuY29tL2pzb24tc2NoZW1hcy9mYWJyaWMvaXRlbS9tYXAvZGVmaW5pdGlvbi8yLjAuMC9zY2hlbWEuanNvbiIsDQogICJiYXNlbWFwIjogew0KICAgICJvcHRpb25zIjogew0KICAgICAgInN0eWxlIjogImJsYW5rIg0KICAgIH0NCiAgfSwNCiAgImRhdGFTb3VyY2VzIjogWw0KICAgIHsNCiAgICAgICJpdGVtVHlwZSI6ICJMYWtlaG91c2UiLA0KICAgICAgIndvcmtzcGFjZUlkIjogImM1MjQ5NmI2LTA2YTYtNGVhZS1iNjQ2LTMxNTU0MjU1MGE4NSIsDQogICAgICAiaXRlbUlkIjogIjBlY2JhYTgwLWE3M2UtNGIzMC1hM2Y0LWU0MWMyMDg2ZDU0ZiINCiAgICB9LA0KICAgIHsNCiAgICAgICJpdGVtVHlwZSI6ICJLcWxEYXRhYmFzZSIsDQogICAgICAid29ya3NwYWNlSWQiOiAiYzUyNDk2YjYtMDZhNi00ZWFlLWI2NDYtMzE1NTQyNTUwYTg1IiwNCiAgICAgICJpdGVtSWQiOiAiMTdkY2M3YzUtYzdkOC00ZTI3LWFmMWMtZjVkYzIyOTc2ZjE4Ig0KICAgIH0sDQogICAgew0KICAgICAgIml0ZW1UeXBlIjogIkNvbm5lY3Rpb24iLA0KICAgICAgImNvbm5lY3Rpb25JZCI6ICI3MTc0MmEzYS01YTljLTQ4ZTgtODU1ZC1hMzhlZjUxMTk3YzMiDQogICAgfQ0KICBdLA0KICAiaWNvblNvdXJjZXMiOiBbXSwNCiAgImxheWVyU291cmNlcyI6IFsNCiAgICB7DQogICAgICAiaWQiOiAiMGM4MmJjZjYtNjQ5ZC00NmYxLTkwOTctODQ5MDBmMjRkOGQ5IiwNCiAgICAgICJuYW1lIjogInRhYjEiLA0KICAgICAgInR5cGUiOiAia3VzdG8iLA0KICAgICAgIm9wdGlvbnMiOiB7DQogICAgICAgICJjbHVzdGVyIjogZmFsc2UNCiAgICAgIH0sDQogICAgICAiaXRlbUlkIjogIjE3ZGNjN2M1LWM3ZDgtNGUyNy1hZjFjLWY1ZGMyMjk3NmYxOCIsDQogICAgICAicmVmcmVzaEludGVydmFsTXMiOiAwDQogICAgfSwNCiAgICB7DQogICAgICAiaWQiOiAiN2JlYTg5NmItZTNmMy00NjYxLWEzN2EtYmFhZDMzNjUyODY0IiwNCiAgICAgICJuYW1lIjogInNjaGVkdWxlZF90aWxlc2V0IiwNCiAgICAgICJ0eXBlIjogInBtdGlsZXMiLA0KICAgICAgIml0ZW1JZCI6ICIwZWNiYWE4MC1hNzNlLTRiMzAtYTNmNC1lNDFjMjA4NmQ1NGYiLA0KICAgICAgInJlbGF0aXZlUGF0aCI6ICJGaWxlcy9zY2hlZHVsZWRfdGlsZXNldC5wbXRpbGVzIiwNCiAgICAgICJyZWZyZXNoSW50ZXJ2YWxNcyI6IDANCiAgICB9LA0KICAgIHsNCiAgICAgICJpZCI6ICIzMjY1MDhhNC04M2I5LTQ1YjQtYWYxNC1kZmVhOWRkZTc2YjIiLA0KICAgICAgIm5hbWUiOiAiVG9tVG9tIE1hcCIsDQogICAgICAidHlwZSI6ICJjb25uZWN0aW9uIiwNCiAgICAgICJpdGVtSWQiOiAiZDVhMGYxNWYtMmQ1Ni00ZjA4LWFlNDktZmFjZmFjNGZkNmY2IiwNCiAgICAgICJyZWZyZXNoSW50ZXJ2YWxNcyI6IDAsDQogICAgICAiY29ubmVjdGlvbklkIjogIjcxNzQyYTNhLTVhOWMtNDhlOC04NTVkLWEzOGVmNTExOTdjMyIsDQogICAgICAiY29ubmVjdGlvblJlc291cmNlSWQiOiAiYmFzaWMiDQogICAgfSwNCiAgICB7DQogICAgICAiaWQiOiAiNWRmMGIxYTgtMDZkNC00OWI1LThlYmMtMDAxODJjMDBkZDhhIiwNCiAgICAgICJuYW1lIjogInJlc3VsdEZyb21PbmVEYXkiLA0KICAgICAgInR5cGUiOiAia3VzdG8iLA0KICAgICAgIm9wdGlvbnMiOiB7DQogICAgICAgICJjbHVzdGVyIjogdHJ1ZSwNCiAgICAgICAgImNsdXN0ZXJQcm9wZXJ0aWVzIjogew0KICAgICAgICAgICJjbHVzdGVyX3ZhbHVlIjogWw0KICAgICAgICAgICAgIisiLA0KICAgICAgICAgICAgWw0KICAgICAgICAgICAgICAiZ2V0IiwNCiAgICAgICAgICAgICAgIkNvbHVtbjEiDQogICAgICAgICAgICBdDQogICAgICAgICAgXQ0KICAgICAgICB9LA0KICAgICAgICAiY2x1c3RlckZpZWxkIjogIkNvbHVtbjEiLA0KICAgICAgICAiY2x1c3RlclR5cGUiOiAiYXZnIg0KICAgICAgfSwNCiAgICAgICJpdGVtSWQiOiAiMTdkY2M3YzUtYzdkOC00ZTI3LWFmMWMtZjVkYzIyOTc2ZjE4IiwNCiAgICAgICJyZWZyZXNoSW50ZXJ2YWxNcyI6IDANCiAgICB9DQogIF0sDQogICJsYXllclNldHRpbmdzIjogWw0KICAgIHsNCiAgICAgICJpZCI6ICJhY2E1NDkxMS1lMWU2LTQ3YjgtODM3MC0xN2ZiZDdmOWY4Y2EiLA0KICAgICAgIm5hbWUiOiAidGFiMVF1ZXJ5UmVzdWx0IiwNCiAgICAgICJzb3VyY2VJZCI6ICI1ZGYwYjFhOC0wNmQ0LTQ5YjUtOGViYy0wMDE4MmMwMGRkOGEiLA0KICAgICAgIm9wdGlvbnMiOiB7DQogICAgICAgICJjb2xvciI6ICIjOTM3M0MwIiwNCiAgICAgICAgInR5cGUiOiAidmVjdG9yIiwNCiAgICAgICAgInZpc2libGUiOiB0cnVlLA0KICAgICAgICAiYnViYmxlT3B0aW9ucyI6IHsNCiAgICAgICAgICAiY2x1c3RlclJhZGl1cyI6IDMwDQogICAgICAgIH0NCiAgICAgIH0sDQogICAgICAibGF0aXR1ZGVDb2x1bW5OYW1lIjogIkNvbHVtbjciLA0KICAgICAgImxvbmdpdHVkZUNvbHVtbk5hbWUiOiAiQ29sdW1uOCINCiAgICB9LA0KICAgIHsNCiAgICAgICJpZCI6ICIyNjc0ZmEwNi04Y2NhLTQ4ZTEtODU3ZC1jMjQ1ZmRiYTIxYWIiLA0KICAgICAgIm5hbWUiOiAidGFiMSIsDQogICAgICAic291cmNlSWQiOiAiMGM4MmJjZjYtNjQ5ZC00NmYxLTkwOTctODQ5MDBmMjRkOGQ5IiwNCiAgICAgICJvcHRpb25zIjogew0KICAgICAgICAiY29sb3IiOiAiIzNBOTZERCIsDQogICAgICAgICJ0eXBlIjogInZlY3RvciIsDQogICAgICAgICJ2aXNpYmxlIjogdHJ1ZSwNCiAgICAgICAgImJ1YmJsZU9wdGlvbnMiOiB7DQogICAgICAgICAgImNvbG9yIjogIiMzQTk2REQiLA0KICAgICAgICAgICJzaXplVHlwZSI6ICJmaXhlZCINCiAgICAgICAgfSwNCiAgICAgICAgIm1hcmtlck9wdGlvbnMiOiB7DQogICAgICAgICAgImZpbGxDb2xvciI6ICIjM0E5NkREIiwNCiAgICAgICAgICAiaWNvbk9wdGlvbnMiOiB7DQogICAgICAgICAgICAiaW1hZ2UiOiAiMjY3NGZhMDYtOGNjYS00OGUxLTg1N2QtYzI0NWZkYmEyMWFiOlNxdWFyZSINCiAgICAgICAgICB9DQogICAgICAgIH0sDQogICAgICAgICJsaW5lT3B0aW9ucyI6IHsNCiAgICAgICAgICAic3Ryb2tlQ29sb3IiOiAiIzNBOTZERCINCiAgICAgICAgfSwNCiAgICAgICAgInBvbHlnb25PcHRpb25zIjogew0KICAgICAgICAgICJmaWxsQ29sb3IiOiAiIzNBOTZERCINCiAgICAgICAgfSwNCiAgICAgICAgInBvbHlnb25FeHRydXNpb25PcHRpb25zIjogew0KICAgICAgICAgICJmaWxsQ29sb3IiOiAiIzNBOTZERCINCiAgICAgICAgfSwNCiAgICAgICAgImRhdGFMYWJlbE9wdGlvbnMiOiB7DQogICAgICAgICAgImVuYWJsZWQiOiB0cnVlLA0KICAgICAgICAgICJwbGFjZW1lbnQiOiAicG9pbnQiLA0KICAgICAgICAgICJmb250V2VpZ2h0IjogIkJvbGQiLA0KICAgICAgICAgICJhbmNob3IiOiAicmlnaHQiDQogICAgICAgIH0sDQogICAgICAgICJkYXRhTGFiZWxLZXlzIjogWw0KICAgICAgICAgICJDb2x1bW4yIg0KICAgICAgICBdLA0KICAgICAgICAicG9pbnRMYXllclR5cGUiOiAiYnViYmxlIg0KICAgICAgfSwNCiAgICAgICJsYXRpdHVkZUNvbHVtbk5hbWUiOiAiQ29sdW1uNyIsDQogICAgICAibG9uZ2l0dWRlQ29sdW1uTmFtZSI6ICJDb2x1bW44IiwNCiAgICAgICJmaWx0ZXJzIjogWw0KICAgICAgICB7DQogICAgICAgICAgInR5cGUiOiAidGV4dCIsDQogICAgICAgICAgInZhbHVlIjogWw0KICAgICAgICAgICAgIkdyZWVubGFuZCINCiAgICAgICAgICBdLA0KICAgICAgICAgICJpZCI6ICIwMmE2NDZjYi1hMzA4LTQwYWUtOTNhZi1lODE1Mjc3MzI2YWUiLA0KICAgICAgICAgICJmaWVsZCI6ICJDb2x1bW40IiwNCiAgICAgICAgICAibG9ja2VkIjogZmFsc2UNCiAgICAgICAgfQ0KICAgICAgXQ0KICAgIH0sDQogICAgew0KICAgICAgImlkIjogIjcxZTJhNzNlLTU3MmQtNDRlMC1iNDE3LWFjY2E3ZDBmMGJlMSIsDQogICAgICAibmFtZSI6ICJhZGRyZXNzIChzY2hlZHVsZWRfdGlsZXNldCkiLA0KICAgICAgInNvdXJjZUlkIjogIjdiZWE4OTZiLWUzZjMtNDY2MS1hMzdhLWJhYWQzMzY1Mjg2NCIsDQogICAgICAic291cmNlTGF5ZXJJZCI6ICJhZGRyZXNzIiwNCiAgICAgICJvcHRpb25zIjogew0KICAgICAgICAiY29sb3IiOiAiI0NBNTAxMCIsDQogICAgICAgICJ0eXBlIjogInZlY3RvciIsDQogICAgICAgICJ2aXNpYmxlIjogdHJ1ZSwNCiAgICAgICAgInNvdXJjZUxheWVyIjogImFkZHJlc3MiDQogICAgICB9LA0KICAgICAgImZpbHRlcnMiOiBbDQogICAgICAgIHsNCiAgICAgICAgICAidHlwZSI6ICJ0ZXh0IiwNCiAgICAgICAgICAidmFsdWUiOiBbDQogICAgICAgICAgICAiTk8iDQogICAgICAgICAgXSwNCiAgICAgICAgICAiaWQiOiAiZWE3NTQwNzYtOTdkOC00NDBhLTk1MjItYWY2OWZjZWM4NjIwIiwNCiAgICAgICAgICAiZmllbGQiOiAiQUNUSVZFIiwNCiAgICAgICAgICAibG9ja2VkIjogZmFsc2UNCiAgICAgICAgfQ0KICAgICAgXQ0KICAgIH0sDQogICAgew0KICAgICAgImlkIjogIjA3YTc5MTY3LWYyOGItNDVhNS1hYjE3LTc1ZTMwN2NiMjQ5ZiIsDQogICAgICAibmFtZSI6ICJUb21Ub20gTWFwIiwNCiAgICAgICJzb3VyY2VJZCI6ICIzMjY1MDhhNC04M2I5LTQ1YjQtYWYxNC1kZmVhOWRkZTc2YjIiLA0KICAgICAgInNvdXJjZUxheWVySWQiOiAiY29ubmVjdGlvbiIsDQogICAgICAib3B0aW9ucyI6IHsNCiAgICAgICAgInR5cGUiOiAicmFzdGVyIiwNCiAgICAgICAgInZpc2libGUiOiB0cnVlLA0KICAgICAgICAic291cmNlTGF5ZXIiOiAiY29ubmVjdGlvbiIsDQogICAgICAgICJvcGFjaXR5IjogMQ0KICAgICAgfQ0KICAgIH0NCiAgXQ0KfQ==",
+        "payload": "ewogICIkc2NoZW1hIjogImh0dHBzOi8vZGV2ZWxvcGVyLm1pY3Jvc29mdC5jb20vanNvbi1zY2hlbWFzL2ZhYnJpYy9pdGVtL21hcC9kZWZpbml0aW9uLzIuMS4wL3NjaGVtYS5qc29uIiwKICAiYmFzZW1hcCI6IHsKICAgICJvcHRpb25zIjogewogICAgICAic3R5bGUiOiAiZ3JheXNjYWxlX2RhcmsiLAogICAgICAic3R5bGVPdmVycmlkZXMiOiB7CiAgICAgICAgImFkbWluRGlzdHJpY3QyIjogewogICAgICAgICAgImJvcmRlclZpc2libGUiOiBmYWxzZQogICAgICAgIH0KICAgICAgfQogICAgfQogIH0sCiAgImRhdGFTb3VyY2VzIjogWwogICAgewogICAgICAiZGF0YXNvdXJjZUlkIjogImIxZDZlMGYyLTNhNGMtNGU1Zi04YTliLTBjMWQyZTNmNGE1YiIsCiAgICAgICJpdGVtIjogewogICAgICAgICJ3b3Jrc3BhY2VJZCI6ICJjNTI0OTZiNi0wNmE2LTRlYWUtYjY0Ni0zMTU1NDI1NTBhODUiLAogICAgICAgICJpdGVtSWQiOiAiMGVjYmFhODAtYTczZS00YjMwLWEzZjQtZTQxYzIwODZkNTRmIgogICAgICB9CiAgICB9LAogICAgewogICAgICAiZGF0YXNvdXJjZUlkIjogImMyZTdmMWEzLTRiNWQtNGY2YS05YjBjLTFkMmUzZjRhNWI2YyIsCiAgICAgICJpdGVtIjogewogICAgICAgICJ3b3Jrc3BhY2VJZCI6ICIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDAiLAogICAgICAgICJpdGVtSWQiOiAiNzY5YjVjM2EtYTlmYi05NzdiLTQ3NTItMDI5Y2NlNzk1NmE4IgogICAgICB9CiAgICB9LAogICAgewogICAgICAiZGF0YXNvdXJjZUlkIjogImQzZjhhMmI0LTVjNmUtNGE3Yi04YzFkLTJlM2Y0YTViNmM3ZCIsCiAgICAgICJjb25uZWN0aW9uIjogewogICAgICAgICJjb25uZWN0aW9uSWQiOiAiY2Q5OWYzNzktMTEwZi00NzE3LTgwM2MtOTBmYjRiYmQwYjRlIgogICAgICB9CiAgICB9LAogICAgewogICAgICAiZGF0YXNvdXJjZUlkIjogImU0YTliM2M1LTZkN2YtNGI4Yy05ZDJlLTNmNGE1YjZjN2Q4ZSIsCiAgICAgICJpdGVtIjogIiQoLyoqL1ZhcmlhYmxlc18xL2l0ZW0pIgogICAgfSwKICAgIHsKICAgICAgImRhdGFzb3VyY2VJZCI6ICJmNWIwYzRkNi03ZThhLTRjOWQtYWUzZi00YTViNmM3ZDhlOWYiLAogICAgICAiY29ubmVjdGlvbiI6ICIkKC8qKi9WYXJpYWJsZXNfMS9jb25uKSIKICAgIH0KICBdLAogICJpY29uU291cmNlcyI6IFsKICAgIHsKICAgICAgImlkIjogImIxZTljNGQyLTdhM2YtNGM4ZS05ZDIxLTVmNmE4YjNjMmUxMCIsCiAgICAgICJuYW1lIjogImN1c3RvbU1hcmtlciIsCiAgICAgICJ0eXBlIjogInBuZyIsCiAgICAgICJkYXRhc291cmNlSWQiOiAiYjFkNmUwZjItM2E0Yy00ZTVmLThhOWItMGMxZDJlM2Y0YTViIiwKICAgICAgInJlbGF0aXZlUGF0aCI6ICJGaWxlcy9pY29ucy9jdXN0b21NYXJrZXIucG5nIgogICAgfQogIF0sCiAgImxheWVyU291cmNlcyI6IFsKICAgIHsKICAgICAgImlkIjogIjE0YTliM2M1LTZkN2YtNGI4Yy05ZDJlLTNmNGE1YjZjN2Q4ZSIsCiAgICAgICJuYW1lIjogImNvdW50aWVzIiwKICAgICAgInR5cGUiOiAiZ2VvanNvbiIsCiAgICAgICJkYXRhc291cmNlSWQiOiAiZTRhOWIzYzUtNmQ3Zi00YjhjLTlkMmUtM2Y0YTViNmM3ZDhlIiwKICAgICAgInJlbGF0aXZlUGF0aCI6ICJGaWxlcy9jb3VudGllcy5nZW9qc29uIiwKICAgICAgInJlZnJlc2hJbnRlcnZhbE1zIjogMAogICAgfSwKICAgIHsKICAgICAgImlkIjogImY3Njc0MmNmLWMwYmQtNDQ0MC1hMDNkLTlhZjcxZmE2MzNhYiIsCiAgICAgICJuYW1lIjogImNvdW50aWVzIiwKICAgICAgInR5cGUiOiAiZ2VvanNvbiIsCiAgICAgICJkYXRhc291cmNlSWQiOiAiYjFkNmUwZjItM2E0Yy00ZTVmLThhOWItMGMxZDJlM2Y0YTViIiwKICAgICAgInJlbGF0aXZlUGF0aCI6ICJGaWxlcy9jb3VudGllcy5nZW9qc29uIiwKICAgICAgInJlZnJlc2hJbnRlcnZhbE1zIjogMAogICAgfSwKICAgIHsKICAgICAgImlkIjogImU3NzA0YjU5LTg1NDktNDhjOC05Y2Y3LTRkYTIxNDNlZGU1NCIsCiAgICAgICJuYW1lIjogImdldF9haXJwb3J0cyIsCiAgICAgICJ0eXBlIjogImt1c3RvIiwKICAgICAgImRhdGFzb3VyY2VJZCI6ICJjMmU3ZjFhMy00YjVkLTRmNmEtOWIwYy0xZDJlM2Y0YTViNmMiLAogICAgICAicmVmcmVzaEludGVydmFsTXMiOiAwCiAgICB9LAogICAgewogICAgICAiaWQiOiAiMWYzNzdjYWMtYzNlNS00YWM3LThjN2UtNDg4MjZiZWQzYmUyIiwKICAgICAgIm5hbWUiOiAiQmFzZW1hcCBIaWdoIERQSSIsCiAgICAgICJ0eXBlIjogImNvbm5lY3Rpb24iLAogICAgICAiZGF0YXNvdXJjZUlkIjogImY1YjBjNGQ2LTdlOGEtNGM5ZC1hZTNmLTRhNWI2YzdkOGU5ZiIsCiAgICAgICJyZWZyZXNoSW50ZXJ2YWxNcyI6IDAsCiAgICAgICJjb25uZWN0aW9uUmVzb3VyY2VJZCI6ICJibWFwaGlkcGkiCiAgICB9LAogICAgewogICAgICAiaWQiOiAiMmYzNzdjYWMtYzNlNS00YWM3LThjN2UtNDg4MjZiZWQzYmUyIiwKICAgICAgIm5hbWUiOiAiQmFzZW1hcCBIaWdoIERQSSIsCiAgICAgICJ0eXBlIjogImNvbm5lY3Rpb24iLAogICAgICAiZGF0YXNvdXJjZUlkIjogImQzZjhhMmI0LTVjNmUtNGE3Yi04YzFkLTJlM2Y0YTViNmM3ZCIsCiAgICAgICJyZWZyZXNoSW50ZXJ2YWxNcyI6IDAsCiAgICAgICJjb25uZWN0aW9uUmVzb3VyY2VJZCI6ICJibWFwaGlkcGkiCiAgICB9CiAgXSwKICAibGF5ZXJTZXR0aW5ncyI6IFsKICAgIHsKICAgICAgImlkIjogImE2MWNkNTFmLTY0YjQtNGMyZC05M2M5LTIzMTUxYWRmNzEyYiIsCiAgICAgICJuYW1lIjogImNvdW50aWVzLXZhciIsCiAgICAgICJzb3VyY2VJZCI6ICIxNGE5YjNjNS02ZDdmLTRiOGMtOWQyZS0zZjRhNWI2YzdkOGUiLAogICAgICAib3B0aW9ucyI6IHsKICAgICAgICAiY29sb3IiOiAiIzYzN0NFRiIsCiAgICAgICAgInR5cGUiOiAidmVjdG9yIiwKICAgICAgICAidmlzaWJsZSI6IHRydWUKICAgICAgfQogICAgfSwKICAgIHsKICAgICAgImlkIjogIjQ2MWNkNTFmLTY0YjQtNGMyZC05M2M5LTIzMTUxYWRmNzEyYiIsCiAgICAgICJuYW1lIjogImNvdW50aWVzIiwKICAgICAgInNvdXJjZUlkIjogImY3Njc0MmNmLWMwYmQtNDQ0MC1hMDNkLTlhZjcxZmE2MzNhYiIsCiAgICAgICJvcHRpb25zIjogewogICAgICAgICJjb2xvciI6ICIjNjM3Q0VGIiwKICAgICAgICAidHlwZSI6ICJ2ZWN0b3IiLAogICAgICAgICJ2aXNpYmxlIjogdHJ1ZQogICAgICB9CiAgICB9LAogICAgewogICAgICAiaWQiOiAiZjI0NmE5NjctMDM3MC00MTNlLTg1MzktZDJlZmIzZjhlZDEwIiwKICAgICAgIm5hbWUiOiAiZ2V0X2FpcnBvcnRzIiwKICAgICAgInNvdXJjZUlkIjogImU3NzA0YjU5LTg1NDktNDhjOC05Y2Y3LTRkYTIxNDNlZGU1NCIsCiAgICAgICJvcHRpb25zIjogewogICAgICAgICJjb2xvciI6ICIjQUU4QzAwIiwKICAgICAgICAidHlwZSI6ICJ2ZWN0b3IiLAogICAgICAgICJ2aXNpYmxlIjogdHJ1ZQogICAgICB9LAogICAgICAibGF0aXR1ZGVDb2x1bW5OYW1lIjogImxhdCIsCiAgICAgICJsb25naXR1ZGVDb2x1bW5OYW1lIjogImxvbmciCiAgICB9LAogICAgewogICAgICAiaWQiOiAiYWFjYWMzMzYtN2JkMC00ZGViLTlmNGQtMDAwYmFkNmY2MDY4IiwKICAgICAgIm5hbWUiOiAiQmFzZW1hcCBIaWdoIERQSSIsCiAgICAgICJzb3VyY2VJZCI6ICIxZjM3N2NhYy1jM2U1LTRhYzctOGM3ZS00ODgyNmJlZDNiZTIiLAogICAgICAic291cmNlTGF5ZXJJZCI6ICJjb25uZWN0aW9uIiwKICAgICAgIm9wdGlvbnMiOiB7CiAgICAgICAgInR5cGUiOiAicmFzdGVyIiwKICAgICAgICAidmlzaWJsZSI6IHRydWUsCiAgICAgICAgInNvdXJjZUxheWVyIjogImNvbm5lY3Rpb24iCiAgICAgIH0KICAgIH0sCiAgICB7CiAgICAgICJpZCI6ICJkYWNhYzMzNi03YmQwLTRkZWItOWY0ZC0wMDBiYWQ2ZjYwNjgiLAogICAgICAibmFtZSI6ICJCYXNlbWFwIEhpZ2ggRFBJIiwKICAgICAgInNvdXJjZUlkIjogIjJmMzc3Y2FjLWMzZTUtNGFjNy04YzdlLTQ4ODI2YmVkM2JlMiIsCiAgICAgICJzb3VyY2VMYXllcklkIjogImNvbm5lY3Rpb24iLAogICAgICAib3B0aW9ucyI6IHsKICAgICAgICAidHlwZSI6ICJyYXN0ZXIiLAogICAgICAgICJ2aXNpYmxlIjogdHJ1ZSwKICAgICAgICAic291cmNlTGF5ZXIiOiAiY29ubmVjdGlvbiIKICAgICAgfQogICAgfQogIF0KfQ==",
         "payloadType": "InlineBase64"
       },
       {
-        "path": "queries/layerSource-0c82bcf6-649d-46f1-9097-84900f24d8d9.kql",
-        "payload": "dGFiMQ==",
-        "payloadType": "InlineBase64"
-      },
-      {
-        "path": "queries/layerSource-5df0b1a8-06d4-49b5-8ebc-00182c00dd8a.kql",
+        "path": "queries/layerSource-e7704b59-8549-48c8-9cf7-4da2143ede54.kql",
         "payload": "dGFiMQp8IHdoZXJlIENvbHVtbjkgPiAwIGFuZCBDb2x1bW45IDwgMjAw",
         "payloadType": "InlineBase64"
       },
@@ -67,7 +62,7 @@ The service resolves layer queries by looking for files under the `queries` dire
 
 ## MapDetails
 
-Key components in a map.json.
+Key components in a `map.json`.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
@@ -82,14 +77,14 @@ The data source items cannot be deleted if the Map still exists.
 
 ### BaseMap
 
-The BaseMap properties in a Microsoft Fabric Map item definition configure the visual and interactive aspects of the map. The options property allows customization of map behavior, such as center position, zoom level, pitch, bearing, style, and style overrides. The controls property specifies which interactive elements are visible to users. backgroundColor sets the map's background color, enhancing visual clarity or thematic alignment. The theme property defines the overall aesthetic style of the map, such as light or dark mode, ensuring consistency with user preferences or application design.
+The BaseMap properties in a Microsoft Fabric Map item definition configure the visual and interactive aspects of the map. The `options` property allows customization of map behavior, such as center position, zoom level, pitch, bearing, style, and style overrides. The `controls` property specifies which interactive elements are visible to users. The `backgroundColor` property sets the map's background color, enhancing visual clarity or thematic alignment. The deprecated `theme` property defines the overall aesthetic style of the map.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
 | `options` | [BaseMapOptions](#basemapoptions)  | false | Options for the map view and style configuration. |
 | `controls` | [Controls](#controls)  | false | Map control settings. |
-| `backgroundColor` | String  | false | Background color of the map. |
-| `theme` | [Theme (Enum)](#theme-enum)  | false | Theme for the map. |
+| `backgroundColor` | String  | false | Background color of the map as a CSS color string, such as `#FFFFFF`, `rgb(255, 255, 255)`, `rgba(255, 255, 255, 0.5)`, `hsl(0, 0%, 100%)`, or a named color. |
+| `theme` | [Theme (Enum)](#theme-enum)  | false | **Deprecated.** Theme for the map. This property is retained for backward compatibility. |
 
 #### BaseMapOptions
 
@@ -97,16 +92,16 @@ The BaseMapOptions object configures the map view and rendering behavior.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `center` | Double[]  | false | The position to align the center of the map view with (longitude, latitude). |
-| `zoom` | Double  | false | The zoom level of the map view. |
-| `pitch` | Double  | false | The pitch (tilt) of the map in degrees between 0 and 60, where 0 is looking straight down on the map. |
-| `bearing` | Double  | false | The bearing of the map (rotation) in degrees. When the bearing is 0, 90, 180, or 270, the top of the map container will be north, east, south, or west, respectively. |
-| `style` | String  | false | The name of the style to use when rendering the map. The default style is "road". |
-| `showLabels` | Boolean  | false | Specifies if the map should display labels. |
-| `language` | String  | false | The language of the map labels. If set to "auto", the browser's preferred language will be used. |
-| `renderWorldCopies` | Boolean  | false | Specifies if multiple copies of the world should be rendered when zoomed out. |
+| `center` | Double[]  | false | Exactly two numbers in `[longitude, latitude]` order. Longitude ranges from -180 to 180, and latitude ranges from -85.05112878 to 85.05112878. The default is `[0, 0]`. |
+| `zoom` | Double  | false | The zoom level of the map view, from 0 through 24. The default is 1. |
+| `pitch` | Double  | false | The pitch (tilt) of the map in degrees from 0 through 60, where 0 is looking straight down on the map. The default is 0. |
+| `bearing` | Double  | false | The bearing of the map in degrees clockwise from north. For example, 0, 90, 180, and 270 place north, east, south, and west at the top of the map, respectively. The default is 0. |
+| `style` | String  | false | The [supported Azure Maps style](https://learn.microsoft.com/azure/azure-maps/supported-map-styles) used to render the map. The default is `road`. |
+| `showLabels` | Boolean  | false | Specifies whether the map displays labels. The default is `true`. |
+| `language` | String  | false | A [supported Azure Maps language code](https://learn.microsoft.com/azure/azure-maps/supported-languages) for map labels. If set to `auto`, the browser's preferred language is used. |
+| `renderWorldCopies` | Boolean  | false | Specifies whether multiple copies of the world are rendered when zoomed out. The default is `true`. |
 | `styleOverrides` | [StyleOverrides](#styleoverrides)  | false | Override the default styles for map elements. |
-| `view` | String  | false | The view to show the correct maps of geopolitically disputed regions for a certain country/region. If not specified, the default unified view will be used. |
+| `view` | String  | false | A [supported Azure Maps view](https://learn.microsoft.com/azure/azure-maps/supported-languages#azure-maps-supported-views) used to render geopolitically disputed regions for a country or region. If omitted, the unified view is used. |
 
 #### StyleOverrides
 
@@ -126,7 +121,7 @@ Visibility settings for bordered map elements such as country/region and adminis
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `borderVisible` | Boolean  | false | Specifies the visibility of the border. |
+| `borderVisible` | Boolean  | false | Specifies the visibility of the border. The default is `true`. |
 
 ##### MapElementStyles
 
@@ -134,7 +129,7 @@ Visibility settings for map elements such as road details and building footprint
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `visible` | Boolean  | false | Specifies the visibility of the element. |
+| `visible` | Boolean  | false | Specifies the visibility of the element. The default is `true`. |
 
 #### Controls
 
@@ -142,16 +137,19 @@ The Controls object in a Microsoft Fabric Map item definition specifies the inte
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `zoom` | Boolean  | false | Enable zoom control. |
-| `pitch` | Boolean  | false | Enable pitch control. |
-| `compass` | Boolean  | false | Enable compass control. |
-| `scale` | Boolean  | false | Enable scale control. |
-| `traffic` | Boolean  | false | Enable traffic control. |
-| `style` | Boolean  | false | Enable style control. |
+| `zoom` | Boolean  | false | Enables the zoom control. The default is `true`. |
+| `pitch` | Boolean  | false | Enables the pitch control. The default is `true`. |
+| `compass` | Boolean  | false | Enables the compass control. The default is `true`. |
+| `scale` | Boolean  | false | Enables the scale control. The default is `true`. |
+| `traffic` | Boolean  | false | Enables the traffic control. The default is `true`. |
+| `style` | Boolean  | false | Enables the style control. The default is `true`. |
 
 #### Theme (Enum)
 
 The Theme enum defines the string values available to configure the overall base map style.
+
+> [!IMPORTANT]
+> The `theme` property is deprecated and is retained only for backward compatibility.
 
 | Name | Description |
 |------|-------------|
@@ -166,9 +164,32 @@ The Theme enum defines the string values available to configure the overall base
 
 The `dataSources` array in a Microsoft Fabric Map item definition specifies the data inputs used to render the map. Each data source can be either a workspace item (Lakehouse, KQLDatabase, Ontology, etc.) or a Connection. These sources feed into the map layers, enabling dynamic visualization and interaction based on structured datasets.
 
-#### Workspace Item DataSource
+Starting with schema version `2.1.0`, data sources should be expressed using the `datasourceId` + `item` / `connection` reference format described below. The legacy `itemType` + `workspaceId`/`itemId` (or `connectionId`) format is still accepted but is deprecated. The new format also enables [variable library references](https://developer.microsoft.com/json-schemas/fabric/common/variableReference/1.0.0/schema.json#/definitions/SchemaTypedVariableReference) for parameterizing items and connections across environments.
 
-A workspace item data source references a Fabric item such as a Lakehouse, KQLDatabase, or Ontology.
+Each `dataSources` entry must use exactly one of the formats described in this section. Do not combine the `item`, `connection`, and `itemType` properties in the same entry.
+
+#### Workspace Item DataSource (recommended)
+
+A workspace item data source references a Fabric item such as a Lakehouse, KQLDatabase, or Ontology, using an `item` reference.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `datasourceId` | String  | true | The unique identifier of this data source within the item definition. Used to reference the data source from other parts of the definition, such as `layerSources`. The value does not need to be a UUID, but it must be unique across all `dataSources` entries. |
+| `item` | [ItemReferenceOrVar](https://developer.microsoft.com/json-schemas/fabric/common/itemReference/1.0.0/schema.json)  | true | The item reference. Can be an explicit workspace/item pair or a [variable library reference](https://developer.microsoft.com/json-schemas/fabric/common/variableReference/1.0.0/schema.json#/definitions/SchemaTypedVariableReference). |
+
+#### Connection DataSource (recommended)
+
+A connection data source references an external connection using a `connection` reference.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `datasourceId` | String  | true | The unique identifier of this data source within the item definition. The value does not need to be a UUID, but it must be unique across all `dataSources` entries. |
+| `connection` | [ConnectionReferenceOrVar](https://developer.microsoft.com/json-schemas/fabric/common/connectionReference/1.0.0/schema.json)  | true | The connection reference. Can be an explicit connection ID or a [variable library reference](https://developer.microsoft.com/json-schemas/fabric/common/variableReference/1.0.0/schema.json#/definitions/SchemaTypedVariableReference). |
+
+#### Workspace Item DataSource (deprecated)
+
+> [!NOTE]
+> This format is deprecated. Use the [recommended `datasourceId` + `item` format](#workspace-item-datasource-recommended) instead.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
@@ -176,9 +197,10 @@ A workspace item data source references a Fabric item such as a Lakehouse, KQLDa
 | `workspaceId` | Guid  | true | The workspace ID of the item. |
 | `itemId` | Guid  | true | The item ID. |
 
-#### Connection DataSource
+#### Connection DataSource (deprecated)
 
-A connection data source references an external connection.
+> [!NOTE]
+> This format is deprecated. Use the [recommended `datasourceId` + `connection` format](#connection-datasource-recommended) instead.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
@@ -193,9 +215,10 @@ The IconSource object defines custom icons that can be used for marker layers.
 |---|---|---|---|
 | `id` | Guid  | true | Unique identifier for the icon source. |
 | `name` | String  | true | Name of the icon source. |
-| `type` | String  | true | Type of the icon source. |
-| `itemId` | Guid  | true | ID of the data source item for this icon source. |
+| `type` | String  | true | Icon file type. Supported values are `svg`, `png`, `jpg`, and `unknown`. |
 | `relativePath` | String  | true | Relative path to the icon source. |
+| `datasourceId` | String  | false | ID of the data source for this icon source. Required when the icon source references an entry in `dataSources`; otherwise, omit it. |
+| `itemId` | Guid  | false | ID of the data source item for this icon source. **Deprecated:** Use `datasourceId` instead. |
 
 ### LayerSource
 
@@ -203,16 +226,31 @@ The LayerSource object in a Microsoft Fabric Map item definition defines the sou
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `id` | Guid  | true | Unique identifier for the layer source. |
+| `id` | String  | true | Unique identifier for the layer source. Does not need to be a UUID, but must be unique across all `layerSources` entries. |
 | `name` | String  | true | Name of the layer source. |
-| `type` | String  | true | Type of the layer source (e.g., "geojson", "pmtiles", "kusto"). |
+| `type` | String  | true | Type of the layer source. See [Layer source types](#layer-source-types) for the currently supported values. |
 | `options` | [LayerSourceOptions](#layersourceoptions)  | false | Options for the layer source including clustering configuration. |
-| `itemId` | Guid  | false | ID of the data source item for this layer. |
+| `datasourceId` | String  | false | ID of the data source for this layer. Required when the layer source references an entry in `dataSources`; otherwise, omit it. |
+| `itemId` | Guid  | false | ID of the data source item for this layer. **Deprecated:** Use `datasourceId` instead. |
 | `relativePath` | String  | false | Relative path to the data source. |
 | `ontologyEntityId` | String  | false | ID of the ontology entity. |
 | `refreshIntervalMs` | Integer  | false | Refresh interval in milliseconds. |
-| `connectionId` | Guid  | false | ID of the connection for external data sources. |
+| `connectionId` | Guid  | false | ID of the connection for external data sources. **Deprecated:** Use `datasourceId` instead. |
 | `connectionResourceId` | String  | false | Identifier of a resource provided by the connection (e.g., layer name, asset name). |
+
+#### Layer source types
+
+The following values identify where a layer's data comes from or its source format. They are distinct from `layerSettings[].options.type`, which identifies the rendering category.
+
+| Value | Description |
+|---|---|
+| `geojson` | GeoJSON data from a Lakehouse file. |
+| `pmtiles` | A PMTiles archive containing vector or raster tiles. |
+| `cog` | A Cloud Optimized GeoTIFF raster source. |
+| `kusto` | Data returned by a query against a KQL database. |
+| `ontology` | Data from an Ontology entity. |
+| `connection` | Data from an external service accessed through a connection. Depending on the protocol, it can supply vector features or raster imagery. |
+| `unknown` | A source whose type has not been identified. This value does not identify a renderable data format. |
 
 #### LayerSourceOptions
 
@@ -224,6 +262,16 @@ The LayerSourceOptions object configures clustering behavior for point data.
 | `clusterProperties` | [ClusterProperties](#clusterproperties)  | false | Defines custom properties calculated using expressions against all points within each cluster. |
 | `clusterField` | String  | false | Field name to use for cluster aggregation. |
 | `clusterType` | String  | false | Type of cluster aggregation to perform. |
+| `featureServiceQuery` | [FeatureServiceQuery](#featureservicequery)  | false | Server-side query settings applied when fetching features from a connection-backed feature service. Applies to vector feature-service layer sources (WFS, OGC API - Features, and Esri Feature Service). |
+
+##### FeatureServiceQuery
+
+The FeatureServiceQuery object captures the server-side request parameters replayed each time features are fetched from a connection-backed feature service. Raster connection sources, such as WMS and WMTS, don't use this object.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `outputFields` | String[]  | false | The subset of property names to return on each feature. When omitted or empty, the server default (all properties) is used. |
+| `filter` | String  | false | A server-side filter applied at fetch time, expressed in the wire format the layer source's protocol uses natively: FES 2.0 XML for WFS, CQL2 text for OGC API - Features, and an SQL `WHERE` clause for Esri Feature Service. When omitted, the server returns the full collection. |
 
 ##### ClusterProperties
 
@@ -241,9 +289,9 @@ An aggregate expression defines a calculation processed over a set of data point
 
 | Element | Type | Required | Description |
 |---|---|---|---|
-| `operator` | String or String[]  | true | An expression function applied against all values calculated by the `mapExpression` for each point in the cluster. Supported operators for numbers: `+`, `*`, `max`, `min`. Supported operators for Booleans: `all`, `any`. |
-| `initialValue` | Any  | false | An initial value against which the first calculated value is aggregated. |
-| `mapExpression` | String[]  | true | An expression applied against each point in the data set (e.g., `["get", "fieldName"]`). |
+| `operator` | String  | true | An expression function applied against all values calculated by the `mapExpression` for each point in the cluster. Supported operators for numbers: `+`, `*`, `max`, `min`. Supported operators for Booleans: `all`, `any`. |
+| `initialValue` | Boolean or Double  | false | An optional initial value against which the first calculated value is aggregated. Use a Boolean for Boolean operators or a number for numeric operators. |
+| `mapExpression` | [StyleExpression](#styleexpression)  | true | An expression applied against each point in the data set (e.g., `["get", "fieldName"]`). |
 
 ### LayerSetting
 
@@ -253,7 +301,7 @@ The LayerSetting object in a Microsoft Fabric Map item definition controls how e
 |---|---|---|---|
 | `id` | Guid  | true | Unique identifier for the layer setting. |
 | `name` | String  | true | Name of the layer setting. |
-| `sourceId` | Guid  | true | ID of the associated layer source. |
+| `sourceId` | String  | true | ID of the associated layer source. Must match the `id` of an entry in the `layerSources` array. |
 | `sourceLayerId` | String  | false | ID of the specific layer within the source. |
 | `options` | [LayerSettingOptions](#layersettingoptions)  | false | Options for the layer rendering. |
 | `latitudeColumnName` | String  | false | Name of the latitude column. |
@@ -267,14 +315,14 @@ The LayerSettingOptions object provides comprehensive styling configuration for 
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `type` | String  | false | Layer type: "vector" or "raster". |
+| `type` | String  | false | Rendering category: `vector` for feature-based layers or vector tiles, and `raster` for imagery or raster tiles. This applies to connection-backed and non-connection-backed layers; it is not conditional on `sourceLayer` being `connection`. |
 | `visible` | Boolean  | false | Specifies if the layer is visible. |
 | `minZoom` | Integer  | false | Minimum zoom level to render the layer (inclusive). |
 | `maxZoom` | Integer  | false | Maximum zoom level to render the layer (exclusive). |
 | `color` | String  | false | Base color for the layer. |
 | `sourceLayer` | String  | false | Required for vector tile sources to identify which layer to render. |
 | `enablePopups` | Boolean  | false | Show popups when shapes are clicked. |
-| `heatmapWeight` | String  | false | Name of the numeric property in the data used as the per-feature heatmap weight. This works together with `heatmapOptions.weight` (a numeric intensity multiplier) to determine the final weight applied to each feature. |
+| `heatmapWeight` | String  | false | Name of the numeric property used to derive the per-feature heatmap weight. When set, the Map stores the corresponding expression in `heatmapOptions.weight`. Use `heatmapOptions.intensity` to control the global heatmap intensity. |
 | `allowExtrusions` | Boolean  | false | Render polygons with height property as 3D extrusions. |
 | `pointLayerType` | String  | false | Type of point layer: "bubble", "heatmap", or "marker". |
 | `bubbleOptions` | [BubbleOptions](#bubbleoptions)  | false | Styling options for bubble/point geometries. |
@@ -305,8 +353,14 @@ Styling options for bubble/point geometries.
 | `clusterRadius` | Integer  | false | Radius of each cluster in pixels. |
 | `enableSeriesGroup` | Boolean  | false | Enable grouping by series for color differentiation. |
 | `seriesGroup` | String  | false | Property key to use for series grouping. |
-| `paletteId` | String  | false | ID of the color palette to use for data-driven colors. |
-| `customColors` | [ColorDefinition](#colordefinition)  | false | Custom colors for data-driven styling. |
+| `seriesGroupType` | String  | false | How values are grouped for data-driven color. Supported values: `category` and `range`. The default is `category`. |
+| `seriesGroupRange` | String  | false | How a range series group is rendered. Supported values: `gradient` and `step`. Applies when `seriesGroupType` is `range`. |
+| `paletteId` | String  | false | ID of the color palette used for category colors. Applies when `seriesGroupType` is `category`. |
+| `gradientId` | String  | false | ID of the predefined color gradient. Applies when `seriesGroupRange` is `gradient`. |
+| `stepId` | String  | false | ID of the predefined stepped color palette. Applies when `seriesGroupRange` is `step`. |
+| `customColors` | [CustomColors](#customcolors)  | false | Custom colors keyed by series value, overriding `paletteId`. |
+| `customGradientColors` | String[]  | false | Custom CSS color strings that define a range gradient, overriding `gradientId`. |
+| `customStepColors` | [StepColor[]](#stepcolor)  | false | Custom colors for stepped numeric ranges, overriding `stepId`. |
 
 #### HeatmapOptions
 
@@ -317,7 +371,8 @@ Styling options for heatmap layers.
 | `intensity` | Integer  | false | Global heatmap intensity. Higher values increase the visual weight of each point. |
 | `opacity` | Double  | false | Opacity value between 0 and 1. |
 | `radius` | Integer  | false | Radius in pixels used to render data points. Must be >= 1. |
-| `weight` | Double  | false | How much each individual data point contributes to the heatmap. Must be > 0. |
+| `weight` | Double or [StyleExpression](#styleexpression)  | false | How much each individual data point contributes to the heatmap. Either a fixed number greater than 0, or a style expression that derives the weight from a feature property. Set together with the layer's `heatmapWeight` property. |
+| `color` | [ColorDefinition](#colordefinition)  | false | The color gradient used to render heatmap density, normally an expression evaluated over `["heatmap-density"]`. |
 
 #### MarkerOptions
 
@@ -327,12 +382,22 @@ Styling options for marker layers.
 |---|---|---|---|
 | `enableSeriesGroup` | Boolean  | false | Enable grouping by series for color differentiation. |
 | `seriesGroup` | String  | false | Property key to use for series grouping. |
+| `seriesGroupType` | String  | false | How values are grouped for data-driven color. Supported values: `category` and `range`. The default is `category`. |
+| `seriesGroupRange` | String  | false | How a range series group is rendered. Supported values: `gradient` and `step`. Applies when `seriesGroupType` is `range`. |
+| `paletteId` | String  | false | ID of the color palette used for category colors. Applies when `seriesGroupType` is `category`. |
+| `gradientId` | String  | false | ID of the predefined color gradient. Applies when `seriesGroupRange` is `gradient`. |
+| `stepId` | String  | false | ID of the predefined stepped color palette. Applies when `seriesGroupRange` is `step`. |
+| `customColors` | [CustomColors](#customcolors)  | false | Custom colors keyed by series value, overriding `paletteId`. |
+| `customGradientColors` | String[]  | false | Custom CSS color strings that define a range gradient, overriding `gradientId`. |
+| `customStepColors` | [StepColor[]](#stepcolor)  | false | Custom colors for stepped numeric ranges, overriding `stepId`. |
 | `fillColor` | [ColorDefinition](#colordefinition)  | false | The color to fill the marker with. |
 | `strokeColor` | [ColorDefinition](#colordefinition)  | false | The color of the markers' outlines. |
 | `strokeWidth` | Integer  | false | The width of the markers' outlines in pixels. |
 | `size` | Integer  | false | The size of the markers in pixels. |
 | `clusterSize` | Integer  | false | The size of the clustered markers in pixels. |
 | `icon` | String  | false | Icon name to use for the marker. |
+| `rotationType` | String  | false | Whether marker rotation is fixed or data-driven. Supported values: `fixed` and `data-driven`. The default is `fixed`. |
+| `rotationProperty` | String  | false | Name of the numeric property used for marker rotation. Applies when `rotationType` is `data-driven`. |
 | `iconOptions` | [IconOptions](#iconoptions)  | false | Options used to customize the icons of the markers. |
 
 ##### IconOptions
@@ -341,7 +406,7 @@ Options used to customize the rendering behavior of marker icons.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `image` | String  | false | The name of the image in the map's image sprite to use for drawing the icon. |
+| `image` | String or [StyleExpression](#styleexpression)  | false | The image in the map's image sprite used to draw the icon. Either a fixed image name, or a style expression that evaluates to an image name. |
 | `anchor` | String  | false | Specifies which part of the icon is placed closest to the anchor position. Supported values: "center", "left", "right", "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right". |
 | `opacity` | Double  | false | A number between 0 and 1 that indicates the opacity at which the icon will be drawn. |
 | `rotation` | Double  | false | The amount to rotate the icon clockwise in degrees. |
@@ -360,8 +425,14 @@ Styling options for line geometries.
 | `strokeOpacity` | Double  | false | Opacity value between 0 and 1. |
 | `enableSeriesGroup` | Boolean  | false | Enable grouping by series for color differentiation. |
 | `seriesGroup` | String  | false | Property key to use for series grouping. |
-| `paletteId` | String  | false | ID of the color palette to use for data-driven colors. |
-| `customColors` | [ColorDefinition](#colordefinition)  | false | Custom colors for data-driven styling. |
+| `seriesGroupType` | String  | false | How values are grouped for data-driven color. Supported values: `category` and `range`. The default is `category`. |
+| `seriesGroupRange` | String  | false | How a range series group is rendered. Supported values: `gradient` and `step`. Applies when `seriesGroupType` is `range`. |
+| `paletteId` | String  | false | ID of the color palette used for category colors. Applies when `seriesGroupType` is `category`. |
+| `gradientId` | String  | false | ID of the predefined color gradient. Applies when `seriesGroupRange` is `gradient`. |
+| `stepId` | String  | false | ID of the predefined stepped color palette. Applies when `seriesGroupRange` is `step`. |
+| `customColors` | [CustomColors](#customcolors)  | false | Custom colors keyed by series value, overriding `paletteId`. |
+| `customGradientColors` | String[]  | false | Custom CSS color strings that define a range gradient, overriding `gradientId`. |
+| `customStepColors` | [StepColor[]](#stepcolor)  | false | Custom colors for stepped numeric ranges, overriding `stepId`. |
 
 #### PolygonOptions
 
@@ -373,8 +444,14 @@ Styling options for polygon fill.
 | `fillOpacity` | Double  | false | Opacity value between 0 and 1. |
 | `enableSeriesGroup` | Boolean  | false | Enable grouping by series for color differentiation. |
 | `seriesGroup` | String  | false | Property key to use for series grouping. |
-| `paletteId` | String  | false | ID of the color palette to use for data-driven colors. |
-| `customColors` | [ColorDefinition](#colordefinition)  | false | Custom colors for data-driven styling. |
+| `seriesGroupType` | String  | false | How values are grouped for data-driven color. Supported values: `category` and `range`. The default is `category`. |
+| `seriesGroupRange` | String  | false | How a range series group is rendered. Supported values: `gradient` and `step`. Applies when `seriesGroupType` is `range`. |
+| `paletteId` | String  | false | ID of the color palette used for category colors. Applies when `seriesGroupType` is `category`. |
+| `gradientId` | String  | false | ID of the predefined color gradient. Applies when `seriesGroupRange` is `gradient`. |
+| `stepId` | String  | false | ID of the predefined stepped color palette. Applies when `seriesGroupRange` is `step`. |
+| `customColors` | [CustomColors](#customcolors)  | false | Custom colors keyed by series value, overriding `paletteId`. |
+| `customGradientColors` | String[]  | false | Custom CSS color strings that define a range gradient, overriding `gradientId`. |
+| `customStepColors` | [StepColor[]](#stepcolor)  | false | Custom colors for stepped numeric ranges, overriding `stepId`. |
 
 #### PolygonExtrusionOptions
 
@@ -384,8 +461,20 @@ Styling options for extruded polygons (3D).
 |---|---|---|---|
 | `fillColor` | [ColorDefinition](#colordefinition)  | false | The color to fill the polygons with. |
 | `fillOpacity` | Double  | false | Opacity value between 0 and 1. |
-| `height` | Double  | false | The height in meters to extrude this layer. Must be >= 0. |
+| `enableSeriesGroup` | Boolean  | false | Enable grouping by series for color differentiation. |
+| `seriesGroup` | String  | false | Property key to use for series grouping. |
+| `seriesGroupType` | String  | false | How values are grouped for data-driven color. Supported values: `category` and `range`. The default is `category`. |
+| `seriesGroupRange` | String  | false | How a range series group is rendered. Supported values: `gradient` and `step`. Applies when `seriesGroupType` is `range`. |
+| `paletteId` | String  | false | ID of the color palette used for category colors. Applies when `seriesGroupType` is `category`. |
+| `gradientId` | String  | false | ID of the predefined color gradient. Applies when `seriesGroupRange` is `gradient`. |
+| `stepId` | String  | false | ID of the predefined stepped color palette. Applies when `seriesGroupRange` is `step`. |
+| `customColors` | [CustomColors](#customcolors)  | false | Custom colors keyed by series value, overriding `paletteId`. |
+| `customGradientColors` | String[]  | false | Custom CSS color strings that define a range gradient, overriding `gradientId`. |
+| `customStepColors` | [StepColor[]](#stepcolor)  | false | Custom colors for stepped numeric ranges, overriding `stepId`. |
+| `height` | Double or [StyleExpression](#styleexpression)  | false | The height in meters to extrude this layer. Either a fixed number that must be >= 0, or a style expression that evaluates to a height. |
 | `base` | Double  | false | The base height in meters. Must be >= 0 and <= height. |
+| `heightProperty` | String  | false | Name of the numeric property that supplies the extrusion height. When set, `height` holds the expression derived from this property. |
+| `accurateHeight` | Boolean  | false | When `true`, the property value is used directly as the height in meters. When `false`, a zoom-dependent scaling expression is applied for visual consistency. The default is `false`. |
 
 #### DataLabelOptions
 
@@ -394,11 +483,14 @@ Configuration for data labels displayed on features.
 | Property | Type | Required | Description |
 |---|---|---|---|
 | `enabled` | Boolean  | false | Whether data labels are enabled. |
+| `fontWeight` | String  | false | Font weight for data labels. Supported values: `Regular`, `Medium`, and `Bold`. |
 | `color` | [ColorDefinition](#colordefinition)  | false | Text color. |
 | `size` | Integer  | false | Text size in pixels. |
 | `textStrokeColor` | [ColorDefinition](#colordefinition)  | false | Text stroke color. |
 | `textStrokeWidth` | Double  | false | Text stroke width in pixels. |
 | `allowOverlap` | Boolean  | false | Allow text overlap with other symbols. |
+| `anchor` | String  | false | Anchor position of the label text relative to the feature. Supported values: `center`, `top`, `bottom`, `left`, `right`, `top-left`, `top-right`, `bottom-left`, and `bottom-right`. |
+| `placement` | String  | false | Placement strategy for the label text. Supported values: `point` and `line-center`. Line-only layers use `line-center`; all others use `point`. |
 
 #### ColorDefinition
 
@@ -407,7 +499,43 @@ The ColorDefinition type represents a color value used in data-driven styling. I
 | Type | Description |
 |---|---|
 | String | A CSS color string (hex, rgb, rgba, hsl, hsla, or named color). |
-| String[] | A data-driven expression array for dynamic styling. |
+| [StyleExpression](#styleexpression) | An expression that evaluates to a color string. |
+
+#### CustomColors
+
+The CustomColors object is a key-value map that assigns an explicit color to individual series values, overriding the palette selected by `paletteId`. Each key is a value of the property named by `seriesGroup`.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `{seriesValue}` | [ColorDefinition](#colordefinition)  | false | The color applied to features whose `seriesGroup` property equals this key. |
+
+#### StepColor
+
+The StepColor object assigns a color to a numeric value range when `seriesGroupRange` is `step`.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `min` | Double  | true | Inclusive lower bound of the value range. |
+| `color` | String  | true | CSS color string applied to values in this range. |
+| `max` | Double  | false | Upper bound of the value range. Used for legend labels. |
+
+#### StyleExpression
+
+A style expression is encoded as a JSON array and derives a value from each feature rather than applying one fixed value to the whole layer. The first element is the expression operator and the remaining elements are its arguments, which can themselves be expressions. Expressions are evaluated while rendering, using feature properties and map state.
+
+Common operators include data accessors such as `get`, conditional operators such as `case` and `match`, and scaling operators such as `interpolate` and `step`.
+
+Return the value of a feature property:
+
+```json
+["get", "height"]
+```
+
+Choose a color based on the value of a feature property:
+
+```json
+["match", ["get", "category"], "A", "#FFC8C7", "#900016"]
+```
 
 #### Filter
 
@@ -459,7 +587,7 @@ Filters allow you to limit the data displayed on a layer. Four filter types are 
   
 ```json
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/map/definition/2.0.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/map/definition/2.1.0/schema.json",
   "basemap": {
     "options": {
       "style": "grayscale_dark",
@@ -472,91 +600,137 @@ Filters allow you to limit the data displayed on a layer. Four filter types are 
   },
   "dataSources": [
     {
-      "itemType": "Lakehouse",
-      "workspaceId": "c52496b6-06a6-4eae-b646-315542550a85",
-      "itemId": "0ecbaa80-a73e-4b30-a3f4-e41c2086d54f"
+      "datasourceId": "b1d6e0f2-3a4c-4e5f-8a9b-0c1d2e3f4a5b",
+      "item": {
+        "workspaceId": "c52496b6-06a6-4eae-b646-315542550a85",
+        "itemId": "0ecbaa80-a73e-4b30-a3f4-e41c2086d54f"
+      }
     },
     {
-      "itemType": "Connection",
-      "connectionId": "4ca78e3c-5f71-4222-9fa3-68a1695b3a71"
+      "datasourceId": "c2e7f1a3-4b5d-4f6a-9b0c-1d2e3f4a5b6c",
+      "item": {
+        "workspaceId": "00000000-0000-0000-0000-000000000000",
+        "itemId": "769b5c3a-a9fb-977b-4752-029cce7956a8"
+      }
+    },
+    {
+      "datasourceId": "d3f8a2b4-5c6e-4a7b-8c1d-2e3f4a5b6c7d",
+      "connection": {
+        "connectionId": "cd99f379-110f-4717-803c-90fb4bbd0b4e"
+      }
+    },
+    {
+      "datasourceId": "e4a9b3c5-6d7f-4b8c-9d2e-3f4a5b6c7d8e",
+      "item": "$(/**/Variables_1/item)"
+    },
+    {
+      "datasourceId": "f5b0c4d6-7e8a-4c9d-ae3f-4a5b6c7d8e9f",
+      "connection": "$(/**/Variables_1/conn)"
     }
   ],
-  "iconSources": [],
+  "iconSources": [
+    {
+      "id": "b1e9c4d2-7a3f-4c8e-9d21-5f6a8b3c2e10",
+      "name": "customMarker",
+      "type": "png",
+      "datasourceId": "b1d6e0f2-3a4c-4e5f-8a9b-0c1d2e3f4a5b",
+      "relativePath": "Files/icons/customMarker.png"
+    }
+  ],
   "layerSources": [
     {
-      "id": "7c7cb07b-5c94-44c9-998e-a0fdb97bdf82",
-      "name": "address",
-      "type": "pmtiles",
-      "itemId": "0ecbaa80-a73e-4b30-a3f4-e41c2086d54f",
-      "relativePath": "Files/address.pmtiles",
-      "refreshIntervalMs": 0,
-      "connectionId": "4ca78e3c-5f71-4222-9fa3-68a1695b3a71"
-    },
-    {
-      "id": "e25c55c2-949e-42e3-9e41-b5955f4de5b8",
+      "id": "14a9b3c5-6d7f-4b8c-9d2e-3f4a5b6c7d8e",
       "name": "counties",
       "type": "geojson",
-      "itemId": "0ecbaa80-a73e-4b30-a3f4-e41c2086d54f",
+      "datasourceId": "e4a9b3c5-6d7f-4b8c-9d2e-3f4a5b6c7d8e",
       "relativePath": "Files/counties.geojson",
       "refreshIntervalMs": 0
+    },
+    {
+      "id": "f76742cf-c0bd-4440-a03d-9af71fa633ab",
+      "name": "counties",
+      "type": "geojson",
+      "datasourceId": "b1d6e0f2-3a4c-4e5f-8a9b-0c1d2e3f4a5b",
+      "relativePath": "Files/counties.geojson",
+      "refreshIntervalMs": 0
+    },
+    {
+      "id": "e7704b59-8549-48c8-9cf7-4da2143ede54",
+      "name": "get_airports",
+      "type": "kusto",
+      "datasourceId": "c2e7f1a3-4b5d-4f6a-9b0c-1d2e3f4a5b6c",
+      "refreshIntervalMs": 0
+    },
+    {
+      "id": "1f377cac-c3e5-4ac7-8c7e-48826bed3be2",
+      "name": "Basemap High DPI",
+      "type": "connection",
+      "datasourceId": "f5b0c4d6-7e8a-4c9d-ae3f-4a5b6c7d8e9f",
+      "refreshIntervalMs": 0,
+      "connectionResourceId": "bmaphidpi"
+    },
+    {
+      "id": "2f377cac-c3e5-4ac7-8c7e-48826bed3be2",
+      "name": "Basemap High DPI",
+      "type": "connection",
+      "datasourceId": "d3f8a2b4-5c6e-4a7b-8c1d-2e3f4a5b6c7d",
+      "refreshIntervalMs": 0,
+      "connectionResourceId": "bmaphidpi"
     }
   ],
   "layerSettings": [
     {
-      "id": "0d674027-dd0b-420d-99f9-732f6da38f58",
-      "name": "address (address)",
-      "sourceId": "7c7cb07b-5c94-44c9-998e-a0fdb97bdf82",
-      "sourceLayerId": "address",
+      "id": "a61cd51f-64b4-4c2d-93c9-23151adf712b",
+      "name": "counties-var",
+      "sourceId": "14a9b3c5-6d7f-4b8c-9d2e-3f4a5b6c7d8e",
       "options": {
-        "color": "#101FFF",
+        "color": "#637CEF",
         "type": "vector",
-        "visible": true,
-        "sourceLayer": "address",
-        "bubbleOptions": {
-          "color": "#101FFF"
-        },
-        "markerOptions": {
-          "fillColor": "#101FFF"
-        },
-        "lineOptions": {
-          "strokeColor": "#101FFF"
-        },
-        "polygonOptions": {
-          "fillColor": "#101FFF"
-        },
-        "polygonExtrusionOptions": {
-          "fillColor": "#101FFF"
-        },
-        "tooltipKeys": [
-          "MSTRID",
-          "CATEGORY"
-        ],
-        "pointLayerType": "heatmap"
+        "visible": true
       }
     },
     {
-      "id": "eed125e2-bad3-4b44-9b2c-001002a6d161",
+      "id": "461cd51f-64b4-4c2d-93c9-23151adf712b",
       "name": "counties",
-      "sourceId": "e25c55c2-949e-42e3-9e41-b5955f4de5b8",
+      "sourceId": "f76742cf-c0bd-4440-a03d-9af71fa633ab",
       "options": {
-        "color": "#6DE637",
+        "color": "#637CEF",
         "type": "vector",
+        "visible": true
+      }
+    },
+    {
+      "id": "f246a967-0370-413e-8539-d2efb3f8ed10",
+      "name": "get_airports",
+      "sourceId": "e7704b59-8549-48c8-9cf7-4da2143ede54",
+      "options": {
+        "color": "#AE8C00",
+        "type": "vector",
+        "visible": true
+      },
+      "latitudeColumnName": "lat",
+      "longitudeColumnName": "long"
+    },
+    {
+      "id": "aacac336-7bd0-4deb-9f4d-000bad6f6068",
+      "name": "Basemap High DPI",
+      "sourceId": "1f377cac-c3e5-4ac7-8c7e-48826bed3be2",
+      "sourceLayerId": "connection",
+      "options": {
+        "type": "raster",
         "visible": true,
-        "bubbleOptions": {
-          "color": "#6DE637"
-        },
-        "markerOptions": {
-          "fillColor": "#6DE637"
-        },
-        "lineOptions": {
-          "strokeColor": "#6DE637"
-        },
-        "polygonOptions": {
-          "fillColor": "#6DE637"
-        },
-        "polygonExtrusionOptions": {
-          "fillColor": "#6DE637"
-        }
+        "sourceLayer": "connection"
+      }
+    },
+    {
+      "id": "dacac336-7bd0-4deb-9f4d-000bad6f6068",
+      "name": "Basemap High DPI",
+      "sourceId": "2f377cac-c3e5-4ac7-8c7e-48826bed3be2",
+      "sourceLayerId": "connection",
+      "options": {
+        "type": "raster",
+        "visible": true,
+        "sourceLayer": "connection"
       }
     }
   ]
@@ -573,3 +747,4 @@ The LayerSourceKql file name is `layerSource-<layerSourceId>.kql`, where `<layer
 tab1
 | where Column9 > 0 and Column9 < 200
 ```
+

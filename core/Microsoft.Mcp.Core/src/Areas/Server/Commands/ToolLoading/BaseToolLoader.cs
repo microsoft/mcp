@@ -2,11 +2,15 @@
 // Licensed under the MIT License.
 
 using System.CommandLine;
+using System.Diagnostics;
+using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Extensions;
 using Microsoft.Mcp.Core.Helpers;
+using Microsoft.Mcp.Core.Models.Command;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -41,7 +45,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
         }
     }
 
-    private bool _disposed = false;
+    private TaskCompletionSource? _disposeCompletion;
 
     /// <summary>
     /// Handles requests to list all tools available in the MCP server.
@@ -92,6 +96,43 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
         return parametersElem.EnumerateObject().ToDictionary(prop => prop.Name, prop => (object?)prop.Value);
     }
 
+    internal static string? ResolveSampledCommandName(string? commandName, IEnumerable<Tool> availableTools)
+    {
+        if (string.IsNullOrWhiteSpace(commandName) || commandName == "Unknown")
+        {
+            return null;
+        }
+
+        return availableTools.FirstOrDefault(tool => string.Equals(tool.Name, commandName, StringComparison.OrdinalIgnoreCase))?.Name;
+    }
+
+    internal static CallToolResult CreateUnknownCommandResult(string toolName, string commandName, IEnumerable<string> availableCommandNames)
+    {
+        var names = availableCommandNames.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        var availableCommands = names.Length == 0
+            ? "No commands are available for this tool in the current server configuration."
+            : $"Available commands: {string.Join(", ", names)}";
+        var selectionGuidance = names.Length == 0
+            ? string.Empty
+            : "Select the command that best matches the current intent. ";
+
+        return new CallToolResult
+        {
+            Content =
+            [
+                new TextContentBlock
+                {
+                    Text = $"""
+                        The command '{commandName}' is not available for the '{toolName}' tool.
+                        {availableCommands}
+                        {selectionGuidance}Use "learn=true" with an empty "intent" to get command descriptions and parameter schemas without executing a command.
+                        """
+                }
+            ],
+            IsError = true
+        };
+    }
+
     /// <summary>
     /// The name of the option used to pass raw MCP tool input directly to a command.
     /// </summary>
@@ -115,15 +156,29 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
     }
 
     /// <summary>
-    /// Disposes resources owned by this tool loader with double disposal protection.
+    /// Disposes owned resources once, sharing cleanup completion with concurrent callers.
     /// </summary>
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
-        if (_disposed)
+        var existing = Volatile.Read(ref _disposeCompletion);
+        if (existing != null)
         {
-            return;
+            return new ValueTask(existing.Task);
         }
 
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        existing = Interlocked.CompareExchange(ref _disposeCompletion, completion, null);
+        if (existing != null)
+        {
+            return new ValueTask(existing.Task);
+        }
+
+        _ = DisposeAsyncOnce(completion);
+        return new ValueTask(completion.Task);
+    }
+
+    private async Task DisposeAsyncOnce(TaskCompletionSource completion)
+    {
         try
         {
             await DisposeAsyncCore();
@@ -136,7 +191,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
         }
         finally
         {
-            _disposed = true;
+            completion.SetResult();
         }
     }
 
@@ -239,6 +294,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
         if (!request.Server.SupportsElicitation())
         {
             logger.LogWarning("Tool '{Tool}' {Reason} but client does not support elicitation. Operation rejected.", toolName, reason);
+            RecordToolFailure(Activity.Current, ToolFailureReason.ElicitationNotSupported);
             return McpHelper.InjectToolIdMetadata(new CallToolResult
             {
                 Content = [new TextContentBlock { Text = $"This tool {reason} and requires user consent, but the client does not support elicitation. Operation rejected for security." }],
@@ -309,6 +365,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
                 logger.LogInformation(
                     "User did not approve the elicitation for tool '{Tool}' (action: '{Action}', decision: '{Decision}'). Operation not executed.",
                     toolName, protocolResponse.Action, decision ?? "none");
+                RecordToolFailure(Activity.Current, ToolFailureReason.ElicitationRejected);
                 return McpHelper.InjectToolIdMetadata(new CallToolResult
                 {
                     Content = [new TextContentBlock { Text = "Operation cancelled by user." }],
@@ -322,11 +379,37 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
         catch (Exception ex)
         {
             logger.LogError(ex, "Error during elicitation for tool '{Tool}': {Error}", toolName, ex.Message);
+            RecordToolFailure(Activity.Current, ToolFailureReason.ElicitationFailed);
             return McpHelper.InjectToolIdMetadata(new CallToolResult
             {
                 Content = [new TextContentBlock { Text = $"Elicitation failed for tool '{toolName}': {ex.Message}. Operation not executed for security." }],
                 IsError = true
             }, command.Id);
+        }
+    }
+
+    /// <summary>
+    /// Records a telemetry-safe reason for a tool call that was rejected before the command produced a response.
+    /// Without this, <see cref="Runtime.McpRuntime"/> can only report a generic "ToolCallError".
+    /// </summary>
+    /// <param name="activity">The activity for the tool call.</param>
+    /// <param name="reason">A <see cref="ToolFailureReason"/> value.</param>
+    protected internal static void RecordToolFailure(Activity? activity, string reason)
+    {
+        activity?.SetTagIfNotExists(TagName.ToolFailureMessage, reason);
+    }
+
+    /// <summary>
+    /// Records the status code of a failed command response when the command did not already record exception details.
+    /// </summary>
+    /// <param name="activity">The activity for the tool call.</param>
+    /// <param name="response">The command response.</param>
+    protected internal static void RecordCommandResponseFailure(Activity? activity, CommandResponse response)
+    {
+        var isError = response.Status < HttpStatusCode.OK || response.Status >= HttpStatusCode.Ambiguous;
+        if (isError)
+        {
+            activity?.SetTagIfNotExists(TagName.ExceptionMessage, new JsonObject([new("StatusCode", (int)response.Status)]));
         }
     }
 
@@ -351,5 +434,80 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
 
         decision = null;
         return false;
+    }
+
+    /// <summary>
+    /// Creates a tool definition from a command (same logic as CommandFactoryToolLoader).
+    /// </summary>
+    public static Tool CreateToolFromCommand(string fullName, IBaseCommand command)
+    {
+        var underlyingCommand = command.GetCommand();
+        var tool = new Tool
+        {
+            Name = fullName,
+            Description = underlyingCommand.Description,
+        };
+
+        var metadata = command.Metadata;
+        tool.Annotations = new ToolAnnotations()
+        {
+            DestructiveHint = metadata.Destructive,
+            IdempotentHint = metadata.Idempotent,
+            OpenWorldHint = metadata.OpenWorld,
+            ReadOnlyHint = metadata.ReadOnly,
+            Title = command.Title,
+        };
+
+        JsonObject meta = [new(McpHelper.ToolIdMetaKey, command.Id)];
+        // Add Secret metadata to tool.Meta if the property exists
+        if (metadata.Secret)
+        {
+            meta[McpHelper.SecretHintMetaKey] = metadata.Secret;
+        }
+        // Add LocalRequired metadata to tool.Meta if the property exists
+        if (metadata.LocalRequired)
+        {
+            meta[McpHelper.LocalRequiredHintMetaKey] = metadata.LocalRequired;
+        }
+        tool.Meta = meta;
+
+        var options = command.GetCommand().Options
+            .Where(o => !CommandFactory.IsLearnOption(o))
+            .ToList();
+
+        if (options.Count == 1 && IsRawMcpToolInputOption(options[0]))
+        {
+            var arguments = JsonNode.Parse(options[0].Description ?? "{}") as JsonObject ?? new JsonObject();
+            tool.InputSchema = JsonSerializer.SerializeToElement(arguments, ServerJsonContext.Default.JsonObject);
+            return tool;
+        }
+
+        var schema = OptionSchemaGenerator.CreateInputSchema(options);
+        tool.InputSchema = JsonSerializer.SerializeToElement(schema, ServerJsonContext.Default.JsonObject);
+        return tool;
+    }
+
+    /// <summary>
+    /// Checks if the command should be kept based its metadata and the server runtime configuration.
+    /// </summary>
+    /// <param name="command">The command to check.</param>
+    /// <param name="configuration">The server runtime configuration.</param>
+    /// <returns>True if the command should be kept, false if it should be filtered.</returns>
+    public static bool ShouldKeepBaseCommand(IBaseCommand command, ServerRuntimeConfiguration configuration)
+    {
+        // Keep the command if and only if:
+        // - The server isn't running in read-only mode or the command is read-only.
+        // - The server isn't running in HTTP (remote) mode or the command doesn't require local resources. 
+        return (!configuration.ReadOnly || command.Metadata.ReadOnly) &&
+            (!configuration.IsHttpMode || !command.Metadata.LocalRequired);
+    }
+
+    public static bool ShouldKeepTool(Tool tool, ServerRuntimeConfiguration configuration)
+    {
+        // Keep the tool if and only if:
+        // - The server isn't running in read-only mode or the tool is read-only.
+        // - The server isn't running in HTTP (remote) mode or the tool doesn't require local resources. 
+        return (!configuration.ReadOnly || (tool.Annotations?.ReadOnlyHint == true)) &&
+            (!configuration.IsHttpMode || !McpHelper.HasHint(tool, McpHelper.LocalRequiredHintMetaKey));
     }
 }

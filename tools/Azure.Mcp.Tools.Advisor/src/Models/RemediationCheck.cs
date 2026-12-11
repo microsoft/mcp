@@ -1,0 +1,14 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License.
+
+namespace Azure.Mcp.Tools.Advisor.Models;
+
+/// <summary>
+/// A verification check for a remediation method: a human-readable assertion and the command that validates it.
+/// </summary>
+public sealed record RemediationCheck
+{
+    public string? Text { get; init; }
+
+    public string? Command { get; init; }
+}

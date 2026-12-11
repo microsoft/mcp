@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AppService.Models;
@@ -44,7 +45,8 @@ public sealed class DetectorDiagnoseCommand(ILogger<DetectorDiagnoseCommand> log
 
         if (options.StartTime != null && options.EndTime != null && options.StartTime > options.EndTime)
         {
-            validationResult.Errors.Add($"Start time '{options.StartTime}' must be earlier than end time '{options.EndTime}'.");
+            validationResult.AddError($"Start time '{options.StartTime}' must be earlier than end time '{options.EndTime}'.",
+                "Invalid App Service diagnostic time range.");
         }
     }
 
@@ -77,5 +79,6 @@ public sealed class DetectorDiagnoseCommand(ILogger<DetectorDiagnoseCommand> log
         return context.Response;
     }
 
-    public sealed record DetectorDiagnoseResult(DiagnosisResults Diagnoses);
+    public sealed record DetectorDiagnoseResult(
+        [property: JsonPropertyName("Diagnoses")] DiagnosisResults Diagnoses);
 }

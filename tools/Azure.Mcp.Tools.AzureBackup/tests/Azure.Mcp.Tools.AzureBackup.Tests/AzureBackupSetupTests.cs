@@ -44,8 +44,11 @@ public class AzureBackupSetupTests
         Assert.Contains("policy", groupNames);
         Assert.Contains("protecteditem", groupNames);
         Assert.Contains("protectableitem", groupNames);
+        Assert.Contains("container", groupNames);
         Assert.Contains("backup", groupNames);
+        Assert.Contains("container", groupNames);
         Assert.Contains("job", groupNames);
+        Assert.Contains("operation", groupNames);
         Assert.Contains("recoverypoint", groupNames);
         Assert.Contains("governance", groupNames);
         Assert.Contains("disasterrecovery", groupNames);
@@ -82,6 +85,12 @@ public class AzureBackupSetupTests
         Assert.Contains(vault.Commands, c => c.Key == "get");
         Assert.Contains(vault.Commands, c => c.Key == "create");
         Assert.Contains(vault.Commands, c => c.Key == "update");
+
+        var privateEndpoint = vault.SubGroup.First(g => g.Name == "privateendpoint");
+        Assert.Contains(privateEndpoint.Commands, c => c.Key == "create");
+        Assert.Contains(privateEndpoint.Commands, c => c.Key == "get");
+        Assert.Contains(privateEndpoint.Commands, c => c.Key == "delete");
+        Assert.Contains(privateEndpoint.Commands, c => c.Key == "approve-reject");
     }
 
     [Fact]
@@ -113,6 +122,34 @@ public class AzureBackupSetupTests
     }
 
     [Fact]
+    public void RegisterCommands_ContainerGroup_ShouldHaveExpectedCommands()
+    {
+        var setup = new AzureBackupSetup();
+        var services = CreateServiceProvider(setup);
+
+        var root = setup.RegisterCommands(services);
+        var container = root.SubGroup.First(g => g.Name == "container");
+
+        Assert.Contains(container.Commands, c => c.Key == "get");
+        Assert.Contains(container.Commands, c => c.Key == "list-available");
+        Assert.Contains(container.Commands, c => c.Key == "refresh");
+        Assert.Contains(container.Commands, c => c.Key == "register");
+    }
+
+    [Fact]
+    public void RegisterCommands_ProtectableItemGroup_ShouldHaveExpectedCommands()
+    {
+        var setup = new AzureBackupSetup();
+        var services = CreateServiceProvider(setup);
+
+        var root = setup.RegisterCommands(services);
+        var protectableItem = root.SubGroup.First(g => g.Name == "protectableitem");
+
+        Assert.Contains(protectableItem.Commands, c => c.Key == "list");
+        Assert.Contains(protectableItem.Commands, c => c.Key == "inquire");
+    }
+
+    [Fact]
     public void RegisterCommands_PolicyGroup_ShouldHaveExpectedCommands()
     {
         var setup = new AzureBackupSetup();
@@ -127,10 +164,49 @@ public class AzureBackupSetupTests
     }
 
     [Fact]
+    public void RegisterCommands_SecurityGroup_ShouldHaveExpectedCommands()
+    {
+        var setup = new AzureBackupSetup();
+        var services = CreateServiceProvider(setup);
+
+        var root = setup.RegisterCommands(services);
+        var security = root.SubGroup.First(g => g.Name == "security");
+
+        Assert.Contains(security.Commands, c => c.Key == "enable-mua");
+        Assert.Contains(security.Commands, c => c.Key == "disable-mua");
+        Assert.Contains(security.Commands, c => c.Key == "configure-encryption");
+    }
+
+    [Fact]
+    public void RegisterCommands_ResourceGuardGroup_ShouldHaveExpectedCommands()
+    {
+        var setup = new AzureBackupSetup();
+        var services = CreateServiceProvider(setup);
+
+        var root = setup.RegisterCommands(services);
+        var resourceGuard = root.SubGroup.First(g => g.Name == "resourceguard");
+
+        Assert.Contains(resourceGuard.Commands, c => c.Key == "create");
+        Assert.Contains(resourceGuard.Commands, c => c.Key == "get");
+        Assert.Contains(resourceGuard.Commands, c => c.Key == "delete");
+    }
+
+    [Fact]
     public void RegisterCommands_WithNullServiceProvider_ShouldThrow()
     {
         var setup = new AzureBackupSetup();
         Assert.Throws<ArgumentNullException>(() => setup.RegisterCommands(null!));
+    }
+
+    [Fact]
+    public void RegisterCommands_OperationGroup_HasOnlyReadOnlyGet()
+    {
+        var setup = new AzureBackupSetup();
+        var services = CreateServiceProvider(setup);
+        var root = setup.RegisterCommands(services);
+        var operation = root.SubGroup.Single(g => g.Name == "operation");
+        Assert.Equal("get", Assert.Single(operation.Commands).Key);
+        Assert.NotNull(services.GetRequiredService<AzureBackup.Services.IRsvBackupOperations>());
     }
 
     private static IServiceProvider CreateServiceProvider(AzureBackupSetup setup)

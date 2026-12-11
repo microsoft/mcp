@@ -10,21 +10,21 @@ namespace Azure.Mcp.Tools.StorageSync.Models;
 /// Data transfer object for Server Endpoint information.
 /// </summary>
 public sealed record ServerEndpointDataSchema(
-    [property: JsonPropertyName("id")] string? Id = null,
-    [property: JsonPropertyName("name")] string? Name = null,
-    [property: JsonPropertyName("type")] string? Type = null,
-    [property: JsonPropertyName("serverResourceId")] string? ServerResourceId = null,
-    [property: JsonPropertyName("serverLocalPath")] string? ServerLocalPath = null,
-    [property: JsonPropertyName("serverName")] string? ServerName = null,
-    [property: JsonPropertyName("provisioningState")] string? ProvisioningState = null,
-    [property: JsonPropertyName("lastOperationName")] string? LastOperationName = null,
-    [property: JsonPropertyName("lastWorkflowId")] string? LastWorkflowId = null,
-    [property: JsonPropertyName("friendlyName")] string? FriendlyName = null,
-    [property: JsonPropertyName("syncStatus")] ServerEndpointSyncStatusSchema? SyncStatus = null,
-    [property: JsonPropertyName("cloudTiering")] ServerEndpointCloudTieringSchema? CloudTiering = null,
-    [property: JsonPropertyName("offlineDataTransfer")] ServerEndpointOfflineDataTransferSchema? OfflineDataTransfer = null,
-    [property: JsonPropertyName("syncPolicies")] ServerEndpointSyncPoliciesSchema? SyncPolicies = null,
-    [property: JsonPropertyName("recallStatus")] ServerEndpointRecallStatusSchema? RecallStatus = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Name = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ServerResourceId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ServerLocalPath = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ServerName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LastOperationName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LastWorkflowId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? FriendlyName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointSyncStatusSchema? SyncStatus = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointCloudTieringSchema? CloudTiering = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointOfflineDataTransferSchema? OfflineDataTransfer = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointSyncPoliciesSchema? SyncPolicies = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointRecallStatusSchema? RecallStatus = null)
 {
     /// <summary>
     /// Default constructor for deserialization.
@@ -61,13 +61,15 @@ public sealed record ServerEndpointDataSchema(
 /// Sync status information for a server endpoint.
 /// </summary>
 public sealed record ServerEndpointSyncStatusSchema(
-    [property: JsonPropertyName("status")] string? Status = null,
-    [property: JsonPropertyName("downloadHealth")] string? DownloadHealth = null,
-    [property: JsonPropertyName("uploadHealth")] string? UploadHealth = null,
-    [property: JsonPropertyName("combinedHealth")] string? CombinedHealth = null,
-    [property: JsonPropertyName("syncActivity")] string? SyncActivity = null,
-    [property: JsonPropertyName("totalPersistentFilesNotSyncingCount")] long? TotalPersistentFilesNotSyncingCount = null,
-    [property: JsonPropertyName("lastUpdatedOn")] DateTimeOffset? LastUpdatedOn = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Status = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? DownloadHealth = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? UploadHealth = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? CombinedHealth = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? SyncActivity = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? TotalPersistentFilesNotSyncingCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? LastUpdatedOn = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointSyncActivityStatusSchema? UploadActivity = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointSyncActivityStatusSchema? DownloadActivity = null)
 {
     public static ServerEndpointSyncStatusSchema? FromSdkObject(Azure.ResourceManager.StorageSync.Models.ServerEndpointSyncStatus? sdkStatus)
     {
@@ -81,7 +83,9 @@ public sealed record ServerEndpointSyncStatusSchema(
             sdkStatus.CombinedHealth?.ToString(),
             sdkStatus.SyncActivity?.ToString(),
             sdkStatus.TotalPersistentFilesNotSyncingCount,
-            sdkStatus.LastUpdatedOn
+            sdkStatus.LastUpdatedOn,
+            ServerEndpointSyncActivityStatusSchema.FromSdkObject(sdkStatus.UploadActivity),
+            ServerEndpointSyncActivityStatusSchema.FromSdkObject(sdkStatus.DownloadActivity)
         );
     }
 };
@@ -90,9 +94,9 @@ public sealed record ServerEndpointSyncStatusSchema(
 /// Cloud tiering configuration for a server endpoint.
 /// </summary>
 public sealed record ServerEndpointCloudTieringSchema(
-    [property: JsonPropertyName("enabled")] string? Enabled = null,
-    [property: JsonPropertyName("volumeFreeSpacePercent")] int? VolumeFreeSpacePercent = null,
-    [property: JsonPropertyName("tierFilesOlderThanDays")] int? TierFilesOlderThanDays = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Enabled = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? VolumeFreeSpacePercent = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? TierFilesOlderThanDays = null)
 {
     public static ServerEndpointCloudTieringSchema? FromSdkData(Azure.ResourceManager.StorageSync.Models.StorageSyncFeatureStatus? cloudTiering, int? volumeFreeSpacePercent, int? tierFilesOlderThanDays)
     {
@@ -111,8 +115,8 @@ public sealed record ServerEndpointCloudTieringSchema(
 /// Offline data transfer configuration for a server endpoint.
 /// </summary>
 public sealed record ServerEndpointOfflineDataTransferSchema(
-    [property: JsonPropertyName("enabled")] string? Enabled = null,
-    [property: JsonPropertyName("shareName")] string? ShareName = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Enabled = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ShareName = null)
 {
     public static ServerEndpointOfflineDataTransferSchema? FromSdkData(Azure.ResourceManager.StorageSync.Models.StorageSyncFeatureStatus? offlineDataTransfer, string? shareName)
     {
@@ -130,9 +134,9 @@ public sealed record ServerEndpointOfflineDataTransferSchema(
 /// Sync policies configuration for a server endpoint.
 /// </summary>
 public sealed record ServerEndpointSyncPoliciesSchema(
-    [property: JsonPropertyName("initialDownloadPolicy")] string? InitialDownloadPolicy = null,
-    [property: JsonPropertyName("initialUploadPolicy")] string? InitialUploadPolicy = null,
-    [property: JsonPropertyName("localCacheMode")] string? LocalCacheMode = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? InitialDownloadPolicy = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? InitialUploadPolicy = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LocalCacheMode = null)
 {
     public static ServerEndpointSyncPoliciesSchema? FromSdkData(Azure.ResourceManager.StorageSync.Models.InitialDownloadPolicy? initialDownloadPolicy, Azure.ResourceManager.StorageSync.Models.InitialUploadPolicy? initialUploadPolicy, Azure.ResourceManager.StorageSync.Models.LocalCacheMode? localCacheMode)
     {
@@ -151,10 +155,10 @@ public sealed record ServerEndpointSyncPoliciesSchema(
 /// Recall status information for a server endpoint.
 /// </summary>
 public sealed record ServerEndpointRecallStatusSchema(
-    [property: JsonPropertyName("status")] string? Status = null,
-    [property: JsonPropertyName("lastUpdatedOn")] DateTimeOffset? LastUpdatedOn = null,
-    [property: JsonPropertyName("totalRecallErrorsCount")] long? TotalRecallErrorsCount = null,
-    [property: JsonPropertyName("recallErrors")] IReadOnlyList<ServerEndpointRecallErrorSchema>? RecallErrors = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Status = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? LastUpdatedOn = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? TotalRecallErrorsCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<ServerEndpointRecallErrorSchema>? RecallErrors = null)
 {
     public static ServerEndpointRecallStatusSchema? FromSdkObject(Azure.ResourceManager.StorageSync.Models.ServerEndpointRecallStatus? sdkStatus)
     {
@@ -174,8 +178,8 @@ public sealed record ServerEndpointRecallStatusSchema(
 /// Recall error information for a server endpoint.
 /// </summary>
 public sealed record ServerEndpointRecallErrorSchema(
-    [property: JsonPropertyName("errorCode")] long? ErrorCode = null,
-    [property: JsonPropertyName("count")] long? Count = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? ErrorCode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? Count = null)
 {
     public static ServerEndpointRecallErrorSchema? FromSdkObject(Azure.ResourceManager.StorageSync.Models.ServerEndpointRecallError? sdkError)
     {

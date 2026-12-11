@@ -5,10 +5,10 @@ targetScope = 'resourceGroup'
 @description('The base resource name.')
 param baseName string = take(resourceGroup().name, 20)
 
-@description('The location of the resource. By default, this is the same as the resource group.')
-param location string = resourceGroup().location
+@description('The location of the resources. Defaults to westus2 because some test subscriptions have no VM SKUs enabled in westus.')
+param location string = 'westus2'
 
-@description('The location for the Cosmos DB account and the DPP backup vault. Azure Backup for Cosmos DB (DPP, preview) requires both to be in the same region (and in a preview-enabled region such as eastus2euap or centraluseuap). Defaults to the resource group location; override (along with the RG location) when targeting a preview region.')
+@description('The location for the Cosmos DB account and the DPP backup vault. Azure Backup for Cosmos DB (DPP, preview) requires both to be in the same region (and in a preview-enabled region such as eastus2euap or centraluseuap). Defaults to the location parameter; override both parameters when targeting a different preview region.')
 param cosmosLocation string = location
 
 @description('The client OID to grant access to test resources.')
@@ -17,6 +17,16 @@ param testApplicationOid string
 @description('Admin password for the SQL VM used in testing.')
 @secure()
 param sqlVmAdminPwd string = 'P${newGuid()}!'
+
+@description('The VM size for the SQL VM used in testing.')
+param sqlVmSize string = 'Standard_B2als_v2'
+
+@description('Admin password for the Linux VM protected in the VM backup vault.')
+@secure()
+param backupVmAdminPwd string = 'P${newGuid()}!'
+
+@description('The VM size for the Linux VM protected in the VM backup vault.')
+param backupVmSize string = 'Standard_B1ls'
 
 // Recovery Services Vault (RSV) - GeoRedundant for CRR support
 resource rsvVault 'Microsoft.RecoveryServices/vaults@2024-04-01' = {
@@ -144,6 +154,7 @@ resource dppDiskBackupReaderRoleAssignment 'Microsoft.Authorization/roleAssignme
 // Output the resource IDs for the post-deployment script
 output diskId string = testDisk.id
 output diskName string = testDisk.name
+output diskLocation string = testDisk.location
 
 // ─── RSV Undelete Test Resources (Storage Account + File Share) ───
 
@@ -288,7 +299,7 @@ output cosmosDbAccountName string = cosmosDbAccount.name
 output cosmosDbAccountLocation string = cosmosLocation
 
 // ─── SQL VM for ARM-Level Discovery Testing ───
-// Lowest-cost config: Standard_B2als_v2 + SQL 2022 Developer (free license) + no public IP.
+// Low-cost config: 2 vCPUs, at most 8 GB RAM, SQL 2022 Developer (free license), and no public IP.
 // The find-unprotected command discovers this VM via ARM Resource Graph as an unprotected resource.
 // No RSV container registration is needed — ARM-level discovery finds VMs directly.
 
@@ -345,7 +356,7 @@ resource sqlVm 'Microsoft.Compute/virtualMachines@2024-03-01' = {
   location: location
   properties: {
     hardwareProfile: {
-      vmSize: 'Standard_B2als_v2'
+      vmSize: sqlVmSize
     }
     storageProfile: {
       imageReference: {
@@ -384,6 +395,113 @@ resource sqlVm 'Microsoft.Compute/virtualMachines@2024-03-01' = {
 output sqlVmId string = sqlVm.id
 output sqlVmName string = sqlVm.name
 output resourceGroupLocation string = location
+
+// ─── Protected IaaS VM for Read-Path Tests ───
+// A small Linux VM protected (by test-resources-post.ps1) in a dedicated RSV, so read tests have a real
+// protected item, container and backup jobs. Kept separate from the SQL VM, which must stay unprotected
+// for ARM discovery tests and is protected in '-rsv' by the selective disk backup test.
+resource backupVmNic 'Microsoft.Network/networkInterfaces@2024-01-01' = {
+  name: '${baseName}-backup-vm-nic'
+  location: location
+  properties: {
+    ipConfigurations: [
+      {
+        name: 'ipconfig1'
+        properties: {
+          subnet: {
+            id: testVnet.properties.subnets[0].id
+          }
+          privateIPAllocationMethod: 'Dynamic'
+        }
+      }
+    ]
+  }
+  tags: {
+    Owner: 'azurebackup-mcp-tests'
+    ServiceName: 'AzureBackup'
+    Environment: 'Test'
+  }
+}
+
+resource backupVm 'Microsoft.Compute/virtualMachines@2024-03-01' = {
+  name: '${baseName}-backup-vm'
+  location: location
+  properties: {
+    hardwareProfile: {
+      vmSize: backupVmSize
+    }
+    storageProfile: {
+      imageReference: {
+        publisher: 'Canonical'
+        offer: '0001-com-ubuntu-server-jammy'
+        sku: '22_04-lts-gen2'
+        version: 'latest'
+      }
+      osDisk: {
+        createOption: 'FromImage'
+        managedDisk: {
+          storageAccountType: 'Standard_LRS'
+        }
+      }
+    }
+    osProfile: {
+      computerName: '${baseName}-backup-vm'
+      adminUsername: 'mcptestadmin'
+      adminPassword: backupVmAdminPwd
+      linuxConfiguration: {
+        disablePasswordAuthentication: false
+      }
+    }
+    networkProfile: {
+      networkInterfaces: [
+        {
+          id: backupVmNic.id
+        }
+      ]
+    }
+  }
+  tags: {
+    Owner: 'azurebackup-mcp-tests'
+    ServiceName: 'AzureBackup'
+    Environment: 'Test'
+  }
+}
+
+resource vmRsvVault 'Microsoft.RecoveryServices/vaults@2024-04-01' = {
+  name: '${baseName}-vmrsv'
+  location: location
+  sku: {
+    name: 'RS0'
+    tier: 'Standard'
+  }
+  identity: {
+    type: 'SystemAssigned'
+  }
+  properties: {
+    publicNetworkAccess: 'Enabled'
+  }
+}
+
+resource vmRsvBackupConfig 'Microsoft.RecoveryServices/vaults/backupconfig@2024-04-01' = {
+  parent: vmRsvVault
+  name: 'vaultconfig'
+  properties: {
+    storageModelType: 'LocallyRedundant'
+  }
+}
+
+resource appBackupContributorRoleAssignmentVmRsv 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(backupContributorRoleDefinition.id, testApplicationOid, vmRsvVault.id)
+  scope: vmRsvVault
+  properties: {
+    principalId: testApplicationOid
+    roleDefinitionId: backupContributorRoleDefinition.id
+    description: 'Backup Contributor for ${testApplicationOid} on VM RSV vault'
+  }
+}
+
+output backupVmName string = backupVm.name
+output vmRsvVaultName string = vmRsvVault.name
 
 // ─── Private Endpoint Test Resources (PR 4) ───
 // Dedicated VNet + PE-compatible subnet and a fresh RSV with no protected items,
@@ -473,3 +591,68 @@ resource appNetworkContributorRoleAssignmentPeVnet 'Microsoft.Authorization/role
 
 output rsvPeVaultName string = rsvPeVault.name
 output peSubnetId string = peVnet.properties.subnets[0].id
+
+// ─── Vault Identity + Networking Test Resources ───
+// User-assigned managed identity attached to the PE vault by the
+// `azurebackup vault update --identity-type ... --user-assigned-identity` test.
+resource testUserAssignedIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: '${baseName}-uami'
+  location: location
+  tags: {
+    Owner: 'azurebackup-mcp-tests'
+    ServiceName: 'AzureBackup'
+    Environment: 'Test'
+  }
+}
+
+// Managed Identity Operator on the UAMI for the test app so it can assign the
+// user-assigned identity to the vault (requires the .../assign/action permission).
+resource managedIdentityOperatorRoleDef 'Microsoft.Authorization/roleDefinitions@2018-01-01-preview' existing = {
+  scope: subscription()
+  name: 'f1a07417-d97a-45cb-824c-7a7467783830' // Managed Identity Operator
+}
+
+resource appManagedIdentityOperatorRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(managedIdentityOperatorRoleDef.id, testApplicationOid, testUserAssignedIdentity.id)
+  scope: testUserAssignedIdentity
+  properties: {
+    principalId: testApplicationOid
+    roleDefinitionId: managedIdentityOperatorRoleDef.id
+    description: 'Managed Identity Operator for ${testApplicationOid} on test UAMI'
+  }
+}
+
+output userAssignedIdentityId string = testUserAssignedIdentity.id
+output userAssignedIdentityName string = testUserAssignedIdentity.name
+
+// Backup private DNS zone linked by the `azurebackup vault privateendpoint create
+// --private-dns-zone-ids` test. Private DNS zones are global resources.
+resource backupPrivateDnsZone 'Microsoft.Network/privateDnsZones@2020-06-01' = {
+  name: 'privatelink.${baseName}.backup.windowsazure.com'
+  location: 'global'
+  tags: {
+    Owner: 'azurebackup-mcp-tests'
+    ServiceName: 'AzureBackup'
+    Environment: 'Test'
+  }
+}
+
+// Private DNS Zone Contributor on the zone for the test app so it can create the
+// Private DNS zone group that links the zone to the new Private Endpoint.
+resource privateDnsZoneContributorRoleDef 'Microsoft.Authorization/roleDefinitions@2018-01-01-preview' existing = {
+  scope: subscription()
+  name: 'b12aa53e-6015-4669-85d0-8515ebb3ae7f' // Private DNS Zone Contributor
+}
+
+resource appPrivateDnsZoneContributorRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(privateDnsZoneContributorRoleDef.id, testApplicationOid, backupPrivateDnsZone.id)
+  scope: backupPrivateDnsZone
+  properties: {
+    principalId: testApplicationOid
+    roleDefinitionId: privateDnsZoneContributorRoleDef.id
+    description: 'Private DNS Zone Contributor for ${testApplicationOid} on backup private DNS zone'
+  }
+}
+
+output backupPrivateDnsZoneId string = backupPrivateDnsZone.id
+output backupPrivateDnsZoneName string = backupPrivateDnsZone.name

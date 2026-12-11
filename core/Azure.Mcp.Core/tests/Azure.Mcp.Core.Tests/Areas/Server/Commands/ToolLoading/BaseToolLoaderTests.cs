@@ -3,10 +3,14 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
 using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Tests.Client.Helpers;
+using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using NSubstitute;
@@ -16,6 +20,270 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands.ToolLoading;
 
 public class BaseToolLoaderTests
 {
+    [Fact]
+    public async Task CreateClientOptions_SamplingHandler_WithAnnotatedContent_PreservesAnnotations()
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
+        server.SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new JsonRpcResponse
+            {
+                Result = new JsonObject
+                {
+                    ["role"] = "assistant",
+                    ["model"] = "test-model",
+                    ["content"] = new JsonObject
+                    {
+                        ["type"] = "text",
+                        ["text"] = "Test response",
+                        ["annotations"] = new JsonObject { ["priority"] = 0.5 }
+                    }
+                }
+            });
+
+        var request = new CreateMessageRequestParams
+        {
+            MaxTokens = 10,
+            Messages = [new SamplingMessage
+            {
+                Role = Role.User,
+                Content = [new TextContentBlock { Text = "Test request", Annotations = new Annotations { Priority = 0.25f } }]
+            }]
+        };
+        var result = await BaseToolLoader.CreateClientOptions(server).Handlers.SamplingHandler!(
+            request, default!, TestContext.Current.CancellationToken);
+
+        var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
+        Assert.Equal("Test response", content.Text);
+        Assert.NotNull(content.Annotations);
+        Assert.Equal(0.5f, content.Annotations.Priority);
+        await server.Received(1).SendRequestAsync(
+            Arg.Is<JsonRpcRequest>(sent => sent.Method == RequestMethods.SamplingCreateMessage
+                && sent.Params!["maxTokens"]!.GetValue<int>() == 10
+                && sent.Params["messages"]![0]!["content"]!["annotations"]!["priority"]!.GetValue<float>() == 0.25f),
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task CreateClientOptions_SamplingHandler_WithOutgoingInterceptor_UsesRequestScopedServer()
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
+        var called = false;
+#pragma warning disable MCPEXP002 // Verify request routing through the SDK's interceptor facade.
+        var interceptedServer = server.WithOutgoingRequestInterceptor((method, parameters, token) =>
+        {
+            called = true;
+            Assert.Equal(RequestMethods.SamplingCreateMessage, method);
+            Assert.Equal(10, parameters!["maxTokens"]!.GetValue<int>());
+            Assert.Equal(TestContext.Current.CancellationToken, token);
+            return ValueTask.FromResult<JsonNode?>(new JsonObject
+            {
+                ["role"] = "assistant",
+                ["model"] = "test-model",
+                ["content"] = new JsonObject
+                {
+                    ["type"] = "text",
+                    ["text"] = "Intercepted",
+                    ["annotations"] = new JsonObject { ["priority"] = 0.5 }
+                }
+            });
+        });
+#pragma warning restore MCPEXP002
+
+        var result = await BaseToolLoader.CreateClientOptions(interceptedServer).Handlers.SamplingHandler!(
+            new CreateMessageRequestParams { MaxTokens = 10 }, default!, TestContext.Current.CancellationToken);
+
+        Assert.True(called);
+        var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
+        Assert.Equal("Intercepted", content.Text);
+        Assert.Equal(0.5f, Assert.IsType<Annotations>(content.Annotations).Priority);
+        await server.DidNotReceive().SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateClientOptions_SamplingHandler_WithCanceledRequest_PropagatesCancellation()
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
+        using var cancellationSource = new CancellationTokenSource();
+        await cancellationSource.CancelAsync();
+        server.SendRequestAsync(Arg.Any<JsonRpcRequest>(), cancellationSource.Token)
+            .Returns<Task<JsonRpcResponse>>(_ => throw new OperationCanceledException(cancellationSource.Token));
+
+        var handler = BaseToolLoader.CreateClientOptions(server).Handlers.SamplingHandler!;
+        var exception = await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await handler(new CreateMessageRequestParams { MaxTokens = 10 }, default!, cancellationSource.Token));
+
+        Assert.Equal(cancellationSource.Token, exception.CancellationToken);
+    }
+
+    [Fact]
+    public async Task CreateClientOptions_SamplingHandler_WithProtocolError_PropagatesError()
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
+        server.SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<JsonRpcResponse>(new McpProtocolException("Sampling failed.", McpErrorCode.InternalError)));
+
+        var handler = BaseToolLoader.CreateClientOptions(server).Handlers.SamplingHandler!;
+        var exception = await Assert.ThrowsAsync<McpProtocolException>(async () =>
+            await handler(new CreateMessageRequestParams { MaxTokens = 10 }, default!, TestContext.Current.CancellationToken));
+
+        Assert.Equal(McpErrorCode.InternalError, exception.ErrorCode);
+        Assert.Contains("Sampling failed.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" \t ")]
+    [InlineData("Unknown")]
+    [InlineData("storage_missing")]
+    [InlineData(" storage_alpha ")]
+    public void ResolveSampledCommandName_RejectsInvalidOrUnavailableNames(string? commandName)
+    {
+        Tool[] availableTools = [new() { Name = "storage_alpha" }, new() { Name = "Unknown" }];
+
+        Assert.Null(BaseToolLoader.ResolveSampledCommandName(commandName, availableTools));
+    }
+
+    [Theory]
+    [InlineData("storage_alpha")]
+    [InlineData("STORAGE_ALPHA")]
+    public void ResolveSampledCommandName_ReturnsCanonicalName(string commandName)
+    {
+        Tool[] availableTools = [new() { Name = "storage_beta" }, new() { Name = "storage_alpha" }];
+
+        Assert.Equal("storage_alpha", BaseToolLoader.ResolveSampledCommandName(commandName, availableTools));
+    }
+
+    [Fact]
+    public void ResolveSampledCommandName_WithEmptyCatalog_ReturnsNull()
+    {
+        Assert.Null(BaseToolLoader.ResolveSampledCommandName("storage_alpha", []));
+    }
+
+    [Fact]
+    public void CreateUnknownCommandResult_ReturnsSortedDistinctNamesOnly()
+    {
+        var result = BaseToolLoader.CreateUnknownCommandResult(
+            "storage", "invalid_command", ["storage_zeta", "storage_alpha", "storage_zeta", "storage_middle"]);
+
+        AssertUnknownCommandResult(result, "storage", "invalid_command",
+            "storage_alpha", "storage_middle", "storage_zeta");
+    }
+
+    [Fact]
+    public void CreateUnknownCommandResult_WithEmptyCatalog_ExplainsNoCommandsAreAvailable()
+    {
+        var result = BaseToolLoader.CreateUnknownCommandResult("storage", "invalid_command", []);
+
+        AssertUnknownCommandResult(result, "storage", "invalid_command");
+    }
+
+    [Fact]
+    public void CreateUnknownCommandResult_IncludesAllNamesWithoutTruncation()
+    {
+        var names = Enumerable.Range(0, 150).Select(index => $"storage_command_{index:D3}").ToArray();
+
+        var result = BaseToolLoader.CreateUnknownCommandResult("storage", "invalid_command", names.Reverse());
+
+        AssertUnknownCommandResult(result, "storage", "invalid_command", names);
+    }
+
+    internal static string AssertUnknownCommandResult(
+        CallToolResult result, string toolName, string commandName, params string[] availableNames)
+    {
+        Assert.True(result.IsError);
+        Assert.False(result.StructuredContent.HasValue);
+        Assert.Null(result.Meta);
+        var text = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+        Assert.Contains($"'{commandName}'", text, StringComparison.Ordinal);
+        Assert.Contains($"'{toolName}'", text, StringComparison.Ordinal);
+        Assert.Contains("not available", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("""Use "learn=true" with an empty "intent" to get command descriptions and parameter schemas without executing a command.""",
+            text, StringComparison.Ordinal);
+        if (availableNames.Length == 0)
+        {
+            Assert.Contains("No commands are available for this tool in the current server configuration.", text);
+            Assert.DoesNotContain("Available commands:", text);
+            Assert.DoesNotContain("Select the command", text);
+        }
+        else
+        {
+            var namesLine = Assert.Single(text.Split('\n'), line => line.StartsWith("Available commands:", StringComparison.Ordinal));
+            Assert.Equal($"Available commands: {string.Join(", ", availableNames)}", namesLine.TrimEnd('\r'));
+            Assert.Contains("Select the command that best matches the current intent.", text, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("\"description\"", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"inputSchema\"", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"outputSchema\"", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"annotations\"", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"_meta\"", text, StringComparison.Ordinal);
+        return text;
+    }
+
+    internal static McpServer CreateSamplingServer(bool supportsSampling, string? samplingText = null, bool failSampling = false)
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientCapabilities.Returns(new ClientCapabilities
+        {
+            Sampling = supportsSampling ? new SamplingCapability() : null
+        });
+        var response = new JsonRpcResponse
+        {
+            Id = new RequestId(1),
+            Result = JsonSerializer.SerializeToNode(new CreateMessageResult
+            {
+                Role = Role.Assistant,
+                Content = samplingText == null ? [] : [new TextContentBlock { Text = samplingText }],
+                Model = "test-model"
+            }, McpJsonUtilities.DefaultOptions.GetTypeInfo<CreateMessageResult>())
+        };
+        // Bound a buggy correction loop so it fails the call-count assertion instead of hanging the test.
+        var samplingRequests = 0;
+        server.SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>())
+            .Returns(_ => failSampling || ++samplingRequests > 1
+                ? throw new InvalidOperationException("Sampling failed.")
+                : response);
+        return server;
+    }
+
+    internal static RequestContext<CallToolRequestParams> CreateCommandRequest(
+        McpServer server,
+        string? command = "invalid_command",
+        string? intent = "list resources",
+        bool learn = false,
+        string parametersJson = "{}",
+        string toolName = "storage")
+    {
+        using var parameters = JsonDocument.Parse(parametersJson);
+        var arguments = new Dictionary<string, JsonElement>
+        {
+            ["parameters"] = parameters.RootElement.Clone()
+        };
+        if (command != null)
+        {
+            arguments["command"] = JsonSerializer.SerializeToElement(command, ServerJsonContext.Default.String);
+        }
+        if (intent != null)
+        {
+            arguments["intent"] = JsonSerializer.SerializeToElement(intent, ServerJsonContext.Default.String);
+        }
+        if (learn)
+        {
+            arguments["learn"] = JsonSerializer.SerializeToElement(true, ServerJsonContext.Default.Boolean);
+        }
+
+        return McpTestUtilities.CreateToolCallRequest(new CallToolRequestParams
+        {
+            Name = toolName,
+            Arguments = arguments
+        }, server);
+    }
+
     [Fact]
     public void CreateClientOptions_WithNoCapabilities_ReturnsOptionsWithNoCapabilities()
     {
@@ -203,7 +471,7 @@ public class BaseToolLoaderTests
                 Role = Role.Assistant,
                 Content = [new TextContentBlock { Text = "Mock response" }],
                 Model = "test-model"
-            })
+            }, McpJsonUtilities.DefaultOptions.GetTypeInfo<CreateMessageResult>())
         };
 
         mockServer.SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>())
@@ -561,5 +829,91 @@ public class BaseToolLoaderTests
         Assert.NotNull(result);
         Assert.True(result.IsError);
         Assert.Contains("Elicitation failed", ((TextContentBlock)result.Content[0]).Text);
+    }
+
+    [Theory]
+    [InlineData(false, false, "stdio", false)] // Configuration isn't read-only, tool isn't read-only.
+    [InlineData(true, true, "stdio", false)] // Configuration is read-only, tool is read-only.
+    [InlineData(false, false, "stdio", true)] // Configuration is local mode, tool requires local access.
+    [InlineData(true, true, "http", false)] // Configuration is remote mode, tool doesn't require local access.
+    public void ShouldKeepBaseCommand_BaseCommandIsKeptAsExpected(bool configReadonly, bool toolReadonly, string transportType, bool toolLocalRequired)
+    {
+        var baseCommand = Substitute.For<IBaseCommand>();
+        baseCommand.Metadata.Returns(new ToolMetadata { ReadOnly = toolReadonly, LocalRequired = toolLocalRequired });
+
+        var configuration = new ServerRuntimeConfiguration
+        {
+            ReadOnly = configReadonly,
+            Transport = transportType
+        };
+
+        Assert.True(BaseToolLoader.ShouldKeepBaseCommand(baseCommand, configuration));
+    }
+
+    [Theory]
+    [InlineData(true, false, "stdio", false)] // Configuration is read-only, tool isn't read-only.
+    [InlineData(true, true, "http", true)] // Configuration is remote mode, tool requires local access.
+    public void ShouldKeepBaseCommand_BaseCommandIsFilteredAsExpected(bool configReadonly, bool toolReadonly, string transportType, bool toolLocalRequired)
+    {
+        var baseCommand = Substitute.For<IBaseCommand>();
+        baseCommand.Metadata.Returns(new ToolMetadata { ReadOnly = toolReadonly, LocalRequired = toolLocalRequired });
+
+        var configuration = new ServerRuntimeConfiguration
+        {
+            ReadOnly = configReadonly,
+            Transport = transportType
+        };
+
+        Assert.False(BaseToolLoader.ShouldKeepBaseCommand(baseCommand, configuration));
+    }
+
+    [Theory]
+    [InlineData(false, false, "stdio", false)] // Configuration isn't read-only, tool isn't read-only.
+    [InlineData(true, true, "stdio", false)] // Configuration is read-only, tool is read-only.
+    [InlineData(false, false, "stdio", true)] // Configuration is local mode, tool requires local access.
+    [InlineData(true, true, "http", false)] // Configuration is remote mode, tool doesn't require local access.
+    public void ShouldKeepTool_BaseCommandIsKeptAsExpected(bool configReadonly, bool toolReadonly, string transportType, bool toolLocalRequired)
+    {
+        var tool = new Tool()
+        {
+            Name = "tool",
+            Annotations = new ToolAnnotations()
+            {
+                ReadOnlyHint = toolReadonly
+            },
+            Meta = new JsonObject([new(McpHelper.LocalRequiredHintMetaKey, toolLocalRequired)])
+        };
+
+        var configuration = new ServerRuntimeConfiguration
+        {
+            ReadOnly = configReadonly,
+            Transport = transportType
+        };
+
+        Assert.True(BaseToolLoader.ShouldKeepTool(tool, configuration));
+    }
+
+    [Theory]
+    [InlineData(true, false, "stdio", false)] // Configuration is read-only, tool isn't read-only.
+    [InlineData(true, true, "http", true)] // Configuration is remote mode, tool requires local access.
+    public void ShouldKeepTool_BaseCommandIsFilteredAsExpected(bool configReadonly, bool toolReadonly, string transportType, bool toolLocalRequired)
+    {
+        var tool = new Tool()
+        {
+            Name = "tool",
+            Annotations = new ToolAnnotations()
+            {
+                ReadOnlyHint = toolReadonly
+            },
+            Meta = new JsonObject([new(McpHelper.LocalRequiredHintMetaKey, toolLocalRequired)])
+        };
+
+        var configuration = new ServerRuntimeConfiguration
+        {
+            ReadOnly = configReadonly,
+            Transport = transportType
+        };
+
+        Assert.False(BaseToolLoader.ShouldKeepTool(tool, configuration));
     }
 }

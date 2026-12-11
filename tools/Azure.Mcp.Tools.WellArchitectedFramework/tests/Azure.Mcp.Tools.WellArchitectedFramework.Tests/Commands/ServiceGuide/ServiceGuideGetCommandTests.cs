@@ -2,10 +2,14 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Schema;
 using Azure.Mcp.Tools.WellArchitectedFramework.Commands;
 using Azure.Mcp.Tools.WellArchitectedFramework.Commands.ServiceGuide;
 using Azure.Mcp.Tools.WellArchitectedFramework.Services.ServiceGuide;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Tests.Client;
 using Xunit;
 
@@ -81,13 +85,53 @@ public class ServiceGuideGetCommandTests : CommandUnitTestsBase<ServiceGuideGetC
         var response = await ExecuteCommandAsync("");
 
         // Assert
-        var result = ValidateAndDeserializeResponse(response, WellArchitectedFrameworkJsonContext.Default.ListString);
+        var result = ValidateAndDeserializeResponse(response, WellArchitectedFrameworkJsonContext.Default.ServiceGuideGetCommandResult);
 
-        Assert.Single(result);
-        Assert.Contains("Azure Well-Architected Framework service guides are available for the following services:", result[0]);
-        Assert.Contains("To get guidance for a specific service, use this command with the --service <service-name> option", result[0]);
+        Assert.Single(result.Guidance);
+        Assert.Contains("Azure Well-Architected Framework service guides are available for the following services:", result.Guidance[0]);
+        Assert.Contains("To get guidance for a specific service, use this command with the --service <service-name> option", result.Guidance[0]);
         // Should contain at least some common service names
-        Assert.Contains("app-service", result[0]);
+        Assert.Contains("app-service", result.Guidance[0]);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("--service app-service")]
+    public async Task ExecuteAsync_SerializesCamelCaseGuidanceMatchingOutputSchema(string args)
+    {
+        var response = await ExecuteCommandAsync(args);
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        var property = Assert.Single(payload.EnumerateObject());
+        Assert.Equal("guidance", property.Name);
+        Assert.Equal(JsonValueKind.Array, property.Value.ValueKind);
+        Assert.Equal(JsonValueKind.String, Assert.Single(property.Value.EnumerateArray()).ValueKind);
+
+        var schema = JsonSchemaExporter.GetJsonSchemaAsNode(
+            WellArchitectedFrameworkJsonContext.Default.ServiceGuideGetCommandResult,
+            new JsonSchemaExporterOptions { TreatNullObliviousAsNonNullable = true });
+        Assert.Equal("object", schema["type"]?.GetValue<string>());
+        var schemaProperty = Assert.Single(Assert.IsType<JsonObject>(schema["properties"]));
+        Assert.Equal(property.Name, schemaProperty.Key);
+        Assert.Equal("array", schemaProperty.Value?["type"]?.GetValue<string>());
+        Assert.Equal("string", schemaProperty.Value?["items"]?["type"]?.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("""{"guidance":null}""", "{}")]
+    [InlineData("""{"guidance":[]}""", """{"guidance":[]}""")]
+    public void ResponseResult_OmitsNullGuidanceButPreservesEmptyGuidance(string input, string expected)
+    {
+        // Null can be read from JSON even though normal command execution always supplies guidance.
+        var typeInfo = WellArchitectedFrameworkJsonContext.Default.ServiceGuideGetCommandResult;
+        var result = JsonSerializer.Deserialize(input, typeInfo);
+        Assert.NotNull(result);
+
+        var responseResult = ResponseResult.Create(result, typeInfo);
+
+        Assert.Equal(expected, JsonSerializer.Serialize(responseResult));
     }
 
     [Theory]
@@ -101,14 +145,14 @@ public class ServiceGuideGetCommandTests : CommandUnitTestsBase<ServiceGuideGetC
         var response = await ExecuteCommandAsync($"--service {serviceName}");
 
         // Assert
-        var result = ValidateAndDeserializeResponse(response, WellArchitectedFrameworkJsonContext.Default.ListString);
+        var result = ValidateAndDeserializeResponse(response, WellArchitectedFrameworkJsonContext.Default.ServiceGuideGetCommandResult);
 
-        Assert.Single(result);
+        Assert.Single(result.Guidance);
         // Check for the key parts of the multi-line response
-        Assert.Contains($"For detailed Azure Well-Architected Framework guidance on", result[0]);
-        Assert.Contains("please refer to the markdown file at this URL:", result[0]);
+        Assert.Contains($"For detailed Azure Well-Architected Framework guidance on", result.Guidance[0]);
+        Assert.Contains("please refer to the markdown file at this URL:", result.Guidance[0]);
         var serviceGuideUrlPrefix = "https://raw.githubusercontent.com/MicrosoftDocs/well-architected/main/well-architected/service-guides";
-        Assert.Contains(serviceGuideUrlPrefix, result[0]);
+        Assert.Contains(serviceGuideUrlPrefix, result.Guidance[0]);
     }
 
     [Fact]
@@ -121,11 +165,11 @@ public class ServiceGuideGetCommandTests : CommandUnitTestsBase<ServiceGuideGetC
         var response = await ExecuteCommandAsync("--service", serviceName);
 
         // Assert - Should return OK with placeholder guidance instead of error
-        var result = ValidateAndDeserializeResponse(response, WellArchitectedFrameworkJsonContext.Default.ListString);
+        var result = ValidateAndDeserializeResponse(response, WellArchitectedFrameworkJsonContext.Default.ServiceGuideGetCommandResult);
 
-        Assert.Single(result);
-        Assert.Contains($"Azure Well-Architected Framework guidance for '{serviceName}' service is not available.", result[0]);
-        Assert.Contains("For more information, visit: https://learn.microsoft.com/azure/well-architected/service-guides", result[0]);
+        Assert.Single(result.Guidance);
+        Assert.Contains($"Azure Well-Architected Framework guidance for '{serviceName}' service is not available.", result.Guidance[0]);
+        Assert.Contains("For more information, visit: https://learn.microsoft.com/azure/well-architected/service-guides", result.Guidance[0]);
     }
 
     [Theory]
@@ -156,15 +200,15 @@ public class ServiceGuideGetCommandTests : CommandUnitTestsBase<ServiceGuideGetC
         var response = await ExecuteCommandAsync($"--service {serviceNameInput}");
 
         // Assert
-        var result = ValidateAndDeserializeResponse(response, WellArchitectedFrameworkJsonContext.Default.ListString);
+        var result = ValidateAndDeserializeResponse(response, WellArchitectedFrameworkJsonContext.Default.ServiceGuideGetCommandResult);
 
-        Assert.Single(result);
+        Assert.Single(result.Guidance);
 
         // Should return guidance URL (not the "not available" message)
-        Assert.Contains("For detailed Azure Well-Architected Framework guidance on", result[0]);
-        Assert.Contains("please refer to the markdown file at this URL:", result[0]);
+        Assert.Contains("For detailed Azure Well-Architected Framework guidance on", result.Guidance[0]);
+        Assert.Contains("please refer to the markdown file at this URL:", result.Guidance[0]);
         // azure-sql-database.md should be present in the URL regardless of input variation
-        Assert.Contains("https://raw.githubusercontent.com/MicrosoftDocs/well-architected/main/well-architected/service-guides/azure-sql-database.md", result[0]);
+        Assert.Contains("https://raw.githubusercontent.com/MicrosoftDocs/well-architected/main/well-architected/service-guides/azure-sql-database.md", result.Guidance[0]);
     }
 
     /// <summary>

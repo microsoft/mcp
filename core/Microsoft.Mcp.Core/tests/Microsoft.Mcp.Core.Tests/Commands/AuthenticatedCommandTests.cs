@@ -5,6 +5,7 @@ using System.Net;
 using Azure.Identity;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
+using Microsoft.Mcp.Core.Services.Azure.Authentication;
 using Xunit;
 
 namespace Microsoft.Mcp.Core.Tests.Commands;
@@ -20,7 +21,14 @@ public sealed class AuthenticatedCommandTests
         Id = "00000000-0000-0000-0000-0000000000a1",
         Name = "test-auth",
         Title = "Test Auth Command",
-        Description = "A command used only to exercise AuthenticatedCommand error handling in tests.")]
+        Description = "A command used only to exercise AuthenticatedCommand error handling in tests.",
+        OperationPlane = ToolOperationPlane.NotApplicable,
+        Destructive = true,
+        Idempotent = false,
+        OpenWorld = true,
+        ReadOnly = false,
+        Secret = false,
+        LocalRequired = false)]
     private sealed class AuthTestCommand : AuthenticatedCommand<EmptyOptions, string>
     {
         public override Task<CommandResponse> ExecuteAsync(
@@ -63,5 +71,15 @@ public sealed class AuthenticatedCommandTests
 
         Assert.Contains("Authentication failed", message);
         Assert.Contains("az login", message);
+    }
+
+    [Fact]
+    public void ErrorHandling_OnBehalfOfUserTokenRequired_ReturnsForbiddenWithActionableMessage()
+    {
+        var command = new AuthTestCommand();
+        var ex = new OnBehalfOfUserTokenRequiredException();
+
+        Assert.Equal(HttpStatusCode.Forbidden, command.InvokeGetStatusCode(ex));
+        Assert.Contains("UseHostingEnvironmentIdentity", command.InvokeGetErrorMessage(ex));
     }
 }

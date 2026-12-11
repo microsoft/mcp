@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Postgres.Options.Server;
@@ -36,7 +37,7 @@ public sealed class ServerParamSetCommand(IPostgresService postgresService, ILog
         {
             ServerParameterValidator.EnsureParameterAllowed(options.Param);
 
-            var result = await _postgresService.SetServerParameterAsync(options.Subscription!, options.ResourceGroup, options.User, options.Server, options.Param, options.Value, options.Tenant, cancellationToken);
+            var result = await _postgresService.SetServerParameterAsync(options.Subscription!, options.ResourceGroup, options.Server, options.Param, options.Value, options.Tenant, cancellationToken);
             context.Response.Results = !string.IsNullOrEmpty(result) ?
                 ResponseResult.Create(new(result, options.Param!, options.Value!), PostgresJsonContext.Default.ServerParamSetCommandResult) :
                 null;
@@ -49,5 +50,8 @@ public sealed class ServerParamSetCommand(IPostgresService postgresService, ILog
         return context.Response;
     }
 
-    public sealed record ServerParamSetCommandResult(string Message, string Parameter, string Value);
+    public sealed record ServerParamSetCommandResult(
+        [property: JsonPropertyName("Message")] string Message,
+        [property: JsonPropertyName("Parameter")] string Parameter,
+        [property: JsonPropertyName("Value")] string Value);
 }

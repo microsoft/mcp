@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.EventHubs.Options.Namespace;
@@ -90,6 +89,6 @@ public sealed class NamespaceGetCommand(ILogger<NamespaceGetCommand> logger, IEv
     }
 
     public sealed record NamespaceGetCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Models.Namespace? Namespace,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<Models.Namespace>? Namespaces);
+        Models.Namespace? Namespace,
+        List<Models.Namespace>? Namespaces);
 }

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json;
 using Azure.Mcp.Tools.Communication.Commands.Sms;
 using Azure.Mcp.Tools.Communication.Services;
 using Microsoft.Mcp.Tests.Client;
@@ -63,6 +64,51 @@ public class SmsSendCommandTests : CommandUnitTestsBase<SmsSendCommand, ICommuni
         // Assert
         Assert.NotNull(response);
         Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        var result = Assert.Single(payload.GetProperty("results").EnumerateArray());
+        Assert.Equal(["messageId", "to", "successful", "httpStatusCode", "errorMessage"],
+            result.EnumerateObject().Select(static property => property.Name));
+        Assert.Equal("msg1", result.GetProperty("messageId").GetString());
+        Assert.Equal(to.First(), result.GetProperty("to").GetString());
+        Assert.True(result.GetProperty("successful").GetBoolean());
+        Assert.Equal(202, result.GetProperty("httpStatusCode").GetInt32());
+        Assert.Equal(JsonValueKind.Null, result.GetProperty("errorMessage").ValueKind);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_FailedDelivery_PreservesNullAndEmptyFieldsAndDefaults()
+    {
+        Service.SendSmsAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string[]>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns([
+                new Models.SmsResult(null, null, false, 0, "Delivery failed"),
+                new Models.SmsResult("", "", false, 0, "")
+            ]);
+
+        var response = await ExecuteCommandAsync(
+            "--endpoint", "https://mycomm.communication.azure.com",
+            "--from", "+1234567890", "--to", "+1234567891", "--message", "Hello");
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        var results = payload.GetProperty("results").EnumerateArray().ToArray();
+        Assert.Equal(2, results.Length);
+        var result = results[0];
+        Assert.Equal(["messageId", "to", "successful", "httpStatusCode", "errorMessage"],
+            result.EnumerateObject().Select(static property => property.Name));
+        Assert.Equal(JsonValueKind.Null, result.GetProperty("messageId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, result.GetProperty("to").ValueKind);
+        Assert.False(result.GetProperty("successful").GetBoolean());
+        Assert.Equal(0, result.GetProperty("httpStatusCode").GetInt32());
+        Assert.Equal("Delivery failed", result.GetProperty("errorMessage").GetString());
+
+        var empty = results[1];
+        Assert.Equal("", empty.GetProperty("messageId").GetString());
+        Assert.Equal("", empty.GetProperty("to").GetString());
+        Assert.False(empty.GetProperty("successful").GetBoolean());
+        Assert.Equal(0, empty.GetProperty("httpStatusCode").GetInt32());
+        Assert.Equal("", empty.GetProperty("errorMessage").GetString());
     }
 
     [Fact]

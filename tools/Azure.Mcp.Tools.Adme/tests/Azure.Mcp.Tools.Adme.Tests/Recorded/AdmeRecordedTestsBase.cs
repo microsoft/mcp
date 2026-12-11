@@ -18,6 +18,8 @@ public abstract class AdmeRecordedTestsBase(
 {
     private const string PlaybackEndpoint = "https://recording.energy.azure.com";
     private const string PlaybackDataPartition = "recording-partition";
+    private const string PlaybackCursor = "recording-cursor";
+    private const string SanitizedEntraObjectId = "00000000-0000-0000-0000-000000000000";
 
     /// <inheritdoc />
     public override List<HeaderRegexSanitizer> HeaderRegexSanitizers =>
@@ -37,6 +39,19 @@ public abstract class AdmeRecordedTestsBase(
         {
             Value = PlaybackDataPartition,
         }),
+        // Storage audit fields contain the live caller's Entra object ID.
+        new(new("$..createUser")
+        {
+            Value = SanitizedEntraObjectId,
+        }),
+        new(new("$..modifyUser")
+        {
+            Value = SanitizedEntraObjectId,
+        }),
+        new(new("$..cursor")
+        {
+            Value = PlaybackCursor,
+        }),
     ];
 
     /// <inheritdoc />
@@ -48,6 +63,12 @@ public abstract class AdmeRecordedTestsBase(
             Regex = "https://[^/]+",
             Value = PlaybackEndpoint,
         }),
+        new(new()
+        {
+            Regex = "[?&]cursor=(?<cursor>[^&#]+)",
+            GroupForReplace = "cursor",
+            Value = PlaybackCursor,
+        }),
     ];
 
     protected async Task<HashSet<string>> ListToolNamesAsync() =>
@@ -55,11 +76,20 @@ public abstract class AdmeRecordedTestsBase(
 
     protected async Task<JsonElement> CallToolResultsAsync(
         string tool,
+        Dictionary<string, object?> arguments) =>
+        (await CallToolResponseAsync(tool, arguments)).GetProperty("result");
+
+    protected async Task<JsonElement> CallToolResponseAsync(
+        string tool,
         Dictionary<string, object?> arguments)
     {
-        var result = await CallToolAsync(tool, arguments);
-        Assert.NotNull(result);
-        return result.Value;
+        var response = await CallToolAsync(tool, arguments);
+        Assert.NotNull(response);
+
+        var correlationId = response.Value.GetProperty("correlationId").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(correlationId));
+
+        return response.Value;
     }
 
     protected async Task<bool> CallToolReturnsErrorAsync(

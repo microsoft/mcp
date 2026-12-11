@@ -2,10 +2,13 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.Kusto.Commands;
 using Azure.Mcp.Tools.Kusto.Services;
+using Microsoft.Extensions.Logging;
+using Microsoft.Mcp.Core.Commands;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
@@ -14,6 +17,18 @@ namespace Azure.Mcp.Tools.Kusto.Tests;
 
 public sealed class QueryCommandTests : SubscriptionCommandUnitTestsBase<QueryCommand, IKustoService>
 {
+    [Fact]
+    public void CommandDescription_ExplainsKqlSafetyRestrictions()
+    {
+        var description = typeof(QueryCommand).GetCustomAttribute<CommandMetadataAttribute>()!.Description;
+
+        Assert.Contains("read-only", description);
+        Assert.Contains("10,000 characters", description);
+        Assert.Contains("tautology", description);
+        Assert.Contains(".drop", description);
+        Assert.DoesNotContain("perform management operations", description);
+    }
+
     public static IEnumerable<object[]> QueryArgumentMatrix()
     {
         yield return new object[] { "--subscription sub1 --cluster mycluster --database db1 --query \"StormEvents | take 1\"", false };
@@ -110,6 +125,20 @@ public sealed class QueryCommandTests : SubscriptionCommandUnitTestsBase<QueryCo
         Assert.NotNull(response);
         Assert.Equal(HttpStatusCode.InternalServerError, response.Status);
         Assert.Equal(expectedError, response.Message);
+
+        var logCall = Assert.Single(Logger.ReceivedCalls(), call =>
+            call.GetMethodInfo().Name == nameof(ILogger.Log) &&
+            call.GetArguments()[0] is LogLevel.Error);
+        var logArguments = logCall.GetArguments();
+        var logMessage = logArguments[2]?.ToString();
+        var expectedCluster = useClusterUri ? "https://mycluster.kusto.windows.net" : "mycluster";
+
+        Assert.Equal(
+            $"An exception occurred querying Kusto. Cluster: {expectedCluster}, Database: db1, ExceptionType: Exception",
+            logMessage);
+        Assert.Null(logArguments[3]);
+        Assert.DoesNotContain("StormEvents | take 1", logMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("Test error", logMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -120,5 +149,17 @@ public sealed class QueryCommandTests : SubscriptionCommandUnitTestsBase<QueryCo
         Assert.NotNull(response);
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
         Assert.Contains("Missing Required options:", response.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_RejectsManagementCommandBeforeServiceCall()
+    {
+        var response = await ExecuteCommandAsync(
+            "--cluster-uri https://mycluster.kusto.windows.net --database db1 --query \"StormEvents | .drop table T\"");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Equal("Management command '.drop' is not allowed in queries for security reasons.", response.Message);
+        await Service.DidNotReceive().QueryItemsAsync(
+            "https://mycluster.kusto.windows.net", "db1", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 }

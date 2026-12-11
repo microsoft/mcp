@@ -52,7 +52,22 @@ jobs:
 
   - checkout: self
 
+  - pwsh: |
+      New-Item -ItemType Directory -Path '$(Build.SourcesDirectory)/.proxy' -Force | Out-Null
+    displayName: "Prepare test proxy cache directory"
+    condition: and(succeeded(), eq(variables['RunRecordedTests'], 'true'))
+
+  # Only legs that run recorded tests download the proxy; other legs would save an empty cache entry.
+  - task: Cache@2
+    displayName: "Cache test proxy executable"
+    condition: and(succeeded(), eq(variables['RunRecordedTests'], 'true'))
+    inputs:
+      key: '"test-proxy" | "$(Agent.OS)" | "$(Agent.OSArchitecture)" | eng/**/target_version.txt,eng/test-proxy-version.txt'
+      path: $(Build.SourcesDirectory)/.proxy
+
   - template: /eng/pipelines/templates/steps/install-dotnet.yml
+    parameters:
+      NuGetCacheName: build_$(BuildPlatformName)
 
   - task: Powershell@2
     displayName: "Build code"
@@ -93,7 +108,7 @@ jobs:
     condition: and(succeededOrFailed(), eq(variables['RunUnitTests'], 'true'))
     inputs:
       testResultsFiles: "$(Build.ArtifactStagingDirectory)/testResults/*.trx"
-      testRunTitle: "unit_$(System.JobName)"
+      testRunTitle: "unit_$(System.JobName)_attempt_$(System.JobAttempt)"
       testResultsFormat: "VSTest"
       mergeTestResults: true
 
@@ -102,6 +117,20 @@ jobs:
     condition: and(succeededOrFailed(), eq(variables['RunUnitTests'], 'true'), eq(variables['PublishCoverage'], 'true'), eq('${{ parameters.OSName }}', 'linux'))
     inputs:
       summaryFileLocation: $(CoverageFile)
+
+  - task: Powershell@2
+    displayName: "Report build output size"
+    condition: and(succeeded(), ne(variables['NoPackagesChanged'],'true'))
+    inputs:
+      pwsh: true
+      targetType: inline
+      script: |
+        $ErrorActionPreference = 'Stop'
+        $script = '$(Build.SourcesDirectory)/eng/scripts/Measure-BuildOutput.ps1'
+        $artifacts = '$(Build.ArtifactStagingDirectory)'
+        & $script -Profile '$(BuildPlatformName)-checkout' -OutputPath "$artifacts/size-checkout.json" -MinimumDuplicateBytes 10485760 | Out-Null
+        $outputDirectories = @(Get-ChildItem -LiteralPath $artifacts -Directory -ErrorAction Stop | Select-Object -ExpandProperty FullName)
+        & $script -RepoRoot $artifacts -AdditionalOutputPath $outputDirectories -Profile '$(BuildPlatformName)-artifacts' -OutputPath "$artifacts/size-artifacts.json" -MinimumDuplicateBytes 10485760 | Out-Null
 
   - template: /eng/common/pipelines/templates/steps/publish-1es-artifact.yml
     parameters:

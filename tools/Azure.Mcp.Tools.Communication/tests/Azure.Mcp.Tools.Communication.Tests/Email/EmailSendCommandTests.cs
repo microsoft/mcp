@@ -55,7 +55,6 @@ public class EmailSendCommandTests : CommandUnitTestsBase<EmailSendCommand, ICom
             Service.SendEmailAsync(
                 Arg.Any<string>(),
                 Arg.Any<string>(),
-                Arg.Any<string>(),
                 Arg.Any<string[]>(),
                 Arg.Any<string>(),
                 Arg.Any<string>(),
@@ -111,7 +110,6 @@ public class EmailSendCommandTests : CommandUnitTestsBase<EmailSendCommand, ICom
         Service.SendEmailAsync(
             Arg.Any<string>(),
             Arg.Any<string>(),
-            Arg.Any<string>(),
             Arg.Any<string[]>(),
             Arg.Any<string>(),
             Arg.Any<string>(),
@@ -128,12 +126,18 @@ public class EmailSendCommandTests : CommandUnitTestsBase<EmailSendCommand, ICom
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        Assert.Equal(["result"], payload.EnumerateObject().Select(static property => property.Name));
+        var email = payload.GetProperty("result");
+        Assert.Equal(["messageId", "status"], email.EnumerateObject().Select(static property => property.Name));
+        Assert.Equal("test-message-id", email.GetProperty("messageId").GetString());
+        Assert.Equal("Queued", email.GetProperty("status").GetString());
 
         // Verify service was called with correct parameters
         await Service.Received(1).SendEmailAsync(
             "https://example.communication.azure.com",
             "sender@example.com",
-            null,
             Arg.Is<string[]>(arr => arr.Length == 1 && arr[0] == "recipient@example.com"),
             "Test Subject",
             "Test Message",
@@ -168,7 +172,6 @@ public class EmailSendCommandTests : CommandUnitTestsBase<EmailSendCommand, ICom
 
         var expectedException = new RequestFailedException("Test error message");
         Service.SendEmailAsync(
-            Arg.Any<string>(),
             Arg.Any<string>(),
             Arg.Any<string>(),
             Arg.Any<string[]>(),

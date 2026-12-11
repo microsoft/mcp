@@ -1,7 +1,10 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Core.Services.Azure;
+using Azure.Mcp.Tests.Helpers;
 using Azure.Mcp.Tools.ConfidentialLedger.Commands.Entries;
 using Azure.Mcp.Tools.ConfidentialLedger.Models;
 using Azure.Mcp.Tools.ConfidentialLedger.Services;
@@ -13,6 +16,26 @@ namespace Azure.Mcp.Tools.ConfidentialLedger.Tests;
 
 public sealed class LedgerEntryGetCommandTests : CommandUnitTestsBase<LedgerEntryGetCommand, IConfidentialLedgerService>
 {
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("{\"isEnabled\":false,\"count\":0,\"explicit_name\":null}")]
+    public async Task Execute_SerializesResult_PreservesNullAndEmptyContents(string? contents)
+    {
+        Service.GetLedgerEntryAsync("ledger1", "2.199", null, Arg.Any<CancellationToken>())
+            .Returns(new LedgerEntryGetResult("ledger1", "2.199", contents));
+
+        var response = await ExecuteCommandAsync("--ledger", "ledger1", "--transaction-id", "2.199");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        Assert.Equal(["ledgerName", "transactionId", "contents"], payload.EnumerateObject().Select(static property => property.Name));
+        Assert.Equal("ledger1", payload.GetProperty("ledgerName").GetString());
+        Assert.Equal("2.199", payload.GetProperty("transactionId").GetString());
+        Assert.Equal(contents, payload.GetProperty("contents").GetString());
+    }
+
     [Fact]
     public async Task Execute_WithTransactionId_Success_ReturnsResult()
     {
@@ -39,7 +62,7 @@ public sealed class LedgerEntryGetCommandTests : CommandUnitTestsBase<LedgerEntr
     [InlineData("ledgerName", " ")]
     public async Task GetLedgerEntryAsync_ThrowsArgumentNullException_WhenParametersInvalid(string? ledgerName, string? transactionId)
     {
-        var service = new ConfidentialLedgerService(Substitute.For<IAzureService>());
+        var service = new ConfidentialLedgerService(AzureServiceTestHelpers.CreateAzureService());
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.GetLedgerEntryAsync(ledgerName!, transactionId!, null, TestContext.Current.CancellationToken));
     }
@@ -57,7 +80,7 @@ public sealed class LedgerEntryGetCommandTests : CommandUnitTestsBase<LedgerEntr
     [InlineData("-startswithhyphen")]
     public async Task GetLedgerEntryAsync_RejectsInvalidLedgerNames_PreventingSsrf(string ledgerName)
     {
-        var service = new ConfidentialLedgerService(Substitute.For<IAzureService>());
+        var service = new ConfidentialLedgerService(AzureServiceTestHelpers.CreateAzureService());
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.GetLedgerEntryAsync(ledgerName, "1.0", null, TestContext.Current.CancellationToken));
     }
@@ -69,7 +92,7 @@ public sealed class LedgerEntryGetCommandTests : CommandUnitTestsBase<LedgerEntr
     [InlineData("name#fragment")]
     public async Task AppendEntryAsync_RejectsInvalidLedgerNames_PreventingSsrf(string ledgerName)
     {
-        var service = new ConfidentialLedgerService(Substitute.For<IAzureService>());
+        var service = new ConfidentialLedgerService(AzureServiceTestHelpers.CreateAzureService());
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.AppendEntryAsync(ledgerName, "data", null, TestContext.Current.CancellationToken));
     }

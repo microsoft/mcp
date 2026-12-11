@@ -31,7 +31,7 @@ public sealed class MonitorCommandTests(ITestOutputHelper output, TestProxyFixtu
         EntityHealthState.Degraded.ToString(),
         EntityHealthState.Unhealthy.ToString(),
         EntityHealthState.Unknown.ToString(),
-        EntityHealthState.Deleted.ToString(),
+        "Deleted",
     ];
 
     private static readonly string[] s_sanitizedHeaders =
@@ -77,6 +77,7 @@ public sealed class MonitorCommandTests(ITestOutputHelper output, TestProxyFixtu
         new BodyKeySanitizer(new BodyKeySanitizerBody("$..resourceGroup")),
         new BodyKeySanitizer(new BodyKeySanitizerBody("$..displayName")),
         new BodyKeySanitizer(new BodyKeySanitizerBody("$..TimeZone")),
+        new BodyKeySanitizer(new BodyKeySanitizerBody("$..Owners")),
         new BodyKeySanitizer(new BodyKeySanitizerBody("$..customerId")
         {
             Value = EmptyGuid
@@ -195,7 +196,7 @@ public sealed class MonitorCommandTests(ITestOutputHelper output, TestProxyFixtu
             });
 
         Assert.NotNull(queryResult);
-        Assert.Equal(JsonValueKind.Array, queryResult.Value.ValueKind);
+        Assert.Equal(JsonValueKind.Array, queryResult.Value.AssertProperty("results").ValueKind);
     }
 
     [Fact]
@@ -992,10 +993,10 @@ public sealed class MonitorCommandTests(ITestOutputHelper output, TestProxyFixtu
                 { "resource-group", Settings.ResourceGroupName }
             });
 
-        Assert.NotNull(result);
-        Assert.Equal(JsonValueKind.Array, result.Value.ValueKind);
+        var healthModels = result.AssertProperty("healthModels");
+        Assert.Equal(JsonValueKind.Array, healthModels.ValueKind);
 
-        var models = result.Value.EnumerateArray().ToList();
+        var models = healthModels.EnumerateArray().ToList();
         Assert.NotEmpty(models);
 
         Assert.All(models, model =>

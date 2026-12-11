@@ -16,6 +16,7 @@ using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Configuration;
 using Microsoft.Mcp.Core.Extensions;
 using Microsoft.Mcp.Core.Helpers;
+using Microsoft.Mcp.Core.Services.Http;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -41,8 +42,13 @@ public static partial class ServiceCollectionExtensions
     /// <returns>The service collection with MCP server services added.</returns>
     public static IServiceCollection AddAzureMcpServer(this IServiceCollection services, ServerStartOptions serverStartOptions)
     {
+        services.AddSingleton(new SsrfProtectionPolicy(serverStartOptions.DangerouslyDisableSsrfProtectionsByNamespace));
+        services.AddEndpointValidation();
+
         // Register HTTP client services
         services.AddHttpClientServices();
+        services.ConfigureArmHttpClient();
+        services.AddCommandContextAccessor();
 
         // Register ServerRuntimeConfiguration
         var serverRuntimeConfiguration = new ServerRuntimeConfiguration()
@@ -73,21 +79,10 @@ public static partial class ServiceCollectionExtensions
         {
             // Server is configured with '--mode single', configure for single mode.
             services.AddSingleton<IToolLoader, SingleProxyToolLoader>();
-            // SingleToolProxy mode requires CommandGroupDiscoveryStrategy to discover tools in the microsoft/mcp project.
-            services.AddSingleton<CommandGroupDiscoveryStrategy>();
-            services.AddSingleton<IMcpDiscoveryStrategy>(sp =>
+            if (!serverStartOptions.DisableProxyTools)
             {
-                var discoveryStrategies = new List<IMcpDiscoveryStrategy>();
-                if (!serverStartOptions.DisableProxyTools)
-                {
-                    discoveryStrategies.Add(sp.GetRequiredService<RegistryDiscoveryStrategy>());
-                }
-
-                discoveryStrategies.Add(sp.GetRequiredService<CommandGroupDiscoveryStrategy>());
-
-                var logger = sp.GetRequiredService<ILogger<CompositeDiscoveryStrategy>>();
-                return new CompositeDiscoveryStrategy(discoveryStrategies, logger);
-            });
+                services.AddSingleton<IMcpDiscoveryStrategy>(sp => sp.GetRequiredService<RegistryDiscoveryStrategy>());
+            }
         }
         else if (serverStartOptions.Mode == ModeTypes.NamespaceProxy)
         {
@@ -133,6 +128,7 @@ public static partial class ServiceCollectionExtensions
                 };
 
                 toolLoaders.Add(new CommandFactoryToolLoader(
+                    sp.GetRequiredService<ICommandContextAccessor>(),
                     sp.GetRequiredService<ICommandFactory>(),
                     Options.Create(additionalToolsServerRuntimeConfiguration),
                     loggerFactory.CreateLogger<CommandFactoryToolLoader>()));
@@ -144,19 +140,10 @@ public static partial class ServiceCollectionExtensions
         {
             // Server is configured with '--mode consolidated', configure for consolidated mode.
             services.AddSingleton<ConsolidatedToolDiscoveryStrategy>();
-            services.AddSingleton<IMcpDiscoveryStrategy>(sp =>
+            if (!serverStartOptions.DisableProxyTools)
             {
-                var discoveryStrategies = new List<IMcpDiscoveryStrategy>();
-                if (!serverStartOptions.DisableProxyTools)
-                {
-                    discoveryStrategies.Add(sp.GetRequiredService<RegistryDiscoveryStrategy>());
-                }
-
-                discoveryStrategies.Add(sp.GetRequiredService<ConsolidatedToolDiscoveryStrategy>());
-
-                var logger = sp.GetRequiredService<ILogger<CompositeDiscoveryStrategy>>();
-                return new CompositeDiscoveryStrategy(discoveryStrategies, logger);
-            });
+                services.AddSingleton<IMcpDiscoveryStrategy>(sp => sp.GetRequiredService<RegistryDiscoveryStrategy>());
+            }
             services.AddSingleton<IToolLoader>(sp =>
             {
                 var loggerFactory = sp.GetRequiredService<ILoggerFactory>();
@@ -177,6 +164,7 @@ public static partial class ServiceCollectionExtensions
 
                 // NamespaceToolLoader enables direct in-process execution for consolidated tools
                 toolLoaders.Add(new NamespaceToolLoader(
+                    sp.GetRequiredService<ICommandContextAccessor>(),
                     consolidatedCommandFactory,
                     sp.GetRequiredService<IOptions<ServerRuntimeConfiguration>>(),
                     loggerFactory.CreateLogger<NamespaceToolLoader>(),
@@ -191,7 +179,7 @@ public static partial class ServiceCollectionExtensions
             if (!serverStartOptions.DisableProxyTools)
             {
                 services.AddSingleton<RegistryToolLoader>();
-                services.AddSingleton<IMcpDiscoveryStrategy, RegistryDiscoveryStrategy>();
+                services.AddSingleton<IMcpDiscoveryStrategy>(sp => sp.GetRequiredService<RegistryDiscoveryStrategy>());
             }
             services.AddSingleton<IToolLoader>(sp =>
             {

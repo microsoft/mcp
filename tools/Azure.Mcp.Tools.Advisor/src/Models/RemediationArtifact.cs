@@ -1,0 +1,18 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License.
+
+namespace Azure.Mcp.Tools.Advisor.Models;
+
+/// <summary>
+/// A single inline, executable artifact (cli, powershell, bicep, or arm) with its content.
+/// </summary>
+public sealed record RemediationArtifact
+{
+    public string? ArtifactType { get; init; }
+
+    public string? ContentType { get; init; }
+
+    public string? Confidence { get; init; }
+
+    public string? Content { get; init; }
+}

@@ -19,7 +19,9 @@ namespace Fabric.Mcp.Tools.DataFactory.Commands.Pipeline;
     Destructive = false,
     Idempotent = true,
     ReadOnly = true,
-    OpenWorld = false)]
+    OpenWorld = false,
+    Secret = false,
+    LocalRequired = false)]
 public sealed class ListPipelinesCommand(ILogger<ListPipelinesCommand> logger, PipelineHandler handler)
     : AuthenticatedCommand<ListPipelinesOptions, ListPipelinesCommandResult>
 {
@@ -40,7 +42,7 @@ public sealed class ListPipelinesCommand(ILogger<ListPipelinesCommand> logger, P
         else
         {
             _logger.LogError("Error listing pipelines in workspace {WorkspaceId}: {Error}", options.WorkspaceId, result.Error);
-            HandleException(context, new Exception(result.Error));
+            HandleException(context, new InvalidOperationException(result.Error));
         }
 
         return context.Response;

@@ -33,6 +33,7 @@ public sealed class WorkspaceLogSearchCommandTests
     {
         Assert.Equal("search", Command.Name);
         Assert.Equal("search", CommandDefinition.Name);
+        Assert.Equal(ToolOperationPlane.Data, Command.Metadata.OperationPlane);
         Assert.False(Command.Metadata.Destructive);
         Assert.True(Command.Metadata.Idempotent);
         Assert.True(Command.Metadata.ReadOnly);
@@ -73,6 +74,22 @@ public sealed class WorkspaceLogSearchCommandTests
         var response = await ExecuteCommandAsync(args);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        await AssertNoSearchReceived();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_InvalidQuery_ReturnsValidationErrorBeforeServiceCall()
+    {
+        var response = await ExecuteCommandAsync(
+            "--subscription", Subscription,
+            "--resource-group", ResourceGroup,
+            "--workspace", Workspace,
+            "--table", Table,
+            "--query", "| join Other on Id",
+            "--timespan", Timespan);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Equal("The 'join' operator is not supported for Basic or Auxiliary table searches.", response.Message);
         await AssertNoSearchReceived();
     }
 

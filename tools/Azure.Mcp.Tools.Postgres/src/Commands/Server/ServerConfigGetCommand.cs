@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Postgres.Options.Server;
@@ -33,7 +34,7 @@ public sealed class ServerConfigGetCommand(IPostgresService postgresService, ILo
     {
         try
         {
-            var config = await _postgresService.GetServerConfigAsync(options.Subscription!, options.ResourceGroup, options.User, options.Server, options.Tenant, cancellationToken);
+            var config = await _postgresService.GetServerConfigAsync(options.Subscription!, options.ResourceGroup, options.Server, options.Tenant, cancellationToken);
             context.Response.Results = config?.Length > 0 ?
                 ResponseResult.Create(new(config), PostgresJsonContext.Default.ServerConfigGetCommandResult) :
                 null;
@@ -45,5 +46,5 @@ public sealed class ServerConfigGetCommand(IPostgresService postgresService, ILo
         }
         return context.Response;
     }
-    public sealed record ServerConfigGetCommandResult(string Configuration);
+    public sealed record ServerConfigGetCommandResult([property: JsonPropertyName("Configuration")] string Configuration);
 }

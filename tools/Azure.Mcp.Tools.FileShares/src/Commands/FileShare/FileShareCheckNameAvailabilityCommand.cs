@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using Azure.Mcp.Core.Commands.Subscription;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.FileShares.Options.FileShare;
 using Azure.Mcp.Tools.FileShares.Services;
@@ -27,7 +27,7 @@ namespace Azure.Mcp.Tools.FileShares.Commands.FileShare;
     Secret = false,
     LocalRequired = false)]
 public sealed class FileShareCheckNameAvailabilityCommand(ILogger<FileShareCheckNameAvailabilityCommand> logger, IFileSharesService fileSharesService, ISubscriptionResolver subscriptionResolver)
-    : SubscriptionCommand<FileShareCheckNameAvailabilityOptions, FileShareCheckNameAvailabilityCommand.FileShareCheckNameAvailabilityCommandResult>(subscriptionResolver)
+    : BaseFileSharesCommand<FileShareCheckNameAvailabilityOptions, FileShareCheckNameAvailabilityCommand.FileShareCheckNameAvailabilityCommandResult>(subscriptionResolver)
 {
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, FileShareCheckNameAvailabilityOptions options, CancellationToken cancellationToken)
     {
@@ -63,5 +63,8 @@ public sealed class FileShareCheckNameAvailabilityCommand(ILogger<FileShareCheck
         return context.Response;
     }
 
-    public sealed record FileShareCheckNameAvailabilityCommandResult(bool IsAvailable, string? Reason, string? Message);
+    public sealed record FileShareCheckNameAvailabilityCommandResult(
+        bool IsAvailable,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Reason,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Message);
 }

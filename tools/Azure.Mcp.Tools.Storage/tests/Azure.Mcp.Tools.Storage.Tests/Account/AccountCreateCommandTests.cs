@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.Storage.Commands;
 using Azure.Mcp.Tools.Storage.Commands.Account;
@@ -15,6 +16,40 @@ namespace Azure.Mcp.Tools.Storage.Tests.Account;
 
 public class AccountCreateCommandTests : SubscriptionCommandUnitTestsBase<AccountCreateCommand, IStorageService>
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_HasData_IsRetained(bool hasData)
+    {
+        Service.CreateStorageAccount(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool?>(), Arg.Any<string>(),
+            cancellationToken: Arg.Any<CancellationToken>())
+            .Returns(new StorageAccountResult(hasData, null, null, null, null, null, null, null, null));
+
+        var response = await ExecuteCommandAsync(
+            "--account", "testaccount", "--resource-group", "testrg", "--location", "eastus",
+            "--subscription", "sub123");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var account = JsonSerializer.SerializeToElement(response.Results).GetProperty("account");
+        Assert.Equal(hasData, account.GetProperty("hasData").GetBoolean());
+        Assert.False(account.TryGetProperty("name", out _));
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("--allow-shared-key-access true", true)]
+    [InlineData("--allow-shared-key-access false", false)]
+    public async Task ExecuteAsync_InsecureSettingsRequireOptIn(string options, bool sharedKey)
+    {
+        var response = await ExecuteCommandAsync($"--account testaccount --resource-group testrg --location eastus --subscription sub123 {options}");
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        var call = Assert.Single(Service.ReceivedCalls());
+        Assert.Equal(sharedKey, call.GetArguments()[8]);
+    }
+
     [Fact]
     public void Constructor_InitializesCommandCorrectly()
     {
@@ -65,7 +100,7 @@ public class AccountCreateCommandTests : SubscriptionCommandUnitTestsBase<Accoun
                 Arg.Any<string>(),
                 Arg.Any<bool?>(),
                 Arg.Any<string>(),
-                Arg.Any<CancellationToken>())
+                cancellationToken: Arg.Any<CancellationToken>())
                 .Returns(expectedAccount);
         }
 
@@ -101,7 +136,7 @@ public class AccountCreateCommandTests : SubscriptionCommandUnitTestsBase<Accoun
             Arg.Any<string>(),
             Arg.Any<bool?>(),
             Arg.Any<string>(),
-            Arg.Any<CancellationToken>())
+            cancellationToken: Arg.Any<CancellationToken>())
             .ThrowsAsync(conflictException);
 
         // Act
@@ -131,7 +166,7 @@ public class AccountCreateCommandTests : SubscriptionCommandUnitTestsBase<Accoun
             Arg.Any<string>(),
             Arg.Any<bool?>(),
             Arg.Any<string>(),
-            Arg.Any<CancellationToken>())
+            cancellationToken: Arg.Any<CancellationToken>())
             .ThrowsAsync(notFoundException);
 
         // Act
@@ -161,7 +196,7 @@ public class AccountCreateCommandTests : SubscriptionCommandUnitTestsBase<Accoun
             Arg.Any<string>(),
             Arg.Any<bool?>(),
             Arg.Any<string>(),
-            Arg.Any<CancellationToken>())
+            cancellationToken: Arg.Any<CancellationToken>())
             .ThrowsAsync(authException);
 
         // Act
@@ -189,7 +224,7 @@ public class AccountCreateCommandTests : SubscriptionCommandUnitTestsBase<Accoun
             Arg.Any<string>(),
             Arg.Any<bool?>(),
             Arg.Any<string>(),
-            Arg.Any<CancellationToken>())
+            cancellationToken: Arg.Any<CancellationToken>())
             .Returns(Task.FromException<StorageAccountResult>(new Exception("Test error")));
 
         // Act
@@ -237,7 +272,7 @@ public class AccountCreateCommandTests : SubscriptionCommandUnitTestsBase<Accoun
             "Cool",
             true,
             null,
-            Arg.Any<CancellationToken>())
+            cancellationToken: Arg.Any<CancellationToken>())
             .Returns(expectedAccount);
 
         // Act
@@ -261,6 +296,6 @@ public class AccountCreateCommandTests : SubscriptionCommandUnitTestsBase<Accoun
             "Cool",
             true,
             null,
-            Arg.Any<CancellationToken>());
+            cancellationToken: Arg.Any<CancellationToken>());
     }
 }

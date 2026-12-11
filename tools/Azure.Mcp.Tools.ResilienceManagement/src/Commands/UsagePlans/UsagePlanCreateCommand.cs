@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.ResilienceManagement.Commands;
@@ -20,8 +21,9 @@ namespace Azure.Mcp.Tools.ResilienceManagement.Commands.UsagePlans;
     Title = "Create or Update Resilience Usage Plan",
     Description = """
         Creates or updates a resilience usage plan in the specified resource group with the given plan type,
-        and returns the usage plan information including id, name, resource type, location, tags, plan type,
-        and provisioning state. If the usage plan already exists, its properties are updated.
+        waits up to 10 minutes for provisioning to complete, and returns the completed usage plan information
+        including id, name, resource type, location, tags, plan type, and provisioning state.
+        If the usage plan already exists, its properties are updated.
         This tool can also be used to set up a new usage plan.
         """,
     OperationPlane = ToolOperationPlane.Control,
@@ -42,6 +44,44 @@ public sealed class UsagePlanCreateCommand(ILogger<UsagePlanCreateCommand> logge
         base.ValidateOptions(options, validationResult);
 
         UsagePlanResourceNameValidator.Validate(options.UsagePlan, "usage plan", validationResult);
+
+        try
+        {
+            _ = ParseTags(options.Tags);
+        }
+        catch (ArgumentException ex)
+        {
+            validationResult.Errors.Add(ex.Message);
+        }
+    }
+
+    internal static IReadOnlyDictionary<string, string>? ParseTags(string? tags)
+    {
+        if (tags is null)
+        {
+            return null;
+        }
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(tags);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                throw new ArgumentException("--tags must be a JSON object of string values.");
+            }
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (JsonProperty tag in document.RootElement.EnumerateObject())
+            {
+                if (string.IsNullOrWhiteSpace(tag.Name) || tag.Value.ValueKind != JsonValueKind.String || !result.TryAdd(tag.Name, tag.Value.GetString()!))
+                {
+                    throw new ArgumentException("--tags must be a JSON object with unique, non-empty names and string values.");
+                }
+            }
+            return result;
+        }
+        catch (JsonException)
+        {
+            throw new ArgumentException("--tags must be valid JSON.");
+        }
     }
 
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, UsagePlanCreateOptions options, CancellationToken cancellationToken)
@@ -53,6 +93,7 @@ public sealed class UsagePlanCreateCommand(ILogger<UsagePlanCreateCommand> logge
                 options.UsagePlan,
                 options.PlanType,
                 options.Subscription!,
+                ParseTags(options.Tags),
                 options.Tenant,
                 cancellationToken);
 
@@ -73,6 +114,7 @@ public sealed class UsagePlanCreateCommand(ILogger<UsagePlanCreateCommand> logge
 
     protected override string GetErrorMessage(Exception ex) => ex switch
     {
+        TimeoutException => "The usage plan create or update request timed out. Check the usage plan state before trying again.",
         RequestFailedException reqEx when reqEx.Status == (int)HttpStatusCode.Conflict =>
             "The usage plan could not be created or updated because it conflicts with the current resource state.",
         RequestFailedException reqEx when reqEx.Status == (int)HttpStatusCode.Forbidden =>
@@ -83,6 +125,10 @@ public sealed class UsagePlanCreateCommand(ILogger<UsagePlanCreateCommand> logge
             "The usage plan request failed. Verify the request parameters and try again.",
         _ => base.GetErrorMessage(ex)
     };
+
+    protected override HttpStatusCode GetStatusCode(Exception ex) => ex is TimeoutException
+        ? HttpStatusCode.GatewayTimeout
+        : base.GetStatusCode(ex);
 
     public record UsagePlanCreateCommandResult(UsagePlanInfo UsagePlan);
 }

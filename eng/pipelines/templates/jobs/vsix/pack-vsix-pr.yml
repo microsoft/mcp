@@ -1,0 +1,44 @@
+jobs:
+- job: PackVSIXForPR
+  displayName: "Pack VSIX"
+  steps:
+  - checkout: self
+    fetchDepth: 0
+
+  - download: current
+    artifact: build_info
+    displayName: "Download build_info"
+
+  - download: current
+    displayName: "Download binaries"
+
+  - task: UseNode@1
+    displayName: "Install Node.js 24"
+    inputs:
+      version: "24.x"
+
+  # Authenticated so the azure-sdk feed can pull versions it has not yet
+  # cached from its npmjs upstream (e.g. in dependency bump PRs).
+  - template: /eng/common/pipelines/templates/steps/create-authenticated-npmrc.yml
+
+  - task: Powershell@2
+    displayName: "Prepare binaries for VSIX"
+    inputs:
+      pwsh: true
+      filePath: $(Build.SourcesDirectory)/eng/scripts/Compress-ForSigning.ps1
+      arguments: >
+        -BuildInfoPath '$(Pipeline.Workspace)/build_info/build_info.json'
+        -ArtifactsPath '$(Pipeline.Workspace)'
+        -ArtifactPrefix 'binaries_'
+        -OutputPath '$(Pipeline.Workspace)/binaries'
+        -PrepareForVsix
+
+  - task: Powershell@2
+    displayName: "Pack VSIX"
+    inputs:
+      pwsh: true
+      filePath: $(Build.SourcesDirectory)/eng/scripts/Pack-Vsix.ps1
+      arguments: >
+        -BuildInfoPath '$(Pipeline.Workspace)/build_info/build_info.json'
+        -ArtifactsPath '$(Pipeline.Workspace)/binaries'
+        -OutputPath '$(Build.ArtifactStagingDirectory)'

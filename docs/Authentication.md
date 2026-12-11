@@ -56,8 +56,34 @@ Regardless of which credential is used, the authenticated identity must have the
 | Environment | Recommended setup |
 |---|---|
 | **Local development** | Sign in with `az login`, VS Code Azure extension, or Azure PowerShell. The chain picks it up automatically. |
-| **CI / CD pipelines** | Set `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, and `AZURE_TENANT_ID` environment variables (service principal). |
-| **Production (hosted)** | HTTP transport is recommended for production hosting — see Remote [Authentication (HTTP Transport)](#remote-authentication-http-transport). If STDIO is required, set AZURE_TOKEN_CREDENTIALS=prod to restrict the chain to Environment, Workload Identity, and Managed Identity credentials only — no interactive browser fallback. |
+| **Azure Pipelines** | Use an Azure Resource Manager service connection with workload identity federation and select `AzurePipelinesCredential` as described below. |
+| **Other CI / CD pipelines** | Set `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, and `AZURE_TENANT_ID` environment variables (service principal). |
+| **Production (hosted)** | HTTP transport is recommended for production hosting — see Remote [Authentication (HTTP Transport)](#remote-authentication-http-transport). If STDIO is required, set AZURE_TOKEN_CREDENTIALS=prod to restrict the chain to Environment, Azure Pipelines (when configured), Workload Identity, and Managed Identity credentials only — no interactive browser fallback. |
+
+### Azure Pipelines workload identity
+
+Azure MCP Server can authenticate as an Azure Resource Manager service connection configured with workload identity federation. This avoids client secrets and does not depend on Azure CLI or Azure PowerShell login state.
+
+Set `AZURE_TOKEN_CREDENTIALS=AzurePipelinesCredential` in an `AzureCLI@2` or `AzurePowerShell@5` task and map `SYSTEM_ACCESSTOKEN` explicitly:
+
+```yaml
+- task: AzurePowerShell@5
+  displayName: Run Azure MCP
+  env:
+    AZURE_TOKEN_CREDENTIALS: AzurePipelinesCredential
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+  inputs:
+    azureSubscription: my-workload-identity-service-connection
+    azurePowerShellVersion: LatestVersion
+    scriptType: InlineScript
+    Inline: |
+      # Run Azure MCP commands here.
+    pwsh: true
+```
+
+The task provides `AZURESUBSCRIPTION_TENANT_ID`, `AZURESUBSCRIPTION_CLIENT_ID`, and `AZURESUBSCRIPTION_SERVICE_CONNECTION_ID`. Azure Pipelines does not map `SYSTEM_ACCESSTOKEN` automatically, so the `env` entry shown above is required. These service connection variables are supported only by `AzureCLI@2` and `AzurePowerShell@5` tasks.
+
+When `AZURE_TOKEN_CREDENTIALS=prod`, Azure MCP adds `AzurePipelinesCredential` after `EnvironmentCredential` only when all four variables are available, then preserves the `WorkloadIdentityCredential` and `ManagedIdentityCredential` fallbacks. The service connection identity must have the Azure RBAC permissions required by the commands being run.
 
 ---
 
@@ -99,6 +125,144 @@ Every incoming request must carry a valid Entra ID bearer token with the require
 
 > [!NOTE]
 > The inbound authentication is determined entirely by the OAuth flow the client uses — the Azure MCP Server validates the incoming token and required claim but does not control how it is obtained.
+
+### Client ID Metadata Documents (CIMD)
+
+CIMD identifies the OAuth **client** using the URL of its metadata document; the MCP server remains a separately registered protected resource. The server does not host the client's document or require CIMD-specific token validation. See Microsoft's [CIMD documentation](https://learn.microsoft.com/entra/agent-id/client-id-metadata-documents) for current availability and requirements.
+
+The `McpServer` settings below were added to support CIMD discovery and resource alignment. For the CIMD setup documented here, configure the canonical MCP endpoint URI, such as `https://mcp.contoso.com/mcp`, and the tenant-specific CIMD authorization server. The path in the resource URI determines where the MCP endpoint is mapped, and the server advertises the fixed `Mcp.Tools.ReadWrite` delegated scope using that URI as its Application ID URI.
+
+> [!IMPORTANT]
+> Use a non-root endpoint such as `https://mcp.contoso.com/mcp` without a trailing slash for this Entra setup. Set the same canonical URI as `McpServer:Resource` and the Application ID URI.
+
+To use a CIMD-capable client with the remote server:
+
+1. **Configure the client.** Follow Microsoft's [client configuration guide](https://learn.microsoft.com/entra/agent-id/configure-client-id-metadata-document) and verify that the chosen authorization server supports CIMD.
+2. **Configure the server and its app registration.** Follow [Configure an MCP endpoint at `/mcp`](#configure-an-mcp-endpoint-at-mcp) below. Use the same canonical MCP endpoint URI for `McpServer:Resource` and the Entra Application ID URI, and expose `Mcp.Tools.ReadWrite`. The server advertises `<Application ID URI>/Mcp.Tools.ReadWrite` automatically. Configure `AzureAd` with the tenant and client ID of the server app registration; see Microsoft's [Entra MCP guide](https://learn.microsoft.com/entra/agent-id/secure-mcp-server-with-entra-id) for the current CIMD authorization server identifier.
+3. **Configure the authorization server.** Set `McpServer:AuthorizationServers` to the `https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08` identifier, which supports CIMD. Without it, the server advertises the standard v2.0 identifier, which may not support CIMD.
+4. **Approve access.** The client requests the advertised resource and delegated scope. Follow Microsoft's [CIMD client management guide](https://learn.microsoft.com/entra/agent-id/manage-client-id-metadata-document-clients) for current tenant approval and consent requirements. The signed-in user also needs appropriate Azure RBAC permissions for the requested operations.
+
+### Protected Resource Metadata and Endpoint Configuration
+
+MCP clients that are not pre-configured with authorization details discover them from the server's [OAuth 2.0 Protected Resource Metadata](https://www.rfc-editor.org/rfc/rfc9728) (PRM), which is linked from the `resource_metadata` parameter of the `WWW-Authenticate` header on `401` responses.
+
+The settings in this section support the [CIMD setup above](#client-id-metadata-documents-cimd) by controlling the endpoint and the metadata clients use to obtain tokens. They are opt-in: existing deployments do not need to change. If you don't configure them, the server keeps its default behavior:
+
+- The MCP endpoint is served at `/`.
+- The PRM `resource` is derived from the request scheme and host.
+- The authorization server is `<AzureAd:Instance>/<AzureAd:TenantId>/v2.0`.
+- The advertised scope is `<AzureAd:ClientId>/Mcp.Tools.ReadWrite`.
+
+For the CIMD walkthrough, configure `McpServer:Resource` to the canonical endpoint URI. Its path determines the MCP route, while the full URI is advertised as the PRM resource and used to derive the delegated scope. Clients send the PRM `resource` as an [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707) `resource` parameter that must match an Application ID URI registered in Entra ID. When `Resource` is omitted, the MCP endpoint remains at `/`.
+
+These settings use the standard .NET configuration system. Set them in `appsettings.json` or another configuration provider, or override them with environment variables.
+
+| Configuration key | Environment variable | Description |
+|---|---|---|
+| `McpServer:Resource` | `McpServer__Resource` | Canonical URI for the MCP endpoint and protected resource, for example `https://mcp.contoso.com/mcp`. Its path determines where the MCP endpoint is mapped; a URI without a path maps at `/`. Must be `https` (`http` is allowed only for loopback hosts) and must not contain a query or fragment. The value is advertised exactly as configured. |
+| `McpServer:AuthorizationServers:0` | `McpServer__AuthorizationServers__0` | Authorization server identifier to advertise instead of the default. Add more entries with `:1`, `:2`, and so on. |
+
+#### Configure an MCP endpoint at `/mcp`
+
+1. For this CIMD setup, choose a non-root URL that clients will use for the MCP endpoint, for example `https://mcp.contoso.com/mcp`.
+2. In the MCP server's Entra ID app registration, add the same URL as an Application ID URI. Make sure the app exposes the `Mcp.Tools.ReadWrite` delegated scope. Depending on your tenant's app management policies, Entra ID may require an `https` Application ID URI to use a verified domain of the tenant.
+3. Configure the server app registration to issue v2 access tokens by setting `requestedAccessTokenVersion` to `2` in its manifest. The server's Microsoft.Identity.Web AOT integration validates the audience against `AzureAd:ClientId` for v2 tokens (or `api://<ClientId>` for v1 tokens); it does not apply `AzureAd:Audience`.
+4. Add the `AzureAd` and `McpServer` settings to `appsettings.json`, replacing the placeholders. Use the same tenant in both sections:
+
+   ```json
+   {
+     "AzureAd": {
+       "Instance": "https://login.microsoftonline.com/",
+       "TenantId": "<tenant-id>",
+       "ClientId": "<server-app-client-id>"
+     },
+     "McpServer": {
+       "Resource": "https://mcp.contoso.com/mcp",
+       "AuthorizationServers": [
+         "https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08"
+       ]
+     }
+   }
+   ```
+
+   Or set the equivalent environment variables:
+
+   ```bash
+   export AzureAd__Instance=https://login.microsoftonline.com/
+   export AzureAd__TenantId=<tenant-id>
+   export AzureAd__ClientId=<server-app-client-id>
+   export McpServer__Resource=https://mcp.contoso.com/mcp
+   export McpServer__AuthorizationServers__0="https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08"
+   ```
+
+5. Start the server in remote HTTP mode and configure MCP clients to connect to `https://mcp.contoso.com/mcp`.
+6. Verify the advertised metadata:
+
+   ```bash
+   curl https://mcp.contoso.com/.well-known/oauth-protected-resource/mcp
+   ```
+
+   The response should contain the configured `resource` and `authorization_servers`, plus the `Mcp.Tools.ReadWrite` delegated scope derived from the resource. An unauthenticated request to `/mcp` returns `401` with a `resource_metadata` value that points to this metadata URL.
+
+When `Resource` has a path, the server maps MCP requests there, and the challenge points to the matching metadata path (for example, `/.well-known/oauth-protected-resource/mcp`). The configured public `Resource` also determines the metadata URL's scheme and host. Without `Resource`, MCP remains at `/` and the SDK derives the resource from each request. Behind a TLS-terminating reverse proxy (for example, Azure Container Apps ingress), set `AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS=true`. With `Resource`, the metadata endpoint then matches on path only, so it is served even though the proxy forwards requests over `http`, and the challenge still advertises the configured public metadata URL. Without `Resource`, the flag applies `X-Forwarded-Proto` to discovery URLs only. In both cases the request itself is not modified. Use the flag only when the server is reachable solely through a trusted proxy. Invalid values fail at startup.
+
+#### Override advertised authorization servers
+
+The following examples assume `AzureAd` is configured as above and show the effect of `McpServer:AuthorizationServers`. In both cases, the resource, endpoint path, and derived `Mcp.Tools.ReadWrite` scope stay the same.
+
+Without an override, the server derives the advertised authorization server from `AzureAd:Instance` and `AzureAd:TenantId`:
+
+```json
+{
+  "McpServer": {
+    "Resource": "https://mcp.contoso.com/mcp"
+  }
+}
+```
+
+With the `AzureAd` settings above, the protected resource metadata includes:
+
+```json
+{
+  "authorization_servers": [
+    "https://login.microsoftonline.com/<tenant-id>/v2.0"
+  ]
+}
+```
+
+With an override, the server advertises the configured authorization server identifier instead. For the CIMD preview, use the tenant-specific identifier:
+
+```json
+{
+  "McpServer": {
+    "Resource": "https://mcp.contoso.com/mcp",
+    "AuthorizationServers": [
+      "https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08"
+    ]
+  }
+}
+```
+
+The protected resource metadata then includes:
+
+```json
+{
+  "authorization_servers": [
+    "https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08"
+  ]
+}
+```
+
+The override changes discovery metadata only; it does not change `AzureAd` token validation. The advertised authorization server must issue tokens accepted by the server's `AzureAd` configuration. The default authorization server may not support CIMD discovery.
+
+The equivalent environment variable is `McpServer__AuthorizationServers__0`. Advertise the authorization server identifier, not the full `/.well-known/openid-configuration` metadata URL.
+
+Keep the following in mind when configuring these settings:
+
+- **Align the resource, Application ID URI, endpoint, and scope.** Clients may request a token with the PRM `resource` as the RFC 8707 `resource` parameter together with the advertised scope. Use the same endpoint URI in `McpServer:Resource` and Entra ID; its path determines the server route, and the server advertises the fixed `Mcp.Tools.ReadWrite` scope by appending it to the resource URI (removing trailing slashes before appending).
+- **Keep discovery and validation aligned.** `AzureAd` configures the issuer and token validation; `McpServer:AuthorizationServers` only changes the authorization server identifiers advertised to clients. Use the same tenant in both. The Microsoft.Identity.Web AOT integration validates v2 token audiences against `AzureAd:ClientId` and v1 token audiences against `api://<AzureAd:ClientId>`; it does not apply `AzureAd:Audience`. For this custom Application ID URI setup, configure the server app registration to issue v2 access tokens. Advertised scopes must resolve to the `Mcp.Tools.ReadWrite` delegated permission on the server's app registration, and incoming tokens must contain the `Mcp.Tools.ReadWrite` scope or `Mcp.Tools.ReadWrite.All` app role.
+- **Authorization and consent.** `McpServer:AuthorizationServers` changes discovery only; it does not change token validation. The advertised server must issue tokens accepted by `AzureAd`, and the `Mcp.Tools.ReadWrite` permission must be consented to according to tenant policy.
+- **Single-tenant only.** Issuer validation is bound to `AzureAd__TenantId`. Multi-tenant configurations (such as `organizations` or `common` authorities) have not been validated with these settings.
 
 ### Outbound Authentication
 

@@ -10,23 +10,24 @@ namespace Azure.Mcp.Tools.StorageSync.Models;
 /// Data transfer object for Cloud Endpoint information.
 /// </summary>
 public sealed record CloudEndpointDataSchema(
-    [property: JsonPropertyName("id")] string? Id = null,
-    [property: JsonPropertyName("name")] string? Name = null,
-    [property: JsonPropertyName("type")] string? Type = null,
-    [property: JsonPropertyName("storageAccountResourceId")] string? StorageAccountResourceId = null,
-    [property: JsonPropertyName("azureFileShareName")] string? AzureFileShareName = null,
-    [property: JsonPropertyName("storageAccountTenantId")] string? StorageAccountTenantId = null,
-    [property: JsonPropertyName("partnershipId")] string? PartnershipId = null,
-    [property: JsonPropertyName("provisioningState")] string? ProvisioningState = null,
-    [property: JsonPropertyName("lastOperationName")] string? LastOperationName = null,
-    [property: JsonPropertyName("lastWorkflowId")] string? LastWorkflowId = null,
-    [property: JsonPropertyName("friendlyName")] string? FriendlyName = null,
-    [property: JsonPropertyName("changeEnumerationStatus")] string? ChangeEnumerationStatus = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Name = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? StorageAccountResourceId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? AzureFileShareName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? StorageAccountTenantId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PartnershipId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LastOperationName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LastWorkflowId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? FriendlyName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ChangeEnumerationStatus = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? ChangeEnumerationIntervalDays = null)
 {
     /// <summary>
     /// Default constructor for deserialization.
     /// </summary>
-    public CloudEndpointDataSchema() : this(null, null, null, null, null, null, null, null, null, null, null, null) { }
+    public CloudEndpointDataSchema() : this(null, null, null, null, null, null, null, null, null, null, null, null, null) { }
 
     /// <summary>
     /// Creates a CloudEndpointDataSchema from a CloudEndpointResource.
@@ -46,7 +47,8 @@ public sealed record CloudEndpointDataSchema(
             data.LastOperationName,
             data.LastWorkflowId,
             data.FriendlyName,
-            data.ChangeEnumerationStatus?.ToString()
+            data.ChangeEnumerationStatus?.ToString(),
+            data.ChangeEnumerationIntervalDays
         );
     }
 }

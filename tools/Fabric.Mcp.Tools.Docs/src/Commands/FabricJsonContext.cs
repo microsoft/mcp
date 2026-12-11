@@ -10,10 +10,15 @@ namespace Fabric.Mcp.Tools.Docs.Commands;
 
 
 [JsonSerializable(typeof(FabricPublicApi))]
-[JsonSerializable(typeof(ListItemTypesCommand.ItemTypeListCommandResult))]
+[JsonSerializable(typeof(GetBestPracticesCommand.GetBestPracticesCommandResult))]
 [JsonSerializable(typeof(GetExamplesCommand.ExampleFileResult))]
-[JsonSerializable(typeof(string))]
-[JsonSerializable(typeof(IEnumerable<string>))]
+[JsonSerializable(typeof(GetItemApisCommand.GetItemApisCommandResult))]
+[JsonSerializable(typeof(GetItemDefinitionCommand.GetItemDefinitionCommandResult))]
+[JsonSerializable(typeof(GetPlatformApisCommand.GetPlatformApisCommandResult))]
+[JsonSerializable(typeof(ListItemTypesCommand.ItemTypeListCommandResult))]
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 public partial class FabricJsonContext : JsonSerializerContext
 {
 }

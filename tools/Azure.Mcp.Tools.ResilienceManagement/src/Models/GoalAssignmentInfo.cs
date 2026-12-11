@@ -1,25 +1,26 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
+using System.Text.Json;
 
 namespace Azure.Mcp.Tools.ResilienceManagement.Models;
 
 public sealed record GoalAssignmentInfo(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("properties")] GoalAssignmentInfoProperties? Properties = null,
-    [property: JsonPropertyName("systemData")] GoalAssignmentInfoSystemData? SystemData = null);
+    string Id,
+    string Name,
+    GoalAssignmentInfoProperties? Properties = null,
+    GoalAssignmentInfoSystemData? SystemData = null);
 
 public sealed record GoalAssignmentInfoProperties(
-    [property: JsonPropertyName("goalAssignmentType")] string GoalAssignmentType,
-    [property: JsonPropertyName("goalTemplateId")] string GoalTemplateId,
-    [property: JsonPropertyName("provisioningState")] string ProvisioningState);
+    string ProvisioningState,
+    bool? RequireZonalResiliency = null,
+    IReadOnlyList<GoalServiceLevelTargetInfo>? ServiceLevelResources = null,
+    JsonElement? ErrorDetails = null);
 
 public sealed record GoalAssignmentInfoSystemData(
-    [property: JsonPropertyName("createdAt")] string CreatedAt,
-    [property: JsonPropertyName("createdBy")] string CreatedBy,
-    [property: JsonPropertyName("createdByType")] string CreatedByType,
-    [property: JsonPropertyName("lastModifiedAt")] string LastModifiedAt,
-    [property: JsonPropertyName("lastModifiedBy")] string LastModifiedBy,
-    [property: JsonPropertyName("lastModifiedByType")] string LastModifiedByType);
+    string CreatedAt,
+    string CreatedBy,
+    string CreatedByType,
+    string LastModifiedAt,
+    string LastModifiedBy,
+    string LastModifiedByType);

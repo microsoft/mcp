@@ -15,6 +15,7 @@ param(
 
 . "$PSScriptRoot/../common/scripts/common.ps1"
 . "$PSScriptRoot/helpers/BuildHelpers.ps1"
+. "$PSScriptRoot/helpers/VsixVersionHelpers.ps1"
 $RepoRoot = $RepoRoot.Path.Replace('\', '/')
 $isPipelineRun = $CI -or $env:TF_BUILD -eq 'true'
 $isPullRequestBuild = $env:BUILD_REASON -eq 'PullRequest'
@@ -94,68 +95,11 @@ if (!$OutputPath) {
 $serverDirectories = Get-ChildItem "$RepoRoot/servers" -Directory
 $toolDirectories = Get-ChildItem "$RepoRoot/tools" -Directory
 $coreDirectories = Get-ChildItem "$RepoRoot/core" -Directory
+$analyzerDirectory = "$RepoRoot/eng/analyzers/Microsoft.Mcp.Analyzers"
 
 # Public releases always use the version from the repo without a dynamic prerelease suffix, except for test pipelines
 # which always use a dynamic prerelease suffix to allow for multiple releases from the same commit
 $dynamicPrereleaseVersion = $PublishTarget -ne 'public' -or $TestPipeline
-
-# Function to get the latest VSIX version from VS Code Marketplace
-function Get-LatestMarketplaceVersion {
-    param(
-        [string]$PublisherId,
-        [string]$ExtensionId,
-        [int]$MajorVersion
-    )
-
-    try {
-        $marketplaceUrl = "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery?api-version=7.1-preview.1"
-        $body = @{
-            filters = @(
-                @{
-                    criteria = @(
-                        # filterType 7 = ExtensionName: Filter by the unique identifier (publisher.extensionName)
-                        @{ filterType = 7; value = "$PublisherId.$ExtensionId" }
-                    )
-                }
-            )
-            # flags 914 = IncludeVersions | IncludeFiles | IncludeAssetUri | IncludeStatistics
-            # This requests version information needed to determine the latest published version
-            flags   = 914
-        } | ConvertTo-Json -Depth 10
-
-        $response = Invoke-RestMethod -Uri $marketplaceUrl -Method Post -Body $body -ContentType "application/json" -ErrorAction SilentlyContinue
-
-        if ($response.results -and $response.results[0].extensions) {
-            $extension = $response.results[0].extensions[0]
-            if ($extension.versions -and $extension.versions.Count -gt 0) {
-                # Get all versions and filter for the target major.0.X pattern
-                $allVersions = $extension.versions | ForEach-Object { $_.version }
-                $matchingVersions = $allVersions | Where-Object {
-                    $_ -match "^$MajorVersion\.0\.(\d+)$"
-                } | ForEach-Object {
-                    [PSCustomObject]@{
-                        Version = $_
-                        Patch   = [int]$Matches[1]
-                    }
-                }
-
-                if ($matchingVersions) {
-                    $maxPatch = ($matchingVersions | Measure-Object -Property Patch -Maximum).Maximum
-                    return [PSCustomObject]@{
-                        LatestVersion = "$MajorVersion.0.$maxPatch"
-                        MaxPatch      = $maxPatch
-                        NextPatch     = $maxPatch + 1
-                    }
-                }
-            }
-        }
-    }
-    catch {
-        Write-Verbose "Could not fetch marketplace versions: $_"
-    }
-
-    return $null
-}
 
 function CheckVariable($name) {
     $value = [Environment]::GetEnvironmentVariable($name)
@@ -205,7 +149,7 @@ function Get-PathsToTest {
     # - Changes in eng/ are "core" changes
     # - Changes in core/ are "core" changes
     # - Changes to tools/Azure.Mcp.Tools.Redis are "Azure.Mcp.Tools.Redis" changes
-    # - If you change any "core" files, we need to test all of the "core" path as well as a few canary tools
+    # - If you change any "core" files, we need to test all projects
     # - If you change just tool files, we need to test the tools you changed
 
     # If the caller passed in a ServiceName, then only the tools that the server depends on are in scope to test
@@ -223,17 +167,17 @@ function Get-PathsToTest {
         $projectReferences = (dotnet build $serverProject -getItem:ProjectReference | ConvertFrom-Json).Items.ProjectReference.FullPath
 
         # We can put full paths here because they'll be reduced to relative project directory paths in the "reduce down" step below
-        @() + $serverProject + $projectReferences
+        @() + $serverProject + $projectReferences + $analyzerDirectory
     }
     else {
-        @() + $coreDirectories + $serverDirectories + $toolDirectories
+        @() + $coreDirectories + $serverDirectories + $toolDirectories + $analyzerDirectory
     }
 
     # Reduce down to paths like:
     #   tools/Azure.Mcp.Tools.Storage
     #   core/Fabric.Mcp.Core
     #   servers/Azure.Mcp.Server
-    $projectDirectoryPattern = '^(tools|servers|core)/[^/]+'
+    $projectDirectoryPattern = '^(?:(?:tools|servers|core)/[^/]+|eng/analyzers/[^/]+)'
 
     $normalizedPaths = $paths
     | Get-RepoRelativePath -NormalizeSeparators
@@ -242,78 +186,21 @@ function Get-PathsToTest {
     | Sort-Object -Unique
 
     if ($isPullRequestBuild) {
-        # Set of files that don't require build or test when changed
-        $skipFiles = @(
-            'CHANGELOG.md',
-            'README.md',
-            'SUPPORT.md',
-            'TROUBLESHOOTING.md',
-            'CONTRIBUTING.md',
-            'CODE_OF_CONDUCT.md',
-            'SECURITY.md',
-            'NOTICE.txt',
-            'LICENSE'
-        )
-
         # If we're in a pull request, use the set of changed files to narrow down the set of paths to test.
-        $changedFiles = Get-ChangedFiles
-        # When common code builds all, track whether engineering, the Core libraries, or shared build changed. If so, build everything.
-        $coreChanged = $CommonCodeBuildsAll -and ($changedFiles | Where-Object { $_ -match '^core/(Azure|Fabric|Microsoft).Mcp.Core/src/' }).Count -gt 0
-        $engChanged = $CommonCodeBuildsAll -and  ($changedFiles | Where-Object { $_ -match '^eng/' }).Count -gt 0
-        $sharedBuildChanged = $CommonCodeBuildsAll -and  ($changedFiles | Where-Object { $_ -match '^Directory.(Build|Packages).props' }).Count -gt 0
-        if ($coreChanged -or $engChanged -or $sharedBuildChanged) {
-            Write-Host "Core, engineering, or shared build changes detected. Building everything." -ForegroundColor Yellow
-            $pathsToTest = @()
+        # Include deletions and both sides of renames so removing or moving code still selects the affected projects.
+        # spellchecker: ignore TARGETBRANCH SOURCECOMMITID quotepath
+        $targetBranch = "origin/$($env:SYSTEM_PULLREQUEST_TARGETBRANCH -replace '^refs/heads/')"
+        $sourceCommit = $env:SYSTEM_PULLREQUEST_SOURCECOMMITID
+        $changedFiles = @(git -c core.quotepath=off diff "$targetBranch...$sourceCommit" --name-only --no-renames)
+        if ($LASTEXITCODE -ne 0) {
+            LogWarning "Unable to determine changed files between $targetBranch and $sourceCommit. Building everything."
         }
         else {
-            # Assuming $changedFiles = [
-            #   tools/Azure.Mcp.Tools.Storage/src/someFile.cs    <- "Azure.Mcp.Tools.Storage"
-            #   tools/Azure.Mcp.Tools.Monitoring/README.md       <- "Azure.Mcp.Tools.Monitoring"
-            #   core/src/commonClass.cs                          <- "Core"
-            #   eng/scripts/SomeScript.ps1                       <- "Core"
-            # ]
-            Write-Host ''
-
-            # Currently, we don't exclude non-code files from the changed files list.
-            # For example, updating a markdown file in a service path will still trigger tests for that path.
-            # Updating a file outside of the defined paths will be seen as a change to the core path.
-            $changedPaths = @($changedFiles
-                | Where-Object { $skipFiles -notcontains (Split-Path $_ -Leaf) }
-                | ForEach-Object { $_ -match $projectDirectoryPattern -and $normalizedPaths -contains $Matches[0] ? $Matches[0] : 'core/Microsoft.Mcp.Core' }
-                | Sort-Object -Unique)
-
-            <# This makes $changedPaths = @(
-                'tools/Azure.Mcp.Tools.Storage',
-                'tools/Azure.Mcp.Tools.Monitoring',
-                'core/Microsoft.Mcp.Core'
-            ) #>
-
-            if ($changedPaths.Count -eq 0) {
-                Write-Host "No changed, testable paths detected. Defaulting to core." -ForegroundColor Yellow
-                $changedPaths = @('core/Microsoft.Mcp.Core')
+            Write-Host "Changed files:`n    $($changedFiles -join "`n    ")"
+            $changedPathSelection = Get-ChangedTestPaths -ChangedFiles $changedFiles -KnownPaths $normalizedPaths -CommonCodeBuildsAll $CommonCodeBuildsAll
+            if (-not $changedPathSelection.BuildAll) {
+                $normalizedPaths = @($changedPathSelection.Paths | Sort-Object -Unique)
             }
-            else {
-                Write-Host "Changed paths detected: $($changedPaths -join ', ')"
-            }
-
-            if ($pathsToTest -notcontains 'core/Microsoft.Mcp.Core') {
-                $pathsToTest = $changedPaths
-            }
-
-            # Always include Azure.Mcp.Server to run ConsolidatedModeTests.cs in all PRs
-            if ($pathsToTest -notcontains 'servers/Azure.Mcp.Server') {
-                Write-Host "Adding servers/Azure.Mcp.Server to test paths for PR validation" -ForegroundColor Cyan
-                $pathsToTest += 'servers/Azure.Mcp.Server'
-            }
-
-            $normalizedPaths = @($pathsToTest | Sort-Object -Unique)
-
-            <# Making $paths = @(
-                'tools/Azure.Mcp.Tools.Storage',
-                'tools/Azure.Mcp.Tools.Monitoring',
-                'core/Microsoft.Mcp.Core',
-                'tools/Azure.Mcp.Tools.KeyVault'  <-- from Microsoft.Mcp.Core's server canary list
-            ) #>
         }
     }
 
@@ -327,8 +214,12 @@ function Get-PathsToTest {
         $testResourcesPath = "$path/tests"
         $rootedTestResourcesPath = "$($using:RepoRoot)/$testResourcesPath"
         $hasTestResources = Test-Path "$rootedTestResourcesPath/test-resources.bicep"
-        $hasTestsProject = Test-Path "$rootedTestResourcesPath/$projectName.Tests/$projectName.Tests.csproj"
-        $testProjectDetails = $hasTestsProject ? (& "$($using:PSScriptRoot)/Get-ProjectProperties.ps1" -Path "$rootedTestResourcesPath/$projectName.Tests/$projectName.Tests.csproj") : $null
+        $testProjectPath = "$rootedTestResourcesPath/$projectName.Tests/$projectName.Tests.csproj"
+        if (!(Test-Path $testProjectPath)) {
+            $testProjectPath = "$rootedTestResourcesPath/$projectName.Tests.csproj"
+        }
+        $hasTestsProject = Test-Path $testProjectPath
+        $testProjectDetails = $hasTestsProject ? (& "$($using:PSScriptRoot)/Get-ProjectProperties.ps1" -Path $testProjectPath) : $null
         $result = $false
         # Need to parse $testProjectDetails.HasLiveTests and HasUnitTests as they're based on JSON values, therefore will not be a PowerShell boolean
         $hasUnitTests = $hasTestsProject -and [bool]::TryParse($testProjectDetails.HasUnitTests, [ref]$result) -and $result
@@ -373,6 +264,93 @@ function Get-PathsToTest {
     $pathsToTest = $pathsToTest | Where-Object { -not $_._error } | ForEach-Object { $_.Remove('_error'); $_ } | Sort-Object { $_.path }
 
     return $pathsToTest
+}
+
+function Get-ChangedTestPaths {
+    param(
+        [string[]] $ChangedFiles,
+        [string[]] $KnownPaths,
+        [bool] $CommonCodeBuildsAll
+    )
+
+    $coreChanged = $CommonCodeBuildsAll -and ($ChangedFiles | Where-Object { $_ -match '^core/(Azure|Fabric|Microsoft)\.Mcp\.Core/src/' }).Count -gt 0
+    # Shared test helper libraries are consumed by tool and server test projects, not by their owning core test project.
+    $sharedTestHelpersChanged = $CommonCodeBuildsAll -and ($ChangedFiles | Where-Object { $_ -match '^core/(Azure|Microsoft)\.Mcp\.Core/tests/(Azure|Microsoft)\.Mcp\.Tests/' }).Count -gt 0
+    $engChanged = $CommonCodeBuildsAll -and ($ChangedFiles | Where-Object { $_ -match '^eng/' }).Count -gt 0
+    $sharedBuildChanged = $CommonCodeBuildsAll -and ($ChangedFiles | Where-Object { $_ -match '^(Directory\.(Build|Packages)\.(props|targets)|global\.json)$' }).Count -gt 0
+    if ($coreChanged -or $sharedTestHelpersChanged -or $engChanged -or $sharedBuildChanged) {
+        Write-Host "Core, shared test helper, engineering, or shared build changes detected. Building everything." -ForegroundColor Yellow
+        return [pscustomobject]@{ BuildAll = $true; Paths = @() }
+    }
+
+    $skipFiles = @(
+        'CHANGELOG.md',
+        'README.md',
+        'SUPPORT.md',
+        'TROUBLESHOOTING.md',
+        'CONTRIBUTING.md',
+        'CODE_OF_CONDUCT.md',
+        'SECURITY.md',
+        'NOTICE.txt',
+        'LICENSE'
+    )
+    $testableFiles = @($ChangedFiles | Where-Object { $skipFiles -notcontains (Split-Path $_ -Leaf) })
+    if ($testableFiles.Count -eq 0) {
+        Write-Host "No changed, testable paths detected. Skipping build and tests." -ForegroundColor Yellow
+        return [pscustomobject]@{ BuildAll = $false; Paths = @() }
+    }
+
+    $projectDirectoryPattern = '^(tools|servers|core)/[^/]+'
+    $changedPaths = @($testableFiles
+        | ForEach-Object { $_ -match $projectDirectoryPattern -and $KnownPaths -contains $Matches[0] ? $Matches[0] : 'core/Microsoft.Mcp.Core' }
+        | Sort-Object -Unique)
+
+    # Azure.Mcp.Server tests validate tool metadata against server docs and consolidated tool definitions.
+    $azureServerPath = 'servers/Azure.Mcp.Server'
+    $toolSourceChanged = ($testableFiles | Where-Object { $_ -match '^tools/[^/]+/src/' }).Count -gt 0
+    if ($toolSourceChanged -and $KnownPaths -contains $azureServerPath -and $changedPaths -notcontains $azureServerPath) {
+        Write-Host "Adding $azureServerPath to validate tool source changes" -ForegroundColor Cyan
+        $changedPaths = @($changedPaths + $azureServerPath | Sort-Object -Unique)
+    }
+
+    Write-Host "Changed paths detected: $($changedPaths -join ', ')"
+    return [pscustomobject]@{ BuildAll = $false; Paths = $changedPaths }
+}
+
+function Get-TestProjects {
+    param([hashtable[]] $pathsToTest)
+
+    $knownProjects = @{}
+    foreach ($path in $pathsToTest) {
+        $projectName = Split-Path $path.path -Leaf
+        $knownProjects["$($path.path)/tests/$projectName.Tests/$projectName.Tests.csproj"] = $path
+        $knownProjects["$($path.path)/tests/$projectName.Tests.csproj"] = $path
+    }
+
+    Get-ChildItem -Path $RepoRoot -Recurse -Filter '*Tests.csproj' -File | ForEach-Object {
+        $project = $_
+        $relativePath = (Resolve-Path -LiteralPath $project.FullName -Relative -RelativeBasePath $RepoRoot).Replace('\', '/').TrimStart('./')
+        if (@($pathsToTest | Where-Object { $relativePath.StartsWith($_.path) }).Count -eq 0) {
+            return
+        }
+
+        # Reuse the representative project's properties already evaluated by Get-PathsToTest.
+        $details = $knownProjects[$relativePath]
+        if (!$details) {
+            $details = & "$PSScriptRoot/Get-ProjectProperties.ps1" -Path $project.FullName
+        }
+
+        $result = $false
+        $hasUnitTests = [bool]::TryParse([string]$details.hasUnitTests, [ref]$result) -and $result
+        $hasLiveTests = [bool]::TryParse([string]$details.hasLiveTests, [ref]$result) -and $result
+        if ($hasUnitTests -or $hasLiveTests) {
+            @{
+                path         = $relativePath
+                hasUnitTests = $hasUnitTests
+                hasLiveTests = $hasLiveTests
+            }
+        }
+    } | Sort-Object { $_.path }
 }
 
 function Get-TestMatrix {
@@ -454,78 +432,26 @@ function Get-ServerDetails {
             Write-Host "SETDEVVERSION is true, using BuildId as patch number for VSIX: $($version.ToString()) -> $vsixVersion" -ForegroundColor Yellow
         }
         elseif ($PublishTarget -eq 'public') {
-            # Check if this is X.0.0-beta.Y series
-            $isBetaSeries = $version.Minor -eq 0 -and $version.Patch -eq 0 -and $version.PrereleaseLabel -eq 'beta'
+            $packageJsonPath = "$RepoRoot/servers/$serverName/vscode/package.json"
+            try {
+                $resolvedVsixVersion = Resolve-PublicVsixVersion `
+                    -ServerName $serverName `
+                    -ServerVersion $version.ToString() `
+                    -PackageJsonPath $packageJsonPath
+                $vsixVersion = $resolvedVsixVersion.Version
+                $vsixIsPrerelease = $resolvedVsixVersion.IsPrerelease
 
-            if ($isBetaSeries) {
-                # Map X.0.0-beta.Y -> VSIX X.0.Y (prerelease)
-                $vsixVersion = "$($version.Major).$($version.Minor).$($version.PrereleaseNumber)"
-                $vsixIsPrerelease = $true
-            }
-            elseif ($serverName -eq 'Fabric.Mcp.Server') {
-                # Fabric MCP Server follows a GA-only, minor-increment versioning strategy and
-                # drives its own explicit version numbers. Use the .csproj version verbatim so the
-                # VSIX stays in sync with the other release targets (npm, NuGet, etc.) instead of the
-                # Major.0.X marketplace-derived patch scheme used by other servers.
-                $vsixVersion = "$($version.Major).$($version.Minor).$($version.Patch)"
-                $vsixIsPrerelease = $false
-                Write-Host "Fabric MCP Server: using .csproj version for VSIX: $vsixVersion" -ForegroundColor Green
-            }
-            else {
-                # For all non-beta versions, calculate next patch version from marketplace
-                $vscodePath = "$RepoRoot/servers/$serverName/vscode"
-                $packageJsonPath = "$vscodePath/package.json"
-
-                if (Test-Path $packageJsonPath) {
-                    $packageJson = Get-Content $packageJsonPath -Raw | ConvertFrom-Json
-                    $publisherId = $packageJson.publisher
-                    $extensionName = $packageJson.name
-
-                    if ($publisherId -and $extensionName) {
-                        Write-Host "Fetching latest marketplace version for $publisherId.$extensionName with major version $($version.Major)..." -ForegroundColor Cyan
-
-                        $marketplaceInfo = Get-LatestMarketplaceVersion -PublisherId $publisherId -ExtensionId $extensionName -MajorVersion $version.Major
-
-                        if ($marketplaceInfo) {
-                            # Use next patch version from marketplace
-                            $vsixVersion = "$($version.Major).0.$($marketplaceInfo.NextPatch)"
-                            $vsixIsPrerelease = $false
-                            Write-Host "Marketplace latest: $($marketplaceInfo.LatestVersion) -> Next VSIX version: $vsixVersion" -ForegroundColor Green
-                        }
-                        else {
-                            # No matching versions found on the marketplace for the Major.0.X series.
-                            # Special case: if the .csproj version is exactly 1.0.0 (stable, no prerelease label),
-                            # this is the very first GA publish — use the csproj version directly since there is
-                            # no prior marketplace version to increment from.
-                            # This exception is intentionally limited to 1.0.0; any other version with no
-                            # marketplace history (e.g. 1.0.1, 2.0.0) is an error because it implies a potential gap
-                            # in the published version history that must be investigated.
-                            if ([string]::IsNullOrEmpty($version.PrereleaseLabel) -and
-                                $version.Major -eq 1 -and $version.Minor -eq 0 -and $version.Patch -eq 0) {
-                                $vsixVersion = "$($version.Major).$($version.Minor).$($version.Patch)"
-                                $vsixIsPrerelease = $false
-                                Write-Host "No marketplace versions found for $($version.Major).0.X. Using .csproj version for first GA VSIX (1.0.0): $vsixVersion" -ForegroundColor Green
-                            }
-                            else {
-                                LogError "Cannot determine VSIX version for $serverName $($version.ToString()). No marketplace versions found for $($version.Major).0.X series."
-                                LogError "For non-beta releases, the VSIX version must be calculated from existing marketplace versions."
-                                LogError "The 1.0.0 first-GA exception does not apply here. Ensure the extension has been published at least once before running a subsequent GA build."
-                                $script:exitCode = 1
-                                continue
-                            }
-                        }
-                    }
-                    else {
-                        LogError "Publisher or extension name not found in $packageJsonPath for $serverName"
-                        $script:exitCode = 1
-                        continue
-                    }
+                if ($resolvedVsixVersion.Source -eq 'Marketplace') {
+                    Write-Host "Marketplace latest: $($resolvedVsixVersion.MarketplaceLatestVersion) -> Next VSIX version: $vsixVersion" -ForegroundColor Green
                 }
                 else {
-                    LogError "package.json not found at $packageJsonPath for $serverName"
-                    $script:exitCode = 1
-                    continue
+                    Write-Host "Resolved public VSIX version: $($version.ToString()) -> $vsixVersion ($($resolvedVsixVersion.Source))" -ForegroundColor Green
                 }
+            }
+            catch {
+                LogError $_.Exception.Message
+                $script:exitCode = 1
+                continue
             }
         }
         else {
@@ -666,6 +592,8 @@ function Get-BuildMatrices {
                 $runUnitTests = $false
             }
             $publishCoverage = $runUnitTests -and -not ($arch -like '*arm64*')
+            # Recorded tests download the test proxy; only those legs can populate its cache.
+            $runRecordedTests = $runUnitTests -and !!($pathsToTest | Where-Object { $_.hasRecordedTests })
 
             $hostArchitecture = if ($needsArm64Hardware) { 'Arm64' } else { '' }
 
@@ -680,6 +608,7 @@ function Get-BuildMatrices {
                 OSVmImage         = $vmImage
                 HostArchitecture  = $hostArchitecture
                 RunUnitTests      = $runUnitTests
+                RunRecordedTests  = $runRecordedTests
                 PublishCoverage   = $publishCoverage
             }
 
@@ -765,6 +694,7 @@ Push-Location $RepoRoot
 try {
     $serverDetails = @(Get-ServerDetails)
     $pathsToTest = @(Get-PathsToTest)
+    $testProjects = @(Get-TestProjects $pathsToTest)
     $matrices = Get-BuildMatrices $serverDetails $pathsToTest
     $matrices['liveTestMatrix'] = Get-TestMatrix $pathsToTest -TestType 'Live'
     $matrices['serverMatrix'] = Get-ServerMatrix $serverDetails
@@ -810,6 +740,7 @@ try {
         commitSha                = $commitSha
         servers                  = $serverDetails
         pathsToTest              = $pathsToTest
+        testProjects             = $testProjects
         matrices                 = $matrices
     }
 

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.MySql.Options;
@@ -113,5 +114,9 @@ public sealed class MySqlListCommand(ILogger<MySqlListCommand> logger, IMySqlSer
         return context.Response;
     }
 
-    public sealed record MySqlListCommandResult(List<string>? Servers, List<string>? Databases, List<string>? Tables, bool? TablesTruncated = null);
+    public sealed record MySqlListCommandResult(
+        [property: JsonPropertyName("Servers")] List<string>? Servers,
+        [property: JsonPropertyName("Databases")] List<string>? Databases,
+        [property: JsonPropertyName("Tables")] List<string>? Tables,
+        [property: JsonPropertyName("TablesTruncated")] bool? TablesTruncated = null);
 }

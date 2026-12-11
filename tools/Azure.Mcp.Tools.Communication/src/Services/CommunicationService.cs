@@ -32,7 +32,9 @@ public class CommunicationService(IAzureService azureService, ILogger<Communicat
             (nameof(from), from),
             (nameof(message), message));
 
-        EndpointValidator.ValidateAzureServiceEndpoint(endpoint, "communication", AzureService.CloudConfiguration.ArmEnvironment);
+        AzureService.ValidateAzureServiceEndpoint(
+            endpoint: endpoint,
+            serviceType: "communication");
 
         // Validate to array separately since it has special requirements
         if (to == null || to.Length == 0)
@@ -92,7 +94,6 @@ public class CommunicationService(IAzureService azureService, ILogger<Communicat
     public async Task<Models.EmailSendResult> SendEmailAsync(
         string endpoint,
         string from,
-        string? senderName,
         string[] to,
         string subject,
         string message,
@@ -110,7 +111,9 @@ public class CommunicationService(IAzureService azureService, ILogger<Communicat
             (nameof(subject), subject),
             (nameof(message), message));
 
-        EndpointValidator.ValidateAzureServiceEndpoint(endpoint, "communication", AzureService.CloudConfiguration.ArmEnvironment);
+        AzureService.ValidateAzureServiceEndpoint(
+            endpoint: endpoint,
+            serviceType: "communication");
 
         // Validate to array separately since it has special requirements
         if (to == null || to.Length == 0)

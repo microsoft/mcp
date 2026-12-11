@@ -444,7 +444,7 @@ The Azure Identity SDK supports fine-grained control over which authentication m
 
 #### Exclude Credential Categories
 
-To use only **production credentials** (Environment, Workload Identity, Managed Identity), set:
+To use only **production credentials** (Environment, Azure Pipelines when configured, Workload Identity, Managed Identity), set:
 ```bash
 AZURE_TOKEN_CREDENTIALS=prod
 ```
@@ -456,7 +456,7 @@ AZURE_TOKEN_CREDENTIALS=dev
 
 When `prod` is used, the credential chain becomes:
 ```
-Environment → Workload Identity → Managed Identity
+Environment → Azure Pipelines (when configured) → Workload Identity → Managed Identity
 ```
 **Note:** `InteractiveBrowserCredential` is NOT added as fallback. Authentication will fail fast if none of these credentials are available.
 
@@ -480,6 +480,9 @@ AZURE_TOKEN_CREDENTIALS=VisualStudioCodeCredential
 # Use only Environment credential (for CI/CD scenarios)
 AZURE_TOKEN_CREDENTIALS=EnvironmentCredential
 
+# Use an Azure Pipelines workload identity service connection
+AZURE_TOKEN_CREDENTIALS=AzurePipelinesCredential
+
 # Use only Interactive Browser credential
 AZURE_TOKEN_CREDENTIALS=InteractiveBrowserCredential
 
@@ -493,6 +496,7 @@ AZURE_TOKEN_CREDENTIALS=ManagedIdentityCredential
 - `AzureCliCredential`
 - `AzureDeveloperCliCredential`
 - `AzurePowerShellCredential`
+- `AzurePipelinesCredential`
 - `EnvironmentCredential`
 - `InteractiveBrowserCredential`
 - `ManagedIdentityCredential`
@@ -582,8 +586,8 @@ Azure MCP Server requires network connectivity to Azure services and authenticat
    - Corporate proxy certificates not trusted
 
 3. **Private Endpoint Connectivity**
-   - Resources configured with private endpoints require VPN or ExpressRoute access
-   - DNS resolution issues for private endpoint addresses
+   - Azure MCP Server rejects outgoing requests to private and reserved destination addresses by default, even when VPN or ExpressRoute routing is available
+   - Private endpoint DNS resolution can therefore produce an intentional SSRF-protection error instead of a connectivity error
 
 #### Working with Network Administrators
 
@@ -613,6 +617,46 @@ Azure MCP Server requires network connectivity to Azure services and authenticat
    export NO_PROXY=localhost,127.0.0.1
    ```
 
+**Security warning:** The server selects one explicit outgoing proxy in `ALL_PROXY`,
+`HTTPS_PROXY`, then `HTTP_PROXY` order and applies it to both HTTP and HTTPS requests.
+Requests actually routed through that proxy omit transport-level DNS/IP checks because
+the trusted proxy becomes the network boundary. Requests excluded by `NO_PROXY` use the
+protected direct route and retain those checks. When none of those settings selects a
+proxy, `.NET`'s `HttpClient.DefaultProxy` supplies environment, operating-system, PAC,
+and bypass rules with the same behavior. Use only trusted proxies with restricted network
+access; endpoint validation remains independently active, including public-target validation
+of the original destination's IPs.
+
+```mermaid
+flowchart TD
+    A[Outgoing HTTP request] --> B{Is an explicit ALL_PROXY,<br/>HTTPS_PROXY, or HTTP_PROXY configured?}
+    B -- Yes --> C{Does destination match NO_PROXY?}
+    C -- Yes --> D[Connect through the protected direct route]
+    C -- No --> E[Connect through the explicit proxy]
+    D --> J[SAFE: Transport IP address filtering is used]
+    E --> F[WARNING: Transport IP address filtering is not used]
+    B -- No --> G{Is the system proxy or a PAC rule applicable for this destination?}
+    G -- Yes --> H[Connect through the system proxy or PAC rule]
+    H --> F
+    G -- No --> I[Connect directly to destination]
+    I --> J[SAFE: Transport IP address filtering is used]
+```
+
+`NO_PROXY` changes whether an outgoing request is sent through the selected explicit
+proxy. Matching destinations use the protected direct route, so transport IP address
+filtering remains enabled. System and PAC rules are also evaluated per destination,
+with filtering enabled whenever their initial routing decision selects no proxy, subject
+to the dynamic-rule limitation described below.
+
+**Known limitation:** System and PAC proxy rules are evaluated once to select the protected
+direct or proxy transport, and the selected proxy transport evaluates the same rules again
+when connecting. If a dynamic proxy configuration changes its answer between those evaluations,
+routing can differ from the initial security decision. In particular, if the first evaluation
+selects a proxy but the later evaluation bypasses it, the resulting direct connection uses the
+proxy-designated transport and does not receive direct-route DNS/IP filtering. Use only trusted,
+stable system and PAC proxy configurations whose routing decision for a destination does not
+change during a request.
+
 #### Troubleshooting Network Connectivity
 
 **Test basic connectivity:**
@@ -623,9 +667,28 @@ curl -I https://management.azure.com
 
 **Check private endpoint DNS resolution:**
 ```bash
-# Should resolve to a private IP (10.x.x.x) if using private endpoints
+# Private endpoints normally resolve to a private IP such as 10.x.x.x.
+# Azure MCP Server intentionally rejects that destination by default.
 nslookup mystorageaccount.blob.core.windows.net
 ```
+
+**Temporarily allow a trusted private endpoint in server mode:**
+```bash
+azmcp server start \
+  --dangerously-disable-ssrf-protections-by-namespace storage
+```
+
+`--dangerously-disable-ssrf-protections-by-namespace` is available only on
+`server start`. Use the tool's original top-level namespace, such as `storage`,
+`keyvault`, `appconfig`, or `acr`; repeat the option for multiple namespaces.
+The special value `ALL` disables protection for every resolved tool namespace.
+This option disables both endpoint validation and transport-level private-address
+checks for those tools, so use it only temporarily in a fully trusted environment.
+Direct CLI commands do not establish a tool namespace context and cannot use this
+override; they remain protected. A trusted outgoing proxy is an alternative when it
+actually routes the destination because proxy routing takes precedence over transport-level
+DNS/IP protection. Endpoint validation remains active unless a namespace override also
+disables it.
 
 **Verify certificate trust:**
 ```bash
@@ -638,6 +701,11 @@ openssl s_client -connect login.microsoftonline.com:443 \
 - ExpressRoute connectivity
 - Point-to-site VPN configuration
 - Bastion host or jump server access
+
+These options provide network routing but do not by themselves allow Azure MCP Server
+to send requests to private addresses. Use server mode with the narrowest temporary
+namespace override, or a trusted outgoing proxy that routes the destination, when private
+endpoint access is required.
 
 #### Questions to Ask Your Network Administrator
 
@@ -1110,15 +1178,47 @@ export AZURE_MCP_DANGEROUSLY_DISABLE_HTTPS_REDIRECTION=false
 
 A client (e.g., VS Code) that is not pre-configured with authorization details may fetch [OAuth Protected Resource Metadata](https://datatracker.ietf.org/doc/html/rfc9728) from the Azure MCP Server to discover them.
 
-Clients may fail to complete authorization when the server is behind a TLS-terminating reverse proxy (e.g., Azure Container Apps). The proxy forwards requests as http, so the server advertises http authorization URLs in its OAuth Protected Resource Metadata - causing a scheme mismatch that breaks the authorization flow.
+Clients may fail to complete authorization when the server is behind a TLS-terminating reverse proxy (e.g., Azure Container Apps). The proxy forwards requests as http, which causes one of these symptoms:
 
-To fix this, set `AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS` to read the client's original scheme from the `X-Forwarded-Proto` header:
+- Without `McpServer:Resource`, the server advertises http authorization URLs in its OAuth Protected Resource Metadata, causing a scheme mismatch that breaks the authorization flow.
+- With `McpServer:Resource`, requests to the metadata URL (for example, `/.well-known/oauth-protected-resource/mcp`) return `404` because the request scheme does not match the configured `https` resource.
+
+To fix this, set `AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS`. Without `McpServer:Resource`, the server reads the client's original scheme from the `X-Forwarded-Proto` header. With `McpServer:Resource`, the server serves the metadata endpoint by path and advertises the configured public metadata URL. Use this setting only when the server is reachable solely through a trusted proxy:
 
 ```bash
 export AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS=true
 ```
 
+
+### AADSTS9010010 when signing in to a remote server using CIMD
+
+**What to check:** Compare the [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707) `resource` parameter and requested scopes with the server's app registration. Clients may use the `resource` and `scopes_supported` values from the server's protected resource metadata. Check that the resource exactly matches an Application ID URI and that the scope is exposed by the app registration. Pay attention to trailing-slash differences, such as `https://mcp.contoso.com` versus `https://mcp.contoso.com/`. These checks may identify configuration issues, but do not establish the cause of the error.
+
+**Troubleshooting:**
+1. Inspect the metadata the server advertises, for example `curl https://<server-host>/.well-known/oauth-protected-resource/mcp` when the endpoint path is `/mcp`.
+2. Set `McpServer__Resource` to the exact MCP endpoint URI that clients use and configure the same value as an Application ID URI of the server's app registration. Its path also determines the MCP route.
+3. Ensure the app registration exposes `Mcp.Tools.ReadWrite`. The server derives the advertised scope from `McpServer__Resource`; there is no separate `ScopesSupported` setting.
+4. Prefer a non-root endpoint such as `/mcp` so the resource URI has an unambiguous path.
+
+For setup steps, see [Protected Resource Metadata and Endpoint Configuration](https://github.com/microsoft/mcp/blob/main/docs/Authentication.md#protected-resource-metadata-and-endpoint-configuration).
+
 ### Common Issues
+
+#### 401 Unauthorized - Missing incoming authentication configuration
+
+**Causes:** Missing incoming authentication settings, resulting in `IDX10204` errors or an empty tenant in OAuth metadata (`https://login.microsoftonline.com//v2.0`).
+
+**Resolution:** Set these environment variables on the server container, then restart:
+
+| Environment variable | Value |
+|---|---|
+| `AzureAd__Instance` | `https://login.microsoftonline.com/` (use your cloud's login endpoint for sovereign clouds). |
+| `AzureAd__TenantId` | The MCP server app registration's tenant ID. |
+| `AzureAd__ClientId` | The MCP server app registration's client ID, not the managed identity's client ID. |
+
+**Important:** `AZURE_TENANT_ID` and `AZURE_CLIENT_ID` do not configure incoming authentication. Keep incoming authentication enabled.
+
+**Setup reference:** [Container configuration](https://github.com/Azure-Samples/azmcp-foundry-aca-mi/blob/main/infra/modules/aca-infrastructure.bicep#L98) and [app registration](https://github.com/Azure-Samples/azmcp-foundry-aca-mi/blob/main/infra/modules/entra-app.bicep). The incoming-auth settings also apply to AKS.
 
 #### 401 Unauthorized - Invalid Token
 
@@ -1292,6 +1392,12 @@ By default, VS Code logs informational, warning, and error level messages. To ge
 ### Observability with OpenTelemetry
 
 The server supports observability with [OpenTelemetry](https://opentelemetry.io/).
+
+The `ServerStarted` activity reports configured SSRF namespace override scope/count
+without exporting raw override namespaces. This is startup configuration, not proof
+of protection on every request. See
+[Startup Usage Telemetry](https://github.com/microsoft/mcp/blob/main/docs/design/HttpClientFactory.md#startup-usage-telemetry)
+for tag values and limitations. These tags honor existing telemetry opt-outs.
 
 To export telemetry to an OTLP endpoint, set the `AZURE_MCP_ENABLE_OTLP_EXPORTER` environment variable to `true`. By default, when OpenTelemetry is enabled, the server exports telemetry using the default gRPC endpoint at `localhost:4317`. See the [OTLP exporter documentation](https://github.com/open-telemetry/opentelemetry-dotnet/blob/main/src/OpenTelemetry.Exporter.OpenTelemetryProtocol/README.md) for configuration details.
 

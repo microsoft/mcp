@@ -10,7 +10,9 @@ using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.SreAgent.Commands;
 using Azure.Mcp.Tools.SreAgent.Models;
 using Azure.Mcp.Tools.SreAgent.Options.Threads;
+using Azure.ResourceManager;
 using Microsoft.Extensions.Logging;
+using Microsoft.Mcp.Core.Helpers;
 namespace Azure.Mcp.Tools.SreAgent.Services;
 
 /// <summary>
@@ -116,18 +118,11 @@ public sealed class SreAgentService(IAzureService azureService, ILogger<SreAgent
         ArgumentException.ThrowIfNullOrEmpty(endpoint);
         ArgumentException.ThrowIfNullOrEmpty(path);
 
-        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var endpointUri) ||
-            (endpointUri.Scheme != Uri.UriSchemeHttps))
-        {
-            throw new ArgumentException($"SRE Agent endpoint must be an absolute HTTPS URL. Got: '{endpoint}'.", nameof(endpoint));
-        }
-
-        ValidateDataPlaneEndpoint(endpointUri);
+        var requestUri = BuildDataPlaneRequestUri(endpoint, path);
 
         var credential = await GetCredential(tenant, cancellationToken);
         var token = await credential.GetTokenAsync(new TokenRequestContext(s_dataPlaneScopes), cancellationToken);
 
-        var requestUri = new Uri(endpointUri, path);
         using var request = new HttpRequestMessage(method, requestUri);
         request.Headers.Authorization = new("Bearer", token.Token);
         request.Headers.Accept.Add(new("application/json"));
@@ -144,28 +139,56 @@ public sealed class SreAgentService(IAzureService azureService, ILogger<SreAgent
         {
             _logger.LogWarning(
                 "SRE Agent data-plane call failed. Status={Status} Endpoint={Endpoint} Path={Path}",
-                (int)response.StatusCode, endpointUri.Host, path);
+                (int)response.StatusCode, requestUri.Host, path);
             throw new HttpRequestException(
-                $"SRE Agent data-plane call to {endpointUri.Host}{path} failed with status {(int)response.StatusCode}: {SanitizeForErrorMessage(body, 300)}");
+                $"SRE Agent data-plane call to {requestUri.Host}{path} failed with status {(int)response.StatusCode}: {SanitizeForErrorMessage(body, 300)}");
         }
 
         return body;
     }
 
     /// <summary>
-    /// Validates that the SRE Agent data-plane endpoint host belongs to the trusted
-    /// <c>*.azuresre.ai</c> domain to prevent SSRF.
+    /// Resolves <paramref name="path"/> against the SRE Agent data-plane <paramref name="endpoint"/> and
+    /// validates both the endpoint and the resolved request URI before any credential is acquired.
     /// </summary>
-    private static void ValidateDataPlaneEndpoint(Uri endpointUri)
+    /// <param name="endpoint">The agent's data-plane endpoint.</param>
+    /// <param name="path">Request path (and optional query) beginning with <c>/</c>.</param>
+    /// <returns>The validated absolute request URI.</returns>
+    /// <exception cref="ArgumentException">The endpoint is not an absolute <c>https</c> URL.</exception>
+    /// <exception cref="System.Security.SecurityException">The endpoint or resolved request URI is not a trusted SRE Agent host.</exception>
+    internal Uri BuildDataPlaneRequestUri(string endpoint, string path)
     {
-        var host = endpointUri.Host;
-        if (string.IsNullOrEmpty(host) ||
-            !host.EndsWith(".azuresre.ai", StringComparison.OrdinalIgnoreCase))
+        // The HTTPS check is intentionally independent of EndpointValidator so bearer tokens are never
+        // sent over plain HTTP, even when SSRF protections are disabled through an emergency override.
+        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var endpointUri) ||
+            endpointUri.Scheme != Uri.UriSchemeHttps)
         {
-            throw new ArgumentException(
-                $"SRE Agent endpoint host must end with '.azuresre.ai'. Got: '{host}'.",
-                nameof(endpointUri));
+            throw new ArgumentException($"SRE Agent endpoint must be an absolute https URL. Got: '{endpoint}'.", nameof(endpoint));
         }
+
+        // EndpointValidator enforces HTTPS and the trusted SRE Agent domain for the configured cloud.
+        ValidateDataPlaneEndpoint(AzureService, endpointUri);
+
+        // Re-validate after resolution: a path such as "//other-host/..." would otherwise
+        // redirect the request (and its bearer token) to a different authority.
+        var requestUri = new Uri(endpointUri, path);
+        ValidateDataPlaneEndpoint(AzureService, requestUri);
+
+        return requestUri;
+    }
+
+    /// <summary>
+    /// Validates that the SRE Agent data-plane endpoint host belongs to the trusted SRE Agent
+    /// domain for the configured cloud to prevent SSRF.
+    /// </summary>
+    /// <param name="azureService">The Azure service using this host's immutable endpoint policy.</param>
+    /// <param name="endpointUri">The SRE Agent data-plane endpoint to validate.</param>
+    internal static void ValidateDataPlaneEndpoint(IAzureService azureService, Uri endpointUri)
+    {
+        ArgumentNullException.ThrowIfNull(endpointUri);
+        azureService.ValidateAzureServiceEndpoint(
+            endpoint: endpointUri.AbsoluteUri,
+            serviceType: "sreagent");
     }
 
     /// <summary>
@@ -775,15 +798,22 @@ public sealed class SreAgentService(IAzureService azureService, ILogger<SreAgent
     }
 
     // Keys whose values should never be returned to MCP clients. Matched case-insensitively.
+    // This set is also the source for SecretJsonValueRegex so both redaction paths stay aligned.
     private static readonly HashSet<string> s_sensitiveExtendedPropertyKeys = new(StringComparer.OrdinalIgnoreCase)
     {
         "bearerToken",
+        "bearer_token",
         "apiKey",
+        "api_key",
+        "x-api-key",
         "password",
         "secret",
         "clientSecret",
+        "client_secret",
         "accessToken",
+        "access_token",
         "refreshToken",
+        "refresh_token",
         "authorization",
         "token",
     };
@@ -792,9 +822,10 @@ public sealed class SreAgentService(IAzureService azureService, ILogger<SreAgent
 
     /// <summary>
     /// Walks an extended-properties dictionary and replaces values for known secret-bearing
-    /// keys with a redaction marker. Recurses into nested objects (e.g. <c>headers</c> maps
-    /// that may contain an <c>Authorization</c> entry) and into <see cref="JsonElement"/>
-    /// values produced by the source-generated deserializer.
+    /// keys with a redaction marker. Recurses into nested objects and arrays (e.g. <c>headers</c>
+    /// or <c>envs</c> maps that may contain an <c>Authorization</c> entry), including
+    /// <see cref="IDictionary{TKey, TValue}"/> string maps built from command options and
+    /// <see cref="JsonElement"/> values produced by the source-generated deserializer.
     /// </summary>
     internal static void RedactSecretsInPlace(Dictionary<string, object>? properties)
     {
@@ -824,7 +855,9 @@ public sealed class SreAgentService(IAzureService azureService, ILogger<SreAgent
             case Dictionary<string, object> nested:
                 RedactSecretsInPlace(nested);
                 return nested;
-            case JsonElement element when element.ValueKind == JsonValueKind.Object:
+            case IDictionary<string, string> stringMap:
+                return RedactStringMap(stringMap);
+            case JsonElement { ValueKind: JsonValueKind.Object } element:
                 var dict = new Dictionary<string, object>();
                 foreach (var prop in element.EnumerateObject())
                 {
@@ -838,15 +871,56 @@ public sealed class SreAgentService(IAzureService azureService, ILogger<SreAgent
                     }
                 }
                 return dict;
+            case JsonElement { ValueKind: JsonValueKind.Array } array:
+                return RedactJsonArray(array);
             default:
                 return value;
         }
     }
 
+    private static Dictionary<string, string> RedactStringMap(IDictionary<string, string> source)
+    {
+        // Copy rather than mutate so read-only maps are supported and caller-owned data is preserved.
+        var redacted = new Dictionary<string, string>(source.Count);
+        foreach (var (key, value) in source)
+        {
+            redacted[key] = s_sensitiveExtendedPropertyKeys.Contains(key) ? RedactedValue : value;
+        }
+
+        return redacted;
+    }
+
+    private static object RedactJsonArray(JsonElement array)
+    {
+        // Arrays of primitives carry no keyed secrets; return them unchanged to avoid allocations.
+        var containsContainers = false;
+        foreach (var item in array.EnumerateArray())
+        {
+            if (item.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+            {
+                containsContainers = true;
+                break;
+            }
+        }
+
+        if (!containsContainers)
+        {
+            return array;
+        }
+
+        var items = new List<object>(array.GetArrayLength());
+        foreach (var item in array.EnumerateArray())
+        {
+            items.Add(RedactNestedValue(item));
+        }
+
+        return items;
+    }
+
     // Regexes used to strip secrets out of upstream error response bodies before they are
     // surfaced in exception messages or written to structured logs.
     private static readonly Regex SecretJsonValueRegex = new(
-        "(\"(?:bearerToken|apiKey|api_key|password|secret|clientSecret|client_secret|accessToken|access_token|refreshToken|refresh_token|token|authorization)\"\\s*:\\s*)\"[^\"]*\"",
+        "(\"(?:" + string.Join("|", s_sensitiveExtendedPropertyKeys.Select(Regex.Escape)) + ")\"\\s*:\\s*)\"[^\"]*\"",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex BasicAuthHeaderRegex = new(
         "(\"Authorization\"\\s*:\\s*\")(?:Bearer|Basic)\\s+[^\"]*\"",
@@ -1284,12 +1358,7 @@ public sealed class SreAgentService(IAzureService azureService, ILogger<SreAgent
     {
         ArgumentException.ThrowIfNullOrEmpty(endpoint);
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
-        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var endpointUri) ||
-            endpointUri.Scheme != Uri.UriSchemeHttps)
-        {
-            throw new ArgumentException($"SRE Agent endpoint must be an absolute https URL. Got: '{endpoint}'.", nameof(endpoint));
-        }
-        var requestUri = new Uri(endpointUri, "/api/v1/AgentMemory/upload");
+        var requestUri = BuildDataPlaneRequestUri(endpoint, "/api/v1/AgentMemory/upload");
         var credential = await GetCredential(tenant, cancellationToken);
         var token = await credential.GetTokenAsync(new TokenRequestContext(s_dataPlaneScopes), cancellationToken);
 
@@ -1305,7 +1374,7 @@ public sealed class SreAgentService(IAzureService azureService, ILogger<SreAgent
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
-            throw new HttpRequestException($"SRE Agent memory upload to {endpointUri.Host} failed with status {(int)response.StatusCode}: {SanitizeForErrorMessage(body, 300)}");
+            throw new HttpRequestException($"SRE Agent memory upload to {requestUri.Host} failed with status {(int)response.StatusCode}: {SanitizeForErrorMessage(body, 300)}");
         }
     }
 

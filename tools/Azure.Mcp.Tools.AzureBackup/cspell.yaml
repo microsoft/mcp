@@ -13,6 +13,7 @@ words:
   - azurefiles
   - azureiaasvm
   - backupconfig
+  - backupstorageconfig
   - badformat
   - badvalue
   - bper
@@ -44,14 +45,18 @@ words:
   - mysan
   - myshare
   - myvg
+  - notregisteredaccount
   - oneline
+  - otheraccount
   - pgflex
   - postgresqlflexible
   - ppaf
   - previlige
   - privateendpoint
+  - privatelink
   - prometeia
   - recognised
+  - recoveryservices
   - sapasedatabase
   - saphanadatabase
   - saphanadb
@@ -61,12 +66,14 @@ words:
   - saphanasystem
   - sched
   - segoe
+  - skiptoken
   - slowvm
   - smarch
   - someitem
   - sqlb
   - sqldev
   - sqlinstance
+  - sqlrsv
   - sqlvm
   - startofweek
   - storagecontainer
@@ -76,14 +83,19 @@ words:
   - testsan
   - testshare
   - testvg
+  - uami
+  - windowsazure
   - tierafter
   - toint
   - toolarea
   - toolname
+  - tpid
   - triaging
   - undeletes
   - undeleting
   - unknowncontainer
   - unknownformat
   - vaultconfig
+  - vaultstorageconfig
   - vmappcontainer
+  - vmrsv

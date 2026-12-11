@@ -1,8 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using Azure.Mcp.Core.Commands.Subscription;
-using Azure.Mcp.Core.Services.Azure.Subscription;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.MySql.Options.Table;
 using Azure.Mcp.Tools.MySql.Services;
 using Microsoft.Extensions.Logging;
@@ -23,8 +22,8 @@ namespace Azure.Mcp.Tools.MySql.Commands.Table;
     ReadOnly = true,
     Secret = false,
     LocalRequired = false)]
-public sealed class TableSchemaGetCommand(ILogger<TableSchemaGetCommand> logger, IMySqlService mysqlService, ISubscriptionResolver subscriptionResolver)
-    : SubscriptionCommand<TableSchemaGetOptions, TableSchemaGetCommand.TableSchemaGetCommandResult>(subscriptionResolver)
+public sealed class TableSchemaGetCommand(ILogger<TableSchemaGetCommand> logger, IMySqlService mysqlService)
+    : AuthenticatedCommand<TableSchemaGetOptions, TableSchemaGetCommand.TableSchemaGetCommandResult>
 {
     private readonly IMySqlService _mysqlService = mysqlService;
     private readonly ILogger<TableSchemaGetCommand> _logger = logger;
@@ -33,7 +32,7 @@ public sealed class TableSchemaGetCommand(ILogger<TableSchemaGetCommand> logger,
     {
         try
         {
-            var schema = await _mysqlService.GetTableSchemaAsync(options.Subscription!, options.ResourceGroup, options.User, options.Server, options.Database, options.Table, cancellationToken);
+            var schema = await _mysqlService.GetTableSchemaAsync(options.User, options.Server, options.Database, options.Table, cancellationToken);
             context.Response.Results = ResponseResult.Create(new(schema ?? []), MySqlJsonContext.Default.TableSchemaGetCommandResult);
         }
         catch (Exception ex)
@@ -44,5 +43,5 @@ public sealed class TableSchemaGetCommand(ILogger<TableSchemaGetCommand> logger,
         return context.Response;
     }
 
-    public sealed record TableSchemaGetCommandResult(List<string> Schema);
+    public sealed record TableSchemaGetCommandResult([property: JsonPropertyName("Schema")] List<string> Schema);
 }

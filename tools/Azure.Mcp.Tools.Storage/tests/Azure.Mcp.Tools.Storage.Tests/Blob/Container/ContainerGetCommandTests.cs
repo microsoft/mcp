@@ -2,24 +2,25 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using Azure.Mcp.Tests.Commands;
+using System.Text.Json;
 using Azure.Mcp.Tools.Storage.Commands;
 using Azure.Mcp.Tools.Storage.Commands.Blob.Container;
 using Azure.Mcp.Tools.Storage.Models;
 using Azure.Mcp.Tools.Storage.Services;
+using Microsoft.Mcp.Core.Options;
+using Microsoft.Mcp.Tests.Client;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
 
 namespace Azure.Mcp.Tools.Storage.Tests.Blob.Container;
 
-public class ContainerGetCommandTests : SubscriptionCommandUnitTestsBase<ContainerGetCommand, IStorageService>
+public class ContainerGetCommandTests : CommandUnitTestsBase<ContainerGetCommand, IStorageService>
 {
     [Fact]
     public async Task ExecuteAsync_NoParameters_ReturnsContainers()
     {
         // Arrange
-        var subscription = "sub123";
         var account = "testaccount";
         var expectedContainers = new List<ContainerInfo>(
         [
@@ -30,14 +31,14 @@ public class ContainerGetCommandTests : SubscriptionCommandUnitTestsBase<Contain
         Service.GetContainerDetails(
             Arg.Is(account),
             Arg.Is<string?>(s => string.IsNullOrEmpty(s)),
-            Arg.Is(subscription),
+            Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<string>(),
             Arg.Any<CancellationToken>())
-            .Returns(expectedContainers);
+            .Returns((expectedContainers, null));
 
         // Act
-        var response = await ExecuteCommandAsync("--subscription", subscription, "--account", account);
+        var response = await ExecuteCommandAsync("--account", account);
 
         // Assert
         var result = ValidateAndDeserializeResponse(response, StorageJsonContext.Default.ContainerGetCommandResult);
@@ -51,20 +52,19 @@ public class ContainerGetCommandTests : SubscriptionCommandUnitTestsBase<Contain
     public async Task ExecuteAsync_ReturnsEmpty_WhenNoContainers()
     {
         // Arrange
-        var subscription = "sub123";
         var account = "testaccount";
 
         Service.GetContainerDetails(
             Arg.Is(account),
             Arg.Is<string?>(s => string.IsNullOrEmpty(s)),
-            Arg.Is(subscription),
+            Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<string>(),
             Arg.Any<CancellationToken>())
-            .Returns([]);
+            .Returns(([], null));
 
         // Act
-        var response = await ExecuteCommandAsync("--subscription", subscription, "--account", account);
+        var response = await ExecuteCommandAsync("--account", account);
 
         // Assert
         var result = ValidateAndDeserializeResponse(response, StorageJsonContext.Default.ContainerGetCommandResult);
@@ -77,20 +77,19 @@ public class ContainerGetCommandTests : SubscriptionCommandUnitTestsBase<Contain
     {
         // Arrange
         var expectedError = "Test error";
-        var subscription = "sub123";
         var account = "testaccount";
 
         Service.GetContainerDetails(
             Arg.Is(account),
             Arg.Is<string?>(s => string.IsNullOrEmpty(s)),
-            Arg.Is(subscription),
+            Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<string>(),
             Arg.Any<CancellationToken>())
             .ThrowsAsync(new Exception(expectedError));
 
         // Act
-        var response = await ExecuteCommandAsync("--subscription", subscription, "--account", account);
+        var response = await ExecuteCommandAsync("--account", account);
 
         // Assert
         Assert.NotNull(response);
@@ -104,15 +103,16 @@ public class ContainerGetCommandTests : SubscriptionCommandUnitTestsBase<Contain
         Assert.Equal("get", CommandDefinition.Name);
         Assert.NotNull(CommandDefinition.Description);
         Assert.NotEmpty(CommandDefinition.Description);
+        Assert.DoesNotContain("--subscription", CommandDefinition.Options.Select(option => option.Name));
+        var cursor = Assert.Single(CommandDefinition.Options, option => option.Name == "--cursor");
+        Assert.Equal(ICursorOption.CursorDescription, cursor.Description);
     }
 
     [Theory]
-    [InlineData("--account mystorageaccount --subscription sub123", true)]
-    [InlineData("--subscription sub123 --account mystorageaccount", true)]
-    [InlineData("--subscription sub123 --account mystorageaccount --container container", true)]
-    [InlineData("--subscription sub123 --account mystorageaccount --container container --prefix prefix", true)]
-    [InlineData("--subscription sub123", false)] // Missing account
-    [InlineData("--account mystorageaccount", false)] // Missing subscription
+    [InlineData("--account mystorageaccount", true)]
+    [InlineData("--account mystorageaccount --container container", true)]
+    [InlineData("--account mystorageaccount --container container --prefix prefix", true)]
+    [InlineData("", false)] // Missing account
     public async Task ExecuteAsync_ValidatesInputCorrectly(string args, bool shouldSucceed)
     {
         if (shouldSucceed)
@@ -125,11 +125,11 @@ public class ContainerGetCommandTests : SubscriptionCommandUnitTestsBase<Contain
             Service.GetContainerDetails(
                 Arg.Any<string>(),
                 Arg.Any<string?>(),
-                Arg.Any<string>(),
+                Arg.Any<string?>(),
                 Arg.Any<string?>(),
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>())
-                .Returns(expectedContainers);
+                .Returns((expectedContainers, null));
         }
 
         // Act
@@ -153,7 +153,6 @@ public class ContainerGetCommandTests : SubscriptionCommandUnitTestsBase<Contain
     {
         // Arrange
         var account = "mystorageaccount";
-        var subscription = "sub123";
         var container = "container123";
         var expected = new ContainerInfo(container, DateTimeOffset.UtcNow, "etag123", new Dictionary<string, string>(),
             "unlocked", "available", null, "private", false, false, null, null, false);
@@ -161,16 +160,15 @@ public class ContainerGetCommandTests : SubscriptionCommandUnitTestsBase<Contain
         Service.GetContainerDetails(
             Arg.Is(account),
             Arg.Is(container),
-            Arg.Is(subscription),
+            Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<CancellationToken>())
-            .Returns([expected]);
+            .Returns(([expected], null));
 
         // Act
         var response = await ExecuteCommandAsync(
             "--account", account,
-            "--subscription", subscription,
             "--container", container);
 
         // Assert
@@ -184,17 +182,39 @@ public class ContainerGetCommandTests : SubscriptionCommandUnitTestsBase<Contain
     }
 
     [Fact]
+    public async Task ExecuteAsync_DefaultValues_AreRetainedAndNullsAreOmitted()
+    {
+        Service.GetContainerDetails(
+            "account", "container", Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns(([new ContainerInfo("container", default, null, new Dictionary<string, string>(),
+                null, null, null, null, false, null, null, 0, false)], null));
+
+        var response = await ExecuteCommandAsync("--account", "account", "--container", "container");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        var container = Assert.Single(payload.GetProperty("containers").EnumerateArray());
+        Assert.Equal(default, container.GetProperty("lastModified").GetDateTimeOffset());
+        Assert.False(container.GetProperty("hasImmutableStorageWithVersioning").GetBoolean());
+        Assert.False(container.GetProperty("hasImmutabilityPolicy").GetBoolean());
+        Assert.Equal(0, container.GetProperty("remainingRetentionDays").GetInt32());
+        Assert.False(container.TryGetProperty("eTag", out _));
+        Assert.False(payload.TryGetProperty("nextCursor", out _));
+    }
+
+    [Fact]
     public async Task ExecuteAsync_HandlesServiceErrors()
     {
         // Arrange
         var account = "mystorageaccount";
-        var subscription = "sub123";
         var container = "container123";
 
         Service.GetContainerDetails(
             Arg.Is(account),
             Arg.Is(container),
-            Arg.Is(subscription),
+            Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<CancellationToken>())
@@ -203,7 +223,6 @@ public class ContainerGetCommandTests : SubscriptionCommandUnitTestsBase<Contain
         // Act
         var response = await ExecuteCommandAsync(
             "--account", account,
-            "--subscription", subscription,
             "--container", container);
 
         // Assert
@@ -217,13 +236,12 @@ public class ContainerGetCommandTests : SubscriptionCommandUnitTestsBase<Contain
     {
         // Arrange
         var account = "mystorageaccount";
-        var subscription = "sub123";
         var container = "notfound";
 
         Service.GetContainerDetails(
             Arg.Is(account),
             Arg.Is(container),
-            Arg.Is(subscription),
+            Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<CancellationToken>())
@@ -232,12 +250,11 @@ public class ContainerGetCommandTests : SubscriptionCommandUnitTestsBase<Contain
         // Act
         var response = await ExecuteCommandAsync(
             "--account", account,
-            "--subscription", subscription,
             "--container", container);
 
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.Status);
-        Assert.Contains("Container not found", response.Message);
+        Assert.Contains("Storage account or container not found", response.Message);
     }
 
     [Fact]
@@ -245,13 +262,12 @@ public class ContainerGetCommandTests : SubscriptionCommandUnitTestsBase<Contain
     {
         // Arrange
         var account = "mystorageaccount";
-        var subscription = "sub123";
         var container = "container123";
 
         Service.GetContainerDetails(
             Arg.Is(account),
             Arg.Is(container),
-            Arg.Is(subscription),
+            Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<CancellationToken>())
@@ -260,11 +276,53 @@ public class ContainerGetCommandTests : SubscriptionCommandUnitTestsBase<Contain
         // Act
         var response = await ExecuteCommandAsync(
             "--account", account,
-            "--subscription", subscription,
             "--container", container);
 
         // Assert
         Assert.Equal(HttpStatusCode.Forbidden, response.Status);
         Assert.Contains("Authorization failed", response.Message);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_BindsCursorToContainerListingArguments()
+    {
+        const string marker = " next+/=% token ";
+        Service.GetContainerDetails("testaccount", null, "prefix", null, "tenant", Arg.Any<CancellationToken>())
+            .Returns(([], marker));
+        Service.GetContainerDetails("testaccount", null, "prefix", marker, "tenant", Arg.Any<CancellationToken>())
+            .Returns(([], null));
+        string[] args = ["--account", "testaccount", "--tenant", "tenant"];
+
+        var first = await ExecuteCommandAsync([.. args, "--prefix", "prefix"]);
+        var result = ValidateAndDeserializeResponse(first, StorageJsonContext.Default.ContainerGetCommandResult);
+        Assert.Empty(result.Containers);
+        Assert.NotNull(result.NextCursor);
+        Assert.NotEqual(marker, result.NextCursor);
+
+        var final = await ExecuteCommandAsync([.. args, "--prefix", "prefix", "--cursor", result.NextCursor]);
+        var finalResult = ValidateAndDeserializeResponse(final, StorageJsonContext.Default.ContainerGetCommandResult);
+        var payload = JsonSerializer.SerializeToElement(finalResult, StorageJsonContext.Default.ContainerGetCommandResult);
+        Assert.False(payload.TryGetProperty("nextCursor", out _));
+        await Service.Received(1).GetContainerDetails(
+            "testaccount", null, "prefix", marker, "tenant", Arg.Any<CancellationToken>());
+
+        Service.ClearReceivedCalls();
+        var mismatch = await ExecuteCommandAsync([.. args, "--cursor", result.NextCursor]);
+        Assert.Equal(HttpStatusCode.BadRequest, mismatch.Status);
+        Assert.Contains("does not match the original request", mismatch.Message);
+        Assert.Empty(Service.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_RejectsCursorWithSpecificContainer()
+    {
+        var response = await ExecuteCommandAsync(
+            "--account", "testaccount", "--container", "container", "--cursor", "opaque");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("--cursor cannot be used with --container", response.Message);
+        await Service.DidNotReceiveWithAnyArgs().GetContainerDetails(
+            Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 }

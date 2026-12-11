@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Compute.Options.Vm;
@@ -53,7 +54,8 @@ public sealed class VmPowerStateCommand(ILogger<VmPowerStateCommand> logger, ICo
 
         if (!string.IsNullOrEmpty(options.PowerAction) && !s_validActions.Contains(options.PowerAction))
         {
-            validationResult.Errors.Add($"Invalid --power-action value '{options.PowerAction}'. Accepted values: start, stop, deallocate, restart.");
+            validationResult.AddError($"Invalid --power-action value '{options.PowerAction}'. Accepted values: start, stop, deallocate, restart.",
+                "Invalid VM power action.");
         }
 
         if (options.SkipShutdown && !string.Equals(options.PowerAction, "stop", StringComparison.OrdinalIgnoreCase))
@@ -106,5 +108,5 @@ public sealed class VmPowerStateCommand(ILogger<VmPowerStateCommand> logger, ICo
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmPowerStateCommandResult(Models.VmPowerStateResult PowerState);
+    public sealed record VmPowerStateCommandResult([property: JsonPropertyName("PowerState")] Models.VmPowerStateResult PowerState);
 }

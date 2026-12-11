@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json;
 using Azure.Core;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.AzureBackup.Models;
@@ -47,6 +48,14 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
         var rgResource = armClient.GetResourceGroupResource(rgId);
         var collection = rgResource.GetDataProtectionBackupVaults();
 
+        // This MCP tool is create-only, although the underlying ARM operation is an upsert.
+        // Do not treat authorization or transport failures as proof that the vault is absent.
+        if ((await collection.ExistsAsync(vaultName, cancellationToken)).Value)
+        {
+            throw new RequestFailedException(409,
+                "The vault already exists. Use 'azurebackup_vault_update' ('azurebackup vault update') to modify it, or choose a different name for a new vault.");
+        }
+
         var storageSettings = new List<DataProtectionBackupStorageSetting>
         {
             new()
@@ -81,7 +90,8 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
             result.Value.Data.Name,
             VaultType,
             result.Value.Data.Location.Name,
-            result.Value.Data.Properties?.ProvisioningState?.ToString());
+            result.Value.Data.Properties?.ProvisioningState?.ToString(),
+            StorageRedundancy: result.Value.Data.Properties?.StorageSettings?.FirstOrDefault()?.StorageSettingType?.ToString());
     }
 
     public async Task<BackupVaultInfo> GetVaultAsync(
@@ -148,7 +158,6 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
     public async Task<ProtectResult> ProtectItemAsync(
         string vaultName, string resourceGroup, string subscription,
         string datasourceId, string policyName, string? datasourceType,
-        string? aksIncludedNamespaces, string? aksExcludedNamespaces,
         string? aksLabelSelectors, string? aksIncludeClusterScopeResources,
         string? aksSnapshotResourceGroup,
         string? tenant, CancellationToken cancellationToken)
@@ -227,32 +236,6 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
             var aksSettings = new KubernetesClusterBackupDataSourceSettings(
                 isSnapshotVolumesEnabled: true,
                 isClusterScopeResourcesIncluded: includeClusterScope);
-
-            // AKS namespace scoping (--aks-included-namespaces / --aks-excluded-namespaces):
-            // NOT YET FUNCTIONAL due to Azure SDK serialization bug.
-            //
-            // Problem: KubernetesClusterBackupDataSourceSettings (Azure.ResourceManager.DataProtectionBackup
-            // v1.7.1) initializes both IncludedNamespaces and ExcludedNamespaces as empty IList<string>.
-            // The serializer always emits both as [] even when only one is populated. The DPP API rejects
-            // with UserErrorInvalidIncludedExcludedNamespacesList: "Include and Exclude list for Namespaces
-            // cannot be used together."
-            //
-            // How the CLI works around this: az dataprotection backup-instance initialize-backupconfig
-            // outputs JSON with null for unused fields (e.g. "excluded_namespaces": null). The CLI never
-            // uses the .NET SDK type for serialization — it constructs the JSON directly.
-            //
-            // Workarounds attempted and why they failed:
-            //   1. Clear() on unused list → still serializes as []
-            //   2. Reflection to null backing field → NullReferenceException in JsonModelWriteCore
-            //   3. ModelReaderWriter.Read from JSON with null → re-initializes empty list on deserialize
-            //
-            // Fix required: Azure REST API specs (Azure/azure-rest-api-specs) should add x-nullable: true
-            // to includedNamespaces and excludedNamespaces in KubernetesClusterBackupDatasourceParameters.
-            // This would generate nullable IList<string>? properties that the serializer can omit when null.
-            // Path: specification/dataprotection/resource-manager/Microsoft.DataProtection/stable/2023-11-01/dataprotection.json
-            //
-            // What works: --aks-label-selectors, --aks-include-cluster-scope-resources, --aks-snapshot-resource-group
-            // What doesn't: --aks-included-namespaces, --aks-excluded-namespaces (params accepted but ignored)
 
             if (!string.IsNullOrWhiteSpace(aksLabelSelectors))
             {
@@ -334,13 +317,12 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
         string? protectionStatus = null;
         try
         {
-            var instanceResource = armClient.GetDataProtectionBackupInstanceResource(operation.Value.Id);
-            var bi = await instanceResource.GetAsync(cancellationToken);
-            protectionStatus = bi.Value.Data.Properties?.ProtectionStatus?.Status?.ToString();
+            var bi = await DppBackupInstanceReader.GetAsync(armClient, operation.Value.Id, cancellationToken);
+            protectionStatus = bi.Properties?.ProtectionStatus?.Status?.ToString();
         }
-        catch (RequestFailedException)
+        catch (Exception ex) when (ex is RequestFailedException or FormatException or ArgumentException or InvalidOperationException or JsonException)
         {
-            // Transient re-read failure; protection itself succeeded.
+            // Transient or unreadable re-read; protection itself succeeded.
         }
 
         return new ProtectResult(
@@ -370,9 +352,8 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
         try
         {
             var instanceId = DataProtectionBackupInstanceResource.CreateResourceIdentifier(subscription, resourceGroup, vaultName, protectedItemName);
-            var instanceResource = armClient.GetDataProtectionBackupInstanceResource(instanceId);
-            var instance = await instanceResource.GetAsync(cancellationToken);
-            return MapToProtectedItemInfo(instance.Value.Data);
+            var instance = await DppBackupInstanceReader.GetAsync(armClient, instanceId, cancellationToken);
+            return MapToProtectedItemInfo(instance);
         }
         catch (RequestFailedException ex) when (ex.Status == 404)
         {
@@ -419,59 +400,14 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
 
         var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
         var vaultId = DataProtectionBackupVaultResource.CreateResourceIdentifier(subscription, resourceGroup, vaultName);
-        var vaultResource = armClient.GetDataProtectionBackupVaultResource(vaultId);
-        var collection = vaultResource.GetDataProtectionBackupInstances();
 
-        var items = new List<ProtectedItemInfo>();
-
-        // BUG-B fix: DPP backup instances sometimes deserialize to an "unknown" polymorphic
-        // subtype whose base-properties converter throws (ArgumentNullException /
-        // ArgumentException / FormatException / InvalidOperationException) inside
-        // MoveNextAsync. Previously the whole listing failed with an MCP-classified
-        // exception. Now we skip past the bad item and continue - matching the pattern
-        // already used by ListPoliciesAsync above - so a single unsupported instance
-        // does not blank out the entire list. Cap consecutive failures so a page-level
-        // deserialization loop can not spin forever.
-        var enumerator = collection.GetAllAsync(cancellationToken).GetAsyncEnumerator(cancellationToken);
-        const int maxConsecutiveFailures = 3;
-        var consecutiveFailures = 0;
-        try
-        {
-            while (true)
-            {
-                try
-                {
-                    if (!await enumerator.MoveNextAsync())
-                    {
-                        break;
-                    }
-
-                    items.Add(MapToProtectedItemInfo(enumerator.Current.Data));
-                    consecutiveFailures = 0;
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex) when (
-                    ex is FormatException
-                    or ArgumentNullException
-                    or ArgumentException
-                    or InvalidOperationException)
-                {
-                    if (++consecutiveFailures >= maxConsecutiveFailures)
-                    {
-                        break;
-                    }
-                }
-            }
-        }
-        finally
-        {
-            await enumerator.DisposeAsync();
-        }
-
-        return items;
+        // Read pages directly so one malformed backup instance cannot fail SDK page deserialization and
+        // hide every other instance in the vault.
+        return await DppBackupInstanceReader.ListAsync(
+            armClient,
+            vaultId,
+            static data => MapToProtectedItemInfo(data),
+            cancellationToken);
     }
 
     public async Task<BackupPolicyInfo> GetPolicyAsync(
@@ -632,13 +568,14 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
         }
 
         var undeleteOperation = await matchedInstance.UndeleteAsync(WaitUntil.Started, cancellationToken);
-        var jobId = ExtractJobIdFromOperation(undeleteOperation.GetRawResponse());
-        var monitorMessage = string.IsNullOrWhiteSpace(jobId)
-            ? $"Restore operation started, but no backup job ID was returned. Operation ID: '{undeleteOperation.Id}'."
-            : $"Use 'azurebackup job get --job {jobId}' to monitor progress.";
+        var operationId = ExtractOperationIdFromResponse(undeleteOperation.GetRawResponse());
 
-        return new OperationResult("Accepted", jobId,
-            $"Restore of soft-deleted backup instance for datasource '{datasourceId}' has been started in vault '{vaultName}'. {monitorMessage}");
+        return new OperationResult("Accepted", JobId: null,
+            $"Restore of soft-deleted backup instance for datasource '{datasourceId}' has been started in vault '{vaultName}'. " +
+            (string.IsNullOrWhiteSpace(operationId)
+                ? "Use 'azurebackup protecteditem get' to verify."
+                : $"Operation id '{operationId}' tracks the request (it is not a backup job id); use 'azurebackup protecteditem get' to verify."),
+            OperationId: operationId);
     }
 
     public async Task<BackupJobInfo> GetJobAsync(
@@ -659,7 +596,7 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
         try
         {
             var job = await jobResource.GetAsync(cancellationToken);
-            return MapToJobInfo(job.Value.Data);
+            return MapToJobInfo(job.Value.Data, includeDiagnostics: true);
         }
         catch (FormatException)
         {
@@ -671,15 +608,20 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
             // exist beyond the point where the enumerator broke. Re-throw FormatException
             // (not KeyNotFoundException) to preserve SDK-parse-failure semantics.
             // Tracked in azure-sdk-for-net#59306.
-            var jobs = await ListJobsAsync(vaultName, resourceGroup, subscription, tenant, cancellationToken);
+            var jobs = await ListJobsCoreAsync(vaultName, resourceGroup, subscription, tenant, includeDiagnostics: true, cancellationToken);
             return jobs.FirstOrDefault(j => j.Name == jobId)
                 ?? throw new FormatException($"Job '{jobId}' exists but the Azure SDK cannot parse its duration field (XmlConvert.ToTimeSpan limitation).");
         }
     }
 
-    public async Task<List<BackupJobInfo>> ListJobsAsync(
+    public Task<List<BackupJobInfo>> ListJobsAsync(
         string vaultName, string resourceGroup, string subscription,
-        string? tenant, CancellationToken cancellationToken)
+        string? tenant, CancellationToken cancellationToken) =>
+        ListJobsCoreAsync(vaultName, resourceGroup, subscription, tenant, includeDiagnostics: false, cancellationToken);
+
+    private async Task<List<BackupJobInfo>> ListJobsCoreAsync(
+        string vaultName, string resourceGroup, string subscription,
+        string? tenant, bool includeDiagnostics, CancellationToken cancellationToken)
     {
         ValidateRequiredParameters(
             (nameof(vaultName), vaultName),
@@ -711,7 +653,7 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
                         break;
                     }
 
-                    jobs.Add(MapToJobInfo(enumerator.Current.Data));
+                    jobs.Add(MapToJobInfo(enumerator.Current.Data, includeDiagnostics));
                     consecutiveFailures = 0;
                 }
                 catch (FormatException)
@@ -771,7 +713,7 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
         // The DPP recovery-point deserializer may throw on unknown polymorphic
         // discriminators introduced by newer service versions. Skip the offending
         // item instead of blanking out the entire recovery-point list. Matches the
-        // pattern used by ListPoliciesAsync and ListProtectedItemsAsync.
+        // pattern used by ListPoliciesAsync.
         var enumerator = collection.GetAllAsync(cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken);
         const int maxConsecutiveFailures = 3;
         var consecutiveFailures = 0;
@@ -810,7 +752,8 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
     public async Task<OperationResult> UpdateVaultAsync(
         string vaultName, string resourceGroup, string subscription,
         string? redundancy, string? softDelete, string? softDeleteRetentionDays,
-        string? immutabilityState, string? identityType, string? tags,
+        string? immutabilityState, string? identityType, string? userAssignedIdentity,
+        string? publicNetworkAccess, string? tags,
         string? tenant, CancellationToken cancellationToken)
     {
         ValidateRequiredParameters(
@@ -825,6 +768,12 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
                 "Set --storage-type during vault creation instead.");
         }
 
+        if (!string.IsNullOrEmpty(publicNetworkAccess))
+        {
+            throw new ArgumentException(
+                "--public-network-access is only supported for Recovery Services vaults (RSV) via this tool. Configure public network access on a Backup vault (DPP) through the Azure portal or ARM.");
+        }
+
         var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
         var vaultId = DataProtectionBackupVaultResource.CreateResourceIdentifier(subscription, resourceGroup, vaultName);
         var vaultResource = armClient.GetDataProtectionBackupVaultResource(vaultId);
@@ -834,8 +783,12 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
 
         if (!string.IsNullOrEmpty(identityType))
         {
-            patchData.Identity = new Azure.ResourceManager.Models.ManagedServiceIdentity(
-                ParseIdentityType(identityType));
+            patchData.Identity = VaultIdentityHelper.BuildManagedServiceIdentity(identityType, userAssignedIdentity);
+        }
+        else if (!string.IsNullOrEmpty(userAssignedIdentity))
+        {
+            throw new ArgumentException(
+                "--user-assigned-identity was provided but --identity-type is not set. Set --identity-type to 'UserAssigned' or 'SystemAssigned,UserAssigned' to associate user-assigned identities.");
         }
 
         var securitySettings = new BackupVaultSecuritySettings();
@@ -978,18 +931,6 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
 
         return new OperationResult("Succeeded", null, $"Cross-Region Restore enabled for vault '{vaultName}'.");
     }
-
-    private static Azure.ResourceManager.Models.ManagedServiceIdentityType ParseIdentityType(string identityType) =>
-        identityType.ToUpperInvariant() switch
-        {
-            "SYSTEMASSIGNED" => Azure.ResourceManager.Models.ManagedServiceIdentityType.SystemAssigned,
-            "USERASSIGNED" => Azure.ResourceManager.Models.ManagedServiceIdentityType.UserAssigned,
-            "SYSTEMASSIGNED,USERASSIGNED" or "SYSTEMASSIGNEDUSERASSIGNED"
-                => Azure.ResourceManager.Models.ManagedServiceIdentityType.SystemAssignedUserAssigned,
-            "NONE" => Azure.ResourceManager.Models.ManagedServiceIdentityType.None,
-            _ => throw new ArgumentException(
-                $"Invalid identity type '{identityType}'. Supported values: 'SystemAssigned', 'UserAssigned', 'SystemAssigned,UserAssigned', 'None'.")
-        };
 
     public async Task<OperationResult> ConfigureImmutabilityAsync(
         string vaultName, string resourceGroup, string subscription,
@@ -1417,15 +1358,17 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
 
     private static BackupPolicyInfo MapToPolicyInfo(DataProtectionBackupPolicyData data)
     {
-        var datasourceTypes = data.Properties is DataProtectionBackupPolicyPropertiesBase props
+        var properties = data.Properties;
+        var datasourceTypes = properties is DataProtectionBackupPolicyPropertiesBase props
             ? props.DataSourceTypes?.ToList() as IReadOnlyList<string>
             : null;
 
         string? scheduleFrequency = null;
         string? scheduleTime = null;
         int? dailyRetentionDays = null;
+        BackupPolicyDppDetails? dppDetails = null;
 
-        if (data.Properties is RuleBasedBackupPolicy ruleBasedPolicy)
+        if (properties is RuleBasedBackupPolicy ruleBasedPolicy)
         {
             foreach (var rule in ruleBasedPolicy.PolicyRules)
             {
@@ -1457,6 +1400,18 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
                     }
                 }
             }
+
+            dppDetails = new BackupPolicyDppDetails(
+                DataSourceTypes: datasourceTypes,
+                ObjectType: ruleBasedPolicy.GetType().Name,
+                Rules: MapDppPolicyRules(ruleBasedPolicy.PolicyRules));
+        }
+        else if (properties is not null)
+        {
+            dppDetails = new BackupPolicyDppDetails(
+                DataSourceTypes: datasourceTypes,
+                ObjectType: properties.GetType().Name,
+                Rules: null);
         }
 
         return new BackupPolicyInfo(
@@ -1467,12 +1422,104 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
             null,
             scheduleFrequency,
             scheduleTime,
-            dailyRetentionDays);
+            dailyRetentionDays,
+            Details: null,
+            DppDetails: dppDetails);
     }
 
-    private static BackupJobInfo MapToJobInfo(DataProtectionBackupJobData data)
+    private static IReadOnlyList<BackupPolicyDppRule>? MapDppPolicyRules(IEnumerable<DataProtectionBasePolicyRule>? rules)
     {
-        return new BackupJobInfo(
+        if (rules is null)
+        {
+            return null;
+        }
+
+        var mapped = new List<BackupPolicyDppRule>();
+        foreach (var rule in rules)
+        {
+            switch (rule)
+            {
+                case DataProtectionBackupRule backupRule:
+                    var scheduleTrigger = backupRule.Trigger as ScheduleBasedBackupTriggerContext;
+                    mapped.Add(new BackupPolicyDppRule(
+                        Name: backupRule.Name,
+                        ObjectType: backupRule.GetType().Name,
+                        IsDefault: null,
+                        BackupType: (backupRule.BackupParameters as DataProtectionBackupSettings)?.BackupType,
+                        DataStoreType: backupRule.DataStore?.DataStoreType.ToString(),
+                        ScheduleTimeZone: scheduleTrigger?.Schedule?.TimeZone,
+                        RepeatingTimeIntervals: scheduleTrigger?.Schedule?.RepeatingTimeIntervals?.ToList(),
+                        TaggingCriteria: MapDppTaggingCriteria(scheduleTrigger?.TaggingCriteriaList),
+                        Lifecycles: null));
+                    break;
+                case DataProtectionRetentionRule retentionRule:
+                    mapped.Add(new BackupPolicyDppRule(
+                        Name: retentionRule.Name,
+                        ObjectType: retentionRule.GetType().Name,
+                        IsDefault: retentionRule.IsDefault,
+                        BackupType: null,
+                        DataStoreType: null,
+                        ScheduleTimeZone: null,
+                        RepeatingTimeIntervals: null,
+                        TaggingCriteria: null,
+                        Lifecycles: MapDppLifecycles(retentionRule.Lifecycles)));
+                    break;
+            }
+        }
+
+        return mapped.Count > 0 ? mapped : null;
+    }
+
+    private static IReadOnlyList<BackupPolicyDppTaggingCriteria>? MapDppTaggingCriteria(
+        IEnumerable<DataProtectionBackupTaggingCriteria>? taggingCriteria)
+    {
+        if (taggingCriteria is null)
+        {
+            return null;
+        }
+
+        var mapped = taggingCriteria.Select(static criteria => new BackupPolicyDppTaggingCriteria(
+            criteria.TagInfo?.TagName,
+            criteria.IsDefault,
+            criteria.TaggingPriority,
+            criteria.Criteria?.Select(static c => c.GetType().Name).ToList())).ToList();
+
+        return mapped.Count > 0 ? mapped : null;
+    }
+
+    private static IReadOnlyList<BackupPolicyDppLifecycle>? MapDppLifecycles(IEnumerable<SourceLifeCycle>? lifecycles)
+    {
+        if (lifecycles is null)
+        {
+            return null;
+        }
+
+        var mapped = lifecycles.Select(static lifecycle => new BackupPolicyDppLifecycle(
+            SourceDataStoreType: lifecycle.SourceDataStore?.DataStoreType.ToString(),
+            DeleteAfterDuration: lifecycle.DeleteAfter?.Duration.ToString(),
+            DeleteAfterType: lifecycle.DeleteAfter?.GetType().Name,
+            TargetCopySettings: MapDppCopySettings(lifecycle.TargetDataStoreCopySettings))).ToList();
+
+        return mapped.Count > 0 ? mapped : null;
+    }
+
+    private static IReadOnlyList<BackupPolicyDppCopySetting>? MapDppCopySettings(IEnumerable<TargetCopySetting>? copySettings)
+    {
+        if (copySettings is null)
+        {
+            return null;
+        }
+
+        var mapped = copySettings.Select(static copySetting => new BackupPolicyDppCopySetting(
+            copySetting.DataStore?.DataStoreType.ToString(),
+            copySetting.CopyAfter?.GetType().Name)).ToList();
+
+        return mapped.Count > 0 ? mapped : null;
+    }
+
+    internal static BackupJobInfo MapToJobInfo(DataProtectionBackupJobData data, bool includeDiagnostics = false)
+    {
+        var job = new BackupJobInfo(
             data.Id?.ToString(),
             data.Name,
             VaultType,
@@ -1482,6 +1529,8 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
             data.Properties?.EndOn,
             data.Properties?.DataSourceType,
             data.Properties?.DataSourceName);
+
+        return includeDiagnostics ? BackupJobDiagnostics.AddDppDiagnostics(job, data.Properties) : job;
     }
 
     private static RecoveryPointInfo MapToRecoveryPointInfo(DataProtectionBackupRecoveryPointData data)
@@ -1503,7 +1552,7 @@ public sealed class DppBackupOperations(IAzureService azureService) : BaseAzureS
             rpType);
     }
 
-    private static string? ExtractJobIdFromOperation(Response response)
+    private static string? ExtractOperationIdFromResponse(Response response)
     {
         if (response.Headers.TryGetValue("Azure-AsyncOperation", out var asyncOpUrl) && !string.IsNullOrEmpty(asyncOpUrl))
         {
