@@ -1046,7 +1046,7 @@
     },
     {
       "name": "get_azure_resource_and_app_health_status",
-      "description": "Query Analytics logs or search Basic and Auxiliary tables in a Log Analytics workspace. Find matching records in a named table over a time range, with a result limit. Run distributed-trace queries. Get Azure resource and application health, metrics, availability, and service health events. List Log Analytics workspaces, tables, activity logs, Grafana instances, and Datadog monitored resources. Diagnose applications with App Lens, get Application Insights recommendations, manage web tests, and inspect Azure Monitor health models.",
+      "description": "Query Analytics logs or search Basic and Auxiliary tables in a Log Analytics workspace. Find matching records in a named table over a time range, with a result limit. Run distributed-trace queries and build Azure Portal links for trace Explorer, transaction Details, and trace-metrics dashboards. Get Azure resource and application health, metrics, availability, and service health events. List Log Analytics workspaces, tables, activity logs, Grafana instances, and Datadog monitored resources. Diagnose applications with App Lens, get Application Insights recommendations, manage web tests, and inspect Azure Monitor health models.",
       "toolMetadata": {
         "destructive": {
           "value": false,
@@ -1092,6 +1092,9 @@
         "monitor_table_type_list",
         "monitor_traces_account_list",
         "monitor_traces_field_list",
+        "monitor_traces_portal_details_get",
+        "monitor_traces_portal_explorer_get",
+        "monitor_traces_portal_metrics_get",
         "monitor_traces_query_analyze-critical-path",
         "monitor_traces_query_analyze-top-attributes",
         "monitor_traces_query_run",

@@ -42,13 +42,13 @@ public sealed class TraceAnalyzeTopAttributesCommand(
     public override void ValidateOptions(TraceAnalyzeTopAttributesOptions options, ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
-        TraceQueryValidator.ValidateWindow(options.OverallStartTime, options.OverallEndTime, validationResult);
-        TraceQueryValidator.ValidateWindow(options.SelectionStartTime, options.SelectionEndTime, validationResult);
+        TraceValidator.ValidateWindow(options.OverallStartTime, options.OverallEndTime, validationResult);
+        TraceValidator.ValidateWindow(options.SelectionStartTime, options.SelectionEndTime, validationResult);
         if (options.SelectionStartTime < options.OverallStartTime || options.SelectionEndTime > options.OverallEndTime)
         {
             validationResult.AddError("The selection window must be contained within the overall window.", "Invalid selection window.");
         }
-        if (!TraceQueryValidator.IsFieldReference(options.SelectionField))
+        if (!TraceValidator.IsFieldReference(options.SelectionField))
         {
             validationResult.AddError("--selection-field must be a bare field reference using ASCII letters, digits, underscores, and dots.", "Invalid selection-field.");
         }
