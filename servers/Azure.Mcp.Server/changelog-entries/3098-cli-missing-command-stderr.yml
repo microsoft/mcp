@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Write root CLI help to stderr when no command is provided, preserving stdout for MCP stdio framing."
