@@ -704,7 +704,7 @@ try {
     $commitSha = $isPipelineRun ? (CheckVariable 'BUILD_SOURCEVERSION') : (git rev-parse HEAD)
 
     if ($isPipelineRun) {
-        foreach ($key in $matrices.Keys) {
+        foreach ($key in @($matrices.Keys)) {
             if ($isPullRequestBuild -and $pathsToTest.Count -eq 0) {
                 if ($key -match 'BuildMatrices$') {
                     $emptyByArch = [ordered]@{}

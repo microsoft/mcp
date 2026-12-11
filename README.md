@@ -202,13 +202,13 @@ This repository contains core libraries, test frameworks, engineering systems, p
 - **TYPE**: `REMOTE` - `https://learn.microsoft.com/api/mcp`
 - **INSTALL**: [![Install Microsoft Learn MCP in VS Code](https://img.shields.io/badge/VS_Code-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect/mcp/install?name=microsoft.docs.mcp&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Flearn.microsoft.com%2Fapi%2Fmcp%22%7D) [![Install Microsoft Learn MCP in VS Code Insiders](https://img.shields.io/badge/VS_Code_Insiders-24bfa5?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=microsoft.docs.mcp&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Flearn.microsoft.com%2Fapi%2Fmcp%22%7D&quality=insiders) [![Install Microsoft Learn MCP in Visual Studio](https://img.shields.io/badge/Visual_Studio-C16FDE?style=flat-square&logo=visualstudio&logoColor=white)](https://aka.ms/vs/mcp-install?%7B%22name%22%3A%22microsoft.docs.mcp%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Flearn.microsoft.com%2Fapi%2Fmcp%22%7D)
 
-### 🔐 Microsoft MCP Server for Enterprise
-- **DOCUMENTATION**: [Overview of Microsoft MCP Server for Enterprise](https://learn.microsoft.com/graph/mcp-server/overview)
-- **REPOSITORY**: [microsoft/EnterpriseMCP](https://github.com/microsoft/EnterpriseMCP)
-- **DESCRIPTION**: Access Microsoft Entra data by converting natural-language queries into Microsoft Graph API calls. Supports read-only enterprise IT scenarios including security posture, privileged access, application risk, access governance, device readiness, and audit telemetry.
+### 🔐 Microsoft MCP Server for IT Admins
+- **DOCUMENTATION**: [Overview of Microsoft MCP Server for IT Admins](https://learn.microsoft.com/graph/mcp-server/overview)
+- **REPOSITORY**: [https://aka.ms/MCPServerForITAdmins](https://aka.ms/MCPServerForITAdmins)
+- **DESCRIPTION**: Read and manage Microsoft Entra data, and read Microsoft Intune data, by converting natural-language requests into Microsoft Graph API calls with delegated permissions. The user confirms every write action. Replaces the deprecated Microsoft MCP Server for Enterprise (`https://mcp.svc.cloud.microsoft/enterprise`).
 - **CATEGORY**: `SECURITY`
-- **TYPE**: `REMOTE` - `https://mcp.svc.cloud.microsoft/enterprise`
-- **INSTALL**: [![Install Microsoft MCP Server for Enterprise in VS Code](https://img.shields.io/badge/VS_Code-0098FF?style=flat-square&logo=visualstudiocode&logoColor=ffffff)](https://vscode.dev/redirect?url=vscode:mcp/install?%7B%22name%22%3A%22enterprise-mcp-remote%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fmcp.svc.cloud.microsoft%2Fenterprise%22%7D) [![Install Microsoft MCP Server for Enterprise in VS Code Insiders](https://img.shields.io/badge/VS_Code_Insiders-24bfa5?style=flat-square&logo=visualstudiocode&logoColor=ffffff)](https://vscode.dev/redirect?url=vscode-insiders:mcp/install?%7B%22name%22%3A%22enterprise-mcp-remote%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fmcp.svc.cloud.microsoft%2Fenterprise%22%7D)
+- **TYPE**: `REMOTE` - `https://mcp.svc.cloud.microsoft/admin`
+- **INSTALL**: [Get started](https://learn.microsoft.com/graph/mcp-server/get-started)
 
 ### 🛡️ Microsoft Sentinel Data Exploration
 - **DOCUMENTATION**: [Explore Microsoft Sentinel data lake with data exploration collection](https://aka.ms/mcp/data-exploration)
