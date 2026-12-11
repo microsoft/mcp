@@ -11,10 +11,12 @@ $ErrorActionPreference = "Stop"
 
 . "$PSScriptRoot/../../../eng/common/scripts/common.ps1"
 . "$PSScriptRoot/../../../eng/scripts/helpers/TestResourcesHelpers.ps1"
+. "$PSScriptRoot/../../../eng/common/scripts/Helpers/PSModule-Helpers.ps1"
 
 $testSettings = New-TestSettings @PSBoundParameters -OutputPath $PSScriptRoot
 
-Install-Module -Name Az.StorageCache -Repository PSGallery -Scope CurrentUser -Force
+# Installs from the azure-sdk-tools Azure Artifacts feed instead of PSGallery
+$null = Install-ModuleIfNotInstalled "Az.StorageCache" "0.4.0"
 
 # $amlfsName = $testSettings.ResourceBaseName
 
