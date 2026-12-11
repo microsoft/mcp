@@ -83,7 +83,8 @@ after a fix merges) is a new run.
 Runs take up to `limits.maxDurationMinutes` and use AI credits for every trial, judge call, and agent
 session, so start small. `specs/appconfig-smoke.yaml` needs only `az login`, so it's a cheap way to
 check your setup. Replace `<spec>` and the `--param` values with those of your experiment; specs that
-need params show a full command in their header comment.
+need params show a full command in their header comment. To have Copilot CLI run these steps for you,
+see [Example Copilot CLI prompt](#example-copilot-cli-prompt).
 
 1. **Get the code to test.** Fetch the remote that points to microsoft/mcp (here `upstream`), so
    `--baseline upstream/main` tests what has shipped:
@@ -130,6 +131,48 @@ need params show a full command in their header comment.
 
 8. **Clean up.** Remove the run's worktrees (listed in `report.json`) with `git worktree remove <path>`
    and `git worktree prune`, and restore your default subscription with `az account set`.
+
+### Example Copilot CLI prompt
+
+Instead of running the steps yourself, you can give Copilot CLI a prompt like this from the repo root.
+Replace the placeholders; [kql-errors](#kql-errors) shows real `--param` names.
+
+```text
+Run a hill-climb for the Azure MCP repo using the framework in eng/tools/McpHillClimber
+(read its README.md first, especially "Reducing failed tool calls", "Skills and az CLI",
+"Summarizing a run", and the section for my experiment's Azure resources).
+
+Rules:
+- Don't cancel or stop a run unless I explicitly say so, even if it's slow.
+- Ask me before anything that costs AI credits or Azure money (hill-climb runs, resource redeploys).
+- Ask me before any git commit or push. Never commit anything under .work/; run directories
+  contain real subscription IDs.
+- Don't change my Copilot settings (no `copilot skill disable`, no settings files). The runner
+  already turns skills off for its own processes.
+- Track and report AI credits and tokens.
+- Explain results clearly: the baseline, what each iteration changed, why it was accepted or
+  rejected, and whether the held-out check passed.
+
+Steps:
+1. Make sure my branch is up to date, then run `git fetch upstream`.
+2. If the evals need Azure resources (<resource groups> in subscription <subscription>), check that
+   they exist and are in the state the evals expect, as described in the README section for my
+   experiment (for example, a fault is still injected or recent telemetry exists). If any are stale,
+   missing, or expire before the run would finish, propose the redeploy command from the README and
+   wait for my approval. If the evals need no resources, just confirm I'm signed in to Azure.
+3. Do a --dry-run and show me the plan (models, trials, limits, skills).
+4. After I approve, run in the background:
+   node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/<spec>.yaml `
+     --baseline upstream/main --param <NAME>=<value> ...
+   Give me brief progress updates (phase, iteration, decision).
+5. When it finishes, run summarize.mjs on the run directory and report:
+   - the baseline vs each iteration (pass rate, failures per trial, az CLI trials/calls,
+     agent credits and tokens);
+   - the failed-call types that remain;
+   - the accepted patch, if any, with a short explanation;
+   - any trials that loaded skills or hit execution errors.
+   Don't export results or commit anything until I decide.
+```
 
 ## Options
 
@@ -475,14 +518,15 @@ the repo's live tests use. Each lab takes about 15 minutes:
 
 ```powershell
 $fixture = 'eng/tools/McpHillClimber/fixtures/functions-vnet'
-./eng/common/TestResources/New-TestResources.ps1 -TestResourcesDirectory $fixture -BaseName hcfnroute `
+./eng/common/TestResources/New-TestResources.ps1 -TestResourcesDirectory $fixture -BaseName <route-lab> `
   -Location eastus -AdditionalParameters @{ faultMode = 'route-blackhole' }
-./eng/common/TestResources/New-TestResources.ps1 -TestResourcesDirectory $fixture -BaseName hcfnsnat `
+./eng/common/TestResources/New-TestResources.ps1 -TestResourcesDirectory $fixture -BaseName <snat-lab> `
   -Location eastus -AdditionalParameters @{ faultMode = 'snat-pressure' }
 ```
 
-Each post-deployment script ends by printing the `--param` values to pass to the hill-climber. Copy
-them: the resource groups (`rg-hcfnroute`, `rg-hcfnsnat`) may get a prefix from subscription policy.
+Pick a short, unique base name for each lab so you don't collide with labs others deployed in the same
+subscription. Each post-deployment script ends by printing the `--param` values to pass to the
+hill-climber. Copy them: the resource group is `rg-<base-name>`, but subscription policy may add a prefix.
 Most of a lab's ongoing cost is the private endpoint, storage, and Log Analytics; the app has no
 always-ready instances.
 
