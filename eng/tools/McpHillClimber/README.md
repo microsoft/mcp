@@ -298,7 +298,7 @@ name: my-experiment              # lowercase, used in the artifact directory nam
 target:
   baselineRef: HEAD              # optional
   editablePaths:                 # files or /-terminated prefixes under tools/Azure.Mcp.Tools.*,
-    - tools/Azure.Mcp.Tools.Kusto/   #   core/, or servers/Azure.Mcp.Server/; must not contain evaluations.root
+    - tools/Azure.Mcp.Tools.Monitor/ #   core/, or servers/Azure.Mcp.Server/; must not contain evaluations.root
 evaluations:
   root: eng/tools/McpHillClimber/evals   # repository-relative
   params: { RESOURCE_GROUP: my-lab-rg }  # optional ${NAME} values
