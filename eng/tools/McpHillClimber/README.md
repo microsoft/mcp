@@ -73,22 +73,69 @@ after a fix merges) is a new run.
   Vally's Copilot SDK uses the same sign-in for answer and judge models.
 - `az login` with access to the resources the evals target (see [Azure sign-in](#azure-sign-in))
 
-## Usage
+## Running a hill-climb
 
-Preview first. A dry run only reads the spec and evals, then prints the plan and budget:
+Runs take up to `limits.maxDurationMinutes` and use AI credits for every trial, judge call, and agent
+session, so start small. `specs/appconfig-smoke.yaml` needs only `az login`, so it's a cheap way to
+check your setup. The commands below use the kql-errors spec; replace the placeholders with your values.
 
-```powershell
-node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/appconfig-smoke.yaml --dry-run
-```
+1. **Get the code to test.** Fetch the remote that points to microsoft/mcp (here `upstream`), so
+   `--baseline upstream/main` tests what has shipped:
 
-Then run the same command with `--baseline-only` to measure the current server, or with no mode flag to
-hill-climb. `specs/appconfig-smoke.yaml` needs only `az login`, so it's a cheap way to check your setup.
+   ```powershell
+   git fetch upstream
+   ```
+
+2. **Prepare the lab**, if the spec needs one. Check that it still shows its fault and, for kql-errors,
+   has telemetry from the last 24 hours. Otherwise deploy or reset it with `-Force` (see
+   [Functions VNet evals and lab](#functions-vnet-evals-and-lab)).
+
+3. **Sign in to Azure** in the shell that will run the hill-climber (see [Azure sign-in](#azure-sign-in)):
+
+   ```powershell
+   az account set --subscription <subscription>
+   $env:AZURE_TOKEN_CREDENTIALS = 'AzureCliCredential'
+   ```
+
+4. **Preview the plan.** A dry run only reads the spec and evals, then prints the models, trial counts,
+   limits, and skills setting:
+
+   ```powershell
+   node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/kql-errors.yaml `
+     --baseline upstream/main --param SUBSCRIPTION=<subscription> `
+     --param ROUTING_RESOURCE_GROUP=<routing-resource-group> --param SNAT_RESOURCE_GROUP=<snat-resource-group> `
+     --dry-run
+   ```
+
+5. **Optionally measure the baseline only.** Run the same command with `--baseline-only` instead of
+   `--dry-run`. This builds the server and runs the dev evals without the improvement agent, so you can
+   confirm the evals fail for the reason you expect before you pay for a climb.
+
+6. **Hill-climb.** Run the same command with no mode flag. The run directory is printed at the start;
+   `report.md` there is updated after each iteration.
+
+7. **Summarize and review.**
+
+   ```powershell
+   node eng/tools/McpHillClimber/summarize.mjs --run .work/hillclimb/<run>
+   ```
+
+   Read `detailed-summary.md`. If a patch was accepted and the held-out check passed, apply it on a
+   branch with `git apply <run>/iteration-N/candidate.patch`, then review it like any PR: docs,
+   changelog entry, and recorded tests.
+
+8. **Clean up.** Remove the run's worktrees (listed in `report.json`) with `git worktree remove <path>`
+   and `git worktree prune`, and restore your default subscription with `az account set`.
+
+## Options
 
 | Option | Description |
 | --- | --- |
 | `--spec <yaml>` | Experiment spec (default: `specs/functions-vnet.yaml`) |
 | `--param KEY=VALUE` | Value for a `${KEY}` placeholder in the evals; overrides `evaluations.params` |
 | `--baseline <ref>` | MCP commit or branch to start from; overrides `target.baselineRef` |
+| `--dry-run` | Print the plan and budget only |
+| `--baseline-only` | Build and evaluate the baseline, without the improvement agent |
 | `--answer-model <id>` | Repeatable; overrides `models.answers` |
 | `--judge-model <id>` | Overrides `models.judges` |
 | `--improvement-model <id>` | Overrides `improvementAgent.model` |
