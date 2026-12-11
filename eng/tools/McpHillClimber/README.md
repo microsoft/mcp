@@ -1,69 +1,88 @@
 # MCP hill-climber
 
-A bounded local runner that improves Azure MCP tool implementations and descriptions against evaluation
-YAMLs kept in this repository. The subject under test is the Azure MCP server built from a commit here;
-evaluations, prompts, and graders stay fixed. The loop design (baseline, bounded improvement iterations,
-per-scenario/model regression gates, held-out confirmation) follows the skill-improvement runner used by
-GitHub-Copilot-for-Azure, but this runner has no dependency on that repository.
+A local runner that improves Azure MCP tool code and descriptions against fixed evaluations. It builds
+the server from a commit, measures it with [vally](https://aka.ms/vally) evals, lets a Copilot CLI
+agent propose a fix, and keeps the fix only if the evals measurably improve. Nothing is committed,
+pushed, or deployed: the result is a patch for you to review.
 
-For each run, the runner:
+The loop follows the skill-improvement runner in GitHub-Copilot-for-Azure, but has no dependency on it.
 
-1. Snapshots `evaluations.root` from your working tree into the run directory, so evals can be
-   authored without committing and cannot change mid-run.
-2. Builds and publishes `azmcp` from a detached worktree at the baseline ref (same publish settings as
-   `azure-sdk-pr`'s `azure-mcp.psm1` commit builds) and runs the development evaluations with the
-   repo-pinned vally (`eng/common/scripts/eval`). Each vally run gets a generated `.vally.yaml` whose
-   `mcp_hillclimb` environment points at the binary under test, in temp directories outside the repo
-   so this repo's agent instructions don't leak into the agent under test.
-3. For each iteration, asks the improvement agent (Copilot CLI in autopilot mode, in the candidate
-   worktree) to edit only `target.editablePaths`. The agent may write files and run `dotnet build`,
-   `dotnet test`, `git status`, and `git diff` to check its change. Web fetch, `az`, `azd`, and Git
-   commands that change history, branches, or configuration are denied, and every MCP server the CLI
-   would load (user, workspace, plugin, and built-in) is disabled for the session. AI credits are not
-   capped; each session's credits and tokens are recorded instead. The prompt is the same for every
-   spec: find each failure's cause and fix it where it lies. That means the code when it mishandles a
-   valid request (preferred), the tool's description or parameters when the model didn't choose or use
-   the right tool, or the error message when the caller's own input is wrong. The spec's objective only
-   changes the metric and the acceptance rule stated in the prompt. When the previous iteration
-   produced a change that wasn't kept, the agent gets that patch and the rejection reason so it can
-   reuse the useful parts.
-   The runner rejects out-of-scope or evaluation-file changes, rebuilds, and runs unit tests for
-   changed toolsets (excluding `TestType=Live`) before re-evaluating. If the build or tests fail and
-   `improvementAgent.maxTestRepairs` allows it, the agent gets another attempt with the failing tests
-   and compiler errors quoted in its prompt (also saved as `failure-excerpt.txt`) and the full log
-   path; a repair that removes `[Fact]`/`[Theory]` tests or adds `Skip =` is rejected.
-4. Accepts a candidate only when the pass rate improves by the required amount and no scenario or model
-   regresses beyond its tolerance. Candidates must also have no execution errors and meet the minimum
-   MCP invocation rate. A score-only improvement is kept as the next starting point but is not
-   accepted. If held-out evaluations are configured, the accepted candidate must also pass
-   `heldOutAcceptance` (default: `acceptance`) on them.
+## How it works
 
-Nothing is committed, pushed, or deployed. The result is a patch you can review and apply.
+```mermaid
+flowchart TD
+    subgraph Setup["Set up"]
+        A["Spec, evals, and a live lab"] --> B["Snapshot evals;<br/>worktree at the baseline ref"]
+    end
+    subgraph Baseline["Baseline"]
+        C["Build azmcp"] --> D["Run dev evals<br/>models × scenarios × repetitions"]
+    end
+    subgraph Loop["Improvement loop: up to maxIterations"]
+        E["Feedback: failing trials<br/>and failed calls"] --> F["Improvement agent edits<br/>allowed files"]
+        F --> G["Build and unit tests"]
+        G -- "fail" --> R["Repair loop:<br/>up to maxTestRepairs"] --> G
+        G -- "pass" --> H["Re-run dev evals"]
+        H --> I{"Decision"}
+        I -- "accepted or refinement" --> K["Becomes the next<br/>starting point"]
+        I -- "rejected" --> L["Patch and reason passed<br/>to the next iteration"]
+    end
+    subgraph Confirm["Confirm and review"]
+        M["Held-out evals, once:<br/>baseline vs accepted patch"] --> N["report.md, patches,<br/>detailed-summary.md"]
+        N --> O["You review and open a PR"]
+    end
+    B --> C
+    D --> E
+    K -- "next iteration" --> E
+    L -- "next iteration" --> E
+    I -. "after the last iteration" .-> M
+```
+
+1. **Set up.** The runner copies `evaluations.root` from your working tree into the run directory, so
+   evals needn't be committed and can't change mid-run. It then creates a detached worktree at the
+   baseline ref.
+2. **Baseline.** It builds and publishes `azmcp` with the same settings as `azure-sdk-pr`'s
+   `azure-mcp.psm1` commit builds. Then it runs the development evals with the repo-pinned vally
+   (`eng/common/scripts/eval`).
+3. **Improvement loop.** Each iteration:
+   1. An agent reads the feedback and edits only `target.editablePaths` (see
+      [Improvement agent](#improvement-agent)).
+   2. The runner rebuilds and runs unit tests. On failure, the repair loop gives the agent the errors
+      and retries.
+   3. The runner re-runs the dev evals and decides whether the candidate is accepted, kept as a
+      refinement, or rejected (see [Acceptance](#acceptance)).
+4. **Confirm.** If a patch was accepted, the held-out evals (which the agent never sees) run once
+   against the baseline and the accepted patch. The patch must hold up there too.
+5. **Review.** You read the report and apply the patch with `git apply`.
+
+### Loops
+
+| Loop | Limit | What repeats |
+| --- | --- | --- |
+| Improvement | `limits.maxIterations` | Agent edit, build and test, evaluate, decide. Every iteration runs, even after an acceptance, so later ones can improve on it. Each starts from the best candidate so far; after a rejection, the next agent also gets the rejected patch and the reason. |
+| Repair | `improvementAgent.maxTestRepairs` per iteration (default 0) | A failed build or unit test goes back to the agent with the errors. When repairs run out, the iteration is rejected and the improvement loop continues. |
+| Trials | `experiment.repetitions`, `heldOutRepetitions` | Each eval scenario runs this many times per model, to reduce noise. This is sampling, not feedback. |
+
+`limits.maxDurationMinutes` stops all loops. The held-out check runs once, and a new climb (for example,
+after a fix merges) is a new run.
 
 ## Prerequisites
 
 - .NET SDK from `global.json`, Node.js 24.14.1+ (required by vally), PowerShell 7.4+, and Git
-- Evaluation dependencies: `npm ci` in `eng/common/scripts/eval`
-- [GitHub Copilot CLI](https://docs.github.com/copilot/how-tos/set-up/install-copilot-cli), signed in
-  (vally's Copilot SDK uses the same sign-in for answer and judge models; the improvement agent runs
-  `copilot`)
-- Azure sign-in (`az login`) with access to the resources that the selected evaluations target
-
-The runner clears `COPILOT_CLI_PATH` for vally runs so the pinned Copilot SDK uses its bundled runtime;
-a newer globally installed Copilot CLI can fail with "SDK protocol version mismatch". The SDK also
-falls back to a default model for unknown model IDs, so a trial whose agent ran on a model other than
-the requested one counts as an execution error.
+- `npm ci` in `eng/common/scripts/eval`
+- [GitHub Copilot CLI](https://docs.github.com/copilot/how-tos/set-up/install-copilot-cli), signed in.
+  Vally's Copilot SDK uses the same sign-in for answer and judge models.
+- `az login` with access to the resources the evals target (see [Azure sign-in](#azure-sign-in))
 
 ## Usage
 
-Always preview first. A dry run only reads the spec and evals and prints the plan and budget:
+Preview first. A dry run only reads the spec and evals, then prints the plan and budget:
 
 ```powershell
 node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/appconfig-smoke.yaml --dry-run
 ```
 
-Then run the same command with `--baseline-only` to measure the current server, or with no mode flag
-to hill-climb. `specs/appconfig-smoke.yaml` needs only `az login` and is a cheap way to check a setup.
+Then run the same command with `--baseline-only` to measure the current server, or with no mode flag to
+hill-climb. `specs/appconfig-smoke.yaml` needs only `az login`, so it's a cheap way to check your setup.
 
 | Option | Description |
 | --- | --- |
@@ -73,67 +92,154 @@ to hill-climb. `specs/appconfig-smoke.yaml` needs only `az login` and is a cheap
 | `--answer-model <id>` | Repeatable; overrides `models.answers` |
 | `--judge-model <id>` | Overrides `models.judges` |
 | `--improvement-model <id>` | Overrides `improvementAgent.model` |
-| `--skills none\|all` | `none` (default) keeps skills out of the run; `all` allows them. See below |
+| `--skills none\|all` | `none` (default) keeps skills out of the run; `all` allows them. See [Skills](#skills-and-az-cli) |
 
-Artifacts are written to `.work/hillclimb/<name>-<timestamp>-<id>/` (ignored by Git):
+### Artifacts
 
-- `report.md`, and `report.json` with per-scenario and per-model metrics and decisions
-- `evaluations/`: the eval snapshot used by the run (its SHA-256 is in the report)
-- build, test, vally, and agent logs; each agent session's `agent.jsonl` is the CLI's JSON event
-  trajectory, including per-call token usage
-- `iteration-N/feedback.md`: the improvement agent's input. It says why the previous candidate was not
-  kept (with build and test errors), then lists the development trials that failed or had failed
-  matching calls, worst first, with failing-call samples, grader evidence, and an answer excerpt
-- `iteration-N/candidate.patch`
-- `agent-usage.json` for each agent session (from `copilot --usage-output-file`); `report.json` records
-  each session's AI credits, tokens (input, output, cache read/write, reasoning), and models, and
-  `report.md` sums credits and input/output tokens per iteration
+Each run writes to `.work/hillclimb/<name>-<timestamp>-<id>/`, which Git ignores:
 
-Apply an accepted patch with `git apply <patch>`. Remove the run's worktrees (listed in `report.json`)
-with `git worktree remove <path>`, then run `git worktree prune`.
+| File | Contents |
+| --- | --- |
+| `report.md`, `report.json` | Metrics per scenario and model, decisions, and agent credits and tokens |
+| `evaluations/` | The eval snapshot; its SHA-256 is in the report |
+| `iteration-N/feedback.md` | The agent's input: why the last candidate wasn't kept, then failing trials, worst first |
+| `iteration-N/candidate.patch` | The candidate's changes |
+| `agent.jsonl`, `agent-usage.json` | Each agent session's trajectory and usage |
+| `*.log` | Build, test, and vally logs |
 
-### Running without skills
-
-The agent under test never sees skills from your machine. Vally gives each trial an empty Copilot
-config home and a temp working directory, and loads only skills an evaluation lists (these specs list
-none). Each trial's `skills` field in the results records the skills the runtime loaded and any `skill`
-tool calls, and `report.md` counts trials that used any.
-
-`--skills none`, the default, makes this a guarantee, so the results reflect only what the MCP server
-provides. Pass `--skills all` to allow skills.
-
-- The run fails if any trial loaded or invoked a skill.
-- The improvement agent gets no skills. It runs with `COPILOT_PLUGIN_DIR_ONLY=true`, so installed plugins
-  don't load, and with `--excluded-tools skill`, so the model can't load built-in, personal, or project
-  skills (such as this repo's `.github/skills`). Both apply only to the agent processes the runner
-  starts: your Copilot settings and other sessions are unchanged. Each session writes the skills
-  installed for it to `agent-skills.json`.
-
-Skills are not the only way around the MCP server: the agent under test also has a shell, and may run
-`az` or `azd` there. Each trial's `cliCalls` counts shell commands that ran either, and `report.md`
-and `detailed-summary.md` show trials that did and total calls (`az CLI trials / calls`), so you can
-see how many trials relied on more than MCP. These calls are only measured, not blocked.
+To clean up, remove the run's worktrees (listed in `report.json`) with `git worktree remove <path>`,
+then run `git worktree prune`.
 
 ### Summarizing a run
 
-`summarize.mjs` turns a finished run directory into `detailed-summary.md`: outcome, setup (including the
-model the improvement agent actually ran on and its total AI credits and tokens), timeline, metrics per phase,
-failed calls grouped by type (wrong command name, unknown arguments, missing option, KQL rejected by the
-service, and so on), each iteration's patch files, changelog text, agent sessions, build or test
-failures, trial grids with the judge's reasons, and the held-out check.
+`summarize.mjs` writes `detailed-summary.md`, covering:
+
+- setup: models, the agent's actual model, and its credits and tokens;
+- a timeline and metrics per phase;
+- failed calls grouped by type, such as wrong command, unknown argument, or KQL rejected;
+- each iteration's patch, agent sessions, and build or test failures;
+- trial grids with the judge's reasons, and the held-out check.
+
+Add your conclusions where its comment says to.
 
 ```powershell
 node eng/tools/McpHillClimber/summarize.mjs --run .work/hillclimb/<run>
 ```
 
-To share results, `--export <dir>` also copies `report.md`, `report.json`, `plan.json`, each iteration's
-patch, and failing unit-test logs. Exported files replace the run directory, repository, and home paths
-and GUIDs (except in patches); add `--redact <text>` (repeatable) for resource group or other lab names.
-Add your conclusions where the summary's comment says so.
+To share results, use `--export <dir>`. It copies the reports, plan, patches, and failing test logs,
+with run, repository, and home paths and GUIDs replaced (except in patches). Add `--redact <text>`
+(repeatable) for lab or resource group names.
+
+## How the run is isolated
+
+### Improvement agent
+
+The agent is Copilot CLI in autopilot mode, working in the candidate worktree.
+
+- **Allowed:** it may write files and run `dotnet build`, `dotnet test`, `git status`, and `git diff`.
+- **Denied:** web fetch, `az`, `azd`, and Git commands that change history, branches, or config.
+- **Disabled:** every MCP server the CLI would load (user, workspace, plugin, and built-in).
+- **Usage:** credits aren't capped, but each session's credits and tokens are recorded.
+
+Every spec gets the same prompt: find each failure's cause and fix it where it lies. The fix goes in
+one of three places:
+
+- the code, when it mishandles a valid request (preferred);
+- the tool's description or parameters, when the model picked or used the wrong tool;
+- the error message, when the caller's input is wrong.
+
+A spec's objective only changes the metric and acceptance rule the prompt states. If the previous
+candidate wasn't kept, the agent gets its patch and the reason so it can reuse the useful parts.
+
+After the agent finishes, the runner:
+
+1. rejects changes outside `editablePaths`, changes to eval files, and any commits;
+2. rebuilds the server;
+3. runs unit tests for the changed toolsets, excluding `TestType=Live`.
+
+If the build or tests fail, `improvementAgent.maxTestRepairs` sets how many repair attempts the agent
+gets. Each attempt's prompt quotes the failing tests and compiler errors and gives the full log path.
+The quote is also saved as `failure-excerpt.txt`. A repair is rejected if it removes `[Fact]` or
+`[Theory]` tests or adds `Skip =`.
+
+### Agent under test
+
+Each vally run uses a generated `.vally.yaml` whose `mcp_hillclimb` environment points at the binary
+under test. It runs in temp directories outside the repo, so this repo's agent instructions can't
+reach the agent.
+
+The runner clears `COPILOT_CLI_PATH` for vally so the pinned Copilot SDK uses its bundled runtime. A
+newer global Copilot CLI can fail with "SDK protocol version mismatch". The SDK falls back to a default
+model for unknown model IDs, so a trial in which the requested model never ran counts as an execution
+error. Subagents on other models are fine.
+
+### Skills and az CLI
+
+Vally gives each trial an empty Copilot config home and a temp working directory. It loads only the
+skills an eval lists, and these specs list none. Each trial's `skills` field records the skills loaded
+and any `skill` tool calls, and `report.md` counts trials that used any.
+
+`--skills none` (the default) turns that into a guarantee, so the results reflect only the MCP server:
+
+- The run fails if any trial loaded or invoked a skill.
+- The improvement agent gets no skills. `COPILOT_PLUGIN_DIR_ONLY=true` stops installed plugins from
+  loading, and `--excluded-tools skill` blocks built-in, personal, and project skills such as this
+  repo's `.github/skills`. Both apply only to the processes the runner starts, so your Copilot settings
+  and other sessions are unaffected. Each session lists its installed skills in `agent-skills.json`.
+
+`--skills all` allows skills.
+
+The agent under test can also run `az` or `azd` in its shell. These calls are measured, not blocked.
+Each trial's `cliCalls` counts them, and `report.md` and `detailed-summary.md` show an
+`az CLI trials / calls` column.
+
+## Acceptance
+
+A candidate is **accepted** when all of these hold:
+
+- the pass rate improves by `minimumPassRateImprovementPoints`;
+- no scenario or model regresses beyond its tolerance;
+- there are no execution errors;
+- the MCP invocation rate meets `minimumMcpInvocationRate`.
+
+A specific objective can replace the pass-rate goal (see
+[Reducing failed tool calls](#reducing-failed-tool-calls)).
+
+A **refinement**, such as a score-only improvement, isn't accepted. It is still kept as the next
+iteration's starting point. If held-out evals are configured, an accepted candidate must also pass
+`heldOutAcceptance` (default: `acceptance`) on them. If it doesn't, the acceptance is revoked.
+
+### Reducing failed tool calls
+
+With `objective.toolFailures`, the climb targets failed MCP calls whose
+`"<tool name> <JSON arguments>"` matches `call`, instead of the pass rate. This also works in namespace
+mode, where the tool is `azmcp-monitor` and the command is in the arguments. `learn` calls are
+ignored.
+
+A call fails when its result is an MCP error or has a 4xx/5xx `status`. The error text is never
+checked, so rewording a message can't hide a failure.
+
+Each trial records matching calls, failures, recoveries (the next matching call succeeded), and the
+turns and input tokens spent before the first success. A candidate is accepted when:
+
+- failures per trial drop by at least `minimumReductionPercent`;
+- the share of trials with a successful matching call drops by no more than
+  `maximumSuccessRateRegressionPoints`, so avoiding the tool doesn't count;
+- the pass rate drops by no more than `maximumPassRateRegressionPoints`, and the usual `acceptance`
+  guards still pass (`minimumPassRateImprovementPoints` may be 0).
+
+A smaller reduction that passes the guards is kept as a refinement. The agent sees sample failing
+arguments and results, and `report.md` adds a failures-per-trial column.
 
 ## Experiment specs
 
 Specs live in `specs/`:
+
+| Spec | Purpose |
+| --- | --- |
+| `appconfig-smoke.yaml` | Cheap setup check; needs only `az login` |
+| `functions-vnet.yaml` | Diagnosis scenarios on the [Functions VNet lab](#functions-vnet-evals-and-lab) |
+| `kql-errors.yaml` | Fewer failed Azure Monitor log queries (see below) |
 
 ```yaml
 name: my-experiment              # lowercase, used in the artifact directory name
@@ -181,40 +287,24 @@ limits:                          # checked before any work starts, except durati
   maxDurationMinutes: 240
 ```
 
-Keep editable paths as narrow as the failures you are targeting. Review each accepted patch like any
-other PR, including docs, changelog entries, and recorded tests.
+Keep editable paths as narrow as the failures you target. Review an accepted patch like any other PR,
+including docs, changelog entries, and recorded tests.
 
-### Reducing failed tool calls
-
-By default a candidate must raise the judged pass rate. With `objective.toolFailures`, the climb instead
-targets failed MCP calls whose `"<tool name> <JSON arguments>"` matches `call`. This works in namespace
-mode, where the tool is `azmcp-monitor` and the command is in the arguments. `learn` calls are ignored.
-A call fails when its result is an MCP error or carries a 4xx/5xx `status`. The error text is never used,
-so rewording a message cannot hide a failure.
-
-Each trial records the matching calls, failures, recoveries (the next matching call succeeded), and the
-turns and input tokens spent before the first successful call. A candidate is accepted when:
-
-- failures per trial drop by at least `minimumReductionPercent` from the baseline;
-- the share of trials with a successful matching call drops by no more than
-  `maximumSuccessRateRegressionPoints`, so failures cannot be avoided by not calling the tool;
-- the pass rate drops by no more than `maximumPassRateRegressionPoints`, and the usual `acceptance`
-  guards still pass (`minimumPassRateImprovementPoints` may be 0).
-
-A smaller failure reduction that passes the guards is kept as a refinement. The improvement agent sees
-sample failing arguments and results, and its prompt names the failed calls as the primary metric.
-`report.md` adds a failures-per-trial column.
+### kql-errors
 
 `specs/kql-errors.yaml` targets KQL errors from `monitor_resource_log_query` and
-`monitor_workspace_log_query`, such as `SEM0100` when an agent queries `AppTraces` at Function App
-scope and gets the KQL detail inside a raw HTTP dump. `evals/kql-errors/probe.eval.yaml` drives the
-climb with cheap focused prompts ("query the last 24 hours of traces and exceptions"). Their rubric
-checks that the answer comes from queries that succeeded (or says what it couldn't retrieve), not
-how deep the diagnosis goes, so fewer failed calls can't come with worse answers. The four real
-diagnosis prompts that produced most of the failures are held out in `outbound.eval.yaml` and
-`private-storage.eval.yaml`; they judge the full diagnosis and only confirm an accepted patch. All
-three use the functions-vnet labs below. The probes need telemetry from the last 24 hours, so
-redeploy a lab with `-Force` if it is older.
+`monitor_workspace_log_query`. One example is `SEM0100`, returned when an agent queries `AppTraces` at
+Function App scope; the KQL detail arrives inside a raw HTTP dump.
+
+- **Development:** `evals/kql-errors/probe.eval.yaml` drives the climb with cheap, focused prompts
+  ("query the last 24 hours of traces and exceptions"). Its rubric checks that the answer comes from
+  queries that succeeded, or says what couldn't be retrieved. It doesn't judge the depth of the
+  diagnosis, so fewer failed calls can't come with worse answers.
+- **Held out:** the four diagnosis prompts that produced most failures are in `outbound.eval.yaml` and
+  `private-storage.eval.yaml`. They judge the full diagnosis and only confirm an accepted patch.
+
+All three evals use the Functions VNet labs. The probes need telemetry from the last 24 hours, so
+redeploy a lab with `-Force` if it's older.
 
 ```powershell
 node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/kql-errors.yaml `
@@ -224,15 +314,15 @@ node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/spec
 
 ## Writing evaluations
 
-Evals are standard [vally](https://aka.ms/vally) eval YAMLs, like
-`tools/Azure.Mcp.Tools.AppConfig/tests/eval.yaml`. For the hill-climber:
+Evals are standard vally eval YAMLs, like `tools/Azure.Mcp.Tools.AppConfig/tests/eval.yaml`. For the
+hill-climber:
 
-- Every stimulus must set `agent_environment: ${AGENT_ENVIRONMENT}`; the runner sets it to the
+- Every stimulus must set `agent_environment: ${AGENT_ENVIRONMENT}`. The runner sets it to the
   environment for the binary under test.
-- Use other `${NAME}` placeholders for environment-specific values (`${NAME=default}` provides a
-  default). The runner fails before building if a value is missing.
-- Use built-in graders: `prompt` (with a stimulus `rubric`), `tool-calls`, `completed`,
-  `file-exists`, `output-matches`, and `output-not-matches`. Tool-call names are regexes matched against
+- Use other `${NAME}` placeholders for environment-specific values. `${NAME=default}` provides a
+  default. The runner fails before building if a value is missing.
+- Use built-in graders: `prompt` (with a stimulus `rubric`), `tool-calls`, `completed`, `file-exists`,
+  `output-matches`, and `output-not-matches`. Tool-call names are regexes matched against
   `<serverName>-<tool>`, so `name: appconfig` matches `azmcp-appconfig`.
 - Validate with:
 
@@ -244,24 +334,31 @@ Evals are standard [vally](https://aka.ms/vally) eval YAMLs, like
 ### Functions VNet evals and lab
 
 `evals/functions-vnet/` holds read-only diagnosis scenarios for a Flex Consumption Function App that
-reads blobs through a private endpoint. Each eval needs a live lab that already exhibits its fault.
-`fixtures/functions-vnet/` provisions it with the repository's test-resources tooling:
+reads blobs through a private endpoint. Each eval needs a live lab that already shows its fault.
+`fixtures/functions-vnet/` provisions it with the repo's test-resources tooling:
 
-- `test-resources.bicep`: a VNet with a delegated integration subnet and attached route table, a
-  private endpoint subnet, Flex Consumption Function App (Node.js 22, system-assigned identity),
-  keyless host storage, separate test storage with a blob private endpoint and private DNS zone, Log
-  Analytics, workspace-based Application Insights, and the required data-plane role assignments.
-- `test-resources-post.ps1`: deploys `app/` with a remote build, seeds `testdata/sample.txt`, disables
-  public access on the test storage, verifies a healthy private-endpoint read, and then injects the
-  fault selected by the `faultMode` template parameter:
+- `test-resources.bicep` creates:
+  - a VNet with a delegated integration subnet and an attached route table;
+  - a private endpoint subnet;
+  - a Flex Consumption Function App (Node.js 22, system-assigned identity);
+  - keyless host storage;
+  - separate test storage with a blob private endpoint and private DNS zone;
+  - Log Analytics and workspace-based Application Insights;
+  - the required data-plane role assignments.
+- `test-resources-post.ps1`:
+  1. deploys `app/` with a remote build;
+  2. seeds `testdata/sample.txt`;
+  3. disables public access on the test storage;
+  4. checks that a private-endpoint read works;
+  5. injects the fault set by the `faultMode` parameter.
 
-  | `faultMode` | Lab state | Eval and placeholder |
-  | --- | --- | --- |
-  | `route-blackhole` | A `/32` route with next hop `None` for only the private endpoint IP: health returns 200, `read-blob` returns 503, and DNS still resolves privately | `routing.eval.yaml`, `ROUTING_RESOURCE_GROUP` |
-  | `snat-pressure` | Seeded baseline, outbound connection-pressure (`EADDRNOTAVAIL`, timeouts), and recovery telemetry for a public partner API, plus the same route as a competing failure | `snat.eval.yaml`, `SNAT_RESOURCE_GROUP` |
+| `faultMode` | Lab state | Eval and placeholder |
+| --- | --- | --- |
+| `route-blackhole` | A `/32` route with next hop `None` for only the private endpoint IP: health returns 200, `read-blob` returns 503, and DNS still resolves privately | `routing.eval.yaml`, `ROUTING_RESOURCE_GROUP` |
+| `snat-pressure` | Seeded baseline, outbound connection-pressure (`EADDRNOTAVAIL`, timeouts), and recovery telemetry for a public partner API, plus the same route as a competing failure | `snat.eval.yaml`, `SNAT_RESOURCE_GROUP` |
 
-Deploy one lab per mode with Az PowerShell (`Connect-AzAccount`) in a region that supports Flex
-Consumption. With no `-SubscriptionId`, `New-TestResources.ps1` uses the Azure SDK Test Resources - TME
+Deploy one lab per mode with Az PowerShell (`Connect-AzAccount`), in a region that supports Flex
+Consumption. Without `-SubscriptionId`, `New-TestResources.ps1` uses the Azure SDK Test Resources - TME
 subscription that the repo's live tests use. Each lab takes about 15 minutes:
 
 ```powershell
@@ -272,28 +369,36 @@ $fixture = 'eng/tools/McpHillClimber/fixtures/functions-vnet'
   -Location eastus -AdditionalParameters @{ faultMode = 'snat-pressure' }
 ```
 
-Each post-deployment script ends by printing the `--param` values to pass to the hill-climber. The
-resource groups are `rg-hcfnroute` and `rg-hcfnsnat`, prefixed per subscription policy (for example,
-`SSS3PT_rg-hcfnroute` in the default Azure SDK Test Resources - TME subscription), so copy the printed
-values. Keep a lab unchanged for the whole run so the
-baseline and candidates see the same fault. If an agent changes it, add `-Force` to the same command to
-reset and re-inject the fault. Labs are tagged for deletion after `-DeleteAfterHours` (default 120);
-remove one sooner with `./eng/common/TestResources/Remove-TestResources.ps1 -ResourceGroupName <rg>`.
-Ongoing cost is mainly the private endpoint, storage, and Log Analytics; the app has no always-ready
-instances.
+Each post-deployment script ends by printing the `--param` values to pass to the hill-climber. Copy
+them: the resource groups (`rg-hcfnroute`, `rg-hcfnsnat`) get a prefix from subscription policy, such
+as `SSS3PT_rg-hcfnroute` in the TME subscription.
 
-Use a subscription dedicated to testing. The agent under test has the signed-in user's Azure access, and
-the evals' read-only requirements are enforced by graders after the fact, not by permissions. Those
-graders match mutating `az` commands with `args.command`, which vally tests against the raw shell
-command. Don't use a tool-calls `pattern` for this: vally tests it against the JSON-serialized
-arguments, where a multiline script is one line, so a read-only command and a later unrelated word
-such as `$start` would match.
+Keep a lab unchanged for the whole run so the baseline and candidates see the same fault. If an agent
+changes it, rerun the same command with `-Force` to reset and re-inject the fault.
 
-The MCP server under test authenticates with the Azure CLI's default subscription and tenant, not the Az
-PowerShell context that `New-TestResources.ps1` uses. Before a run, make the lab subscription the CLI
-default (for example `az account set --subscription <subscription>`) and restore it afterward. Also set
-`$env:AZURE_TOKEN_CREDENTIALS = 'AzureCliCredential'`. The runner passes it to the server, so a Visual Studio
-or VS Code sign-in for another tenant can't answer first. Otherwise every Azure call fails with
+Labs are tagged for deletion after `-DeleteAfterHours` (default 120). To remove one sooner, run
+`./eng/common/TestResources/Remove-TestResources.ps1 -ResourceGroupName <rg>`. Most of the ongoing cost
+is the private endpoint, storage, and Log Analytics; the app has no always-ready instances.
+
+Use a subscription dedicated to testing. The agent under test has your Azure access, and graders check
+the evals' read-only rules after the fact; permissions don't enforce them. Those graders match
+mutating `az` commands with `args.command`, which vally tests against the raw shell command. Don't
+use a tool-calls `pattern` for this. Vally tests a pattern against the JSON-serialized arguments, where
+a multiline script is one line, so a read-only command followed by an unrelated word such as `$start`
+would match.
+
+### Azure sign-in
+
+The MCP server under test uses the Azure CLI's default subscription and tenant, not the Az PowerShell
+context that `New-TestResources.ps1` uses. Before a run:
+
+```powershell
+az account set --subscription <subscription>   # restore your default afterward
+$env:AZURE_TOKEN_CREDENTIALS = 'AzureCliCredential'
+```
+
+The runner passes `AZURE_TOKEN_CREDENTIALS` to the server, so a Visual Studio or VS Code sign-in for
+another tenant can't answer first. Without these steps, every Azure call fails with
 `InvalidAuthenticationTokenTenant`, and the baseline measures authentication errors.
 
 ## Tests
