@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Azure Backup `policy create` no longer appends Azure VM policy limits to `UserErrorInvalidRequestParameter` guidance for Azure Files or other non-VM workloads. Azure Files policies now get the Azure Files snapshot-tier retention limits, and other workloads get a link to the Azure Backup support matrix."

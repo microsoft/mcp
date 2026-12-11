@@ -112,7 +112,7 @@ public sealed class PolicyCreateCommand(ILogger<PolicyCreateCommand> logger, IAz
         {
             _logger.LogError(ex, "Error creating policy. Policy: {Policy}, Vault: {Vault}, WorkloadType: {WorkloadType}",
                 options.Policy, options.Vault, options.WorkloadType);
-            HandleAzureBackupException(context, ex, "policy create", GetSuppliedValueOptions(options), AzureBackupErrorGuidance.VmPolicyLimitsHint);
+            HandleAzureBackupException(context, ex, "policy create", GetSuppliedValueOptions(options), AzureBackupErrorGuidance.PolicyLimitsHintFor(options.WorkloadType));
         }
 
         return context.Response;
