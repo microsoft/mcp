@@ -10,6 +10,19 @@ This document provides practical troubleshooting steps for the Microsoft Fabric 
 
 ## Common Issues
 
+### HostAccessDeniedException: Host Access Is Not Allowed
+
+`HostAccessDeniedException` indicates that a tool attempted to access host files, environment
+information (including special folder paths), or processes when the server's host-access
+policy prohibits it. HTTP transport denies these tool-time operations; command base classes
+report the denial as `403 Forbidden`.
+
+This is not an Azure or Fabric permission failure, and changing roles or filesystem permissions
+will not fix it. Supply required values explicitly rather than relying on host defaults.
+If the operation requires local files or programs, run it locally using stdio or select a
+remote-capable tool that does not need host access. Tool developers must respect the injected
+host services' access checks rather than bypassing them with platform APIs.
+
 ### .NET SDK Not Found
 **Symptoms:** Errors about missing `Microsoft.NETCore.App` or incompatible framework.
 

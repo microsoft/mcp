@@ -11,6 +11,7 @@ using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models;
 using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Core.Services.Azure.Authentication;
+using Microsoft.Mcp.Core.Services.Host;
 using Xunit;
 
 namespace Microsoft.Mcp.Core.Tests.Commands;
@@ -232,6 +233,21 @@ public sealed class CommandTelemetryTests
 
         Assert.Equal(HttpStatusCode.Forbidden, response.Status);
         Assert.Contains("UseHostingEnvironmentIdentity", response.Message);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_HostAccessDenied_ReturnsForbiddenWithTroubleshootingGuidance()
+    {
+        using var activity = CreateActivity();
+        var exception = new HostAccessDeniedException("Use stdio for host filesystem access.");
+        var command = new ThrowingTestCommand(exception);
+
+        Assert.True(command.GetCommand().TryParseFromDictionary(null, out ParseResult? parseResult, out _));
+        var response = await ((IBaseCommand)command).ExecuteAsync(new CommandContext(activity), parseResult!, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.Status);
+        Assert.StartsWith(exception.Message, response.Message);
+        Assert.Contains("https://aka.ms/azmcp/troubleshooting", response.Message);
     }
 
     [Fact]
