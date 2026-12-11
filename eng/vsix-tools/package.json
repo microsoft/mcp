@@ -5,13 +5,17 @@
     "_overrideComments": {
         "yauzl": "GHSA-gmq8-994r-jv83: off-by-one error in yauzl < 3.2.1 (via @vscode/vsce)",
         "undici": "CVE-2026-1527, CVE-2026-1528, and CVE-2026-2229 in undici < 7.24.0 (via @vscode/vsce)",
-        "@azure/msal-browser": "MVS-2026-vmmw-f85q: auth code theft and COOP vulnerability in @azure/msal-browser < 5.2.0 (via @vscode/vsce > @azure/identity)"
+        "@azure/msal-browser": "MVS-2026-vmmw-f85q: auth code theft and COOP vulnerability in @azure/msal-browser < 5.2.0 (via @vscode/vsce > @azure/identity)",
+        "minimatch": "GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4: DoS and escape() issues in minimatch >= 7.0.0, < 11.0.8 (via @vscode/vsce)",
+        "glob": "GHSA-qxr8-q827-836c: glob >= 13.0.5, <= 14.0.5 (via @vscode/vsce)"
     },
     "overrides": {
         "@vscode/vsce": {
             "yauzl": "^3.2.1",
             "undici": "^7.24.4"
         },
-        "@azure/msal-browser": "^5.2.0"
+        "@azure/msal-browser": "^5.2.0",
+        "minimatch": "^11.0.8",
+        "glob": "^14.0.6"
     }
 }
