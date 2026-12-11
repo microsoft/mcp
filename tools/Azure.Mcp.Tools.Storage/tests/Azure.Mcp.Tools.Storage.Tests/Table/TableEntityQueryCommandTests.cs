@@ -322,7 +322,7 @@ public class TableEntityQueryCommandTests : CommandUnitTestsBase<TableEntityQuer
                 options.Account = "Secret";
                 break;
             case "account-unicode":
-                options.Account = "storag\u00e9";
+                options.Account = "storage\u00e9";
                 break;
             case "table-short":
                 options.Table = "Ab";
@@ -337,7 +337,7 @@ public class TableEntityQueryCommandTests : CommandUnitTestsBase<TableEntityQuer
                 options.Table = "TaBlEs";
                 break;
             case "table-unicode":
-                options.Table = "Tabl\u00e9";
+                options.Table = "Table\u00e9";
                 break;
             case "top-low":
                 options.Top = 0;
