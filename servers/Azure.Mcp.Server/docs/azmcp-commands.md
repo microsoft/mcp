@@ -3023,6 +3023,9 @@ when caching is enabled; HTTP mode does not retain clients across calls.
 Tokens remain scoped to the client's credential and cloud; they are not shared
 across tenants.
 
+In HTTP mode, Kusto commands that accept `--cluster-uri` do not require a
+subscription when a cluster URI is supplied.
+
 ### Azure NetApp Files Operations
 
 ```bash
@@ -3331,11 +3334,11 @@ azmcp eventgrid topic list --subscription <subscription> \
                            [--resource-group <resource-group>]
 
 
-# List all Event Grid subscriptions in a subscription, resource group, or topic
+# List Event Grid subscriptions; provide at least one of --subscription or --topic
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp eventgrid subscription list --subscription <subscription> \
+azmcp eventgrid subscription list [--subscription <subscription>] \
                                   [--resource-group <resource-group>] \
-                                  [--topic <topic>]
+                                  [--topic <topic>] \
                                   [--location <location>]
 
 # Publish custom events to Event Grid topics
@@ -3346,6 +3349,10 @@ azmcp eventgrid events publish --subscription <subscription> \
                                [--resource-group <resource-group>] \
                                [--schema <schema-type>]
 ```
+
+For a topic-only search, HTTP mode searches all accessible subscriptions. In
+CLI and stdio modes, a configured default subscription scopes the search;
+without one, the search spans accessible subscriptions.
 
 ### Azure Event Hubs
 
@@ -3787,7 +3794,8 @@ azmcp keyvault certificate get --vault <vault-name> \
                                [--name <certificate-name>]
 
 # Imports an existing certificate (PFX or PEM) into a key vault
-# ✅ Destructive | ❌ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
+# HTTP accepts base64 or raw PEM only; local mode also accepts file paths.
+# ✅ Destructive | ❌ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp keyvault certificate import --vault <vault-name> \
                                   --certificate <certificate-name> \
                                   --certificate-data <path-or-base64-or-raw-pem> \
