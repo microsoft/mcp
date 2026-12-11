@@ -26,6 +26,79 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands;
 
 public class ServiceCollectionExtensionsTests
 {
+    [Fact]
+    public async Task AddAzureMcpServer_DiscoveryThenLegacyInitialize_Succeeds()
+    {
+        var services = SetupBaseServices();
+        services.AddSingleton<IServerInstructionsProvider, NullServerInstructionsProvider>();
+        services.AddAzureMcpServer(new ServerStartOptions { Transport = TransportTypes.StdIo });
+        services.AddSingleton(Substitute.For<IToolLoader>());
+        await using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<McpServerOptions>>().Value;
+
+        await using var transport = new CustomTestTransport();
+        await using var server = McpServer.Create(transport, options);
+        var responses = new Dictionary<string, TaskCompletionSource<JsonRpcMessageWithId>>
+        {
+            ["discover"] = new(TaskCreationOptions.RunContinuationsAsynchronously),
+            ["initialize"] = new(TaskCreationOptions.RunContinuationsAsynchronously)
+        };
+        transport.MessageListener = message =>
+        {
+            if (message is JsonRpcMessageWithId response
+                && message is JsonRpcResponse or JsonRpcError
+                && responses.TryGetValue(response.Id.ToString(), out var completion))
+            {
+                completion.TrySetResult(response);
+            }
+        };
+        var runTask = server.RunAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            await transport.SendMessageAsync(new JsonRpcRequest
+            {
+                Id = new RequestId("discover"),
+                Method = RequestMethods.ServerDiscover,
+                Params = new JsonObject
+                {
+                    ["_meta"] = new JsonObject
+                    {
+                        ["io.modelcontextprotocol/protocolVersion"] = "2026-07-28",
+                        ["io.modelcontextprotocol/clientCapabilities"] = new JsonObject()
+                    }
+                }
+            }, TestContext.Current.CancellationToken);
+
+            var discovery = await responses["discover"].Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.IsType<JsonRpcResponse>(discovery);
+
+            await transport.SendMessageAsync(new JsonRpcRequest
+            {
+                Id = new RequestId("initialize"),
+                Method = RequestMethods.Initialize,
+                Params = new JsonObject
+                {
+                    ["protocolVersion"] = "2025-11-25",
+                    ["capabilities"] = new JsonObject(),
+                    ["clientInfo"] = new JsonObject { ["name"] = "test-client", ["version"] = "1.0" }
+                }
+            }, TestContext.Current.CancellationToken);
+
+            var initialization = await responses["initialize"].Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            if (initialization is JsonRpcError error)
+            {
+                Assert.Fail($"Initialize after discovery failed: {error.Error.Message}");
+            }
+            var response = Assert.IsType<JsonRpcResponse>(initialization);
+            Assert.Equal("2025-11-25", response.Result!["protocolVersion"]!.GetValue<string>());
+        }
+        finally
+        {
+            await transport.DisposeAsync();
+            await runTask;
+        }
+    }
+
     [Theory]
     [InlineData("2025-11-25", false, "annotated")]
     [InlineData("2026-07-28", true, "annotated")]
