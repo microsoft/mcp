@@ -183,7 +183,7 @@ internal static class InventoryUploadWidget
             el('title').textContent = 'Upload your inventory file';
             dropEl.style.display = ''; el('foot').style.display = '';
             setReady(true);
-            show('hint', 'Turn exports from ServiceNow, RVTools, Dynatrace, Ansible and similar tools into a migration-ready inventory.', 'muted');
+            show('hint', 'Azure Catalyst uses AI-powered discovery to transform inventory exports from tools such as ServiceNow, Ansible, Dynatrace, RVTools, and similar tools into a migration-ready inventory for modernization insights and recommendations.', 'muted');
             show('status', 'Waiting for your file to be uploaded...', 'wait');
           }
           // Dropping a file outside the area must not make the browser open it in place of the panel.
