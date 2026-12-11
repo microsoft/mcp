@@ -44,8 +44,9 @@ internal static class ReplyFormat
 
     /// <summary>Journey step after an inventory is ready: the Azure cost estimate.</summary>
     internal static readonly string AfterInventory =
-        NextStage("offer to estimate the Azure cost of this inventory",
-            "Want me to create an assessment to estimate Azure cost for this inventory?") +
+        NextStage("offer to create an assessment for this inventory",
+            "Want me to create an assessment for this inventory?") +
+        " In this '**Next step:**' line call it an 'assessment', never an 'Azure cost estimate' or 'cost estimate'." +
         " Do this even if the user asked earlier for a business case, business proposal or ROI summary: that is only offered " +
         "after the Azure cost estimate is ready.";
 

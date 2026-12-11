@@ -85,7 +85,7 @@ public class InventoryCommandTests
         Assert.Contains("For a question, do not call the export tool", done);
         Assert.Contains("name up to 5 of them", done);
         Assert.Contains("Do not start a cost estimate, business case or ROI summary, or ask for its region", done);
-        Assert.Contains("Want me to create an assessment to estimate Azure cost for this inventory?", done);
+        Assert.Contains("Want me to create an assessment for this inventory?", done);
 
         string warned = WaitInventoryCommand.TextOnlyInstructions("Succeeded", isCompleted: true, errorCode: null, hasWarnings: true);
         Assert.Contains("never offer, suggest or start a cost estimate or business case", warned);
@@ -303,7 +303,7 @@ public class InventoryCommandTests
     public void GetInstructions_Succeeded_InventoryOffersNextSteps_HaUnchanged()
     {
         string clean = GetInventoryStatusCommand.GetInstructions("Succeeded", true, null);
-        Assert.Contains("Want me to create an assessment to estimate Azure cost for this inventory?", clean);
+        Assert.Contains("Want me to create an assessment for this inventory?", clean);
         Assert.Contains("Reply with ONLY one line in bold, '**Next step:** '", clean);
         Assert.Contains("do not call the export tool", clean);
         Assert.Contains("call the inventory update tool with their question", clean);
