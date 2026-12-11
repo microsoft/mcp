@@ -1,0 +1,7 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "`monitor workspace log query` rejected `--resource-group` as an unknown argument even though callers routinely scope workspace lookups by resource group; it now accepts an optional `--resource-group` and uses it to narrow the workspace lookup."
+  - section: "Bugs Fixed"
+    description: "`monitor workspace log query` and `monitor resource log query` required `--table` even for custom KQL queries that already name their table, and rejected the common `table-name` spelling; `--table` is now optional (accepting a `table-name` alias) and is required only for the predefined `recent` and `errors` queries, with an actionable validation error when it is missing."
+  - section: "Bugs Fixed"
+    description: "`monitor workspace log query` failed with `SEM0100: Failed to resolve table or column expression named 'traces'` when a query used classic Application Insights table names (`traces`, `exceptions`, `requests`, ...), because workspace-based Application Insights stores that telemetry in `App*` tables. The query is now run against the Application Insights resource linked to the workspace, which exposes the classic schema; when no single linked resource exists, the error names the equivalent `App*` table and column names and lists the linked resources to use with `monitor resource log query`."

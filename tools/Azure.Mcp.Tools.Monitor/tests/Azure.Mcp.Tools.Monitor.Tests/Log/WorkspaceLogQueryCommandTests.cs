@@ -64,6 +64,7 @@ public sealed class WorkspaceLogQueryCommandTests : SubscriptionCommandUnitTests
                 Arg.Any<int?>(),
                 Arg.Any<int?>(),
                 Arg.Any<string>(),
+                Arg.Any<string>(),
                 Arg.Any<CancellationToken>())
                 .Returns(mockResults);
         }
@@ -102,6 +103,7 @@ public sealed class WorkspaceLogQueryCommandTests : SubscriptionCommandUnitTests
             Arg.Any<int?>(),
             Arg.Any<int?>(),
             Arg.Any<string>(),
+            Arg.Any<string>(),
             Arg.Any<CancellationToken>())
             .Returns(mockResults);
 
@@ -127,6 +129,7 @@ public sealed class WorkspaceLogQueryCommandTests : SubscriptionCommandUnitTests
             Arg.Any<int?>(),
             Arg.Any<int?>(),
             Arg.Any<string>(),
+            Arg.Any<string>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -143,6 +146,7 @@ public sealed class WorkspaceLogQueryCommandTests : SubscriptionCommandUnitTests
             int.Parse(_knownHours),
             int.Parse(_knownLimit),
             _knownTenant,
+            _knownResourceGroup,
             Arg.Any<CancellationToken>())
             .Returns(mockResults);
 
@@ -154,7 +158,8 @@ public sealed class WorkspaceLogQueryCommandTests : SubscriptionCommandUnitTests
             "--query", _knownQuery,
             "--hours", _knownHours,
             "--limit", _knownLimit,
-            "--tenant", _knownTenant);
+            "--tenant", _knownTenant,
+            "--resource-group", _knownResourceGroup);
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.Status);
@@ -166,6 +171,7 @@ public sealed class WorkspaceLogQueryCommandTests : SubscriptionCommandUnitTests
             int.Parse(_knownHours),
             int.Parse(_knownLimit),
             _knownTenant,
+            _knownResourceGroup,
             Arg.Any<CancellationToken>());
     }
 
@@ -181,6 +187,7 @@ public sealed class WorkspaceLogQueryCommandTests : SubscriptionCommandUnitTests
             Arg.Any<string>(),
             Arg.Any<int?>(),
             Arg.Any<int?>(),
+            Arg.Any<string>(),
             Arg.Any<string>(),
             Arg.Any<CancellationToken>())
             .Returns(mockResults);
@@ -202,6 +209,62 @@ public sealed class WorkspaceLogQueryCommandTests : SubscriptionCommandUnitTests
             Arg.Any<int?>(), // Default hours
             Arg.Any<int?>(), // Default limit
             Arg.Any<string>(),
+            Arg.Is<string?>(rg => rg == null),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_AcceptsResourceGroupAndTableNameAlias_WithoutTable()
+    {
+        // Arrange
+        const string kql = "AppTraces | take 10";
+        var mockResults = new List<JsonNode> { new JsonObject([new("result", "data")]) };
+        Service.QueryWorkspaceLogs(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<string?>(),
+            Arg.Any<int?>(),
+            Arg.Any<int?>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>())
+            .Returns(mockResults);
+
+        // Act
+        var withoutTable = await ExecuteCommandAsync(
+            "--subscription", _knownSubscription,
+            "--resource-group", _knownResourceGroup,
+            "--workspace", _knownWorkspace,
+            "--query", kql);
+        var withAlias = await ExecuteCommandAsync(
+            "--subscription", _knownSubscription,
+            "--workspace", _knownWorkspace,
+            "--table-name", _knownTable,
+            "--query", kql);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, withoutTable.Status);
+        Assert.Equal(HttpStatusCode.OK, withAlias.Status);
+        await Service.Received(1).QueryWorkspaceLogs(
+            _knownSubscription,
+            _knownWorkspace,
+            kql,
+            Arg.Is<string?>(t => t == null),
+            Arg.Any<int?>(),
+            Arg.Any<int?>(),
+            Arg.Any<string>(),
+            Arg.Is(_knownResourceGroup),
+            Arg.Any<CancellationToken>());
+        await Service.Received(1).QueryWorkspaceLogs(
+            _knownSubscription,
+            _knownWorkspace,
+            kql,
+            Arg.Is(_knownTable),
+            Arg.Any<int?>(),
+            Arg.Any<int?>(),
+            Arg.Any<string>(),
+            Arg.Is<string?>(rg => rg == null),
             Arg.Any<CancellationToken>());
     }
 
@@ -216,6 +279,7 @@ public sealed class WorkspaceLogQueryCommandTests : SubscriptionCommandUnitTests
             Arg.Any<string>(),
             Arg.Any<int?>(),
             Arg.Any<int?>(),
+            Arg.Any<string>(),
             Arg.Any<string>(),
             Arg.Any<CancellationToken>())
             .ThrowsAsync(new Exception("Test error"));

@@ -20,8 +20,11 @@ public sealed class WorkspaceLogQueryOptions : ISubscriptionOption
     [Option(Description = MonitorOptionDescriptions.Limit, DefaultValue = 20)]
     public int? Limit { get; set; }
 
-    [Option(Description = MonitorOptionDescriptions.Table)]
-    public required string Table { get; set; }
+    [Option(Description = MonitorOptionDescriptions.Table, Aliases = ["table-name"])]
+    public string? Table { get; set; }
+
+    [Option(Description = "The resource group containing the Log Analytics workspace. Optional; narrows the workspace lookup when provided.")]
+    public string? ResourceGroup { get; set; }
 
     [Option(Description = OptionDescriptions.Tenant)]
     public string? Tenant { get; set; }

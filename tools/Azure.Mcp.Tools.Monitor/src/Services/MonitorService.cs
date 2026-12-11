@@ -1,8 +1,11 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Azure.Core;
 using Azure.Core.Pipeline;
 using Azure.Mcp.Core.Services.Azure;
@@ -11,15 +14,17 @@ using Azure.Mcp.Tools.Monitor.Models;
 using Azure.Mcp.Tools.Monitor.Models.ActivityLog;
 using Azure.Monitor.Query.Logs;
 using Azure.Monitor.Query.Logs.Models;
+using Azure.ResourceManager.ApplicationInsights;
 using Azure.ResourceManager.OperationalInsights;
 using Microsoft.Extensions.Logging;
+using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Services.Azure.Authentication;
 using Microsoft.Mcp.Core.Validation;
 
 namespace Azure.Mcp.Tools.Monitor.Services;
 
-public class MonitorService(IAzureService azureService, IResourceResolverService resourceResolverService, ILogger<MonitorService> logger)
+public partial class MonitorService(IAzureService azureService, IResourceResolverService resourceResolverService, ILogger<MonitorService> logger)
     : BaseAzureService(azureService), IMonitorService
 {
     private const string ActivityLogApiVersion = "2017-03-01-preview";
@@ -29,13 +34,13 @@ public class MonitorService(IAzureService azureService, IResourceResolverService
         string subscription,
         string resourceId,
         string query,
-        string table,
+        string? table,
         int? hours,
         int? limit,
         string? tenant,
         CancellationToken cancellationToken = default)
     {
-        ValidateRequiredParameters((nameof(subscription), subscription), (nameof(resourceId), resourceId), (nameof(table), table));
+        ValidateRequiredParameters((nameof(subscription), subscription), (nameof(resourceId), resourceId));
 
         query = BuildQuery(query, table, limit);
         KqlQueryValidator.ValidateQuerySafety(query);
@@ -191,6 +196,7 @@ public class MonitorService(IAzureService azureService, IResourceResolverService
                 {
                     Name = workspace.Data.Name,
                     CustomerId = workspace.Data.CustomerId?.ToString() ?? string.Empty,
+                    ResourceId = workspace.Id?.ToString(),
                 })
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
@@ -204,6 +210,7 @@ public class MonitorService(IAzureService azureService, IResourceResolverService
             {
                 Name = workspace.Data.Name,
                 CustomerId = workspace.Data.CustomerId?.ToString() ?? string.Empty,
+                ResourceId = workspace.Id?.ToString(),
             })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -214,18 +221,19 @@ public class MonitorService(IAzureService azureService, IResourceResolverService
         string subscription,
         string workspace,
         string query,
-        string table,
+        string? table,
         int? hours,
         int? limit,
         string? tenant,
+        string? resourceGroup,
         CancellationToken cancellationToken)
     {
-        ValidateRequiredParameters((nameof(subscription), subscription), (nameof(workspace), workspace), (nameof(table), table));
+        ValidateRequiredParameters((nameof(subscription), subscription), (nameof(workspace), workspace));
 
-        var (workspaceId, _) = await GetWorkspaceInfo(workspace, subscription, tenant, cancellationToken);
         query = BuildQuery(query, table, limit);
         ValidateRequiredParameters((nameof(query), query));
         KqlQueryValidator.ValidateQuerySafety(query);
+        var resolvedWorkspace = await ResolveWorkspace(workspace, subscription, tenant, cancellationToken, resourceGroup);
 
         try
         {
@@ -237,14 +245,64 @@ public class MonitorService(IAzureService azureService, IResourceResolverService
             var client = new LogsQueryClient(credential, options);
             var timeRange = new LogsQueryTimeRange(TimeSpan.FromHours(hours ?? 24));
 
-            var response = await client.QueryWorkspaceAsync(
-                workspaceId,
-                query,
-                timeRange,
-                options: null,
-                cancellationToken);
+            try
+            {
+                var response = await client.QueryWorkspaceAsync(
+                    resolvedWorkspace.CustomerId,
+                    query,
+                    timeRange,
+                    options: null,
+                    cancellationToken);
 
-            return ParseQueryResults(response.Value.Table);
+                return ParseQueryResults(response.Value.Table);
+            }
+            catch (RequestFailedException rfe) when (TryGetUnresolvedClassicAppInsightsTable(rfe.Message, out var classicTable))
+            {
+                // Workspace-based Application Insights stores telemetry in App* tables; the classic
+                // schema (traces, exceptions, ...) is only queryable through the Application Insights resource.
+                var components = await ListLinkedApplicationInsightsComponents(resolvedWorkspace.ResourceId, subscription, tenant, cancellationToken);
+                // Queries often combine classic table names with workspace column names (for example
+                // traces | where TimeGenerated ...); those succeed once the tables are mapped to their App* equivalents.
+                var workspaceQuery = RewriteClassicAppInsightsTables(query);
+                if (components.Count != 1)
+                {
+                    var rewrittenResults = await TryQueryWorkspaceAsync(client, resolvedWorkspace.CustomerId, workspaceQuery, timeRange, cancellationToken);
+                    if (rewrittenResults != null)
+                    {
+                        return rewrittenResults;
+                    }
+
+                    var message = BuildClassicAppInsightsTableMessage(classicTable, resolvedWorkspace.Name, components);
+                    throw new CommandValidationException(message)
+                    {
+                        TelemetrySafeMessage = "Query referenced a classic Application Insights table that does not exist in the Log Analytics workspace."
+                    };
+                }
+
+                _logger.LogInformation("Query references classic Application Insights table {Table}; running it against linked component {Component}.", classicTable, components[0]);
+                try
+                {
+                    var response = await client.QueryResourceAsync(
+                        new ResourceIdentifier(components[0]),
+                        query,
+                        timeRange,
+                        options: null,
+                        cancellationToken);
+
+                    return ParseQueryResults(response.Value.Table);
+                }
+                catch (RequestFailedException componentEx) when (IsUnresolvedNameError(componentEx.Message))
+                {
+                    _logger.LogInformation("Classic-schema query failed on {Component}; retrying against workspace App* tables.", components[0]);
+                    var rewrittenResults = await TryQueryWorkspaceAsync(client, resolvedWorkspace.CustomerId, workspaceQuery, timeRange, cancellationToken);
+                    if (rewrittenResults != null)
+                    {
+                        return rewrittenResults;
+                    }
+
+                    throw;
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -262,10 +320,16 @@ public class MonitorService(IAzureService azureService, IResourceResolverService
     }
 
     // Helper to build the query string with table and limit
-    private static string BuildQuery(string query, string table, int? limit)
+    private static string BuildQuery(string query, string? table, int? limit)
     {
         if (!string.IsNullOrEmpty(query) && s_predefinedQueries.ContainsKey(query.Trim().ToLower()))
         {
+            if (string.IsNullOrWhiteSpace(table))
+            {
+                const string message = "--table is required when --query is a predefined query name ('recent' or 'errors'). Provide --table (for example 'AppTraces'), or pass a full KQL query that names its table.";
+                throw new CommandValidationException(message) { TelemetrySafeMessage = message };
+            }
+
             query = s_predefinedQueries[query.Trim().ToLower()];
             query = query.Replace(TablePlaceholder, KqlSanitizer.EscapeIdentifier(table));
         }
@@ -275,6 +339,158 @@ public class MonitorService(IAzureService azureService, IResourceResolverService
             query = $"{query}\n| limit {limit}";
         }
         return query;
+    }
+
+    // Classic Application Insights table names mapped to their Log Analytics workspace equivalents
+    private static readonly Dictionary<string, string> s_classicAppInsightsTables = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["traces"] = "AppTraces",
+        ["exceptions"] = "AppExceptions",
+        ["requests"] = "AppRequests",
+        ["dependencies"] = "AppDependencies",
+        ["customEvents"] = "AppEvents",
+        ["customMetrics"] = "AppMetrics",
+        ["pageViews"] = "AppPageViews",
+        ["browserTimings"] = "AppBrowserTimings",
+        ["availabilityResults"] = "AppAvailabilityResults",
+        ["performanceCounters"] = "AppPerformanceCounters",
+    };
+
+    // KQL table names are case-sensitive, so query rewriting only matches the exact classic names.
+    private static readonly Dictionary<string, string> s_classicAppInsightsTablesExact = new(s_classicAppInsightsTables, StringComparer.Ordinal);
+
+    [GeneratedRegex("Failed to resolve table or column expression named '([^']+)'")]
+    private static partial Regex UnresolvedTableRegex();
+
+    internal static bool TryGetUnresolvedClassicAppInsightsTable(string? errorMessage, [NotNullWhen(true)] out string? table)
+    {
+        table = null;
+        if (string.IsNullOrEmpty(errorMessage))
+        {
+            return false;
+        }
+
+        var match = UnresolvedTableRegex().Match(errorMessage);
+        if (match.Success && s_classicAppInsightsTables.ContainsKey(match.Groups[1].Value))
+        {
+            table = match.Groups[1].Value;
+            return true;
+        }
+
+        return false;
+    }
+
+    internal static bool IsUnresolvedNameError(string? errorMessage) =>
+        !string.IsNullOrEmpty(errorMessage) && errorMessage.Contains("Failed to resolve", StringComparison.OrdinalIgnoreCase);
+
+    // Replaces classic Application Insights table references (outside string literals and comments)
+    // with their Log Analytics workspace equivalents, e.g. "traces | ..." becomes "AppTraces | ...".
+    internal static string RewriteClassicAppInsightsTables(string query)
+    {
+        var builder = new StringBuilder(query.Length + 16);
+        int i = 0;
+        while (i < query.Length)
+        {
+            char c = query[i];
+            if (c is '\'' or '"')
+            {
+                int end = i + 1;
+                while (end < query.Length && query[end] != c)
+                {
+                    end += query[end] == '\\' ? 2 : 1;
+                }
+
+                end = Math.Min(end + 1, query.Length);
+                builder.Append(query, i, end - i);
+                i = end;
+            }
+            else if (c == '/' && i + 1 < query.Length && query[i + 1] == '/')
+            {
+                int end = query.IndexOf('\n', i);
+                end = end < 0 ? query.Length : end;
+                builder.Append(query, i, end - i);
+                i = end;
+            }
+            else if (char.IsLetter(c) || c == '_')
+            {
+                int end = i;
+                while (end < query.Length && (char.IsLetterOrDigit(query[end]) || query[end] == '_'))
+                {
+                    end++;
+                }
+
+                var word = query[i..end];
+                bool isMemberAccess = i > 0 && query[i - 1] == '.';
+                if (!isMemberAccess && s_classicAppInsightsTablesExact.TryGetValue(word, out var workspaceTable))
+                {
+                    builder.Append(workspaceTable);
+                }
+                else
+                {
+                    builder.Append(word);
+                }
+
+                i = end;
+            }
+            else
+            {
+                builder.Append(c);
+                i++;
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    private static async Task<List<JsonNode>?> TryQueryWorkspaceAsync(
+        LogsQueryClient client,
+        string workspaceId,
+        string query,
+        LogsQueryTimeRange timeRange,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var response = await client.QueryWorkspaceAsync(workspaceId, query, timeRange, options: null, cancellationToken);
+            return ParseQueryResults(response.Value.Table);
+        }
+        catch (RequestFailedException)
+        {
+            return null;
+        }
+    }
+
+    internal static string BuildClassicAppInsightsTableMessage(string classicTable, string workspace, IReadOnlyList<string> linkedComponents)
+    {
+        var workspaceTable = s_classicAppInsightsTables[classicTable];
+        var message = $"Table '{classicTable}' is a classic Application Insights table name and does not exist in Log Analytics workspace '{workspace}'. " +
+            $"Rewrite the query to use the workspace table '{workspaceTable}', whose columns use PascalCase names " +
+            "(for example TimeGenerated instead of timestamp, Message instead of message, SeverityLevel instead of severityLevel, OperationName instead of operation_Name). ";
+
+        return linkedComponents.Count == 0
+            ? message + "No Application Insights resource linked to this workspace was found to run the classic-schema query against."
+            : message + "Alternatively, run the original query with command 'monitor_resource_log_query' and --resource-id set to one of the Application Insights resources linked to this workspace: " +
+                string.Join(", ", linkedComponents);
+    }
+
+    private async Task<List<string>> ListLinkedApplicationInsightsComponents(
+        string? workspaceResourceId,
+        string subscription,
+        string? tenant,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(workspaceResourceId))
+        {
+            return [];
+        }
+
+        var subscriptionResource = await AzureService.GetSubscription(subscription, tenant, cancellationToken: cancellationToken);
+        return await subscriptionResource
+            .GetApplicationInsightsComponentsAsync(cancellationToken)
+            .Where(component => string.Equals(component.Data.WorkspaceResourceId?.ToString(), workspaceResourceId, StringComparison.OrdinalIgnoreCase))
+            .Select(component => component.Id.ToString())
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
     // Helper to parse query results from a LogsTable
@@ -456,15 +672,16 @@ public class MonitorService(IAzureService azureService, IResourceResolverService
     // Workspace IDs are GUIDs
     private static bool IsWorkspaceId(string workspace) => Guid.TryParse(workspace, out _);
 
-    private async Task<(string id, string name)> GetWorkspaceInfo(
+    private async Task<WorkspaceInfo> ResolveWorkspace(
         string workspace,
         string subscription,
         string? tenant = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? resourceGroup = null)
     {
         // If we're given an ID and need an ID, or given a name and need a name, return as is
         bool isId = IsWorkspaceId(workspace);
-        var workspaces = await ListWorkspaces(subscription, resourceGroup: null, tenant: tenant, cancellationToken: cancellationToken);
+        var workspaces = await ListWorkspaces(subscription, resourceGroup: resourceGroup, tenant: tenant, cancellationToken: cancellationToken);
 
         // Find the workspace
         var matchingWorkspace = workspaces.FirstOrDefault(w =>
@@ -473,9 +690,20 @@ public class MonitorService(IAzureService azureService, IResourceResolverService
 
         if (matchingWorkspace == null)
         {
-            throw new KeyNotFoundException($"Could not find workspace with {(isId ? "ID" : "name")} {workspace}");
+            var scope = string.IsNullOrEmpty(resourceGroup) ? string.Empty : $" in resource group {resourceGroup}";
+            throw new KeyNotFoundException($"Could not find workspace with {(isId ? "ID" : "name")} {workspace}{scope}");
         }
 
+        return matchingWorkspace;
+    }
+
+    private async Task<(string id, string name)> GetWorkspaceInfo(
+        string workspace,
+        string subscription,
+        string? tenant = null,
+        CancellationToken cancellationToken = default)
+    {
+        var matchingWorkspace = await ResolveWorkspace(workspace, subscription, tenant, cancellationToken);
         return (matchingWorkspace.CustomerId, matchingWorkspace.Name);
     }
 
