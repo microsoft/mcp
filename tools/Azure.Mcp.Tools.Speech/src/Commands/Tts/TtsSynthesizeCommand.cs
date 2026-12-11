@@ -84,10 +84,10 @@ public sealed partial class TtsSynthesizeCommand(ILogger<TtsSynthesizeCommand> l
         // Validate language format if provided
         if (!string.IsNullOrEmpty(options.Language))
         {
-            // Basic validation: language should be in format like "en-US", "es-ES"
+            // Basic validation: language should be a locale like "en-US", "fil-PH", "sr-Latn-RS" or "zh-CN-sichuan"
             if (!LanguageRegex().IsMatch(options.Language))
             {
-                validationResult.AddError($"Language must be in format 'xx-XX' (e.g., 'en-US', 'es-ES'). Got: {options.Language}",
+                validationResult.AddError($"Language must be a locale such as 'en-US', 'fil-PH', 'sr-Latn-RS' or 'zh-CN-sichuan'. Got: {options.Language}",
                     "Invalid Speech language.");
             }
         }
@@ -149,6 +149,6 @@ public sealed partial class TtsSynthesizeCommand(ILogger<TtsSynthesizeCommand> l
         _ => base.GetStatusCode(ex)
     };
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"^[a-z]{2}-[A-Z]{2}$")]
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[a-z]{2,3}(-[A-Z][a-z]{3})?-[A-Z]{2}(-[a-z]+)?$")]
     private static partial System.Text.RegularExpressions.Regex LanguageRegex();
 }
