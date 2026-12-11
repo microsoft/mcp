@@ -9,6 +9,7 @@ using Fabric.Mcp.Tools.Core.Options;
 using Fabric.Mcp.Tools.Core.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Models.Command;
 
 namespace Fabric.Mcp.Tools.Core.Commands;
@@ -21,8 +22,8 @@ namespace Fabric.Mcp.Tools.Core.Commands;
     Description = """
         Lists one page of Microsoft Fabric capacities where the calling principal is an administrator or contributor.
         Use this to discover accessible capacity IDs, display names, SKUs, regions, and states.
-        Returns capacity metadata and available continuationToken and continuationUri values.
-        To request another page, pass the returned continuation token unchanged; omit it for the first page.
+        Returns capacity metadata and nextCursor when another page is available. Pass nextCursor unchanged as
+        cursor to request the next page. The legacy continuationToken and continuationUri fields are retained.
         Supports users, service principals, and managed identities. Delegated calls require Capacity.Read.All or Capacity.ReadWrite.All.
         This is the Fabric Core API, not an Azure subscription inventory or a capacity utilization report.
         Does not automatically retrieve additional pages, follow returned URIs, or modify capacities.
@@ -47,6 +48,22 @@ public sealed class CapacityListCommand(
     {
         base.ValidateOptions(options, validationResult);
 
+        if (options.Cursor is not null && options.ContinuationToken is not null)
+        {
+            validationResult.Errors.Add("Provide either --cursor or --continuation-token, not both.");
+        }
+        else if (options.Cursor is not null)
+        {
+            try
+            {
+                _ = CreateCursor().Decode(options.Cursor);
+            }
+            catch (CommandValidationException ex)
+            {
+                validationResult.Errors.Add(ex.Message);
+            }
+        }
+
         if (options.ContinuationToken is not null && string.IsNullOrWhiteSpace(options.ContinuationToken))
         {
             validationResult.Errors.Add("--continuation-token must not be empty or whitespace.");
@@ -57,8 +74,13 @@ public sealed class CapacityListCommand(
     {
         try
         {
-            var page = await _fabricCoreService.ListCapacitiesAsync(options.ContinuationToken, cancellationToken);
-            SetResult(context, new(page.Value, page.ContinuationToken, page.ContinuationUri));
+            var cursor = CreateCursor();
+            var token = cursor.Decode(options.Cursor) ?? options.ContinuationToken;
+            var page = await _fabricCoreService.ListCapacitiesAsync(token, cancellationToken);
+            SetResult(context, new(page.Value, page.ContinuationToken, page.ContinuationUri)
+            {
+                NextCursor = cursor.Encode(page.ContinuationToken),
+            });
         }
         catch (Exception ex)
         {
@@ -68,6 +90,8 @@ public sealed class CapacityListCommand(
 
         return context.Response;
     }
+
+    private PaginationCursor CreateCursor() => new(Id, FabricEndpoints.GetFabricApiBaseUrl());
 
     protected override HttpStatusCode GetStatusCode(Exception ex) => ex switch
     {

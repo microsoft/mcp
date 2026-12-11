@@ -50,7 +50,7 @@ public class CapacityListToolRegistrationTests()
         Assert.False(tool.Annotations?.DestructiveHint);
         Assert.False(tool.Annotations?.OpenWorldHint);
         Assert.Equal(
-            ["continuation-token"],
+            ["cursor", "continuation-token"],
             tool.InputSchema.GetProperty("properties").EnumerateObject().Select(static property => property.Name));
         Assert.True(!tool.InputSchema.TryGetProperty("required", out var required) || required.GetArrayLength() == 0);
         Assert.Equal(mode.HasValue, tool.OutputSchema.HasValue);
@@ -77,7 +77,7 @@ public class CapacityListToolRegistrationTests()
         {
             Assert.NotNull(tool.OutputSchema);
             Assert.Equal(
-                ["capacities", "continuationToken", "continuationUri"],
+                ["capacities", "continuationToken", "continuationUri", "nextCursor"],
                 tool.OutputSchema.Value.GetProperty("properties").EnumerateObject().Select(static property => property.Name));
             Assert.DoesNotContain("\"enum\"", tool.OutputSchema.Value.GetRawText());
             Assert.NotNull(result.StructuredContent);
@@ -102,6 +102,7 @@ public class CapacityListToolRegistrationTests()
         Assert.Equal("FutureState", capacity.GetProperty("state").GetString());
         Assert.Equal(CapacityListTestData.ContinuationToken, payload.GetProperty("continuationToken").GetString());
         Assert.Equal(CapacityListTestData.ContinuationUri, payload.GetProperty("continuationUri").GetString());
+        Assert.False(string.IsNullOrEmpty(payload.GetProperty("nextCursor").GetString()));
         Assert.DoesNotContain("private-", payload.GetRawText());
         Assert.DoesNotContain("private-", text);
         Assert.Equal(1, handler.CallCount);
