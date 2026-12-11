@@ -27,12 +27,17 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands;
 public class ServiceCollectionExtensionsTests
 {
     [Theory]
-    [InlineData("2025-11-25", false, "annotated")]
-    [InlineData("2026-07-28", true, "annotated")]
-    [InlineData("2025-11-25", false, "nested")]
-    [InlineData("2026-07-28", true, "icon")]
-    [InlineData("2026-07-28", false, "plain")]
-    public async Task AddAzureMcpServer_ExternalResult_RoundTrips(string protocolVersion, bool isError, string contentKind)
+    [InlineData("2025-11-25", false, "annotated", false)]
+    [InlineData("2026-07-28", true, "annotated", false)]
+    [InlineData("2025-11-25", false, "nested", false)]
+    [InlineData("2026-07-28", true, "icon", false)]
+    [InlineData("2026-07-28", false, "plain", false)]
+    [InlineData("2025-11-25", false, "annotated", true)]
+    [InlineData("2026-07-28", true, "annotated", true)]
+    [InlineData("2025-11-25", false, "nested", true)]
+    [InlineData("2026-07-28", true, "icon", true)]
+    [InlineData("2026-07-28", false, "plain", true)]
+    public async Task AddAzureMcpServer_ExternalResult_RoundTrips(string protocolVersion, bool isError, string contentKind, bool useRelativeNames)
     {
         using var structuredContent = JsonDocument.Parse("""{"value":42}""");
 #pragma warning disable MCP9005 // Exercise nested sampling content.
@@ -67,7 +72,7 @@ public class ServiceCollectionExtensionsTests
             Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration()),
             Substitute.For<ILogger<RegistryToolLoader>>());
 
-        var services = SetupBaseServices();
+        var services = SetupBaseServices(useRelativeNames);
         services.AddSingleton<IServerInstructionsProvider, NullServerInstructionsProvider>();
         services.AddAzureMcpServer(new ServerStartOptions { Transport = TransportTypes.StdIo });
         services.AddSingleton<IToolLoader>(loader);
@@ -136,7 +141,7 @@ public class ServiceCollectionExtensionsTests
         await runTask;
     }
 
-    private IServiceCollection SetupBaseServices()
+    private IServiceCollection SetupBaseServices(bool useRelativeNames = false)
     {
         var services = CommandFactoryHelpers.SetupCommonServices();
         services.AddSingleton(sp => CommandFactoryHelpers.CreateCommandFactory(sp));
@@ -150,12 +155,27 @@ public class ServiceCollectionExtensionsTests
             DisplayName = "Azure MCP Server",
             Version = "1.0.0",
             RootCommandGroupName = "azmcp",
-            Description = "Test description"
+            Description = "Test description",
+            UseRelativeNamespaceCommandNames = useRelativeNames
         };
         services.AddSingleton(serverConfiguration);
         services.AddSingleton(Microsoft.Extensions.Options.Options.Create(serverConfiguration));
 
         return services;
+    }
+
+    [Theory]
+    [InlineData(true, "webapp_get")]
+    [InlineData(false, "appservice_webapp_get")]
+    public async Task AddAzureMcpServer_AppliesServerNamespaceNamingPolicy(bool useRelativeNames, string expectedName)
+    {
+        var services = SetupBaseServices(useRelativeNames);
+        services.AddAzureMcpServer(new ServerStartOptions { Mode = "namespace", DisableProxyTools = true });
+        await using var provider = services.BuildServiceProvider();
+        var loader = provider.GetRequiredService<NamespaceToolLoader>();
+        var request = McpTestUtilities.CreateToolCallRequest("appservice");
+
+        Assert.Contains(loader.GetChildToolList(request, "appservice"), tool => tool.Name == expectedName);
     }
 
     [Fact]
