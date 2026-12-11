@@ -132,7 +132,11 @@ public static class McpTestUtilities
 
             var client = await McpClient.CreateAsync(clientTransport, new McpClientOptions
             {
-                DiscoverProbeTimeout = TimeSpan.FromSeconds(30)
+                // The local server supports discovery; avoid racing a slow probe with initialize.
+                // External packages may require the existing fallback to initialize.
+                DiscoverProbeTimeout = string.IsNullOrEmpty(testPackage)
+                    ? Timeout.InfiniteTimeSpan
+                    : TimeSpan.FromSeconds(30)
             });
             output?.WriteLine("MCP client initialized successfully");
 

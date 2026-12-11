@@ -581,6 +581,11 @@ Guidelines:
 - Filename must match class name (`{Toolset}JsonContext.cs`)
 - Use `{Toolset}JsonContext.Default.{CommandResult}` as `ResultTypeInfo` and use `SetResult` for successful results — never `JsonSerializer.Deserialize<T>()` without a context
 
+The [JSON context analyzers](https://github.com/microsoft/mcp/blob/main/eng/analyzers/Microsoft.Mcp.Analyzers/README.md)
+are on by default for production `src` projects under `core`, `tools`, and `servers`, so
+new toolsets must follow these conventions without any project file setting. Intentional API contract differences require a justified exemption; the
+analyzer does not enforce top-level-result-only registrations.
+
 ### 1g. Register Command
 
 File: `src/{Toolset}Setup.cs`

@@ -2,10 +2,30 @@ parameters:
 - name: AdditionalVersions
   type: object
   default: []
+# Opt-in cache name. Only jobs that restore a complete package set should cache, since cache entries are immutable
+# and an empty or partial first save would be reused by later jobs with the same key.
+- name: NuGetCacheName
+  type: string
+  default: ''
 
 steps:
   # Need to authenticate so our pipeline can ingest new packages into the feed when restoring.
   - task: NuGetAuthenticate@1
+
+  - ${{ if ne(parameters.NuGetCacheName, '') }}:
+    - pwsh: |
+        New-Item -ItemType Directory -Path '$(NUGET_PACKAGES)' -Force | Out-Null
+      displayName: 'Prepare NuGet package cache directory'
+      condition: and(succeeded(), ne(variables['NoPackagesChanged'], 'true'))
+
+    - task: Cache@2
+      displayName: 'Cache NuGet packages'
+      condition: and(succeeded(), ne(variables['NoPackagesChanged'], 'true'))
+      inputs:
+        key: '"nuget" | "${{ parameters.NuGetCacheName }}" | "$(Agent.OS)" | "$(Agent.OSArchitecture)" | global.json | Directory.Packages.props | **/*.csproj'
+        restoreKeys: |
+          "nuget" | "${{ parameters.NuGetCacheName }}" | "$(Agent.OS)" | "$(Agent.OSArchitecture)"
+        path: $(NUGET_PACKAGES)
 
   # UseDotNet's useGlobalJson applies the rollForward policy against the set of downloadable
   # SDKs, so 'feature' installs the newest 10.0.x rather than the version named in global.json.

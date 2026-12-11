@@ -17,4 +17,8 @@ namespace Azure.Mcp.Tools.LoadTesting.Commands;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+#pragma warning disable MSMCPJSON002 // Keep MCP result options separate from the Azure service wire contract.
+#pragma warning disable MSMCPJSON003 // Preserve the existing context filename during incremental analyzer adoption.
 internal sealed partial class LoadTestJsonContext : JsonSerializerContext;
+#pragma warning restore MSMCPJSON003
+#pragma warning restore MSMCPJSON002

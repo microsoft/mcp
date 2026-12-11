@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -75,7 +76,7 @@ public sealed class PathListCommand(IOneLakeService service, ILogger<PathListCom
 
                 context.Response.Results = ResponseResult.Create(
                     new(null, rawResponse),
-                    MinimalJsonContext.Default.PathListResult);
+                    OneLakeJsonContext.Default.PathListResult);
                 return context.Response;
             }
 
@@ -102,7 +103,7 @@ public sealed class PathListCommand(IOneLakeService service, ILogger<PathListCom
 
             context.Response.Results = ResponseResult.Create(
                 new(fileSystemItems, null),
-                MinimalJsonContext.Default.PathListResult);
+                OneLakeJsonContext.Default.PathListResult);
         }
         catch (Exception ex)
         {
@@ -114,5 +115,5 @@ public sealed class PathListCommand(IOneLakeService service, ILogger<PathListCom
         return context.Response;
     }
 
-    public sealed record PathListResult(List<FileSystemItem>? Items, string? RawResponse);
+    public sealed record PathListResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<FileSystemItem>? Items, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RawResponse);
 }

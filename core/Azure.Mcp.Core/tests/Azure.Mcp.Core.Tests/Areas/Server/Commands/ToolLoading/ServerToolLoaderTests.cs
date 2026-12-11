@@ -67,8 +67,12 @@ public class ServerToolLoaderTests
     [Fact]
     public async Task CallToolHandler_WithoutListToolsFirst_ShouldSucceed()
     {
-        // Arrange - use real RegistryDiscoveryStrategy since ServerToolLoader depends on it
-        var toolLoader = CreateToolLoader();
+        var client = new MockMcpClientBuilder()
+            .AddTool("microsoft_docs_search", "Search documentation", () => new CallToolResult
+            {
+                Content = [new TextContentBlock { Text = "Local search result" }]
+            });
+        await using var toolLoader = CreateToolLoaderWithMockClient(new ServerRuntimeConfiguration(), client, "documentation");
         var request = McpTestUtilities.CreateToolCallRequest("documentation", new Dictionary<string, object?>
         {
             { "intent", "search for information about implementing MCP servers" },
