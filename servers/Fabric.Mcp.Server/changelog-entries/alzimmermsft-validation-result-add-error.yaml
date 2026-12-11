@@ -1,3 +1,3 @@
 changes:
-  - section: "Other Changes"
-    description: "Command option validation errors now record specific telemetry-safe failure messages instead of a generic fallback."
+  - section: "Breaking Changes"
+    description: "Removed the public ValidationResult.Errors collection; use GetErrorMessage(separator) for caller-facing validation errors. Validation errors also record specific telemetry-safe messages instead of a generic fallback."

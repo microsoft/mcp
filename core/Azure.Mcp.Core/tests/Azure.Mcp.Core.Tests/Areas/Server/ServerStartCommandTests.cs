@@ -378,7 +378,7 @@ public class ServerStartCommandTests
 
         // Assert
         Assert.True(result.IsValid);
-        Assert.Empty(result.Errors);
+        Assert.True(result.IsValid);
     }
 
     [Fact]
@@ -389,7 +389,7 @@ public class ServerStartCommandTests
 
         // Assert
         Assert.False(result.IsValid);
-        Assert.Contains("Invalid transport 'invalid'", string.Join('\n', result.Errors));
+        Assert.Contains("Invalid transport 'invalid'", result.GetErrorMessage('\n'));
     }
 
     [Fact]
@@ -400,7 +400,7 @@ public class ServerStartCommandTests
 
         // Assert
         Assert.False(result.IsValid);
-        Assert.Contains("Invalid mode 'invalid'", string.Join('\n', result.Errors));
+        Assert.Contains("Invalid mode 'invalid'", result.GetErrorMessage('\n'));
     }
 
     [Fact]
@@ -411,7 +411,7 @@ public class ServerStartCommandTests
 
         // Assert
         Assert.False(result.IsValid);
-        Assert.Contains("--namespace and --tool options cannot be used together", string.Join('\n', result.Errors));
+        Assert.Contains("--namespace and --tool options cannot be used together", result.GetErrorMessage('\n'));
     }
 
     [Fact]
@@ -422,7 +422,7 @@ public class ServerStartCommandTests
 
         // Assert
         Assert.False(result.IsValid);
-        Assert.Contains("The --dangerously-write-support-logs-to-dir option requires a valid folder path", string.Join('\n', result.Errors));
+        Assert.Contains("The --dangerously-write-support-logs-to-dir option requires a valid folder path", result.GetErrorMessage('\n'));
     }
 
     [Fact]
@@ -433,7 +433,7 @@ public class ServerStartCommandTests
 
         // Assert
         Assert.True(result.IsValid);
-        Assert.Empty(result.Errors);
+        Assert.True(result.IsValid);
     }
 
     [Fact]
@@ -444,7 +444,7 @@ public class ServerStartCommandTests
 
         // Assert
         Assert.True(result.IsValid);
-        Assert.Empty(result.Errors);
+        Assert.True(result.IsValid);
     }
 
     [Fact]

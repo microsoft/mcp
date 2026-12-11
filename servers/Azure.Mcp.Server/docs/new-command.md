@@ -249,7 +249,7 @@ public class BlobUploadOptions : ISubscriptionOption, IContainerOption
 
 ### Telemetry-Safe Validation Errors
 
-Use `ValidationResult.AddError(message, telemetrySafeMessage)` for every validation error, including static messages and shared base-command validation; `ValidationResult.Errors` is read-only. A static caller message without tool parameter values is telemetry-safe and can be used for both arguments. Fixed option names and allowed values are fine:
+Use `ValidationResult.AddError(message, telemetrySafeMessage)` for every validation error, including static messages and shared base-command validation. To read caller-facing errors, use `ValidationResult.GetErrorMessage(separator)` rather than exposing the underlying collection. A static caller message without tool parameter values is telemetry-safe and can be used for both arguments. Fixed option names and allowed values are fine:
 
 ```csharp
 const string message = "--format must be one of: json, table, or csv.";
@@ -639,7 +639,7 @@ public async Task ValidateOptions_RecordsTelemetrySafeErrorWithoutInputValues()
     Command.ValidateOptions(options, validationResult);
 
     Assert.False(validationResult.IsValid);
-    Assert.Equal(expectedError, Assert.Single(validationResult.Errors));
+    Assert.Equal(expectedError, validationResult.GetErrorMessage('\n'));
     Assert.Equal(expectedTelemetryError, validationResult.TelemetrySafeMessage);
     Assert.DoesNotContain(secretInput, validationResult.TelemetrySafeMessage);
 

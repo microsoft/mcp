@@ -16,7 +16,7 @@ public sealed class ValidationResultTests
         result.AddError("Invalid value 'private input'.", "Invalid value.");
 
         Assert.False(result.IsValid);
-        Assert.Equal(["Invalid value 'private input'."], result.Errors);
+        Assert.Equal("Invalid value 'private input'.", result.GetErrorMessage('\n'));
         Assert.Equal("Invalid value.", result.TelemetrySafeMessage);
     }
 
@@ -28,7 +28,8 @@ public sealed class ValidationResultTests
         result.AddError("First 'private input'.", "First error.");
         result.AddError("Second 'private input'.", "Second error.");
 
-        Assert.Equal(["First 'private input'.", "Second 'private input'."], result.Errors);
+        Assert.Equal("First 'private input'.\nSecond 'private input'.", result.GetErrorMessage('\n'));
+        Assert.Equal("First 'private input'. Second 'private input'.", result.GetErrorMessage(' '));
         Assert.Equal("First error.\nSecond error.", result.TelemetrySafeMessage);
     }
 
@@ -45,19 +46,9 @@ public sealed class ValidationResultTests
     }
 
     [Fact]
-    public void Errors_CannotBeMutatedOrExposeUnderlyingCollection()
+    public void GetErrorMessage_EmptyResult_ReturnsEmptyString()
     {
         var result = new ValidationResult();
-        var errors = result.Errors;
-
-        Assert.False(errors is IList<string>);
-        Assert.False(errors is ICollection<string>);
-        Assert.False(errors is System.Collections.ICollection);
-
-        result.AddError("Invalid value.", "Invalid value.");
-
-        Assert.Equal(["Invalid value."], errors);
-        Assert.False(result.IsValid);
-        Assert.Equal("Invalid value.", result.TelemetrySafeMessage);
+        Assert.Equal(string.Empty, result.GetErrorMessage('\n'));
     }
 }

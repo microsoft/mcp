@@ -18,11 +18,11 @@ public sealed class FolderUpdateInputTests()
         {
             var validation = new ValidationResult();
             FolderUpdateInput.Validate(WorkspaceId, FolderId, name, validation);
-            Assert.StartsWith("--display-name", Assert.Single(validation.Errors));
-            Assert.DoesNotContain("Sales", validation.Errors[0]);
+            Assert.StartsWith("--display-name", validation.GetErrorMessage('\n'));
+            Assert.DoesNotContain("Sales", validation.GetErrorMessage('\n'));
             var creation = new ValidationResult();
             FolderCreateInput.Validate(WorkspaceId, name, null, creation);
-            Assert.Equal(creation.Errors, validation.Errors);
+            Assert.Equal(creation.GetErrorMessage('\n'), validation.GetErrorMessage('\n'));
         }
     }
 
@@ -65,9 +65,9 @@ public sealed class FolderUpdateInputTests()
     {
         var validation = new ValidationResult();
         FolderUpdateInput.Validate(value, FolderId, "Sales", validation);
-        Assert.Equal("--workspace-id must be a nonempty UUID.", Assert.Single(validation.Errors));
+        Assert.Equal("--workspace-id must be a nonempty UUID.", validation.GetErrorMessage('\n'));
         validation = new();
         FolderUpdateInput.Validate(WorkspaceId, value, "Sales", validation);
-        Assert.Equal("--folder-id must be a nonempty UUID.", Assert.Single(validation.Errors));
+        Assert.Equal("--folder-id must be a nonempty UUID.", validation.GetErrorMessage('\n'));
     }
 }

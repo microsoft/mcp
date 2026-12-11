@@ -118,7 +118,7 @@ public abstract class BaseCommand<[DynamicallyAccessedMembers(TrimAnnotations.Co
 
         if (!validationResult.IsValid)
         {
-            var errorMessage = string.Join('\n', validationResult.Errors);
+            var errorMessage = validationResult.GetErrorMessage('\n');
             SetValidationError(context.Response, errorMessage, HttpStatusCode.BadRequest);
             context.Response.TelemetryFailureMessage = validationResult.TelemetrySafeMessage;
             CaptureTelemetryFailureMessage(context, context.Response);
@@ -280,7 +280,7 @@ public abstract class BaseCommand<[DynamicallyAccessedMembers(TrimAnnotations.Co
         if (!result.IsValid && commandResponse != null)
         {
             commandResponse.Status = HttpStatusCode.BadRequest;
-            commandResponse.Message = string.Join('\n', result.Errors);
+            commandResponse.Message = result.GetErrorMessage('\n');
             commandResponse.TelemetryFailureMessage = result.TelemetrySafeMessage;
         }
 

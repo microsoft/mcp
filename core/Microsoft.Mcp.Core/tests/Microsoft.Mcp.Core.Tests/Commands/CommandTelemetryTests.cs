@@ -116,7 +116,7 @@ public sealed class CommandTelemetryTests
 
         Assert.False(result.IsValid);
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
-        Assert.Equal(string.Join('\n', result.Errors), response.Message);
+        Assert.Equal(result.GetErrorMessage('\n'), response.Message);
         Assert.Equal("Invalid options.", response.TelemetryFailureMessage);
     }
 
