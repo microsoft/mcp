@@ -31,6 +31,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
                 "with that region and the defaults instead. " +
         "How: pass 'session-id' (the 'sessionId' of the user's inventory) and 'inventory-operation-id' (the 'operationId' of its " +
         "latest inventory operation), so the card can pass them back with the picked settings. " +
+        ReplyFormat.RegionFromEmail +
         "Returns: 'targetRegion', 'sessionId', 'inventoryOperationId' and 'instructions'. " +
         "Next: follow 'instructions'. Do not mention tool or parameter names to the user. " + ReplyFormat.ToolRule,
     OperationPlane = ToolOperationPlane.NotApplicable,

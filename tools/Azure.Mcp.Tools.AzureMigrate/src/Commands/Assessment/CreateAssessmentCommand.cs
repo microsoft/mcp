@@ -38,7 +38,9 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
         "and 'inventory-operation-id' (the 'operationId' of its latest inventory operation). If the user has already given a " +
                         "target region in this conversation (for example they named one earlier, or said yes to an offer that named one, such " +
                         "as 'Shall I create an assessment for this inventory in West US 2?'), call this tool right away with that region and " +
-                        "the defaults; do not show the settings card. Otherwise, before calling, if the user has not picked settings yet, call " +
+                        "the defaults; do not show the settings card. " + ReplyFormat.RegionFromEmail +
+                                                "A region found in email, Teams or meetings counts as given only after the user chooses to continue " +
+                                                "with it. Otherwise, before calling, if the user has not picked settings yet, call " +
                         "the assessment settings tool to show the settings card and follow its 'instructions'; do not ask for the target region " +
                         "in text or invent it. The card's Create starts the assessment itself. When the user's " +
                                 "message starts with '" + AssessmentSettingsWidget.MessagePrefix + "', call this tool right away with exactly those " +

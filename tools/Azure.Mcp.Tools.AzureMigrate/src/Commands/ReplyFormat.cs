@@ -55,10 +55,27 @@ internal static class ReplyFormat
         NextStage("ask whether the recommendations above look right and, if so, offer to build the ROI summary",
             "Review the recommendations above. Do they look right? If yes, I'll build the ROI summary.");
 
+    /// <summary>
+    /// How to look for the customer's target region in the user's Microsoft 365 content (email, Teams, meetings) before asking,
+    /// so a region the customer already stated is suggested with its source instead of asked again.
+    /// </summary>
+    internal const string RegionFromEmail =
+        "Before calling, when the user has not given a target region in this conversation, search their recent email, Teams " +
+        "chats and meetings for the target Azure region of this customer or migration (for example 'Target region: West US 2'). " +
+        "If you find one, first tell the user where you found it and ask with your question tool, for example: 'I see the " +
+        "assessment region as West US 2 in your email to Pavan on 11 Dec. Do you want to continue creating the assessment in " +
+        "the same region or choose a different region?', with the choices 'Continue in West US 2' and 'Choose a different " +
+        "region', and wait for the answer. If they continue, create the assessment right away in that region with the " +
+        "defaults, without the settings card. If they choose a different region, show the settings card without " +
+        "'target-region'. If you find more than one region, ask about the most recent and mention the others. If you find " +
+        "none, show the settings card without 'target-region'. ";
+
     /// <summary>How to ask the user for a missing target region.</summary>
     internal const string AskRegion =
         "Ask for a missing target region with your question tool that shows choices (a dropdown), offering common regions such as " +
-        "Central India, East US, West Europe, UK South, Southeast Asia and Australia East, not in text. In the same question, " +
+        "Central India, East US, West Europe, UK South, Southeast Asia and Australia East, not in text. If you found a target " +
+        "region in the user's email, Teams chats or meetings, offer it as the first choice and default, and name its source in " +
+        "the question (for example 'West US 2 (from your email to Pavan on 11 Dec)'). In the same question, " +
         "unless the user already gave it, also ask for the program/offer as a dropdown with these choices, defaulting to the " +
         "first: 'Pay-As-You-Go' (Retail), 'Enterprise Agreement Support' (EA) and 'Microsoft Customer Agreement' (MCA); pass " +
         "the value in brackets as the licensing program. If they pick EA or MCA, then ask for the subscription ID to use for " +
