@@ -378,7 +378,6 @@ public class ServerStartCommandTests
 
         // Assert
         Assert.True(result.IsValid);
-        Assert.True(result.IsValid);
     }
 
     [Fact]
@@ -433,7 +432,6 @@ public class ServerStartCommandTests
 
         // Assert
         Assert.True(result.IsValid);
-        Assert.True(result.IsValid);
     }
 
     [Fact]
@@ -443,7 +441,6 @@ public class ServerStartCommandTests
         var result = ValidateOptions(CreateArgsWithSupportLogging(null));
 
         // Assert
-        Assert.True(result.IsValid);
         Assert.True(result.IsValid);
     }
 
