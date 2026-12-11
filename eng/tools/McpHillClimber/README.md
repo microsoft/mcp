@@ -5,6 +5,11 @@ the server from a commit, measures it with [vally](https://aka.ms/vally) evals, 
 agent propose a fix, and keeps the fix only if the evals measurably improve. Nothing is committed,
 pushed, or deployed: the result is a patch for you to review.
 
+It works with any Azure MCP toolset. Each experiment is a spec that names the evals to run, the files
+the agent may change, and the goal. Some experiments also need Azure resources for the evals to run
+against. The specs in this folder are [examples](#example-experiments); see
+[Adding an experiment](#adding-an-experiment) to target another tool or service.
+
 The loop follows the skill-improvement runner in GitHub-Copilot-for-Azure, but has no dependency on it.
 
 ## How it works
@@ -12,7 +17,7 @@ The loop follows the skill-improvement runner in GitHub-Copilot-for-Azure, but h
 ```mermaid
 flowchart TD
     subgraph Setup["Set up"]
-        A["Spec, evals, and a live lab"] --> B["Snapshot evals;<br/>worktree at the baseline ref"]
+        A["Spec, evals, and any<br/>Azure resources they need"] --> B["Snapshot evals;<br/>worktree at the baseline ref"]
     end
     subgraph Baseline["Baseline"]
         C["Build azmcp"] --> D["Run dev evals<br/>models × scenarios × repetitions"]
@@ -77,7 +82,8 @@ after a fix merges) is a new run.
 
 Runs take up to `limits.maxDurationMinutes` and use AI credits for every trial, judge call, and agent
 session, so start small. `specs/appconfig-smoke.yaml` needs only `az login`, so it's a cheap way to
-check your setup. The commands below use the kql-errors spec; replace the placeholders with your values.
+check your setup. Replace `<spec>` and the `--param` values with those of your experiment; specs that
+need params show a full command in their header comment.
 
 1. **Get the code to test.** Fetch the remote that points to microsoft/mcp (here `upstream`), so
    `--baseline upstream/main` tests what has shipped:
@@ -86,9 +92,9 @@ check your setup. The commands below use the kql-errors spec; replace the placeh
    git fetch upstream
    ```
 
-2. **Prepare the lab**, if the spec needs one. Check that it still shows its fault and, for kql-errors,
-   has telemetry from the last 24 hours. Otherwise deploy or reset it with `-Force` (see
-   [Functions VNet evals and lab](#functions-vnet-evals-and-lab)).
+2. **Prepare the Azure resources** the evals run against, if any. Check that they're still in the state
+   the evals expect (for example, a fault is still injected and recent telemetry exists). Otherwise
+   deploy or reset them (see [Azure resources for evals](#azure-resources-for-evals)).
 
 3. **Sign in to Azure** in the shell that will run the hill-climber (see [Azure sign-in](#azure-sign-in)):
 
@@ -101,10 +107,8 @@ check your setup. The commands below use the kql-errors spec; replace the placeh
    limits, and skills setting:
 
    ```powershell
-   node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/kql-errors.yaml `
-     --baseline upstream/main --param SUBSCRIPTION=<subscription> `
-     --param ROUTING_RESOURCE_GROUP=<routing-resource-group> --param SNAT_RESOURCE_GROUP=<snat-resource-group> `
-     --dry-run
+   node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/<spec>.yaml `
+     --baseline upstream/main --param <NAME>=<value> --dry-run
    ```
 
 5. **Optionally measure the baseline only.** Run the same command with `--baseline-only` instead of
@@ -131,7 +135,7 @@ check your setup. The commands below use the kql-errors spec; replace the placeh
 
 | Option | Description |
 | --- | --- |
-| `--spec <yaml>` | Experiment spec (default: `specs/functions-vnet.yaml`) |
+| `--spec <yaml>` | Experiment spec (required) |
 | `--param KEY=VALUE` | Value for a `${KEY}` placeholder in the evals; overrides `evaluations.params` |
 | `--baseline <ref>` | MCP commit or branch to start from; overrides `target.baselineRef` |
 | `--dry-run` | Print the plan and budget only |
@@ -227,7 +231,7 @@ error. Subagents on other models are fine.
 ### Skills and az CLI
 
 Vally gives each trial an empty Copilot config home and a temp working directory. It loads only the
-skills an eval lists, and these specs list none. Each trial's `skills` field records the skills loaded
+skills an eval lists, and the example specs list none. Each trial's `skills` field records the skills loaded
 and any `skill` tool calls, and `report.md` counts trials that used any.
 
 `--skills none` (the default) turns that into a guarantee, so the results reflect only the MCP server:
@@ -283,15 +287,28 @@ A smaller reduction that passes the guards is kept as a refinement. The agent's 
 calls as the primary metric and shows sample failing arguments and results. `report.md` adds a
 failures-per-trial column.
 
-## Experiment specs
+## Adding an experiment
 
-Specs live in `specs/`:
+To hill-climb another tool or service, add files alongside the examples:
 
-| Spec | Purpose |
+| Path | Contents |
 | --- | --- |
-| `appconfig-smoke.yaml` | Cheap setup check; needs only `az login` |
-| `functions-vnet.yaml` | Diagnosis scenarios on the [Functions VNet lab](#functions-vnet-evals-and-lab) |
-| `kql-errors.yaml` | Fewer failed Azure Monitor log queries (see below) |
+| `evals/<area>/` | vally evals that reproduce the problem; see [Writing evaluations](#writing-evaluations) |
+| `specs/<name>.yaml` | The experiment spec; see [Spec reference](#spec-reference) |
+| `fixtures/<area>/` | Optional `test-resources.bicep` and `test-resources-post.ps1` for the Azure resources the evals need; see [Azure resources for evals](#azure-resources-for-evals) |
+
+Then:
+
+1. **Pick a measurable problem.** Start from failures you've seen, such as wrong tool selection, a
+   missing option, or tool calls that return errors. Write development evals that hit it with focused,
+   cheap prompts, and put broader or more expensive scenarios in `heldOut` to confirm a patch generalizes.
+2. **Choose the objective.** By default a candidate must raise the pass rate. To cut failing tool calls
+   instead, set `objective.toolFailures` (see [Reducing failed tool calls](#reducing-failed-tool-calls)).
+3. **Keep `editablePaths` narrow.** List only the toolsets, docs, and changelog paths a fix should touch.
+4. **Check it before spending on a climb.** Lint the evals, do a `--dry-run`, then run `--baseline-only`
+   and confirm the baseline fails for the reason you expect.
+
+### Spec reference
 
 ```yaml
 name: my-experiment              # lowercase, used in the artifact directory name
@@ -339,32 +356,9 @@ limits:                          # checked before any work starts, except durati
   maxDurationMinutes: 240
 ```
 
-Keep editable paths as narrow as the failures you target. Review an accepted patch like any other PR,
-including docs, changelog entries, and recorded tests.
+Review an accepted patch like any other PR, including docs, changelog entries, and recorded tests.
 
-### kql-errors
-
-`specs/kql-errors.yaml` targets KQL errors from `monitor_resource_log_query` and
-`monitor_workspace_log_query`. One example is `SEM0100`, returned when an agent queries `AppTraces` at
-Function App scope; the KQL detail arrives inside a raw HTTP dump.
-
-- **Development:** `evals/kql-errors/probe.eval.yaml` drives the climb with cheap, focused prompts
-  ("query the last 24 hours of traces and exceptions"). Its rubric checks that the answer comes from
-  queries that succeeded, or says what couldn't be retrieved. It doesn't judge the depth of the
-  diagnosis, so fewer failed calls can't come with worse answers.
-- **Held out:** the four diagnosis prompts that produced most failures are in `outbound.eval.yaml` and
-  `private-storage.eval.yaml`. They judge the full diagnosis and only confirm an accepted patch.
-
-All three evals use the Functions VNet labs. The probes need telemetry from the last 24 hours, so
-redeploy a lab with `-Force` if it's older.
-
-```powershell
-node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/kql-errors.yaml `
-  --param ROUTING_RESOURCE_GROUP=<routing-resource-group> --param SNAT_RESOURCE_GROUP=<snat-resource-group> `
-  --param SUBSCRIPTION=<subscription> --baseline-only
-```
-
-## Writing evaluations
+### Writing evaluations
 
 Evals are standard vally eval YAMLs, like `tools/Azure.Mcp.Tools.AppConfig/tests/eval.yaml`. For the
 hill-climber:
@@ -383,7 +377,73 @@ hill-climber:
     --eval-spec <file> --param AGENT_ENVIRONMENT=azmcp_windows --param RESOURCE_GROUP=x
   ```
 
-### Functions VNet evals and lab
+### Azure resources for evals
+
+Evals that diagnose or query live resources need those resources to exist, and often to show a known
+fault, before the run starts. Provision them with the repo's test-resources tooling: put
+`test-resources.bicep` and `test-resources-post.ps1` under `fixtures/<area>/`, deploy with
+`./eng/common/TestResources/New-TestResources.ps1 -TestResourcesDirectory <fixture>`, and have the post
+script print the `--param` values to pass to the hill-climber.
+
+Keep the resources unchanged for the whole run so the baseline and candidates see the same state. If an
+agent changes them, rerun the same deploy command with `-Force` to reset them and re-inject any fault.
+
+Resource groups are tagged for deletion after `-DeleteAfterHours` (default 120). To remove one sooner,
+run `./eng/common/TestResources/Remove-TestResources.ps1 -ResourceGroupName <rg>`.
+
+Use a subscription dedicated to testing. The agent under test has your Azure access, and graders check
+read-only rules after the fact; permissions don't enforce them. To flag mutating `az` commands, match
+`args.command`, which vally tests against the raw shell command. Don't use a tool-calls `pattern` for
+this. Vally tests a pattern against the JSON-serialized arguments, where a multiline script is one
+line, so a read-only command followed by an unrelated word such as `$start` would match.
+
+## Azure sign-in
+
+The MCP server under test uses the Azure CLI's default subscription and tenant, not the Az PowerShell
+context that `New-TestResources.ps1` uses. Before a run:
+
+```powershell
+az account set --subscription <subscription>   # restore your default afterward
+$env:AZURE_TOKEN_CREDENTIALS = 'AzureCliCredential'
+```
+
+The runner passes `AZURE_TOKEN_CREDENTIALS` to the server, so a Visual Studio or VS Code sign-in for
+another tenant can't answer first. Without these steps, every Azure call fails with
+`InvalidAuthenticationTokenTenant`, and the baseline measures authentication errors.
+
+## Example experiments
+
+These specs show the patterns above. Copy one as a starting point.
+
+| Spec | Area | Shows |
+| --- | --- | --- |
+| `appconfig-smoke.yaml` | App Configuration tool selection | A cheap setup check; needs only `az login` |
+| `functions-vnet.yaml` | Diagnosing Function App networking | Pass-rate objective with a [lab fixture](#functions-vnet-lab) |
+| `kql-errors.yaml` | Azure Monitor log queries | `toolFailures` objective with held-out evals ([details](#kql-errors)) |
+
+### kql-errors
+
+`specs/kql-errors.yaml` targets KQL errors from `monitor_resource_log_query` and
+`monitor_workspace_log_query`. One example is `SEM0100`, returned when an agent queries `AppTraces` at
+Function App scope; the KQL detail arrives inside a raw HTTP dump.
+
+- **Development:** `evals/kql-errors/probe.eval.yaml` drives the climb with cheap, focused prompts
+  ("query the last 24 hours of traces and exceptions"). Its rubric checks that the answer comes from
+  queries that succeeded, or says what couldn't be retrieved. It doesn't judge the depth of the
+  diagnosis, so fewer failed calls can't come with worse answers.
+- **Held out:** the four diagnosis prompts that produced most failures are in `outbound.eval.yaml` and
+  `private-storage.eval.yaml`. They judge the full diagnosis and only confirm an accepted patch.
+
+All three evals use the [Functions VNet labs](#functions-vnet-lab). The probes need telemetry from the
+last 24 hours, so redeploy a lab with `-Force` if it's older.
+
+```powershell
+node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/kql-errors.yaml `
+  --param ROUTING_RESOURCE_GROUP=<routing-resource-group> --param SNAT_RESOURCE_GROUP=<snat-resource-group> `
+  --param SUBSCRIPTION=<subscription> --baseline-only
+```
+
+### Functions VNet lab
 
 `evals/functions-vnet/` holds read-only diagnosis scenarios for a Flex Consumption Function App that
 reads blobs through a private endpoint. Each eval needs a live lab that already shows its fault.
@@ -423,34 +483,8 @@ $fixture = 'eng/tools/McpHillClimber/fixtures/functions-vnet'
 
 Each post-deployment script ends by printing the `--param` values to pass to the hill-climber. Copy
 them: the resource groups (`rg-hcfnroute`, `rg-hcfnsnat`) may get a prefix from subscription policy.
-
-Keep a lab unchanged for the whole run so the baseline and candidates see the same fault. If an agent
-changes it, rerun the same command with `-Force` to reset and re-inject the fault.
-
-Labs are tagged for deletion after `-DeleteAfterHours` (default 120). To remove one sooner, run
-`./eng/common/TestResources/Remove-TestResources.ps1 -ResourceGroupName <rg>`. Most of the ongoing cost
-is the private endpoint, storage, and Log Analytics; the app has no always-ready instances.
-
-Use a subscription dedicated to testing. The agent under test has your Azure access, and graders check
-the evals' read-only rules after the fact; permissions don't enforce them. Those graders match
-mutating `az` commands with `args.command`, which vally tests against the raw shell command. Don't
-use a tool-calls `pattern` for this. Vally tests a pattern against the JSON-serialized arguments, where
-a multiline script is one line, so a read-only command followed by an unrelated word such as `$start`
-would match.
-
-### Azure sign-in
-
-The MCP server under test uses the Azure CLI's default subscription and tenant, not the Az PowerShell
-context that `New-TestResources.ps1` uses. Before a run:
-
-```powershell
-az account set --subscription <subscription>   # restore your default afterward
-$env:AZURE_TOKEN_CREDENTIALS = 'AzureCliCredential'
-```
-
-The runner passes `AZURE_TOKEN_CREDENTIALS` to the server, so a Visual Studio or VS Code sign-in for
-another tenant can't answer first. Without these steps, every Azure call fails with
-`InvalidAuthenticationTokenTenant`, and the baseline measures authentication errors.
+Most of a lab's ongoing cost is the private endpoint, storage, and Log Analytics; the app has no
+always-ready instances.
 
 ## Tests
 

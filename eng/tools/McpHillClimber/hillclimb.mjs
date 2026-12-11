@@ -711,7 +711,7 @@ async function runCopilotCli({ source, prompt, model, spec, skills, addDirectory
 async function main() {
     const { values } = parseArgs({
         options: {
-            spec: { type: "string", default: fileURLToPath(new URL("specs/functions-vnet.yaml", import.meta.url)) },
+            spec: { type: "string" },
             repo: { type: "string", default: git(process.cwd(), ["rev-parse", "--show-toplevel"]) },
             baseline: { type: "string" }, param: { type: "string", multiple: true },
             "answer-model": { type: "string", multiple: true }, "judge-model": { type: "string" },
@@ -721,7 +721,7 @@ async function main() {
     });
     if (values.help) {
         console.log([
-            "Usage: node hillclimb.mjs [--spec <yaml>] [--param KEY=VALUE ...] [--dry-run | --baseline-only]",
+            "Usage: node hillclimb.mjs --spec <yaml> [--param KEY=VALUE ...] [--dry-run | --baseline-only]",
             "       [--baseline <ref>] [--answer-model <id> ...] [--judge-model <id>] [--improvement-model <id>]",
             "       [--skills all|none]",
             "Model and baseline flags override the spec; --param overrides evaluations.params.",
@@ -729,6 +729,7 @@ async function main() {
         ].join("\n"));
         return;
     }
+    assert(values.spec, "--spec is required, for example --spec eng/tools/McpHillClimber/specs/appconfig-smoke.yaml.");
     const params = Object.fromEntries((values.param ?? []).map(entry => {
         const separator = entry.indexOf("=");
         assert(separator > 0, `--param must be KEY=VALUE: ${entry}`);
