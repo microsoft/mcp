@@ -17,8 +17,8 @@ test("classifyFailure groups MCP and service errors", () => {
 });
 
 test("sanitize removes local paths, redacted values and optionally GUIDs", () => {
-    const text = String.raw`See C:\runs\abc\iteration-2\tests.log in C:/repo/tools; rg SSS3PT_rg-lab; sub 4d042dc6-fe17-4698-a23f-ec6a8d1e98f4`;
-    const options = { runDirectory: String.raw`C:\runs\abc`, repo: String.raw`C:\repo`, redact: ["SSS3PT_rg-lab"] };
+    const text = String.raw`See C:\runs\abc\iteration-2\tests.log in C:/repo/tools; rg prefix_rg-lab; sub 11111111-2222-3333-4444-555555555555`;
+    const options = { runDirectory: String.raw`C:\runs\abc`, repo: String.raw`C:\repo`, redact: ["prefix_rg-lab"] };
     assert.equal(sanitize(text, options), String.raw`See <run>\iteration-2\tests.log in <repo>/tools; rg <redacted>; sub <guid>`);
-    assert.match(sanitize(text, { ...options, replaceIds: false }), /4d042dc6-fe17-4698-a23f-ec6a8d1e98f4/);
+    assert.match(sanitize(text, { ...options, replaceIds: false }), /11111111-2222-3333-4444-555555555555/);
 });

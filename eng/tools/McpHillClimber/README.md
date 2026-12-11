@@ -100,11 +100,13 @@ Each run writes to `.work/hillclimb/<name>-<timestamp>-<id>/`, which Git ignores
 
 | File | Contents |
 | --- | --- |
-| `report.md`, `report.json` | Metrics per scenario and model, decisions, and agent credits and tokens |
+| `report.md`, `report.json` | Metrics per scenario and model, and decisions. `report.json` also records each agent session's AI credits, models, and tokens (input, output, cache read/write, reasoning); `report.md` sums credits and input/output tokens per iteration |
 | `evaluations/` | The eval snapshot; its SHA-256 is in the report |
-| `iteration-N/feedback.md` | The agent's input: why the last candidate wasn't kept, then failing trials, worst first |
+| `iteration-N/feedback.md` | The agent's input: why the last candidate wasn't kept (with build and test errors), then the trials that failed or had failed matching calls, worst first, each with sample failed calls, grader evidence, and an answer excerpt |
 | `iteration-N/candidate.patch` | The candidate's changes |
-| `agent.jsonl`, `agent-usage.json` | Each agent session's trajectory and usage |
+| `agent.jsonl` | Each agent session's CLI JSON event log, including token usage per call |
+| `agent-usage.json` | Each agent session's usage, from `copilot --usage-output-file` |
+| `agent-skills.json` | Skills installed for each agent session |
 | `*.log` | Build, test, and vally logs |
 
 To clean up, remove the run's worktrees (listed in `report.json`) with `git worktree remove <path>`,
@@ -114,10 +116,12 @@ then run `git worktree prune`.
 
 `summarize.mjs` writes `detailed-summary.md`, covering:
 
+- the outcome;
 - setup: models, the agent's actual model, and its credits and tokens;
 - a timeline and metrics per phase;
-- failed calls grouped by type, such as wrong command, unknown argument, or KQL rejected;
-- each iteration's patch, agent sessions, and build or test failures;
+- failed calls grouped by type, such as wrong command, unknown argument, missing option, or KQL
+  rejected by the service;
+- each iteration's patch files, changelog text, agent sessions, and build or test failures;
 - trial grids with the judge's reasons, and the held-out check.
 
 Add your conclusions where its comment says to.
@@ -189,9 +193,9 @@ and any `skill` tool calls, and `report.md` counts trials that used any.
 
 `--skills all` allows skills.
 
-The agent under test can also run `az` or `azd` in its shell. These calls are measured, not blocked.
-Each trial's `cliCalls` counts them, and `report.md` and `detailed-summary.md` show an
-`az CLI trials / calls` column.
+The agent under test can also run `az` or `azd` in its shell. These calls are measured, not blocked,
+so you can see how many trials relied on more than MCP. Each trial's `cliCalls` counts them, and
+`report.md` and `detailed-summary.md` show an `az CLI trials / calls` column.
 
 ## Acceptance
 
@@ -228,8 +232,9 @@ turns and input tokens spent before the first success. A candidate is accepted w
 - the pass rate drops by no more than `maximumPassRateRegressionPoints`, and the usual `acceptance`
   guards still pass (`minimumPassRateImprovementPoints` may be 0).
 
-A smaller reduction that passes the guards is kept as a refinement. The agent sees sample failing
-arguments and results, and `report.md` adds a failures-per-trial column.
+A smaller reduction that passes the guards is kept as a refinement. The agent's prompt names the failed
+calls as the primary metric and shows sample failing arguments and results. `report.md` adds a
+failures-per-trial column.
 
 ## Experiment specs
 
@@ -308,7 +313,7 @@ redeploy a lab with `-Force` if it's older.
 
 ```powershell
 node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/kql-errors.yaml `
-  --param ROUTING_RESOURCE_GROUP=SSS3PT_rg-hcfnroute --param SNAT_RESOURCE_GROUP=SSS3PT_rg-hcfnsnat `
+  --param ROUTING_RESOURCE_GROUP=<routing-resource-group> --param SNAT_RESOURCE_GROUP=<snat-resource-group> `
   --param SUBSCRIPTION=<subscription> --baseline-only
 ```
 
@@ -358,8 +363,8 @@ reads blobs through a private endpoint. Each eval needs a live lab that already 
 | `snat-pressure` | Seeded baseline, outbound connection-pressure (`EADDRNOTAVAIL`, timeouts), and recovery telemetry for a public partner API, plus the same route as a competing failure | `snat.eval.yaml`, `SNAT_RESOURCE_GROUP` |
 
 Deploy one lab per mode with Az PowerShell (`Connect-AzAccount`), in a region that supports Flex
-Consumption. Without `-SubscriptionId`, `New-TestResources.ps1` uses the Azure SDK Test Resources - TME
-subscription that the repo's live tests use. Each lab takes about 15 minutes:
+Consumption. Without `-SubscriptionId`, `New-TestResources.ps1` uses the default test subscription that
+the repo's live tests use. Each lab takes about 15 minutes:
 
 ```powershell
 $fixture = 'eng/tools/McpHillClimber/fixtures/functions-vnet'
@@ -370,8 +375,7 @@ $fixture = 'eng/tools/McpHillClimber/fixtures/functions-vnet'
 ```
 
 Each post-deployment script ends by printing the `--param` values to pass to the hill-climber. Copy
-them: the resource groups (`rg-hcfnroute`, `rg-hcfnsnat`) get a prefix from subscription policy, such
-as `SSS3PT_rg-hcfnroute` in the TME subscription.
+them: the resource groups (`rg-hcfnroute`, `rg-hcfnsnat`) may get a prefix from subscription policy.
 
 Keep a lab unchanged for the whole run so the baseline and candidates see the same fault. If an agent
 changes it, rerun the same command with `-Force` to reset and re-inject the fault.
