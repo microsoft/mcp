@@ -80,7 +80,7 @@ public class HealthModelInspectCommandTests : SubscriptionCommandUnitTestsBase<H
     [InlineData("missing", HttpStatusCode.NotFound, "Entity 'x' was not found in health model 'shop'.")]
     [InlineData("EntityNotFound", HttpStatusCode.NotFound, "Entity not found in the health model.")]
     [InlineData("ParentResourceNotFound", HttpStatusCode.NotFound, "Health model not found.")]
-    [InlineData("AuthorizationFailed", HttpStatusCode.Forbidden, "Authorization failed reading the health model. Details: Forbidden")]
+    [InlineData("AuthorizationFailed", HttpStatusCode.Forbidden, "The command cannot read the health model because the caller lacks authorization. If the subscription belongs to another tenant, specify --tenant. ARM reports: Forbidden")]
     public async Task ExecuteAsync_MapsServiceFailures(string failure, HttpStatusCode expected, string message)
     {
         Exception exception = failure == "missing"
