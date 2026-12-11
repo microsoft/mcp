@@ -46,7 +46,7 @@ public sealed class TraceAnalyzeCriticalPathCommand(
             validationResult.AddError("--aggregate-by accepts bare field references using ASCII letters, digits, underscores, and dots.", "Invalid aggregate-by.");
         }
         ValidateCriticalPathPercentiles(options.Percentiles, validationResult);
-        ValidateSubtreePrefixes(options.ExcludeSubtreePrefixes, options.DeprioritizeSubtreePrefixes, validationResult.AddError);
+        ValidateSubtreePrefixes(options.ExcludeSubtreePrefixes, options.DeprioritizeSubtreePrefixes, validationResult);
     }
 
     public override async Task<CommandResponse> ExecuteAsync(
@@ -80,21 +80,23 @@ public sealed class TraceAnalyzeCriticalPathCommand(
         }
     }
 
-    internal static void ValidateSubtreePrefixes(string[]? exclude, string[]? deprioritize, Action<string, string> addError)
+    internal static void ValidateSubtreePrefixes(string[]? exclude, string[]? deprioritize, ValidationResult result)
     {
+        // These messages contain no customer input, so they are safe as telemetry too.
+        void Reject(string message) => result.AddError(message, message);
         if (exclude?.Any(string.IsNullOrWhiteSpace) == true)
         {
-            addError("Exclude subtree prefixes must not be empty or whitespace.", "Invalid exclude subtree prefixes.");
+            Reject("Exclude subtree prefixes must not be empty or whitespace.");
         }
         if (deprioritize?.Any(string.IsNullOrWhiteSpace) == true)
         {
-            addError("Deprioritize subtree prefixes must not be empty or whitespace.", "Invalid deprioritize subtree prefixes.");
+            Reject("Deprioritize subtree prefixes must not be empty or whitespace.");
         }
         if (exclude is not null && deprioritize is not null
             && !exclude.Any(string.IsNullOrWhiteSpace) && !deprioritize.Any(string.IsNullOrWhiteSpace)
             && exclude.Intersect(deprioritize, StringComparer.Ordinal).Any())
         {
-            addError("The exact same subtree prefix cannot appear in both prefix lists.", "Conflicting subtree prefixes.");
+            Reject("The exact same subtree prefix cannot appear in both prefix lists.");
         }
     }
 

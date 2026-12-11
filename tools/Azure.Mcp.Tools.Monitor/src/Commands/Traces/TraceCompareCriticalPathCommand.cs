@@ -41,8 +41,7 @@ public sealed class TraceCompareCriticalPathCommand(
         {
             validationResult.AddError("--aggregate-by accepts at most 3 valid field names.", "--aggregate-by accepts at most 3 valid field names.");
         }
-        TraceAnalyzeCriticalPathCommand.ValidateSubtreePrefixes(
-            options.ExcludeSubtreePrefixes, options.DeprioritizeSubtreePrefixes, (message, _) => validationResult.AddError(message, message));
+        TraceAnalyzeCriticalPathCommand.ValidateSubtreePrefixes(options.ExcludeSubtreePrefixes, options.DeprioritizeSubtreePrefixes, validationResult);
         TraceAnalyzeCriticalPathCommand.ValidateCriticalPathPercentiles(options.Percentiles, validationResult);
     }
 

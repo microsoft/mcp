@@ -4378,33 +4378,48 @@ azmcp monitor traces field list --subscription <subscription> \
 # Compare trace attributes between two populations
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor traces query compare-attributes --subscription <subscription> \
-                                        --resource-group <resource-group> --workspace <workspace> \
-                                        --query <current-kql> --start-time <iso-8601> --end-time <iso-8601> \
-                                        [--compare-query <comparison-kql>] \
-                                        [--compare-start-time <iso-8601> --compare-end-time <iso-8601>] \
-                                        [--max-results <n>]
+                                              --resource-group <resource-group> \
+                                              --workspace <workspace> \
+                                              --query <current-kql> \
+                                              --start-time <iso-8601> \
+                                              --end-time <iso-8601> \
+                                              [--compare-query <comparison-kql>] \
+                                              [--compare-start-time <iso-8601>] \
+                                              [--compare-end-time <iso-8601>] \
+                                              [--max-results <n>]
 
 # Compare critical paths between two trace populations
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor traces query compare-critical-path --subscription <subscription> \
-                                          --resource-group <resource-group> --workspace <workspace> \
-                                          --start-time <iso-8601> --end-time <iso-8601> \
-                                          --trace-ids <ids> --compare-trace-ids <ids> \
-                                          [--compare-start-time <iso-8601> --compare-end-time <iso-8601>] \
-                                          [--aggregate-by <fields>] [--percentiles <values>] \
-                                          [--include-samples <true|false>] [--include-rollups <true|false>] \
-                                          [--resolve-trace-links <true|false>] [--max-results <n>] \
-                                          [--exclude-subtree-prefixes <prefixes>] \
-                                          [--deprioritize-subtree-prefixes <prefixes>]
+                                                 --resource-group <resource-group> \
+                                                 --workspace <workspace> \
+                                                 --start-time <iso-8601> \
+                                                 --end-time <iso-8601> \
+                                                 --trace-ids <trace-id> [<trace-id> ...] \
+                                                 --compare-trace-ids <trace-id> [<trace-id> ...] \
+                                                 [--compare-start-time <iso-8601>] \
+                                                 [--compare-end-time <iso-8601>] \
+                                                 [--aggregate-by <field> [<field> ...]] \
+                                                 [--percentiles <n> [<n> ...]] \
+                                                 [--exclude-subtree-prefixes <prefix> [<prefix> ...]] \
+                                                 [--deprioritize-subtree-prefixes <prefix> [<prefix> ...]] \
+                                                 [--resolve-trace-links <true|false>] \
+                                                 [--include-samples <true|false>] \
+                                                 [--include-rollups <true|false>] \
+                                                 [--max-results <n>]
 
 # Compare trace statistics between two populations
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor traces query compare-statistics --subscription <subscription> \
-                                        --resource-group <resource-group> --workspace <workspace> \
-                                        --query <current-kql> --start-time <iso-8601> --end-time <iso-8601> \
-                                        [--compare-query <comparison-kql>] \
-                                        [--compare-start-time <iso-8601> --compare-end-time <iso-8601>] \
-                                        [--max-results <n>]
+                                              --resource-group <resource-group> \
+                                              --workspace <workspace> \
+                                              --query <current-kql> \
+                                              --start-time <iso-8601> \
+                                              --end-time <iso-8601> \
+                                              [--compare-query <comparison-kql>] \
+                                              [--compare-start-time <iso-8601>] \
+                                              [--compare-end-time <iso-8601>] \
+                                              [--max-results <n>]
 
 # Resume polling an existing query without submitting a new one
 # ❌ Destructive | ❌ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
