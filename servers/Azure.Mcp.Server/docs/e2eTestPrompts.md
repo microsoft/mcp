@@ -1167,12 +1167,12 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 |:----------|:------------|:------------|
 | get_azure_bestpractices_get | Get the latest Azure code generation best practices | none |
 | get_azure_bestpractices_get | Get the latest Azure deployment best practices | none |
-| get_azure_bestpractices_get | Get the latest Azure best practices | none |
+| get_azure_bestpractices_get | Get the latest Azure code generation and deployment best practices | none |
 | get_azure_bestpractices_get | Get the latest Azure Functions code generation best practices | none |
 | get_azure_bestpractices_get | Get the latest Azure Functions deployment best practices | none |
-| get_azure_bestpractices_get | Get the latest Azure Functions best practices | none |
+| get_azure_bestpractices_get | Get the latest Azure Functions code generation and deployment best practices | none |
 | get_azure_bestpractices_get | Get the latest Azure Static Web Apps best practices | none |
-| get_azure_bestpractices_get | What are azure function best practices? | none |
+| get_azure_bestpractices_get | What are Azure Functions code generation and deployment best practices? | none |
 | get_azure_bestpractices_get | Use the Azure MCP best-practices guidance tool to get instructions for configuring Azure MCP in a coding-agent repository; do not create files or invoke cloud-agent customization | none |
 | get_azure_bestpractices_ai_app | Get best practices for building AI applications in Azure | none |
 | get_azure_bestpractices_ai_app | Show me the best practices for Microsoft Foundry agents code generation | none |

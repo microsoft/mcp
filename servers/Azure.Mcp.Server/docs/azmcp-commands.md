@@ -3978,7 +3978,7 @@ azmcp marketplace product get --subscription <subscription> \
 ### Azure MCP Best Practices
 
 ```bash
-# Get best practices for secure, production-grade Azure usage
+# Get best practices for Azure code generation and deployment (not operational troubleshooting)
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp get azure bestpractices get --resource <resource> --action <action>
 
@@ -3989,7 +3989,7 @@ azmcp get azure bestpractices get --resource <resource> --action <action>
 #   coding-agent   - Coding Agent configuration best practices
 #
 # Action options:
-#   all             - Best practices for both code generation and deployment (only for static-web-app and coding-agent)
+#   all             - Both code-generation and deployment guidance (general and azurefunctions), or all available guidance (static-web-app and coding-agent)
 #   code-generation - Best practices for code generation (for general and azurefunctions)
 #   deployment      - Best practices for deployment (for general and azurefunctions)
 
