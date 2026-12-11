@@ -62,7 +62,7 @@ public sealed class RecommendationMetadataListCommand(
         base.ValidateOptions(options, validationResult);
         if (!AdvisorPagination.IsValid(options.ContinuationToken))
         {
-            validationResult.Errors.Add(AdvisorPagination.Error);
+            validationResult.AddError(AdvisorPagination.Error, AdvisorPagination.Error);
         }
 
         if (!TryNormalizeLanguage(options.Language, out _))

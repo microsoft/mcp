@@ -38,12 +38,14 @@ public sealed class DirectoryCreateCommand(ILogger<DirectoryCreateCommand> logge
         base.ValidateOptions(options, validationResult);
         if (string.IsNullOrWhiteSpace(options.WorkspaceId) && string.IsNullOrWhiteSpace(options.Workspace))
         {
-            validationResult.Errors.Add("Workspace identifier is required. Provide --workspace or --workspace-id.");
+            const string message = "Workspace identifier is required. Provide --workspace or --workspace-id.";
+            validationResult.AddError(message, message);
         }
 
         if (string.IsNullOrWhiteSpace(options.ItemId) && string.IsNullOrWhiteSpace(options.Item))
         {
-            validationResult.Errors.Add("Item identifier is required. Provide --item or --item-id.");
+            const string message = "Item identifier is required. Provide --item or --item-id.";
+            validationResult.AddError(message, message);
         }
     }
 

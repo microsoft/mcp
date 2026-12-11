@@ -44,12 +44,14 @@ public sealed class RecordGetCommand(IEndpointValidator endpointValidator, IStor
         if (options.Attributes is not null
             && (options.Attributes.Length == 0 || options.Attributes.Any(string.IsNullOrWhiteSpace)))
         {
-            validationResult.Errors.Add("--attributes cannot be empty or contain blank fields when specified.");
+            const string message = "--attributes cannot be empty or contain blank fields when specified.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Version is <= 0)
         {
-            validationResult.Errors.Add("--version must be a positive integer.");
+            const string message = "--version must be a positive integer.";
+            validationResult.AddError(message, message);
         }
     }
 

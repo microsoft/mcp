@@ -47,8 +47,9 @@ public sealed class PricingGetCommand(ILogger<PricingGetCommand> logger, IPricin
             string.IsNullOrEmpty(options.PriceType) &&
             string.IsNullOrEmpty(options.Filter))
         {
-            validationResult.Errors.Add("At least one filter is required. " +
-                "Specify --sku, --service, --region, --service-family, --price-type, or --filter.");
+            const string message = "At least one filter is required. " +
+                "Specify --sku, --service, --region, --service-family, --price-type, or --filter.";
+            validationResult.AddError(message, message);
         }
 
         // Require --sku when --service is provided (broad service queries return too many results)

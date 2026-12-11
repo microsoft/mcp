@@ -37,14 +37,16 @@ public sealed class ItemTextSearchCommand(ILogger<ItemTextSearchCommand> logger,
 
         if (!PropertyValidator.IsValid(options.SearchProperty))
         {
-            validationResult.Errors.Add("--search-property must use dot notation with letters, digits, and underscores only (e.g., name or profile.name).");
+            const string message = "--search-property must use dot notation with letters, digits, and underscores only (e.g., name or profile.name).";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrWhiteSpace(options.PropertiesToSelect))
         {
             if (options.PropertiesToSelect.Contains('*'))
             {
-                validationResult.Errors.Add("--properties-to-select must be a comma-separated list of explicit property names (no '*' wildcards). Omit the option to return all properties.");
+                const string message = "--properties-to-select must be a comma-separated list of explicit property names (no '*' wildcards). Omit the option to return all properties.";
+                validationResult.AddError(message, message);
             }
             else
             {
@@ -63,7 +65,8 @@ public sealed class ItemTextSearchCommand(ILogger<ItemTextSearchCommand> logger,
 
         if (options.Count != null && (options.Count < 1 || options.Count > 20))
         {
-            validationResult.Errors.Add("--count must be between 1 and 20.");
+            const string message = "--count must be between 1 and 20.";
+            validationResult.AddError(message, message);
         }
     }
 

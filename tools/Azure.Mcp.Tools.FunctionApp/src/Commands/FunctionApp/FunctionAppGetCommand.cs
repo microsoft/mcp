@@ -41,7 +41,8 @@ public sealed class FunctionAppGetCommand(ILogger<FunctionAppGetCommand> logger,
 
         if (!string.IsNullOrWhiteSpace(options.FunctionApp) && string.IsNullOrWhiteSpace(options.ResourceGroup))
         {
-            validationResult.Errors.Add($"--function-app option requires --resource-group option to be specified.");
+            var message = $"--function-app option requires --resource-group option to be specified.";
+            validationResult.AddError(message, message);
         }
     }
 

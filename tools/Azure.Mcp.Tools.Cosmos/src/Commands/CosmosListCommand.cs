@@ -36,7 +36,8 @@ public sealed class CosmosListCommand(ILogger<CosmosListCommand> logger, ICosmos
         // Validate that --account is provided when --database is specified
         if (!string.IsNullOrEmpty(options.Database) && string.IsNullOrEmpty(options.Account))
         {
-            validationResult.Errors.Add("The --account parameter is required when --database is specified.");
+            const string message = "The --account parameter is required when --database is specified.";
+            validationResult.AddError(message, message);
         }
     }
 

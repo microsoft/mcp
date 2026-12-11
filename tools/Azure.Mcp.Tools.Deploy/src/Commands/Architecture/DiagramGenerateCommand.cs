@@ -41,7 +41,8 @@ public sealed class DiagramGenerateCommand(ILogger<DiagramGenerateCommand> logge
         }
         catch
         {
-            validationResult.Errors.Add($"--raw-mcp-tool-input must be valid JSON.");
+            var message = $"--raw-mcp-tool-input must be valid JSON.";
+            validationResult.AddError(message, message);
         }
     }
 

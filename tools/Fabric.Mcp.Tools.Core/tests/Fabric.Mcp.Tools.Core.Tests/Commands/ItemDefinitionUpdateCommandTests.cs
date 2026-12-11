@@ -72,7 +72,7 @@ public sealed class ItemDefinitionUpdateCommandTests()
         var validation = new ValidationResult();
 
         command.ValidateOptions(options, validation);
-        Assert.NotEmpty(validation.Errors);
+        Assert.False(validation.IsValid);
         var response = await command.ExecuteAsync(new(), options, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);

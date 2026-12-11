@@ -21,16 +21,16 @@ public sealed class FolderMoveInputTests()
     {
         var validation = new ValidationResult();
         FolderMoveInput.Validate(value, FolderId, null, validation);
-        Assert.Equal("--workspace-id must be a nonempty UUID.", Assert.Single(validation.Errors));
+        Assert.Equal("--workspace-id must be a nonempty UUID.", validation.GetErrorMessage('\n'));
         validation = new();
         FolderMoveInput.Validate(WorkspaceId, value, null, validation);
-        Assert.Equal("--folder-id must be a nonempty UUID.", Assert.Single(validation.Errors));
+        Assert.Equal("--folder-id must be a nonempty UUID.", validation.GetErrorMessage('\n'));
         if (value is not null)
         {
             validation = new();
             FolderMoveInput.Validate(WorkspaceId, FolderId, value, validation);
-            Assert.StartsWith("--target-folder-id must be a nonempty UUID", Assert.Single(validation.Errors));
-            Assert.DoesNotContain("private", validation.Errors[0]);
+            Assert.StartsWith("--target-folder-id must be a nonempty UUID", validation.GetErrorMessage('\n'));
+            Assert.DoesNotContain("private", validation.GetErrorMessage('\n'));
         }
     }
 
@@ -48,6 +48,6 @@ public sealed class FolderMoveInputTests()
         Assert.True(validation.IsValid);
 
         FolderMoveInput.Validate(workspace, folder, FolderId, validation);
-        Assert.Equal("--target-folder-id cannot identify the folder being moved.", Assert.Single(validation.Errors));
+        Assert.Equal("--target-folder-id cannot identify the folder being moved.", validation.GetErrorMessage('\n'));
     }
 }

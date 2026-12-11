@@ -149,7 +149,7 @@ public sealed class RecordFetchCommandTests : CommandUnitTestsBase<RecordFetchCo
 
         Assert.Contains(
             "--attributes cannot be empty or contain blank fields when specified.",
-            validationResult.Errors);
+            validationResult.GetErrorMessage('\n'));
     }
 
     [Fact]
@@ -168,6 +168,6 @@ public sealed class RecordFetchCommandTests : CommandUnitTestsBase<RecordFetchCo
 
         Assert.Contains(
             "--attributes cannot be empty or contain blank fields when specified.",
-            validationResult.Errors);
+            validationResult.GetErrorMessage('\n'));
     }
 }

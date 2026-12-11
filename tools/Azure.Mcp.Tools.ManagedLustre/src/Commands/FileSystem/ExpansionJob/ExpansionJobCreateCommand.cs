@@ -37,7 +37,8 @@ public sealed class ExpansionJobCreateCommand(IManagedLustreService service, ILo
 
         if (!float.IsFinite(options.NewSize) || options.NewSize <= 0)
         {
-            validationResult.Errors.Add("The new-size option must be a finite value greater than zero.");
+            const string message = "The new-size option must be a finite value greater than zero.";
+            validationResult.AddError(message, message);
         }
     }
 

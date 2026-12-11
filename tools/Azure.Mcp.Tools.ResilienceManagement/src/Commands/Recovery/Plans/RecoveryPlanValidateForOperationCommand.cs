@@ -47,7 +47,8 @@ public sealed class RecoveryPlanValidateForOperationCommand(
 
         if (!TryGetOperationName(options.OperationName, out _))
         {
-            validationResult.Errors.Add("--operation-name must be Failover, FailoverCommit, Reprotect, TestFailover, or TestFailoverCleanup.");
+            const string message = "--operation-name must be Failover, FailoverCommit, Reprotect, TestFailover, or TestFailoverCleanup.";
+            validationResult.AddError(message, message);
         }
     }
 

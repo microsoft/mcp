@@ -45,19 +45,22 @@ public sealed class DiskCreateCommand(ILogger<DiskCreateCommand> logger, IComput
             string.IsNullOrEmpty(options.GalleryImageReference) &&
             string.IsNullOrEmpty(options.UploadType))
         {
-            validationResult.Errors.Add("Either --source, --size-gb, --gallery-image-reference, or --upload-type must be specified.");
+            const string message = "Either --source, --size-gb, --gallery-image-reference, or --upload-type must be specified.";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrEmpty(options.UploadType) &&
             (options.UploadSizeBytes == null || options.UploadSizeBytes <= 0))
         {
-            validationResult.Errors.Add("--upload-size-bytes is required when --upload-type is specified.");
+            const string message = "--upload-size-bytes is required when --upload-type is specified.";
+            validationResult.AddError(message, message);
         }
 
         if (string.Equals(options.UploadType, "UploadWithSecurityData", StringComparison.OrdinalIgnoreCase)
             && string.IsNullOrEmpty(options.SecurityType))
         {
-            validationResult.Errors.Add("--security-type is required when --upload-type is 'UploadWithSecurityData'.");
+            const string message = "--security-type is required when --upload-type is 'UploadWithSecurityData'.";
+            validationResult.AddError(message, message);
         }
     }
 

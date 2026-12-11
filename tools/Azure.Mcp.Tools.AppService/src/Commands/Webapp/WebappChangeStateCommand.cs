@@ -62,11 +62,13 @@ public sealed class WebappChangeStateCommand(ILogger<WebappChangeStateCommand> l
             {
                 if (options.SoftRestart)
                 {
-                    validationResult.Errors.Add("soft-restart only applies for change-state 'restart'.");
+                    const string message = "soft-restart only applies for change-state 'restart'.";
+                    validationResult.AddError(message, message);
                 }
                 if (options.WaitForCompletion)
                 {
-                    validationResult.Errors.Add("wait-for-completion only applies for change-state 'restart'.");
+                    const string message = "wait-for-completion only applies for change-state 'restart'.";
+                    validationResult.AddError(message, message);
                 }
             }
         }

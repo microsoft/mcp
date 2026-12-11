@@ -41,11 +41,13 @@ public sealed class TestRunGetCommand(ILogger<TestRunGetCommand> logger, ILoadTe
 
         if (string.IsNullOrEmpty(options.TestrunId) && string.IsNullOrEmpty(options.TestId))
         {
-            validationResult.Errors.Add("Either --testrun-id or --test-id must be provided. Pass --testrun-id to get details about a specific run or pass --test-id to list all test runs for the test.");
+            const string message = "Either --testrun-id or --test-id must be provided. Pass --testrun-id to get details about a specific run or pass --test-id to list all test runs for the test.";
+            validationResult.AddError(message, message);
         }
         else if (!string.IsNullOrEmpty(options.TestrunId) && !string.IsNullOrEmpty(options.TestId))
         {
-            validationResult.Errors.Add("Cannot specify both --testrun-id and --test-id. Use one or the other.");
+            const string message = "Cannot specify both --testrun-id and --test-id. Use one or the other.";
+            validationResult.AddError(message, message);
         }
     }
 

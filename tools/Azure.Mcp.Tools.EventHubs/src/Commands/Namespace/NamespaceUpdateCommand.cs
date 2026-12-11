@@ -61,16 +61,17 @@ public sealed class NamespaceUpdateCommand(ILogger<NamespaceUpdateCommand> logge
             !options.DisableLocalAuth.HasValue &&
             string.IsNullOrEmpty(options.Tags))
         {
-            validationResult.Errors.Add(
-                "At least one update property must be provided (location, sku-name, sku-tier, sku-capacity, " +
+            const string message = "At least one update property must be provided (location, sku-name, sku-tier, sku-capacity, " +
                     "is-auto-inflate-enabled, maximum-throughput-units, kafka-enabled, zone-redundant, " +
-                    "disable-local-auth, or tags).");
+                    "disable-local-auth, or tags).";
+            validationResult.AddError(message, message);
         }
 
         // Validate auto-inflate settings
         if (options.IsAutoInflateEnabled == true && !options.MaximumThroughputUnits.HasValue)
         {
-            validationResult.Errors.Add("When enabling auto-inflate, maximum-throughput-units must be specified.");
+            const string message = "When enabling auto-inflate, maximum-throughput-units must be specified.";
+            validationResult.AddError(message, message);
         }
     }
 

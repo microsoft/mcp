@@ -1,0 +1,3 @@
+changes:
+  - section: "Breaking Changes"
+    description: "Removed the public ValidationResult.Errors collection; use GetErrorMessage(separator) for caller-facing validation errors. Validation errors also record specific telemetry-safe messages instead of a generic fallback."

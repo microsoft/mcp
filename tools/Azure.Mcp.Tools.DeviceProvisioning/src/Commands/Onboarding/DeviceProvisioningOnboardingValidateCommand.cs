@@ -69,8 +69,8 @@ public sealed class DeviceProvisioningOnboardingValidateCommand(
         var hasEnrollmentGroupId = !string.IsNullOrWhiteSpace(options.EnrollmentGroupId);
         if (hasEnrollmentId == hasEnrollmentGroupId)
         {
-            validationResult.Errors.Add(
-                "Specify exactly one of --enrollment-id or --enrollment-group-id.");
+            const string message = "Specify exactly one of --enrollment-id or --enrollment-group-id.";
+            validationResult.AddError(message, message);
         }
 
         DeviceProvisioningInputValidator.ValidateOptionalIdentifier(
@@ -92,29 +92,29 @@ public sealed class DeviceProvisioningOnboardingValidateCommand(
                 options.EnrollmentId,
                 StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add(
-                "--registration-id must match --enrollment-id when validating an individual enrollment.");
+            const string message = "--registration-id must match --enrollment-id when validating an individual enrollment.";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrWhiteSpace(options.CertificateChain) &&
             PublicIdentityEvidenceValidator.ContainsPrivateKey(options.CertificateChain))
         {
-            validationResult.Errors.Add(
-                "--certificate-chain must contain public certificates only and must not contain private-key material.");
+            const string message = "--certificate-chain must contain public certificates only and must not contain private-key material.";
+            validationResult.AddError(message, message);
         }
 
         if (options.CertificateChain?.Length > MaximumCertificateChainLength)
         {
-            validationResult.Errors.Add(
-                $"--certificate-chain must not exceed {MaximumCertificateChainLength} characters.");
+            var message = $"--certificate-chain must not exceed {MaximumCertificateChainLength} characters.";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrWhiteSpace(options.TpmEndorsementKey))
         {
             if (options.TpmEndorsementKey.Length > MaximumTpmEndorsementKeyLength)
             {
-                validationResult.Errors.Add(
-                    $"--tpm-endorsement-key must not exceed {MaximumTpmEndorsementKeyLength} characters.");
+                var message = $"--tpm-endorsement-key must not exceed {MaximumTpmEndorsementKeyLength} characters.";
+                validationResult.AddError(message, message);
                 return;
             }
 
@@ -124,8 +124,8 @@ public sealed class DeviceProvisioningOnboardingValidateCommand(
             }
             catch (FormatException)
             {
-                validationResult.Errors.Add(
-                    "--tpm-endorsement-key must be a valid Base64-encoded public endorsement key.");
+                const string message = "--tpm-endorsement-key must be a valid Base64-encoded public endorsement key.";
+                validationResult.AddError(message, message);
             }
         }
 
@@ -252,8 +252,8 @@ public sealed class DeviceProvisioningOnboardingValidateCommand(
 
         if (options.DeviceManifest.Length > MaximumDeviceManifestLength)
         {
-            validationResult.Errors.Add(
-                $"--device-manifest must not exceed {MaximumDeviceManifestLength} characters.");
+            var message = $"--device-manifest must not exceed {MaximumDeviceManifestLength} characters.";
+            validationResult.AddError(message, message);
             return;
         }
 
@@ -261,8 +261,8 @@ public sealed class DeviceProvisioningOnboardingValidateCommand(
             !string.IsNullOrWhiteSpace(options.CertificateChain) ||
             !string.IsNullOrWhiteSpace(options.TpmEndorsementKey))
         {
-            validationResult.Errors.Add(
-                "--device-manifest cannot be combined with --registration-id, --certificate-chain, or --tpm-endorsement-key.");
+            const string message = "--device-manifest cannot be combined with --registration-id, --certificate-chain, or --tpm-endorsement-key.";
+            validationResult.AddError(message, message);
         }
 
         OnboardingDeviceManifest? manifest;
@@ -272,24 +272,25 @@ public sealed class DeviceProvisioningOnboardingValidateCommand(
         }
         catch (JsonException)
         {
-            validationResult.Errors.Add(
-                "--device-manifest must be a valid JSON object with a devices array.");
+            const string message = "--device-manifest must be a valid JSON object with a devices array.";
+            validationResult.AddError(message, message);
             return;
         }
 
         if (manifest?.Devices is not { Count: >= 1 })
         {
-            validationResult.Errors.Add(
-                $"--device-manifest must contain between 1 and {MaximumDeviceCount} devices.");
+            var message = $"--device-manifest must contain between 1 and {MaximumDeviceCount} devices.";
+            validationResult.AddError(message, message);
             return;
         }
 
         if (manifest.Devices.Count > MaximumDeviceCount)
         {
-            validationResult.Errors.Add(
+            validationResult.AddError(
                 $"Received {manifest.Devices.Count} devices; this request supports at most {MaximumDeviceCount}. " +
                 "No devices were assessed. Submit the fleet in batches of 10 or fewer, or use the " +
-                "azure-device-provisioning-onboarding skill for automatic batching and aggregation.");
+                "azure-device-provisioning-onboarding skill for automatic batching and aggregation.",
+                "--device-manifest exceeds the maximum number of devices.");
             return;
         }
 
@@ -301,8 +302,8 @@ public sealed class DeviceProvisioningOnboardingValidateCommand(
                  options.EnrollmentId,
                  StringComparison.OrdinalIgnoreCase)))
         {
-            validationResult.Errors.Add(
-                "An individual enrollment manifest must contain exactly one device whose registrationId matches --enrollment-id.");
+            const string message = "An individual enrollment manifest must contain exactly one device whose registrationId matches --enrollment-id.";
+            validationResult.AddError(message, message);
         }
 
         var registrationIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -310,15 +311,15 @@ public sealed class DeviceProvisioningOnboardingValidateCommand(
         {
             if (device is null)
             {
-                validationResult.Errors.Add(
-                    "--device-manifest devices must not contain null entries.");
+                const string message = "--device-manifest devices must not contain null entries.";
+                validationResult.AddError(message, message);
                 continue;
             }
 
             if (string.IsNullOrWhiteSpace(device.RegistrationId))
             {
-                validationResult.Errors.Add(
-                    "--device-manifest registrationId is required for every device.");
+                const string message = "--device-manifest registrationId is required for every device.";
+                validationResult.AddError(message, message);
                 continue;
             }
 
@@ -328,35 +329,40 @@ public sealed class DeviceProvisioningOnboardingValidateCommand(
                 validationResult);
             if (!registrationIds.Add(device.RegistrationId))
             {
-                validationResult.Errors.Add(
-                    $"--device-manifest contains duplicate registrationId '{device.RegistrationId}'.");
+                validationResult.AddError(
+                    $"--device-manifest contains duplicate registrationId '{device.RegistrationId}'.",
+                    "--device-manifest contains a duplicate registrationId.");
             }
 
             var hasCertificate = !string.IsNullOrWhiteSpace(device.CertificateChain);
             var hasTpm = !string.IsNullOrWhiteSpace(device.TpmEndorsementKey);
             if (hasCertificate && hasTpm)
             {
-                validationResult.Errors.Add(
-                    $"Device '{device.RegistrationId}' must provide at most one of certificateChain or tpmEndorsementKey.");
+                validationResult.AddError(
+                    $"Device '{device.RegistrationId}' must provide at most one of certificateChain or tpmEndorsementKey.",
+                    "A device must provide at most one of certificateChain or tpmEndorsementKey.");
             }
 
             if (hasCertificate &&
                 PublicIdentityEvidenceValidator.ContainsPrivateKey(device.CertificateChain!))
             {
-                validationResult.Errors.Add(
-                    $"Device '{device.RegistrationId}' certificateChain must not contain private-key material.");
+                validationResult.AddError(
+                    $"Device '{device.RegistrationId}' certificateChain must not contain private-key material.",
+                    "A device certificateChain must not contain private-key material.");
             }
 
             if (device.CertificateChain?.Length > MaximumCertificateChainLength)
             {
-                validationResult.Errors.Add(
-                    $"Device '{device.RegistrationId}' certificateChain must not exceed {MaximumCertificateChainLength} characters.");
+                validationResult.AddError(
+                    $"Device '{device.RegistrationId}' certificateChain must not exceed {MaximumCertificateChainLength} characters.",
+                    "A device certificateChain exceeds the maximum length.");
             }
 
             if (device.TpmEndorsementKey?.Length > MaximumTpmEndorsementKeyLength)
             {
-                validationResult.Errors.Add(
-                    $"Device '{device.RegistrationId}' tpmEndorsementKey must not exceed {MaximumTpmEndorsementKeyLength} characters.");
+                validationResult.AddError(
+                    $"Device '{device.RegistrationId}' tpmEndorsementKey must not exceed {MaximumTpmEndorsementKeyLength} characters.",
+                    "A device tpmEndorsementKey exceeds the maximum length.");
             }
             else if (hasTpm)
             {
@@ -366,8 +372,9 @@ public sealed class DeviceProvisioningOnboardingValidateCommand(
                 }
                 catch (FormatException)
                 {
-                    validationResult.Errors.Add(
-                        $"Device '{device.RegistrationId}' tpmEndorsementKey must be valid Base64.");
+                    validationResult.AddError(
+                        $"Device '{device.RegistrationId}' tpmEndorsementKey must be valid Base64.",
+                        "A device tpmEndorsementKey must be valid Base64.");
                 }
             }
         }

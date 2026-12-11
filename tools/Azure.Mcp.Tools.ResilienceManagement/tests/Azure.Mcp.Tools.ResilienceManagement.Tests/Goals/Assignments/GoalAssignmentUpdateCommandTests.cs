@@ -134,7 +134,7 @@ public sealed class GoalAssignmentUpdateCommandTests : GoalAssignmentCommandTest
             ClearServiceLevelResources = clear
         }, validation);
 
-        Assert.NotEmpty(validation.Errors);
+        Assert.False(validation.IsValid);
         Assert.Empty(Service.ReceivedCalls());
     }
 }

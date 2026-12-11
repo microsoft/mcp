@@ -55,11 +55,13 @@ public sealed class WorkspaceRoleAssignmentDeleteCommand(
         base.ValidateOptions(options, validationResult);
         if (!Guid.TryParse(options.WorkspaceId, out var workspace) || workspace == Guid.Empty)
         {
-            validationResult.Errors.Add("--workspace-id must be a nonempty UUID. No DELETE request was sent.");
+            const string message = "--workspace-id must be a nonempty UUID. No DELETE request was sent.";
+            validationResult.AddError(message, message);
         }
         if (!Guid.TryParse(options.WorkspaceRoleAssignmentId, out var assignment) || assignment == Guid.Empty)
         {
-            validationResult.Errors.Add("--workspace-role-assignment-id must be a nonempty UUID identifying the existing assignment, not its principal. No DELETE request was sent.");
+            const string message = "--workspace-role-assignment-id must be a nonempty UUID identifying the existing assignment, not its principal. No DELETE request was sent.";
+            validationResult.AddError(message, message);
         }
     }
 

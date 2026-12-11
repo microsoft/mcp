@@ -73,7 +73,7 @@ public sealed class AccountGetCommand(
 
         if (!AccountNameValidator.IsValid(options.Account))
         {
-            validationResult.Errors.Add(AccountNameValidator.ErrorMessage);
+            validationResult.AddError(AccountNameValidator.ErrorMessage, AccountNameValidator.ErrorMessage);
         }
     }
 

@@ -70,7 +70,7 @@ public sealed class ItemDefinitionGetCommand(
         }
         catch (ArgumentException ex)
         {
-            validationResult.Errors.Add(ex.Message);
+            validationResult.AddError(ex.Message, "Invalid item definition options.");
         }
     }
 

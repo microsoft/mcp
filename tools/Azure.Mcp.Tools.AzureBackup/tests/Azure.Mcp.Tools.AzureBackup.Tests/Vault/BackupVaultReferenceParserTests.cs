@@ -37,7 +37,7 @@ public class BackupVaultReferenceParserTests
 
         var reference = BackupVaultReferenceParser.Normalize(Sub, "myRg", vault, null, rsvOnly: false, validation);
 
-        Assert.True(validation.IsValid, string.Join('\n', validation.Errors));
+        Assert.True(validation.IsValid, validation.GetErrorMessage('\n'));
         Assert.Equal(new BackupVaultReference("myRg", expectedName, expectedType), reference);
     }
 
@@ -90,7 +90,7 @@ public class BackupVaultReferenceParserTests
 
         BackupVaultReferenceParser.Normalize(Sub, "myRg", vault, null, rsvOnly: false, validation);
 
-        Assert.Equal([BackupVaultReferenceParser.InvalidVaultMessage], validation.Errors);
+        Assert.Equal(BackupVaultReferenceParser.InvalidVaultMessage, validation.GetErrorMessage('\n'));
         Assert.Equal(BackupVaultReferenceParser.InvalidVaultMessage, validation.TelemetrySafeMessage);
     }
 
@@ -104,7 +104,7 @@ public class BackupVaultReferenceParserTests
 
         BackupVaultReferenceParser.Normalize(Sub, resourceGroup, "myVault", null, rsvOnly: false, validation);
 
-        Assert.Equal([BackupVaultReferenceParser.InvalidResourceGroupMessage], validation.Errors);
+        Assert.Equal(BackupVaultReferenceParser.InvalidResourceGroupMessage, validation.GetErrorMessage('\n'));
     }
 
     [Theory]
@@ -116,7 +116,7 @@ public class BackupVaultReferenceParserTests
 
         BackupVaultReferenceParser.Normalize(Sub, "myRg", vault, null, rsvOnly: false, validation);
 
-        Assert.Equal([expected], validation.Errors);
+        Assert.Equal(expected, validation.GetErrorMessage('\n'));
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public class BackupVaultReferenceParserTests
 
         BackupVaultReferenceParser.Normalize(Sub, " ", RsvId, null, rsvOnly: false, validation);
 
-        Assert.Equal([BackupVaultReferenceParser.EmptyResourceGroupMessage], validation.Errors);
+        Assert.Equal(BackupVaultReferenceParser.EmptyResourceGroupMessage, validation.GetErrorMessage('\n'));
     }
 
     [Fact]
@@ -137,13 +137,12 @@ public class BackupVaultReferenceParserTests
         BackupVaultReferenceParser.Normalize(OtherSub, "otherRg", RsvId, "dpp", rsvOnly: false, validation);
 
         Assert.Equal(
-            [
+            string.Join('\n',
                 BackupVaultReferenceParser.VaultTypeMismatchMessage,
                 BackupVaultReferenceParser.ResourceGroupMismatchMessage,
-                BackupVaultReferenceParser.SubscriptionMismatchMessage
-            ],
-            validation.Errors);
-        Assert.Equal(string.Join('\n', validation.Errors), validation.TelemetrySafeMessage);
+                BackupVaultReferenceParser.SubscriptionMismatchMessage),
+            validation.GetErrorMessage('\n'));
+        Assert.Equal(validation.GetErrorMessage('\n'), validation.TelemetrySafeMessage);
     }
 
     [Fact]
@@ -153,7 +152,7 @@ public class BackupVaultReferenceParserTests
 
         BackupVaultReferenceParser.Normalize(Sub, $"/subscriptions/{OtherSub}/resourceGroups/myRg", "myVault", null, rsvOnly: false, validation);
 
-        Assert.Equal([BackupVaultReferenceParser.SubscriptionMismatchMessage], validation.Errors);
+        Assert.Equal(BackupVaultReferenceParser.SubscriptionMismatchMessage, validation.GetErrorMessage('\n'));
     }
 
     [Fact]
@@ -163,7 +162,7 @@ public class BackupVaultReferenceParserTests
 
         BackupVaultReferenceParser.Normalize(Sub, $"/subscriptions/{OtherSub}/resourceGroups/myRg", RsvId, null, rsvOnly: false, validation);
 
-        Assert.Equal([BackupVaultReferenceParser.ResourceIdSubscriptionMismatchMessage], validation.Errors);
+        Assert.Equal(BackupVaultReferenceParser.ResourceIdSubscriptionMismatchMessage, validation.GetErrorMessage('\n'));
     }
 
     [Fact]
@@ -185,7 +184,7 @@ public class BackupVaultReferenceParserTests
 
         BackupVaultReferenceParser.Normalize("My Subscription", resourceGroup, vault, null, rsvOnly: false, validation);
 
-        Assert.Equal([BackupVaultReferenceParser.SubscriptionNameWithResourceIdMessage], validation.Errors);
+        Assert.Equal(BackupVaultReferenceParser.SubscriptionNameWithResourceIdMessage, validation.GetErrorMessage('\n'));
     }
 
     [Fact]
@@ -205,7 +204,7 @@ public class BackupVaultReferenceParserTests
 
         BackupVaultReferenceParser.Normalize(Sub, "myRg", DppId, null, rsvOnly: true, validation);
 
-        Assert.Equal([BackupVaultReferenceParser.RsvOnlyVaultMessage], validation.Errors);
+        Assert.Equal(BackupVaultReferenceParser.RsvOnlyVaultMessage, validation.GetErrorMessage('\n'));
     }
 
     [Fact]

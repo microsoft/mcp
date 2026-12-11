@@ -404,7 +404,7 @@ public partial class FabricCoreService(
         CatalogSearchInputValidator.Validate(request.Search, request.Filter, request.PageSize, request.ContinuationToken, validation);
         if (!validation.IsValid)
         {
-            throw new ArgumentException(string.Join('\n', validation.Errors), nameof(request));
+            throw new ArgumentException(validation.GetErrorMessage('\n'), nameof(request));
         }
 
         var url = $"{FabricEndpoints.GetFabricApiBaseUrl()}/catalog/search";
@@ -621,7 +621,7 @@ public partial class FabricCoreService(
         ItemUpdateInputValidator.Validate(workspaceId, itemId, request.DisplayName, request.Description, validation);
         if (!validation.IsValid)
         {
-            throw new ArgumentException(string.Join('\n', validation.Errors));
+            throw new ArgumentException(validation.GetErrorMessage('\n'));
         }
 
         var workspaceGuid = Guid.Parse(workspaceId);
