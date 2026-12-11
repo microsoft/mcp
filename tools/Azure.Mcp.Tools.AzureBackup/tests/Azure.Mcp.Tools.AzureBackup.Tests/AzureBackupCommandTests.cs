@@ -42,15 +42,22 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
             Regex = "[?&]c=(?<token>[^&]+)",
             Value = "Sanitized",
             GroupForReplace = "token"
+        }),
+        new(new("Location")
+        {
+            Regex = "[?&]c=(?<token>[^&]+)",
+            Value = "Sanitized",
+            GroupForReplace = "token"
         })
     ];
 
+    // AZSDK2003 rewrites Location headers to https://example.com, which breaks refreshContainers polling in playback.
     // Disable default BodyKeySanitizers that replace the ENTIRE value of JSON fields used in
     // subsequent API URL construction. AZSDK3430 ($..id) is already disabled by the base class.
     // AZSDK3493 ($..name) and AZSDK3436 ($..resourceGroup) would break vault discovery because
     // vault names and resource group names parsed from listing responses are used to build
     // per-vault API calls.
-    public override List<string> DisabledDefaultSanitizers { get; } = ["AZSDK3430", "AZSDK3493", "AZSDK3436"];
+    public override List<string> DisabledDefaultSanitizers { get; } = ["AZSDK3430", "AZSDK3493", "AZSDK3436", "AZSDK2003"];
 
     // Sanitize hostnames in response body URLs to remove actual resource names
     public override List<BodyRegexSanitizer> BodyRegexSanitizers =>
@@ -2193,6 +2200,38 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
         var container = registration.AssertProperty("container");
         Assert.False(string.IsNullOrEmpty(container.AssertProperty("name").GetString()));
         Assert.Equal("AzureStorage", container.AssertProperty("backupManagementType").GetString());
+    }
+
+    /// <summary>
+    /// Validates registering the SQL Server VM created by test-resources.bicep as a workload
+    /// container. Registration is idempotent, so re-recording against an already registered VM
+    /// returns the existing container.
+    /// </summary>
+    [Fact]
+    public async Task ContainerRegister_RsvVault_RegistersSqlVm_Successfully()
+    {
+        var vaultName = $"{Settings.ResourceBaseName}-rsv";
+        var vmName = $"{Settings.ResourceBaseName}-sqlvm";
+
+        var result = await CallToolAsync(
+            "azurebackup_container_register",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "vm", vmName },
+                { "workload-type", "SQL" }
+            });
+
+        var registration = result.AssertProperty("registration");
+        Assert.False(string.IsNullOrEmpty(registration.AssertProperty("status").GetString()));
+        Assert.Contains("protectableitem inquire", registration.AssertProperty("message").GetString());
+
+        var container = registration.AssertProperty("container");
+        Assert.Equal($"VMAppContainer;Compute;{Settings.ResourceGroupName};{vmName}", container.AssertProperty("name").GetString(), ignoreCase: true);
+        Assert.Equal("AzureWorkload", container.AssertProperty("backupManagementType").GetString());
+        Assert.Equal("Registered", container.AssertProperty("registrationStatus").GetString());
     }
 
     #endregion

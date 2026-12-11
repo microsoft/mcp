@@ -2823,6 +2823,15 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
 
         var rgId = ResourceGroupResource.CreateResourceIdentifier(subscription, resourceGroup);
         var rgResource = armClient.GetResourceGroupResource(rgId);
+        await StartRefreshContainersAsync(rgResource, vaultName, backupManagementType, cancellationToken);
+    }
+
+    private static async Task<Response> StartRefreshContainersAsync(
+        ResourceGroupResource rgResource,
+        string vaultName,
+        string backupManagementType,
+        CancellationToken cancellationToken)
+    {
         var filter = backupManagementType switch
         {
             "AzureStorage" or "AzureIaasVM" or "AzureWorkload" => $"backupManagementType eq '{backupManagementType}'",
@@ -2839,9 +2848,177 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         {
             throw new RequestFailedException(response.Status, "The container discovery request was not accepted.");
         }
+
+        return response;
+    }
+
+    private const int RefreshPollMaxAttempts = 60;
+    private static readonly TimeSpan s_refreshPollDelay = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Polls the refreshContainers operation result (Location header) until discovery finishes so
+    /// that a subsequent container registration can see newly discovered VMs.
+    /// </summary>
+    private async Task WaitForRefreshContainersAsync(Response refreshResponse, string? tenant, CancellationToken cancellationToken)
+    {
+        if (!refreshResponse.Headers.TryGetValue("Location", out var location) || string.IsNullOrEmpty(location))
+        {
+            return;
+        }
+
+        if (!Uri.TryCreate(location, UriKind.Absolute, out var operationUri) || operationUri.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new InvalidDataException("The container discovery request returned an invalid operation location.");
+        }
+
+        // The service controls the Location header; authorize it against the configured cloud's ARM endpoint.
+        AzureService.ValidateAzureServiceEndpoint(operationUri.AbsoluteUri, "arm");
+
+        var pipeline = await CreateArmPipelineAsync(tenant, cancellationToken);
+        var pollDelay = EnvironmentHelpers.IsPlaybackTesting() ? TimeSpan.Zero : s_refreshPollDelay;
+
+        for (var attempt = 0; attempt < RefreshPollMaxAttempts; attempt++)
+        {
+            using var request = pipeline.CreateRequest();
+            request.Method = RequestMethod.Get;
+            request.Uri.Reset(operationUri);
+
+            using var response = await pipeline.SendRequestAsync(request, cancellationToken);
+            if (response.Status is (int)HttpStatusCode.OK or (int)HttpStatusCode.NoContent)
+            {
+                return;
+            }
+
+            if (response.Status != (int)HttpStatusCode.Accepted)
+            {
+                throw new RequestFailedException(response);
+            }
+
+            await Task.Delay(pollDelay, cancellationToken);
+        }
+
+        throw new TimeoutException(
+            "Container discovery did not complete in time. Run 'azurebackup container refresh --backup-management-type AzureWorkload' and retry the registration.");
     }
 
     public async Task<ContainerRegisterResult> RegisterContainerAsync(
+        string vaultName,
+        string resourceGroup,
+        string subscription,
+        string? storageAccountId,
+        string? vmId,
+        string? workloadType,
+        bool acquireLock,
+        string? tenant,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(vmId))
+        {
+            return await RegisterWorkloadContainerAsync(vaultName, resourceGroup, subscription, vmId, workloadType, tenant, cancellationToken);
+        }
+
+        return await RegisterStorageContainerAsync(vaultName, resourceGroup, subscription, storageAccountId!, acquireLock, tenant, cancellationToken);
+    }
+
+    private async Task<ContainerRegisterResult> RegisterWorkloadContainerAsync(
+        string vaultName,
+        string resourceGroup,
+        string subscription,
+        string vmId,
+        string? workloadType,
+        string? tenant,
+        CancellationToken cancellationToken)
+    {
+        ValidateRequiredParameters(
+            (nameof(vaultName), vaultName),
+            (nameof(resourceGroup), resourceGroup),
+            (nameof(subscription), subscription),
+            (nameof(vmId), vmId));
+
+        var profile = RsvDatasourceRegistry.ResolveForContainerRegistration(workloadType)
+            ?? throw new ArgumentException(
+                $"Workload type '{workloadType}' does not support VM container registration. " +
+                $"Supported values: {string.Join(", ", RsvDatasourceRegistry.ContainerRegistrationTypeNames)}.",
+                nameof(workloadType));
+
+        ResourceIdentifier vmResourceId;
+        try
+        {
+            vmResourceId = new ResourceIdentifier(vmId);
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or UriFormatException)
+        {
+            throw new ArgumentException(
+                $"Invalid VM ID '{vmId}'. Expected a VM name or a fully-qualified ARM resource ID " +
+                "(e.g., /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Compute/virtualMachines/{name}).", ex);
+        }
+
+        if (!string.Equals(vmResourceId.ResourceType.ToString(), "Microsoft.Compute/virtualMachines", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException(
+                $"Invalid VM ID '{vmId}'. Expected a resource of type 'Microsoft.Compute/virtualMachines'.", nameof(vmId));
+        }
+
+        var vmName = vmResourceId.Name;
+        var containerName = RsvNamingHelper.DeriveContainerName(vmResourceId.ToString(), profile.FriendlyName);
+        var nextSteps =
+            $"Run 'azurebackup protectableitem inquire --container {containerName}' to discover databases, " +
+            $"then 'azurebackup protectableitem list --workload-type {profile.FriendlyName}' to list them.";
+
+        var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
+        var rgId = ResourceGroupResource.CreateResourceIdentifier(subscription, resourceGroup);
+        var rgResource = armClient.GetResourceGroupResource(rgId);
+        var collection = rgResource.GetBackupProtectionContainers();
+
+        var vaultId = RecoveryServicesVaultResource.CreateResourceIdentifier(subscription, resourceGroup, vaultName);
+        var vaultResource = armClient.GetRecoveryServicesVaultResource(vaultId);
+        var vault = await vaultResource.GetAsync(cancellationToken: cancellationToken);
+        var vaultLocation = vault.Value.Data.Location;
+
+        try
+        {
+            var existing = await collection.GetAsync(vaultName, FabricName, containerName, cancellationToken);
+            var existingProperties = existing.Value.Data.Properties;
+            if (string.Equals(existingProperties?.RegistrationStatus, "Registered", StringComparison.OrdinalIgnoreCase))
+            {
+                return new ContainerRegisterResult(
+                    Status: "Succeeded",
+                    Container: MapRegisteredContainer(containerName, existingProperties),
+                    AlreadyRegistered: true,
+                    Message: $"VM '{vmName}' is already registered with vault '{vaultName}'. {nextSteps}");
+            }
+        }
+        catch (RequestFailedException ex) when (ex.Status == (int)HttpStatusCode.NotFound)
+        {
+            // Container is not registered yet - continue with registration below.
+        }
+
+        var refreshResponse = await StartRefreshContainersAsync(rgResource, vaultName, BackupManagementType.AzureWorkload.ToString(), cancellationToken);
+        await WaitForRefreshContainersAsync(refreshResponse, tenant, cancellationToken);
+
+        var data = new BackupProtectionContainerData(vaultLocation)
+        {
+            Properties = new VmAppContainerProtectionContainer
+            {
+                BackupManagementType = BackupManagementType.AzureWorkload,
+                FriendlyName = vmName,
+                SourceResourceId = vmResourceId,
+                WorkloadType = new BackupWorkloadType(profile.ApiWorkloadType!),
+            }
+        };
+
+        var operation = await collection.CreateOrUpdateAsync(WaitUntil.Started, vaultName, FabricName, containerName, data, cancellationToken);
+        await WaitForLroCompletionAsync(operation, cancellationToken);
+
+        var registeredProperties = operation.Value.Data.Properties;
+        return new ContainerRegisterResult(
+            Status: registeredProperties?.RegistrationStatus ?? "Succeeded",
+            Container: MapRegisteredContainer(containerName, registeredProperties),
+            AlreadyRegistered: false,
+            Message: $"VM '{vmName}' registered with vault '{vaultName}' for {profile.FriendlyName} workload backup. {nextSteps}");
+    }
+
+    private async Task<ContainerRegisterResult> RegisterStorageContainerAsync(
         string vaultName,
         string resourceGroup,
         string subscription,
@@ -2974,7 +3151,12 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             BackupManagementType: properties?.BackupManagementType?.ToString(),
             RegistrationStatus: properties?.RegistrationStatus,
             HealthStatus: properties?.HealthStatus,
-            SourceResourceId: (properties as StorageContainer)?.SourceResourceId?.ToString());
+            SourceResourceId: properties switch
+            {
+                StorageContainer storage => storage.SourceResourceId?.ToString(),
+                WorkloadContainer workload => workload.SourceResourceId?.ToString(),
+                _ => null
+            });
 
     /// <summary>
     /// Normalizes user-provided workload type values to the API filter format.

@@ -539,7 +539,7 @@ public sealed partial class AzureBackupService(IRsvBackupOperations rsvOps, IDpp
 
     public async Task<ContainerRegisterResult> RegisterContainerAsync(
         string vaultName, string resourceGroup, string subscription,
-        string storageAccount, bool acquireLock, string? tenant,
+        string? storageAccount, string? vm, string? workloadType, bool acquireLock, string? tenant,
         CancellationToken cancellationToken)
     {
         subscription = await ResolveSubscriptionIdAsync(subscription, tenant, cancellationToken);
@@ -550,8 +550,15 @@ public sealed partial class AzureBackupService(IRsvBackupOperations rsvOps, IDpp
                 $"Vault '{vaultName}' is a Data Protection (DPP) vault. Container registration is only supported for Recovery Services (RSV) vaults.");
         }
 
+        if (!string.IsNullOrWhiteSpace(vm))
+        {
+            var vmId = ResolveVmId(vm, subscription, resourceGroup);
+            return await rsvOps.RegisterContainerAsync(vaultName, resourceGroup, subscription, null, vmId, workloadType, acquireLock, tenant, cancellationToken);
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(storageAccount);
         var storageAccountId = ResolveStorageAccountId(storageAccount, subscription, resourceGroup);
-        return await rsvOps.RegisterContainerAsync(vaultName, resourceGroup, subscription, storageAccountId, acquireLock, tenant, cancellationToken);
+        return await rsvOps.RegisterContainerAsync(vaultName, resourceGroup, subscription, storageAccountId, null, null, acquireLock, tenant, cancellationToken);
     }
 
     public async Task<InquireResult> InquireContainerAsync(
@@ -593,6 +600,16 @@ public sealed partial class AzureBackupService(IRsvBackupOperations rsvOps, IDpp
         }
 
         return $"/subscriptions/{subscription}/resourceGroups/{resourceGroup}/providers/Microsoft.Storage/storageAccounts/{storageAccount}";
+    }
+
+    private static string ResolveVmId(string vm, string subscription, string resourceGroup)
+    {
+        if (vm.StartsWith("/subscriptions/", StringComparison.OrdinalIgnoreCase))
+        {
+            return vm;
+        }
+
+        return $"/subscriptions/{subscription}/resourceGroups/{resourceGroup}/providers/Microsoft.Compute/virtualMachines/{vm}";
     }
 
     private static string DeriveStorageContainerName(string storageAccountId, string fallbackResourceGroup)

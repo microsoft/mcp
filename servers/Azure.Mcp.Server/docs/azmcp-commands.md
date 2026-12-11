@@ -1656,12 +1656,14 @@ azmcp azurebackup protectableitem inquire --subscription <subscription> \
 #### Container
 
 ```bash
-# Registers an Azure Storage account with a Recovery Services vault (RSV) as an Azure File share backup container. Accepts a bare storage account name (assumed to live in the vault resource group) or a fully qualified ARM resource ID. Idempotent: if the storage account is already registered, the tool returns the existing registration. By default a management lock is acquired on the storage account to prevent accidental deletion; pass --acquire-lock false to skip. RSV only; DPP vaults are not supported.
+# Registers a backup container with a Recovery Services vault (RSV). With --storage-account, registers an Azure Storage account as an Azure File share backup container; accepts a bare storage account name (assumed to live in the vault resource group) or a fully qualified ARM resource ID, and by default acquires a management lock on the storage account (pass --acquire-lock false to skip). With --vm and --workload-type (for example SQL, SAPHANA, or SAPASE), triggers workload container discovery and registers the Azure VM as a workload container; accepts a bare VM name (assumed to live in the vault resource group) or a fully qualified ARM resource ID. Provide exactly one of --storage-account or --vm; --acquire-lock is only valid with --storage-account. Idempotent: if the container is already registered, the tool returns the existing registration. Next, run 'protectableitem inquire' then 'protectableitem list'. RSV only; DPP vaults are not supported.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp azurebackup container register --subscription <subscription> \
                                      --resource-group <resource-group> \
                                      --vault <vault> \
-                                     --storage-account <storage-account> \
+                                     [--storage-account <storage-account>] \
+                                     [--vm <vm>] \
+                                     [--workload-type <workload-type>] \
                                      [--acquire-lock <true|false>]
 
 # Triggers the RSV RefreshContainers (discovery) operation on a Recovery Services vault so it picks up new/changed containers (default backup management type: AzureStorage for Azure File share storage accounts). The Azure API is fire-and-forget and returns HTTP 202 Accepted with no body; the tool returns an acceptance record. RSV only; DPP vaults are not supported.

@@ -126,6 +126,19 @@ public static class RsvDatasourceRegistry
         .SelectMany(p => new[] { p.FriendlyName }.Concat(p.Aliases))
         .ToArray();
 
+    /// <summary>Friendly names of in-VM workloads whose VM must be registered as a container before protection.</summary>
+    public static IReadOnlyList<string> ContainerRegistrationTypeNames { get; } = AllProfiles
+        .Where(p => p.RequiresContainerRegistration)
+        .Select(p => p.FriendlyName)
+        .ToArray();
+
+    /// <summary>
+    /// Resolves a workload type to a profile that supports VM container registration, or null when
+    /// the type is unknown or is not registered through a VM workload container.
+    /// </summary>
+    public static RsvDatasourceProfile? ResolveForContainerRegistration(string? workloadType) =>
+        Resolve(workloadType) is { RequiresContainerRegistration: true } profile ? profile : null;
+
     /// <summary>
     /// Resolves a user-supplied datasource type to the matching RSV profile.
     /// Case-insensitive match against FriendlyName and Aliases.
