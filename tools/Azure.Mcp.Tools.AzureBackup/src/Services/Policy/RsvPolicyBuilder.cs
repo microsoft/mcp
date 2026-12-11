@@ -102,9 +102,10 @@ public static class RsvPolicyBuilder
     private static FileShareProtectionPolicy BuildFileShare(PolicyCreateRequest req)
     {
         var scheduleTimes = ParseScheduleTimes(req.ScheduleTimes);
+        var freq = ParseScheduleRunType(req.ScheduleFrequency, defaultDaily: true);
+
         // Azure Files hourly policies use SimpleSchedulePolicy with an hourlySchedule. The service rejects
         // SimpleSchedulePolicyV2 for AzureStorage policies (UserErrorInvalidRequestParameter).
-        var freq = ParseScheduleRunType(req.ScheduleFrequency, defaultDaily: true);
         BackupSchedulePolicy schedule = freq == ScheduleRunType.Hourly
             ? new SimpleSchedulePolicy { ScheduleRunFrequency = freq, HourlySchedule = BuildHourlySchedule(req) }
             : BuildSimpleSchedule(req, scheduleTimes);
