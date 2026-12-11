@@ -1811,6 +1811,9 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | storage_disk_diagnose | Diagnose disks \<disk-name-1> and \<disk-name-2> attached to VM \<vm-name> in resource group \<resource-group> | none |
 | storage_disk_diagnose | Diagnose managed disk \<disk-resource-id> and include host-side 1-second and 5-second latency signals | none |
 | storage_disk_diagnose | Show disk configuration, per-LUN performance, throttled intervals, and recommendations for virtual machine \<vm-resource-id> | none |
+| storage_table_entity_query | Query table \<table> in storage account \<account> for PartitionKey 'customers' and Age greater than 30, returning PartitionKey, RowKey, CustomerName, and Age, with 10 entities per page | none |
+| storage_table_entity_query | Get the entity with PartitionKey 'customers' and RowKey '001' from table \<table> in storage account \<account> | none |
+| storage_table_entity_query | Continue the previous Azure Storage table entity query by passing nextCursor unchanged as cursor, keeping account, table, filter, select, top (effective default 100), and tenant unchanged; do not change top during continuation, and continue after empty pages while nextCursor is present, stopping only when it is absent or null | context-required |
 | storage_table_list | List all tables in the storage account \<account> | none |
 | storage_table_list | Show me the tables in the storage account \<account> | none |
 | storage_table_list | Get the next page of table names using nextCursor \<cursor> with the same storage account | context-required |
