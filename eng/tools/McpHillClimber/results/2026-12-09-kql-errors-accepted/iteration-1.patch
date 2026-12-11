@@ -1,0 +1,400 @@
+diff --git a/servers/Azure.Mcp.Server/changelog-entries/monitor-log-query-optional-table-resource-group.yaml b/servers/Azure.Mcp.Server/changelog-entries/monitor-log-query-optional-table-resource-group.yaml
+new file mode 100644
+index 000000000..5a097b5e4
+--- /dev/null
++++ b/servers/Azure.Mcp.Server/changelog-entries/monitor-log-query-optional-table-resource-group.yaml
+@@ -0,0 +1,5 @@
++changes:
++  - section: "Bugs Fixed"
++    description: "`monitor workspace log query` rejected `--resource-group` as an unknown argument even though callers routinely scope workspace lookups by resource group; it now accepts an optional `--resource-group` and uses it to narrow the workspace lookup."
++  - section: "Bugs Fixed"
++    description: "`monitor workspace log query` and `monitor resource log query` required `--table` even for custom KQL queries that already name their table, and rejected the common `table-name` spelling; `--table` is now optional (accepting a `table-name` alias) and is required only for the predefined `recent` and `errors` queries, with an actionable validation error when it is missing."
+diff --git a/servers/Azure.Mcp.Server/docs/azmcp-commands.md b/servers/Azure.Mcp.Server/docs/azmcp-commands.md
+index 670d28eb1..66e4cdf3a 100644
+--- a/servers/Azure.Mcp.Server/docs/azmcp-commands.md
++++ b/servers/Azure.Mcp.Server/docs/azmcp-commands.md
+@@ -4078,11 +4078,12 @@ azmcp monitor workspace list --subscription <subscription> \
+ # (e.g., 'or 1==1', 'or true') and management commands (.drop, .alter, .create,
+ # .delete, .set, .append, .set-or-append, .set-or-replace, .ingest, .purge, .execute)
+ # are rejected.
++# --table is required only when --query is a predefined query name ('recent' or 'errors').
+ # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+ azmcp monitor resource log query --subscription <subscription> \
+                                  --resource-id <resource-id> \
+-                                 --table <table> \
+                                  --query <kql-query> \
++                                 [--table <table>] \
+                                  [--hours <hours>] \
+                                  [--limit <limit>]
+ 
+@@ -4091,11 +4092,14 @@ azmcp monitor resource log query --subscription <subscription> \
+ # (e.g., 'or 1==1', 'or true') and management commands (.drop, .alter, .create,
+ # .delete, .set, .append, .set-or-append, .set-or-replace, .ingest, .purge, .execute)
+ # are rejected.
++# --table is required only when --query is a predefined query name ('recent' or 'errors').
++# --resource-group optionally narrows the workspace lookup.
+ # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+ azmcp monitor workspace log query --subscription <subscription> \
+                                   --workspace <workspace> \
+-                                  --table <table> \
+                                   --query <kql-query> \
++                                  [--resource-group <resource-group>] \
++                                  [--table <table>] \
+                                   [--hours <hours>] \
+                                   [--limit <limit>]
+ 
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/WorkspaceLogQueryCommand.cs b/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/WorkspaceLogQueryCommand.cs
+index 7100f632a..ff5e036d6 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/WorkspaceLogQueryCommand.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Commands/Log/WorkspaceLogQueryCommand.cs
+@@ -51,6 +51,7 @@ public override async Task<CommandResponse> ExecuteAsync(CommandContext context,
+                 options.Hours,
+                 options.Limit,
+                 options.Tenant,
++                options.ResourceGroup,
+                 cancellationToken);
+ 
+             context.Response.Results = ResponseResult.Create(
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Options/MonitorOptionDescriptions.cs b/tools/Azure.Mcp.Tools.Monitor/src/Options/MonitorOptionDescriptions.cs
+index 5aa728329..0896995b7 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Options/MonitorOptionDescriptions.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Options/MonitorOptionDescriptions.cs
+@@ -6,7 +6,7 @@ namespace Azure.Mcp.Tools.Monitor.Options;
+ internal static class MonitorOptionDescriptions
+ {
+     internal const string Workspace = "The Log Analytics workspace ID or name. This can be either the unique identifier (GUID) or the display name of your workspace.";
+-    internal const string Table = "The name of the table to query. This is the specific table within the workspace.";
++    internal const string Table = "The name of the table to query (for example 'AppTraces'). Required only when query is a predefined query name ('recent' or 'errors'); a custom KQL query names its own table.";
+     internal const string Query = "The KQL query to execute against the Log Analytics workspace. You can use predefined queries by name:\n" +
+                                               "- 'recent': Shows most recent logs ordered by TimeGenerated\n" +
+                                               "- 'errors': Shows error-level logs ordered by TimeGenerated\n" +
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Options/ResourceLogQueryOptions.cs b/tools/Azure.Mcp.Tools.Monitor/src/Options/ResourceLogQueryOptions.cs
+index 24b1fc7d3..837b49e81 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Options/ResourceLogQueryOptions.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Options/ResourceLogQueryOptions.cs
+@@ -17,8 +17,8 @@ public sealed class ResourceLogQueryOptions : ISubscriptionOption
+     [Option(Description = MonitorOptionDescriptions.Limit, DefaultValue = 20)]
+     public int? Limit { get; set; }
+ 
+-    [Option(Description = MonitorOptionDescriptions.Table)]
+-    public required string Table { get; set; }
++    [Option(Description = MonitorOptionDescriptions.Table, Aliases = ["table-name"])]
++    public string? Table { get; set; }
+ 
+     [Option(Description = "The Azure Resource ID to query logs. Example: /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>")]
+     public required string ResourceId { get; set; }
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Options/WorkspaceLogQueryOptions.cs b/tools/Azure.Mcp.Tools.Monitor/src/Options/WorkspaceLogQueryOptions.cs
+index 5263b3ce0..ab9e34bc1 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Options/WorkspaceLogQueryOptions.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Options/WorkspaceLogQueryOptions.cs
+@@ -20,8 +20,11 @@ public sealed class WorkspaceLogQueryOptions : ISubscriptionOption
+     [Option(Description = MonitorOptionDescriptions.Limit, DefaultValue = 20)]
+     public int? Limit { get; set; }
+ 
+-    [Option(Description = MonitorOptionDescriptions.Table)]
+-    public required string Table { get; set; }
++    [Option(Description = MonitorOptionDescriptions.Table, Aliases = ["table-name"])]
++    public string? Table { get; set; }
++
++    [Option(Description = "The resource group containing the Log Analytics workspace. Optional; narrows the workspace lookup when provided.")]
++    public string? ResourceGroup { get; set; }
+ 
+     [Option(Description = OptionDescriptions.Tenant)]
+     public string? Tenant { get; set; }
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Services/IMonitorService.cs b/tools/Azure.Mcp.Tools.Monitor/src/Services/IMonitorService.cs
+index 065f5afe9..f5841a7e0 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Services/IMonitorService.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Services/IMonitorService.cs
+@@ -13,7 +13,7 @@ Task<List<JsonNode>> QueryResourceLogs(
+         string subscription,
+         string resourceId,
+         string query,
+-        string table,
++        string? table,
+         int? hours = 24,
+         int? limit = 20,
+         string? tenant = null,
+@@ -44,9 +44,10 @@ Task<List<JsonNode>> QueryWorkspaceLogs(
+         string subscription,
+         string workspace,
+         string query,
+-        string table,
++        string? table,
+         int? hours = 24, int? limit = 20,
+         string? tenant = null,
++        string? resourceGroup = null,
+         CancellationToken cancellationToken = default);
+ 
+     Task<List<string>> ListTableTypes(
+diff --git a/tools/Azure.Mcp.Tools.Monitor/src/Services/MonitorService.cs b/tools/Azure.Mcp.Tools.Monitor/src/Services/MonitorService.cs
+index 7593363ce..bc20d9d80 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/src/Services/MonitorService.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/src/Services/MonitorService.cs
+@@ -13,6 +13,7 @@
+ using Azure.Monitor.Query.Logs.Models;
+ using Azure.ResourceManager.OperationalInsights;
+ using Microsoft.Extensions.Logging;
++using Microsoft.Mcp.Core.Commands;
+ using Microsoft.Mcp.Core.Helpers;
+ using Microsoft.Mcp.Core.Services.Azure.Authentication;
+ using Microsoft.Mcp.Core.Validation;
+@@ -29,13 +30,13 @@ public async Task<List<JsonNode>> QueryResourceLogs(
+         string subscription,
+         string resourceId,
+         string query,
+-        string table,
++        string? table,
+         int? hours,
+         int? limit,
+         string? tenant,
+         CancellationToken cancellationToken = default)
+     {
+-        ValidateRequiredParameters((nameof(subscription), subscription), (nameof(resourceId), resourceId), (nameof(table), table));
++        ValidateRequiredParameters((nameof(subscription), subscription), (nameof(resourceId), resourceId));
+ 
+         query = BuildQuery(query, table, limit);
+         KqlQueryValidator.ValidateQuerySafety(query);
+@@ -214,18 +215,19 @@ public async Task<List<JsonNode>> QueryWorkspaceLogs(
+         string subscription,
+         string workspace,
+         string query,
+-        string table,
++        string? table,
+         int? hours,
+         int? limit,
+         string? tenant,
++        string? resourceGroup,
+         CancellationToken cancellationToken)
+     {
+-        ValidateRequiredParameters((nameof(subscription), subscription), (nameof(workspace), workspace), (nameof(table), table));
++        ValidateRequiredParameters((nameof(subscription), subscription), (nameof(workspace), workspace));
+ 
+-        var (workspaceId, _) = await GetWorkspaceInfo(workspace, subscription, tenant, cancellationToken);
+         query = BuildQuery(query, table, limit);
+         ValidateRequiredParameters((nameof(query), query));
+         KqlQueryValidator.ValidateQuerySafety(query);
++        var (workspaceId, _) = await GetWorkspaceInfo(workspace, subscription, tenant, cancellationToken, resourceGroup);
+ 
+         try
+         {
+@@ -262,10 +264,16 @@ public async Task<List<JsonNode>> QueryWorkspaceLogs(
+     }
+ 
+     // Helper to build the query string with table and limit
+-    private static string BuildQuery(string query, string table, int? limit)
++    private static string BuildQuery(string query, string? table, int? limit)
+     {
+         if (!string.IsNullOrEmpty(query) && s_predefinedQueries.ContainsKey(query.Trim().ToLower()))
+         {
++            if (string.IsNullOrWhiteSpace(table))
++            {
++                const string message = "--table is required when --query is a predefined query name ('recent' or 'errors'). Provide --table (for example 'AppTraces'), or pass a full KQL query that names its table.";
++                throw new CommandValidationException(message) { TelemetrySafeMessage = message };
++            }
++
+             query = s_predefinedQueries[query.Trim().ToLower()];
+             query = query.Replace(TablePlaceholder, KqlSanitizer.EscapeIdentifier(table));
+         }
+@@ -460,11 +468,12 @@ private async Task<ActivityLogListResponse> MakeActivityLogRequestAsync(string u
+         string workspace,
+         string subscription,
+         string? tenant = null,
+-        CancellationToken cancellationToken = default)
++        CancellationToken cancellationToken = default,
++        string? resourceGroup = null)
+     {
+         // If we're given an ID and need an ID, or given a name and need a name, return as is
+         bool isId = IsWorkspaceId(workspace);
+-        var workspaces = await ListWorkspaces(subscription, resourceGroup: null, tenant: tenant, cancellationToken: cancellationToken);
++        var workspaces = await ListWorkspaces(subscription, resourceGroup: resourceGroup, tenant: tenant, cancellationToken: cancellationToken);
+ 
+         // Find the workspace
+         var matchingWorkspace = workspaces.FirstOrDefault(w =>
+@@ -473,7 +482,8 @@ private async Task<ActivityLogListResponse> MakeActivityLogRequestAsync(string u
+ 
+         if (matchingWorkspace == null)
+         {
+-            throw new KeyNotFoundException($"Could not find workspace with {(isId ? "ID" : "name")} {workspace}");
++            var scope = string.IsNullOrEmpty(resourceGroup) ? string.Empty : $" in resource group {resourceGroup}";
++            throw new KeyNotFoundException($"Could not find workspace with {(isId ? "ID" : "name")} {workspace}{scope}");
+         }
+ 
+         return (matchingWorkspace.CustomerId, matchingWorkspace.Name);
+diff --git a/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/WorkspaceLogQueryCommandTests.cs b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/WorkspaceLogQueryCommandTests.cs
+index a14a1f3d4..7711c1b5d 100644
+--- a/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/WorkspaceLogQueryCommandTests.cs
++++ b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/Log/WorkspaceLogQueryCommandTests.cs
+@@ -64,6 +64,7 @@ public async Task ExecuteAsync_ValidatesInputCorrectly(string args, bool shouldS
+                 Arg.Any<int?>(),
+                 Arg.Any<int?>(),
+                 Arg.Any<string>(),
++                Arg.Any<string>(),
+                 Arg.Any<CancellationToken>())
+                 .Returns(mockResults);
+         }
+@@ -102,6 +103,7 @@ public async Task ExecuteAsync_ReturnsQueryResults()
+             Arg.Any<int?>(),
+             Arg.Any<int?>(),
+             Arg.Any<string>(),
++            Arg.Any<string>(),
+             Arg.Any<CancellationToken>())
+             .Returns(mockResults);
+ 
+@@ -127,6 +129,7 @@ await Service.Received(1).QueryWorkspaceLogs(
+             Arg.Any<int?>(),
+             Arg.Any<int?>(),
+             Arg.Any<string>(),
++            Arg.Any<string>(),
+             Arg.Any<CancellationToken>());
+     }
+ 
+@@ -143,6 +146,7 @@ public async Task ExecuteAsync_CallsServiceWithCorrectParameters()
+             int.Parse(_knownHours),
+             int.Parse(_knownLimit),
+             _knownTenant,
++            _knownResourceGroup,
+             Arg.Any<CancellationToken>())
+             .Returns(mockResults);
+ 
+@@ -154,7 +158,8 @@ public async Task ExecuteAsync_CallsServiceWithCorrectParameters()
+             "--query", _knownQuery,
+             "--hours", _knownHours,
+             "--limit", _knownLimit,
+-            "--tenant", _knownTenant);
++            "--tenant", _knownTenant,
++            "--resource-group", _knownResourceGroup);
+ 
+         // Assert
+         Assert.Equal(HttpStatusCode.OK, response.Status);
+@@ -166,6 +171,7 @@ await Service.Received(1).QueryWorkspaceLogs(
+             int.Parse(_knownHours),
+             int.Parse(_knownLimit),
+             _knownTenant,
++            _knownResourceGroup,
+             Arg.Any<CancellationToken>());
+     }
+ 
+@@ -182,6 +188,7 @@ public async Task ExecuteAsync_WithDefaultParameters_UsesExpectedDefaults()
+             Arg.Any<int?>(),
+             Arg.Any<int?>(),
+             Arg.Any<string>(),
++            Arg.Any<string>(),
+             Arg.Any<CancellationToken>())
+             .Returns(mockResults);
+ 
+@@ -202,6 +209,62 @@ await Service.Received(1).QueryWorkspaceLogs(
+             Arg.Any<int?>(), // Default hours
+             Arg.Any<int?>(), // Default limit
+             Arg.Any<string>(),
++            Arg.Is<string?>(rg => rg == null),
++            Arg.Any<CancellationToken>());
++    }
++
++    [Fact]
++    public async Task ExecuteAsync_AcceptsResourceGroupAndTableNameAlias_WithoutTable()
++    {
++        // Arrange
++        const string kql = "AppTraces | take 10";
++        var mockResults = new List<JsonNode> { new JsonObject([new("result", "data")]) };
++        Service.QueryWorkspaceLogs(
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<string?>(),
++            Arg.Any<int?>(),
++            Arg.Any<int?>(),
++            Arg.Any<string>(),
++            Arg.Any<string>(),
++            Arg.Any<CancellationToken>())
++            .Returns(mockResults);
++
++        // Act
++        var withoutTable = await ExecuteCommandAsync(
++            "--subscription", _knownSubscription,
++            "--resource-group", _knownResourceGroup,
++            "--workspace", _knownWorkspace,
++            "--query", kql);
++        var withAlias = await ExecuteCommandAsync(
++            "--subscription", _knownSubscription,
++            "--workspace", _knownWorkspace,
++            "--table-name", _knownTable,
++            "--query", kql);
++
++        // Assert
++        Assert.Equal(HttpStatusCode.OK, withoutTable.Status);
++        Assert.Equal(HttpStatusCode.OK, withAlias.Status);
++        await Service.Received(1).QueryWorkspaceLogs(
++            _knownSubscription,
++            _knownWorkspace,
++            kql,
++            Arg.Is<string?>(t => t == null),
++            Arg.Any<int?>(),
++            Arg.Any<int?>(),
++            Arg.Any<string>(),
++            Arg.Is(_knownResourceGroup),
++            Arg.Any<CancellationToken>());
++        await Service.Received(1).QueryWorkspaceLogs(
++            _knownSubscription,
++            _knownWorkspace,
++            kql,
++            Arg.Is(_knownTable),
++            Arg.Any<int?>(),
++            Arg.Any<int?>(),
++            Arg.Any<string>(),
++            Arg.Is<string?>(rg => rg == null),
+             Arg.Any<CancellationToken>());
+     }
+ 
+@@ -217,6 +280,7 @@ public async Task ExecuteAsync_HandlesServiceErrors()
+             Arg.Any<int?>(),
+             Arg.Any<int?>(),
+             Arg.Any<string>(),
++            Arg.Any<string>(),
+             Arg.Any<CancellationToken>())
+             .ThrowsAsync(new Exception("Test error"));
+ 
+diff --git a/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/MonitorServiceLogQueryTests.cs b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/MonitorServiceLogQueryTests.cs
+new file mode 100644
+index 000000000..6fa0097be
+--- /dev/null
++++ b/tools/Azure.Mcp.Tools.Monitor/tests/Azure.Mcp.Tools.Monitor.Tests/MonitorServiceLogQueryTests.cs
+@@ -0,0 +1,39 @@
++// Copyright (c) Microsoft Corporation.
++// Licensed under the MIT License.
++
++using Azure.Mcp.Core.Services.Azure;
++using Azure.Mcp.Tools.Monitor.Services;
++using Microsoft.Extensions.Logging.Abstractions;
++using Microsoft.Mcp.Core.Commands;
++using NSubstitute;
++using Xunit;
++
++namespace Azure.Mcp.Tools.Monitor.Tests;
++
++public class MonitorServiceLogQueryTests
++{
++    private readonly IMonitorService _service = new MonitorService(
++        Substitute.For<IAzureService>(),
++        Substitute.For<IResourceResolverService>(),
++        NullLogger<MonitorService>.Instance);
++
++    [Fact]
++    public async Task QueryWorkspaceLogs_PredefinedQueryWithoutTable_ThrowsActionableValidationError()
++    {
++        var ex = await Assert.ThrowsAsync<CommandValidationException>(() => _service.QueryWorkspaceLogs(
++            "sub", "workspace", "recent", null, cancellationToken: TestContext.Current.CancellationToken));
++
++        Assert.Contains("--table is required", ex.Message);
++        Assert.Contains("predefined", ex.Message);
++    }
++
++    [Fact]
++    public async Task QueryResourceLogs_PredefinedQueryWithoutTable_ThrowsActionableValidationError()
++    {
++        var ex = await Assert.ThrowsAsync<CommandValidationException>(() => _service.QueryResourceLogs(
++            "sub", "/subscriptions/sub/resourceGroups/rg/providers/Microsoft.Web/sites/app", "errors", null,
++            cancellationToken: TestContext.Current.CancellationToken));
++
++        Assert.Contains("--table is required", ex.Message);
++    }
++}

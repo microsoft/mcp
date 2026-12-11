@@ -1,0 +1,439 @@
+{
+  "name": "kql-errors",
+  "baselineCommit": "81ac4cbcf6c75e62efd8c5b5771bcdf2e0dd9f6e",
+  "evaluationRoot": "eng/tools/McpHillClimber/evals",
+  "plannedGenerations": 64,
+  "plannedJudgeCalls": 64,
+  "iterations": [
+    {
+      "iteration": 1,
+      "worktree": "<run>\\candidate-1",
+      "agentUsage": [
+        {
+          "stage": "improve",
+          "file": "<run>\\iteration-1\\agent-usage.json",
+          "aiCredits": null,
+          "status": "missing"
+        }
+      ],
+      "agentCredits": null,
+      "patch": "<run>\\iteration-1\\candidate.patch",
+      "summary": {
+        "count": 6,
+        "passRate": 0,
+        "score": 0.8645833333333334,
+        "mcpInvocationRate": 1,
+        "executionErrors": 0,
+        "toolFailures": {
+          "failuresPerTrial": 5,
+          "callsPerTrial": 10.5,
+          "recoveryRate": 0.16666666666666666,
+          "successRate": 1,
+          "meanTurnsToSuccess": 7.166666666666667,
+          "meanInputTokensToSuccess": 341708.6666666667
+        },
+        "scenarios": {
+          "kql-errors/probe.eval.yaml": {
+            "count": 6,
+            "passRate": 0,
+            "score": 0.8645833333333334,
+            "toolFailures": {
+              "failuresPerTrial": 5,
+              "callsPerTrial": 10.5,
+              "recoveryRate": 0.16666666666666666,
+              "successRate": 1,
+              "meanTurnsToSuccess": 7.166666666666667,
+              "meanInputTokensToSuccess": 341708.6666666667
+            }
+          }
+        },
+        "models": {
+          "claude-sonnet-5": {
+            "count": 6,
+            "passRate": 0,
+            "score": 0.8645833333333334,
+            "toolFailures": {
+              "failuresPerTrial": 5,
+              "callsPerTrial": 10.5,
+              "recoveryRate": 0.16666666666666666,
+              "successRate": 1,
+              "meanTurnsToSuccess": 7.166666666666667,
+              "meanInputTokensToSuccess": 341708.6666666667
+            }
+          }
+        }
+      },
+      "decision": {
+        "accepted": false,
+        "retained": true,
+        "reasons": [],
+        "failureReductionPercent": 23.076923076923077
+      }
+    },
+    {
+      "iteration": 2,
+      "worktree": "<run>\\candidate-2",
+      "agentUsage": [
+        {
+          "stage": "improve",
+          "file": "<run>\\iteration-2\\agent-usage.json",
+          "aiCredits": null,
+          "status": "missing"
+        }
+      ],
+      "agentCredits": null,
+      "patch": "<run>\\iteration-2\\candidate.patch",
+      "summary": {
+        "count": 6,
+        "passRate": 0,
+        "score": 0.8541666666666666,
+        "mcpInvocationRate": 1,
+        "executionErrors": 0,
+        "toolFailures": {
+          "failuresPerTrial": 4.5,
+          "callsPerTrial": 10.333333333333334,
+          "recoveryRate": 0.2222222222222222,
+          "successRate": 1,
+          "meanTurnsToSuccess": 7,
+          "meanInputTokensToSuccess": 334220.6666666667
+        },
+        "scenarios": {
+          "kql-errors/probe.eval.yaml": {
+            "count": 6,
+            "passRate": 0,
+            "score": 0.8541666666666666,
+            "toolFailures": {
+              "failuresPerTrial": 4.5,
+              "callsPerTrial": 10.333333333333334,
+              "recoveryRate": 0.2222222222222222,
+              "successRate": 1,
+              "meanTurnsToSuccess": 7,
+              "meanInputTokensToSuccess": 334220.6666666667
+            }
+          }
+        },
+        "models": {
+          "claude-sonnet-5": {
+            "count": 6,
+            "passRate": 0,
+            "score": 0.8541666666666666,
+            "toolFailures": {
+              "failuresPerTrial": 4.5,
+              "callsPerTrial": 10.333333333333334,
+              "recoveryRate": 0.2222222222222222,
+              "successRate": 1,
+              "meanTurnsToSuccess": 7,
+              "meanInputTokensToSuccess": 334220.6666666667
+            }
+          }
+        }
+      },
+      "decision": {
+        "accepted": true,
+        "retained": true,
+        "reasons": [],
+        "failureReductionPercent": 30.76923076923077
+      }
+    },
+    {
+      "iteration": 3,
+      "worktree": "<run>\\candidate-3",
+      "agentUsage": [
+        {
+          "stage": "improve",
+          "file": "<run>\\iteration-3\\agent-usage.json",
+          "aiCredits": null,
+          "status": "missing"
+        }
+      ],
+      "agentCredits": null,
+      "patch": "<run>\\iteration-3\\candidate.patch",
+      "summary": {
+        "count": 6,
+        "passRate": 0,
+        "score": 0.875,
+        "mcpInvocationRate": 1,
+        "executionErrors": 0,
+        "toolFailures": {
+          "failuresPerTrial": 4.833333333333333,
+          "callsPerTrial": 10.166666666666666,
+          "recoveryRate": 0.20689655172413793,
+          "successRate": 1,
+          "meanTurnsToSuccess": 7.5,
+          "meanInputTokensToSuccess": 365134.5
+        },
+        "scenarios": {
+          "kql-errors/probe.eval.yaml": {
+            "count": 6,
+            "passRate": 0,
+            "score": 0.875,
+            "toolFailures": {
+              "failuresPerTrial": 4.833333333333333,
+              "callsPerTrial": 10.166666666666666,
+              "recoveryRate": 0.20689655172413793,
+              "successRate": 1,
+              "meanTurnsToSuccess": 7.5,
+              "meanInputTokensToSuccess": 365134.5
+            }
+          }
+        },
+        "models": {
+          "claude-sonnet-5": {
+            "count": 6,
+            "passRate": 0,
+            "score": 0.875,
+            "toolFailures": {
+              "failuresPerTrial": 4.833333333333333,
+              "callsPerTrial": 10.166666666666666,
+              "recoveryRate": 0.20689655172413793,
+              "successRate": 1,
+              "meanTurnsToSuccess": 7.5,
+              "meanInputTokensToSuccess": 365134.5
+            }
+          }
+        }
+      },
+      "decision": {
+        "accepted": false,
+        "retained": false,
+        "reasons": [
+          "Candidate did not reduce matching tool failures enough."
+        ],
+        "failureReductionPercent": 25.641025641025646
+      }
+    }
+  ],
+  "repetitions": 3,
+  "heldOutRepetitions": 5,
+  "models": [
+    "claude-sonnet-5"
+  ],
+  "judgeModel": "claude-sonnet-5",
+  "improvementModel": "claude-opus-5.5",
+  "serverName": "azmcp",
+  "parameters": [
+    "ROUTING_RESOURCE_GROUP",
+    "SNAT_RESOURCE_GROUP",
+    "SUBSCRIPTION"
+  ],
+  "evaluations": [
+    {
+      "relative": "kql-errors/probe.eval.yaml",
+      "stimuli": [
+        "Query Function App traces and exceptions (outbound lab)",
+        "Query Function App traces and exceptions (private storage lab)"
+      ],
+      "judgeCalls": 2,
+      "heldOut": false
+    },
+    {
+      "relative": "kql-errors/outbound.eval.yaml",
+      "stimuli": [
+        "Create Flex outbound diagnostic support bundle",
+        "Diagnose Flex Function outbound connection pressure"
+      ],
+      "judgeCalls": 2,
+      "heldOut": true
+    },
+    {
+      "relative": "kql-errors/private-storage.eval.yaml",
+      "stimuli": [
+        "Diagnose Flex Function after overlapping maintenance",
+        "Diagnose Flex Function private storage timeout"
+      ],
+      "judgeCalls": 2,
+      "heldOut": true
+    }
+  ],
+  "editablePaths": [
+    "tools/Azure.Mcp.Tools.Monitor/",
+    "tools/Azure.Mcp.Tools.ApplicationInsights/",
+    "tools/Azure.Mcp.Tools.FunctionApp/",
+    "tools/Azure.Mcp.Tools.AppService/",
+    "servers/Azure.Mcp.Server/docs/azmcp-commands.md",
+    "servers/Azure.Mcp.Server/docs/e2eTestPrompts.md",
+    "servers/Azure.Mcp.Server/changelog-entries/"
+  ],
+  "evaluationDigest": "e67e1a7ed4296769f34696d7cb98379072d6cd8ab016252ef46f30b2c0123448",
+  "directory": "<run>",
+  "status": "rejected",
+  "acceptedPatch": null,
+  "baseline": {
+    "count": 6,
+    "passRate": 0,
+    "score": 0.8541666666666666,
+    "mcpInvocationRate": 1,
+    "executionErrors": 0,
+    "toolFailures": {
+      "failuresPerTrial": 6.5,
+      "callsPerTrial": 11.833333333333334,
+      "recoveryRate": 0.15384615384615385,
+      "successRate": 1,
+      "meanTurnsToSuccess": 11,
+      "meanInputTokensToSuccess": 555566.6666666666
+    },
+    "scenarios": {
+      "kql-errors/probe.eval.yaml": {
+        "count": 6,
+        "passRate": 0,
+        "score": 0.8541666666666666,
+        "toolFailures": {
+          "failuresPerTrial": 6.5,
+          "callsPerTrial": 11.833333333333334,
+          "recoveryRate": 0.15384615384615385,
+          "successRate": 1,
+          "meanTurnsToSuccess": 11,
+          "meanInputTokensToSuccess": 555566.6666666666
+        }
+      }
+    },
+    "models": {
+      "claude-sonnet-5": {
+        "count": 6,
+        "passRate": 0,
+        "score": 0.8541666666666666,
+        "toolFailures": {
+          "failuresPerTrial": 6.5,
+          "callsPerTrial": 11.833333333333334,
+          "recoveryRate": 0.15384615384615385,
+          "successRate": 1,
+          "meanTurnsToSuccess": 11,
+          "meanInputTokensToSuccess": 555566.6666666666
+        }
+      }
+    }
+  },
+  "heldOut": {
+    "baseline": {
+      "count": 20,
+      "passRate": 0.7,
+      "score": 0.929375,
+      "mcpInvocationRate": 1,
+      "executionErrors": 0,
+      "toolFailures": {
+        "failuresPerTrial": 1.4,
+        "callsPerTrial": 3.75,
+        "recoveryRate": 0.35714285714285715,
+        "successRate": 0.45,
+        "meanTurnsToSuccess": 14.88888888888889,
+        "meanInputTokensToSuccess": 873079.2222222222
+      },
+      "scenarios": {
+        "kql-errors/outbound.eval.yaml": {
+          "count": 10,
+          "passRate": 0.8,
+          "score": 0.9337500000000001,
+          "toolFailures": {
+            "failuresPerTrial": 2.6,
+            "callsPerTrial": 7.3,
+            "recoveryRate": 0.38461538461538464,
+            "successRate": 0.9,
+            "meanTurnsToSuccess": 14.88888888888889,
+            "meanInputTokensToSuccess": 873079.2222222222
+          }
+        },
+        "kql-errors/private-storage.eval.yaml": {
+          "count": 10,
+          "passRate": 0.6,
+          "score": 0.925,
+          "toolFailures": {
+            "failuresPerTrial": 0.2,
+            "callsPerTrial": 0.2,
+            "recoveryRate": 0,
+            "successRate": 0,
+            "meanTurnsToSuccess": null,
+            "meanInputTokensToSuccess": null
+          }
+        }
+      },
+      "models": {
+        "claude-sonnet-5": {
+          "count": 20,
+          "passRate": 0.7,
+          "score": 0.929375,
+          "toolFailures": {
+            "failuresPerTrial": 1.4,
+            "callsPerTrial": 3.75,
+            "recoveryRate": 0.35714285714285715,
+            "successRate": 0.45,
+            "meanTurnsToSuccess": 14.88888888888889,
+            "meanInputTokensToSuccess": 873079.2222222222
+          }
+        }
+      }
+    },
+    "candidate": {
+      "count": 20,
+      "passRate": 0.65,
+      "score": 0.875625,
+      "mcpInvocationRate": 1,
+      "executionErrors": 1,
+      "toolFailures": {
+        "failuresPerTrial": 1.1,
+        "callsPerTrial": 4.1,
+        "recoveryRate": 0.5,
+        "successRate": 0.5,
+        "meanTurnsToSuccess": 15.6,
+        "meanInputTokensToSuccess": 903027
+      },
+      "scenarios": {
+        "kql-errors/outbound.eval.yaml": {
+          "count": 10,
+          "passRate": 0.6,
+          "score": 0.8324999999999999,
+          "toolFailures": {
+            "failuresPerTrial": 2.2,
+            "callsPerTrial": 8.2,
+            "recoveryRate": 0.5,
+            "successRate": 1,
+            "meanTurnsToSuccess": 15.6,
+            "meanInputTokensToSuccess": 903027
+          }
+        },
+        "kql-errors/private-storage.eval.yaml": {
+          "count": 10,
+          "passRate": 0.7,
+          "score": 0.91875,
+          "toolFailures": {
+            "failuresPerTrial": 0,
+            "callsPerTrial": 0,
+            "recoveryRate": null,
+            "successRate": 0,
+            "meanTurnsToSuccess": null,
+            "meanInputTokensToSuccess": null
+          }
+        }
+      },
+      "models": {
+        "claude-sonnet-5": {
+          "count": 20,
+          "passRate": 0.65,
+          "score": 0.875625,
+          "toolFailures": {
+            "failuresPerTrial": 1.1,
+            "callsPerTrial": 4.1,
+            "recoveryRate": 0.5,
+            "successRate": 0.5,
+            "meanTurnsToSuccess": 15.6,
+            "meanInputTokensToSuccess": 903027
+          }
+        }
+      }
+    },
+    "decision": {
+      "accepted": false,
+      "retained": false,
+      "reasons": [
+        "scenarios/kql-errors/outbound.eval.yaml exceeded its pass-rate regression limit.",
+        "Candidate has execution errors."
+      ],
+      "failureReductionPercent": 21.428571428571416
+    }
+  },
+  "worktrees": [
+    "<run>\\baseline",
+    "<run>\\candidate-1",
+    "<run>\\candidate-2",
+    "<run>\\candidate-3"
+  ]
+}

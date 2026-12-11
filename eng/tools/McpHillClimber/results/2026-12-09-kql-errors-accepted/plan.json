@@ -1,0 +1,131 @@
+{
+  "name": "kql-errors",
+  "baselineCommit": "3161683f5187c02aa95adbdf7d85c7e72dbe6a1d",
+  "evaluationRoot": "eng/tools/McpHillClimber/evals",
+  "plannedGenerations": 64,
+  "plannedJudgeCalls": 64,
+  "iterations": 3,
+  "repetitions": 3,
+  "heldOutRepetitions": 5,
+  "models": [
+    "claude-sonnet-5"
+  ],
+  "judgeModel": "claude-sonnet-5",
+  "improvementModel": "claude-opus-5.5",
+  "serverName": "azmcp",
+  "skills": "none",
+  "parameters": [
+    "SUBSCRIPTION",
+    "SNAT_RESOURCE_GROUP",
+    "ROUTING_RESOURCE_GROUP"
+  ],
+  "evaluations": [
+    {
+      "relative": "kql-errors/probe.eval.yaml",
+      "stimuli": [
+        "Query Function App traces and exceptions (outbound lab)",
+        "Query Function App traces and exceptions (private storage lab)"
+      ],
+      "judgeCalls": 2,
+      "heldOut": false
+    },
+    {
+      "relative": "kql-errors/outbound.eval.yaml",
+      "stimuli": [
+        "Create Flex outbound diagnostic support bundle",
+        "Diagnose Flex Function outbound connection pressure"
+      ],
+      "judgeCalls": 2,
+      "heldOut": true
+    },
+    {
+      "relative": "kql-errors/private-storage.eval.yaml",
+      "stimuli": [
+        "Diagnose Flex Function after overlapping maintenance",
+        "Diagnose Flex Function private storage timeout"
+      ],
+      "judgeCalls": 2,
+      "heldOut": true
+    }
+  ],
+  "editablePaths": [
+    "tools/Azure.Mcp.Tools.Monitor/",
+    "tools/Azure.Mcp.Tools.ApplicationInsights/",
+    "tools/Azure.Mcp.Tools.FunctionApp/",
+    "tools/Azure.Mcp.Tools.AppService/",
+    "servers/Azure.Mcp.Server/docs/azmcp-commands.md",
+    "servers/Azure.Mcp.Server/docs/e2eTestPrompts.md",
+    "servers/Azure.Mcp.Server/changelog-entries/"
+  ],
+  "evaluationDigest": "4490091f6868c8bbec4d4f5d1731a874038443af12df4081175ecda06d2163b9",
+  "spec": {
+    "name": "kql-errors",
+    "target": {
+      "baselineRef": "HEAD",
+      "editablePaths": [
+        "tools/Azure.Mcp.Tools.Monitor/",
+        "tools/Azure.Mcp.Tools.ApplicationInsights/",
+        "tools/Azure.Mcp.Tools.FunctionApp/",
+        "tools/Azure.Mcp.Tools.AppService/",
+        "servers/Azure.Mcp.Server/docs/azmcp-commands.md",
+        "servers/Azure.Mcp.Server/docs/e2eTestPrompts.md",
+        "servers/Azure.Mcp.Server/changelog-entries/"
+      ]
+    },
+    "evaluations": {
+      "root": "eng/tools/McpHillClimber/evals",
+      "params": {},
+      "development": [
+        "kql-errors/probe.eval.yaml"
+      ],
+      "heldOut": [
+        "kql-errors/outbound.eval.yaml",
+        "kql-errors/private-storage.eval.yaml"
+      ]
+    },
+    "models": {
+      "answers": [
+        "claude-sonnet-5"
+      ],
+      "judges": [
+        "claude-sonnet-5"
+      ]
+    },
+    "improvementAgent": {
+      "enabled": true,
+      "model": "claude-opus-5.5",
+      "maxTestRepairs": 2
+    },
+    "mcp": {
+      "serverName": "azmcp"
+    },
+    "objective": {
+      "toolFailures": {
+        "call": "(?i)monitor.*log[ _]query",
+        "minimumReductionPercent": 30,
+        "maximumPassRateRegressionPoints": 17,
+        "maximumSuccessRateRegressionPoints": 0
+      }
+    },
+    "experiment": {
+      "repetitions": 3,
+      "heldOutRepetitions": 5
+    },
+    "acceptance": {
+      "minimumPassRateImprovementPoints": 0,
+      "maximumScenarioRegressionPoints": 17,
+      "maximumModelRegressionPoints": 17,
+      "minimumMcpInvocationRate": 0.5
+    },
+    "refinement": {
+      "minimumScoreImprovementPoints": 1,
+      "maximumPassRateRegressionPoints": 0
+    },
+    "limits": {
+      "maxIterations": 3,
+      "maxAnswerGenerations": 80,
+      "maxJudgeCalls": 80,
+      "maxDurationMinutes": 360
+    }
+  }
+}
