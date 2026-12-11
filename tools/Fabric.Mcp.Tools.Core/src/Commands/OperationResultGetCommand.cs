@@ -46,7 +46,8 @@ public sealed class OperationResultGetCommand(
         base.ValidateOptions(options, validationResult);
         if (!Guid.TryParse(options.OperationId, out var id) || id == Guid.Empty)
         {
-            validationResult.Errors.Add("--operation-id must be a nonempty UUID.");
+            const string message = "--operation-id must be a nonempty UUID.";
+            validationResult.AddError(message, message);
         }
     }
 

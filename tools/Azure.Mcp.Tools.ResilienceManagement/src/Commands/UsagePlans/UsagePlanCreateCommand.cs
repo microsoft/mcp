@@ -51,7 +51,7 @@ public sealed class UsagePlanCreateCommand(ILogger<UsagePlanCreateCommand> logge
         }
         catch (ArgumentException ex)
         {
-            validationResult.Errors.Add(ex.Message);
+            validationResult.AddError(ex.Message, "Invalid usage plan options.");
         }
     }
 

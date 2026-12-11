@@ -43,11 +43,13 @@ public sealed class KnowledgeBaseRetrieveCommand(ILogger<KnowledgeBaseRetrieveCo
 
         if (string.IsNullOrEmpty(options.Query) && (options.Messages == null || options.Messages.Length == 0))
         {
-            validationResult.Errors.Add("Either --query or at least one --messages entry must be provided.");
+            const string message = "Either --query or at least one --messages entry must be provided.";
+            validationResult.AddError(message, message);
         }
         else if (!string.IsNullOrEmpty(options.Query) && options.Messages is { Length: > 0 })
         {
-            validationResult.Errors.Add("Specifying both --query and --messages is not allowed.");
+            const string message = "Specifying both --query and --messages is not allowed.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Messages is { Length: > 0 })
@@ -60,7 +62,9 @@ public sealed class KnowledgeBaseRetrieveCommand(ILogger<KnowledgeBaseRetrieveCo
                 }
                 catch (ArgumentException ex)
                 {
-                    validationResult.AddError($"Message {index}: {ex.Message}", "Invalid knowledge retrieval message.");
+                    validationResult.AddError(
+                        $"Message {index}: {ex.Message}",
+                        "Invalid knowledge retrieval message.");
                     continue;
                 }
             }

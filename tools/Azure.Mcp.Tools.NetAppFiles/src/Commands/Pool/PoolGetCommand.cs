@@ -75,12 +75,12 @@ public sealed class PoolGetCommand(
 
         if (!AccountNameValidator.IsValid(options.Account))
         {
-            validationResult.Errors.Add(AccountNameValidator.ErrorMessage);
+            validationResult.AddError(AccountNameValidator.ErrorMessage, AccountNameValidator.ErrorMessage);
         }
 
         if (options.Pool is not null && !PoolNameValidator.IsValid(options.Pool))
         {
-            validationResult.Errors.Add(PoolNameValidator.ErrorMessage);
+            validationResult.AddError(PoolNameValidator.ErrorMessage, PoolNameValidator.ErrorMessage);
         }
     }
 

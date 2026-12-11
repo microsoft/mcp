@@ -1,0 +1,3 @@
+changes:
+  - section: "Other Changes"
+    description: "Command option validation errors now record specific telemetry-safe failure messages instead of a generic fallback."

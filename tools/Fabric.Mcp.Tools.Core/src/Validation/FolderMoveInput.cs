@@ -11,21 +11,25 @@ internal static class FolderMoveInput
     {
         if (!Guid.TryParse(workspaceId, out var workspace) || workspace == Guid.Empty)
         {
-            validation.Errors.Add("--workspace-id must be a nonempty UUID.");
+            const string message = "--workspace-id must be a nonempty UUID.";
+            validation.AddError(message, message);
         }
         if (!Guid.TryParse(folderId, out var folder) || folder == Guid.Empty)
         {
-            validation.Errors.Add("--folder-id must be a nonempty UUID.");
+            const string message = "--folder-id must be a nonempty UUID.";
+            validation.AddError(message, message);
         }
         if (targetFolderId is not null)
         {
             if (!Guid.TryParse(targetFolderId, out var target) || target == Guid.Empty)
             {
-                validation.Errors.Add("--target-folder-id must be a nonempty UUID when supplied; omit it to use the workspace root.");
+                const string message = "--target-folder-id must be a nonempty UUID when supplied; omit it to use the workspace root.";
+                validation.AddError(message, message);
             }
             else if (target == folder)
             {
-                validation.Errors.Add("--target-folder-id cannot identify the folder being moved.");
+                const string message = "--target-folder-id cannot identify the folder being moved.";
+                validation.AddError(message, message);
             }
         }
     }

@@ -52,8 +52,8 @@ internal static class DiskExclusionValidator
             {
                 if (hasList || excludeAllDataDisks)
                 {
-                    validationResult.Errors.Add(
-                        "--disks-list and --exclude-all-data-disks cannot be combined with --disk-list-setting 'resetexclusionsettings'.");
+                    const string message = "--disks-list and --exclude-all-data-disks cannot be combined with --disk-list-setting 'resetexclusionsettings'.";
+                    validationResult.AddError(message, message);
                 }
                 return;
             }
@@ -61,14 +61,14 @@ internal static class DiskExclusionValidator
             // include / exclude require either --disks-list or --exclude-all-data-disks.
             if (!hasList && !excludeAllDataDisks)
             {
-                validationResult.Errors.Add(
-                    "When --disk-list-setting is 'include' or 'exclude', either --disks-list or --exclude-all-data-disks must be provided.");
+                const string message = "When --disk-list-setting is 'include' or 'exclude', either --disks-list or --exclude-all-data-disks must be provided.";
+                validationResult.AddError(message, message);
             }
 
             if (hasList && excludeAllDataDisks)
             {
-                validationResult.Errors.Add(
-                    "--disks-list and --exclude-all-data-disks are mutually exclusive.");
+                const string message = "--disks-list and --exclude-all-data-disks are mutually exclusive.";
+                validationResult.AddError(message, message);
             }
         }
         else
@@ -76,8 +76,8 @@ internal static class DiskExclusionValidator
             // --disks-list without --disk-list-setting is ambiguous.
             if (hasList)
             {
-                validationResult.Errors.Add(
-                    "--disks-list requires --disk-list-setting to be set to 'include' or 'exclude'.");
+                const string message = "--disks-list requires --disk-list-setting to be set to 'include' or 'exclude'.";
+                validationResult.AddError(message, message);
             }
 
             // --exclude-all-data-disks by itself is a valid shortcut for
@@ -90,8 +90,8 @@ internal static class DiskExclusionValidator
             var tokens = disksList!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (tokens.Length == 0)
             {
-                validationResult.Errors.Add(
-                    "--disks-list must contain at least one non-negative data disk LUN (e.g. '0,1,3').");
+                const string message = "--disks-list must contain at least one non-negative data disk LUN (e.g. '0,1,3').";
+                validationResult.AddError(message, message);
             }
             else
             {

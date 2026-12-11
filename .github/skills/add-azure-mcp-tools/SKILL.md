@@ -36,7 +36,7 @@ For deep-dive patterns, threat details, and troubleshooting, see the [new-comman
 
 **All tool inputs are untrusted.** Each security requirement is applied inline in the phases below; keep these invariants in mind throughout:
 
-- **Input validation:** Validate inputs in `ValidateOptions` against the target resource's exact [Azure naming rules](https://learn.microsoft.com/azure/azure-resource-manager/management/resource-name-rules) (deterministic checks first; never a generic blocklist). Always report errors via `validationResult.AddError(message, telemetrySafeMessage)` — never mutate `ValidationResult.Errors`.
+- **Input validation:** Validate inputs in `ValidateOptions` against the target resource's exact [Azure naming rules](https://learn.microsoft.com/azure/azure-resource-manager/management/resource-name-rules) (deterministic checks first; never a generic blocklist). Always report errors via `validationResult.AddError(message, telemetrySafeMessage)`.
 - **Safe logging & errors:** Log only individually named, known-safe fields (`options.Subscription`, `options.ResourceGroup`, `Name`) — never `{@Options}` or secrets. Return actionable, non-revealing errors without tokens, stack traces, or raw backend bodies.
 - **Endpoint & URI safety:** Never concatenate unvalidated user input into URLs, queries, or commands. Validate Azure data-plane endpoints via `IAzureService.ValidateAzureServiceEndpoint` (or injected `IEndpointValidator`), known external hosts via `EndpointValidator.ValidateExternalUrl`, and arbitrary public targets via `ValidatePublicTargetUrl`. Use `ResourceIdentifier`/ARM collections for control-plane IDs.
 - **Fail closed & transport-agnostic:** Require explicit context when tenant, subscription, or resource is ambiguous. Keep commands stateless, propagate `CancellationToken`, and never branch on transport or access `HttpContext`.
@@ -287,7 +287,7 @@ Rules:
 - **Structured output:** Declare the result record `public` inside the command, override `ResultTypeInfo`, and call `SetResult(context, ...)` for success (see [`docs/output-schema-migration.md`](https://github.com/microsoft/mcp/blob/main/docs/output-schema-migration.md)). Return `[]` for null/empty array payloads.
 - **Stateless & transport-agnostic:** Never store per-request state in fields, inspect `HttpContext`, or branch on transport (`ASPNETCORE_URLS`). Pass `options.Tenant` through to services.
 - **Logging & error handling:** Never log `{@Options}` or secret values; log only known-safe fields individually. Always call `HandleException(context, ex)` in `catch`. `BaseCommand` and `AuthenticatedCommand` already map standard HTTP/ARM/MSAL/OBO/timeout errors — override `GetErrorMessage`/`GetStatusCode` only for service-specific cases, and never remap `OnBehalfOfUserTokenRequiredException` away from 403. Because `_logger.LogError(ex, ...)` logs the exception chain and `BaseCommand.HandleException` serializes `ex.Message` into `response.Results`, replace exceptions whose message may contain tokens/secrets with a safe exception (without retaining the sensitive inner exception) *before* logging and calling `HandleException` (see [Error Handling](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#error-handling)).
-- **Custom validation & telemetry safety:** Override `ValidateOptions` for resource-specific naming rules, mutual exclusivity, and allowed values (deterministic checks first). Always add errors with `ValidationResult.AddError(message, telemetrySafeMessage)` — never mutate `ValidationResult.Errors` directly (untracked errors cause `TelemetrySafeMessage` to fall back to `"Invalid options."`). See [Telemetry-Safe Validation Errors](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#telemetry-safe-validation-errors).
+- **Custom validation & telemetry safety:** Override `ValidateOptions` for resource-specific naming rules, mutual exclusivity, and allowed values (deterministic checks first). Add errors with `ValidationResult.AddError(message, telemetrySafeMessage)` (`Errors` is read-only); pass a static caller message as both arguments, otherwise use a separate static telemetry message without input values. See [Telemetry-Safe Validation Errors](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#telemetry-safe-validation-errors).
 
 ```csharp
 public override void ValidateOptions({Resource}{Operation}Options options, ValidationResult validationResult)
@@ -361,7 +361,7 @@ File: `tests/Azure.Mcp.Tools.{Toolset}.Tests/{Resource}/{Resource}{Operation}Com
 - **Required test cases** (see [Unit Testing Patterns](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#unit-testing-patterns) for the full test template and `CommandUnitTestsBase` details):
   1. Constructor & metadata (`Name`, `Description`, relevant `Metadata` flags).
   2. Valid/invalid input binding, missing required options, option propagation to the service, and negative security cases (malformed names, invalid hosts/queries).
-  3. Custom `ValidateOptions` assertions checking **both** caller `Errors` and `TelemetrySafeMessage` (always pass `--subscription` for `SubscriptionCommand` tests so base-class missing-subscription validation does not mask custom `TelemetrySafeMessage`, and verify supplied values do not leak into telemetry).
+  3. Custom `ValidateOptions` assertions checking **both** caller `Errors` and `TelemetrySafeMessage` (pass `--subscription` for `SubscriptionCommand` tests so the base-class missing-subscription error is not added to the asserted messages, and verify supplied values do not leak into telemetry).
   4. For create / create-or-update commands: no-option secure defaults, each downgrade opt-in option, and create-or-update omission preserving existing security settings.
   5. Deserialization of result payloads using `{Toolset}JsonContext.Default.{Resource}{Operation}CommandResult`.
   6. Service errors (`InternalServerError`) and `RequestFailedException` (`NotFound`, `Forbidden`, etc.), asserting the full serialized response when sanitizing sensitive exceptions.
@@ -577,7 +577,7 @@ Verify applicable items before opening a PR (**one tool per PR**):
 
 ### Core & Scope
 - [ ] Flat `[Option]` POCO (`ISubscriptionOption` when needed); two-generic command (`sealed`, primary constructor, `ResultTypeInfo` + `SetResult`, `HandleException`)
-- [ ] `ValidateOptions` uses `ValidationResult.AddError(message, telemetrySafeMessage)` only (never mutates `Errors`)
+- [ ] `ValidateOptions` errors use static telemetry-safe messages without input values or exception text
 - [ ] `CancellationToken` propagated as final parameter across all async methods and `.WithCancellation(...)`
 - [ ] Credentials come only from `IAzureService`/`IAzureTokenCredentialProvider` (never direct `DefaultAzureCredential`); no per-request state, transport checks, or `HttpContext` usage
 - [ ] Command & service registered as singletons in `{Toolset}Setup.cs`; `{Toolset}JsonContext` satisfies default `MSMCPJSON001`–`MSMCPJSON007` analyzer rules

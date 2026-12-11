@@ -40,14 +40,16 @@ public sealed class ItemVectorSearchCommand(ILogger<ItemVectorSearchCommand> log
 
         if (!PropertyValidator.IsValid(options.VectorProperty))
         {
-            validationResult.Errors.Add("--vector-property must be a dot-delimited identifier (letters, digits, and underscores only).");
+            const string message = "--vector-property must be a dot-delimited identifier (letters, digits, and underscores only).";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrWhiteSpace(options.PropertiesToSelect))
         {
             if (options.PropertiesToSelect.Contains('*'))
             {
-                validationResult.Errors.Add("--properties-to-select must be a comma-separated list of explicit property names (no '*' wildcards). Omit the option to return all properties except the vector.");
+                const string message = "--properties-to-select must be a comma-separated list of explicit property names (no '*' wildcards). Omit the option to return all properties except the vector.";
+                validationResult.AddError(message, message);
             }
             else
             {
@@ -66,7 +68,8 @@ public sealed class ItemVectorSearchCommand(ILogger<ItemVectorSearchCommand> log
 
         if (options.Count != null && (options.Count < 1 || options.Count > 20))
         {
-            validationResult.Errors.Add("--count must be between 1 and 20.");
+            const string message = "--count must be between 1 and 20.";
+            validationResult.AddError(message, message);
         }
 
         ValidateOpenAIEndpoint(options.OpenAIEndpoint, validationResult);
@@ -81,7 +84,8 @@ public sealed class ItemVectorSearchCommand(ILogger<ItemVectorSearchCommand> log
     {
         if (string.IsNullOrWhiteSpace(endpoint))
         {
-            validationResult.Errors.Add("--openai-endpoint is required.");
+            const string message = "--openai-endpoint is required.";
+            validationResult.AddError(message, message);
             return;
         }
 

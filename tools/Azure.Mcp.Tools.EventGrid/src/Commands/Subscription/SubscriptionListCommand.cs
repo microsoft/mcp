@@ -52,7 +52,8 @@ public sealed class SubscriptionListCommand(
         // Either topic or subscription is mandatory
         if (!hasSubscription && !hasTopicOption)
         {
-            validationResult.Errors.Add("Either --subscription or --topic is required.");
+            const string message = "Either --subscription or --topic is required.";
+            validationResult.AddError(message, message);
         }
         // Location and resource-group can only be used with subscription or topic
         else if ((!string.IsNullOrWhiteSpace(options.ResourceGroup) || !string.IsNullOrWhiteSpace(options.Location)) &&
@@ -60,7 +61,8 @@ public sealed class SubscriptionListCommand(
             !hasTopicOption)
         {
             // Can this case even be reached?
-            validationResult.Errors.Add("Either --subscription or --topic is required when using --resource-group or --location.");
+            const string message = "Either --subscription or --topic is required when using --resource-group or --location.";
+            validationResult.AddError(message, message);
         }
     }
 

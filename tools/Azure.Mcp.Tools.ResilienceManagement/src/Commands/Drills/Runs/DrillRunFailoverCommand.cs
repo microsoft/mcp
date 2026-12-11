@@ -37,11 +37,13 @@ public sealed class DrillRunFailoverCommand(ILogger<DrillRunFailoverCommand> log
 
         if (options.SourceLocations is null or { Length: 0 })
         {
-            validationResult.Errors.Add("At least one source location is required.");
+            const string message = "At least one source location is required.";
+            validationResult.AddError(message, message);
         }
         else if (options.SourceLocations.Any(location => string.IsNullOrWhiteSpace(location) || !IsValidPhysicalZone(location)))
         {
-            validationResult.Errors.Add("Each source location must use the physical Azure zone format '<region>-az<zone-number>', such as 'eastus-az1'.");
+            const string message = "Each source location must use the physical Azure zone format '<region>-az<zone-number>', such as 'eastus-az1'.";
+            validationResult.AddError(message, message);
         }
 
         DrillActionValidation.ValidateSelectedResourceIds(options.SelectedResourceIds, options.ServiceGroup, validationResult, drill: options.Drill);
@@ -50,7 +52,8 @@ public sealed class DrillRunFailoverCommand(ILogger<DrillRunFailoverCommand> log
             !string.Equals(options.UserConsent, "Unspecified", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(options.UserConsent, "Allowed", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--user-consent must be Unspecified or Allowed.");
+            const string message = "--user-consent must be Unspecified or Allowed.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -104,7 +107,8 @@ public sealed class DrillRunFailoverCommand(ILogger<DrillRunFailoverCommand> log
     {
         if (string.IsNullOrWhiteSpace(value) || value.Contains('/') || value.Contains('\\'))
         {
-            validationResult.Errors.Add($"The {optionName} name must be a single non-empty path segment.");
+            var message = $"The {optionName} name must be a single non-empty path segment.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -48,12 +48,14 @@ public sealed class WorkspaceAssignToCapacityCommand(
 
         if (!Guid.TryParse(options.WorkspaceId, out var workspaceId) || workspaceId == Guid.Empty)
         {
-            validationResult.Errors.Add("--workspace-id must be a nonempty GUID.");
+            const string message = "--workspace-id must be a nonempty GUID.";
+            validationResult.AddError(message, message);
         }
 
         if (!Guid.TryParse(options.CapacityId, out var capacityId) || capacityId == Guid.Empty)
         {
-            validationResult.Errors.Add("--capacity-id must be a nonempty GUID.");
+            const string message = "--capacity-id must be a nonempty GUID.";
+            validationResult.AddError(message, message);
         }
     }
 

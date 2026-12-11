@@ -14,7 +14,8 @@ internal static class ManagedLustreCommonValidators
         {
             if (!(squashUid.HasValue && squashGid.HasValue && !string.IsNullOrWhiteSpace(noSquashNidLists)))
             {
-                validationResult.Errors.Add("When --root-squash-mode is not 'None', --squash-uid, --squash-gid and --no-squash-nid-list must be provided.");
+                const string message = "When --root-squash-mode is not 'None', --squash-uid, --squash-gid and --no-squash-nid-list must be provided.";
+                validationResult.AddError(message, message);
             }
         }
     }

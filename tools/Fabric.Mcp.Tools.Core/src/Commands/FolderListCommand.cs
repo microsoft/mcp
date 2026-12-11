@@ -49,16 +49,18 @@ public sealed class FolderListCommand(
         base.ValidateOptions(options, validationResult);
         if (!Guid.TryParse(options.WorkspaceId, out var workspaceId) || workspaceId == Guid.Empty)
         {
-            validationResult.Errors.Add("--workspace-id must be a nonempty UUID.");
+            const string message = "--workspace-id must be a nonempty UUID.";
+            validationResult.AddError(message, message);
         }
         if (options.RootFolderId is not null &&
             (!Guid.TryParse(options.RootFolderId, out var folderId) || folderId == Guid.Empty))
         {
-            validationResult.Errors.Add("--root-folder-id must be a nonempty UUID.");
+            const string message = "--root-folder-id must be a nonempty UUID.";
+            validationResult.AddError(message, message);
         }
         if (!FabricContinuationToken.IsValidContinuationToken(options.ContinuationToken))
         {
-            validationResult.Errors.Add(FabricContinuationToken.InvalidContinuationTokenMessage);
+            validationResult.AddError(FabricContinuationToken.InvalidContinuationTokenMessage, FabricContinuationToken.InvalidContinuationTokenMessage);
         }
     }
 

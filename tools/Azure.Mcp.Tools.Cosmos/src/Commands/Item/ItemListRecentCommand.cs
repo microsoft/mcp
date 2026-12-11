@@ -36,7 +36,8 @@ public sealed class ItemListRecentCommand(ILogger<ItemListRecentCommand> logger,
 
         if (options.Count != null && (options.Count < 1 || options.Count > 20))
         {
-            validationResult.Errors.Add("--count must be between 1 and 20.");
+            const string message = "--count must be between 1 and 20.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -15,27 +15,45 @@ public sealed class ValidationResultTests
 
         result.AddError("Invalid value 'private input'.", "Invalid value.");
 
+        Assert.False(result.IsValid);
         Assert.Equal(["Invalid value 'private input'."], result.Errors);
         Assert.Equal("Invalid value.", result.TelemetrySafeMessage);
     }
 
     [Fact]
-    public void LegacyError_UsesGenericTelemetryMessage()
+    public void AddError_MultipleErrors_JoinsTelemetryMessagesInOrder()
     {
         var result = new ValidationResult();
-        result.AddError("Invalid value 'private input'.", "Invalid value.");
-        result.Errors.Add("Another private input.");
 
-        Assert.Equal("Invalid options.", result.TelemetrySafeMessage);
+        result.AddError("First 'private input'.", "First error.");
+        result.AddError("Second 'private input'.", "Second error.");
+
+        Assert.Equal(["First 'private input'.", "Second 'private input'."], result.Errors);
+        Assert.Equal("First error.\nSecond error.", result.TelemetrySafeMessage);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void AddError_BlankTelemetryMessage_Throws(string? telemetrySafeMessage)
+    {
+        var result = new ValidationResult();
+
+        Assert.ThrowsAny<ArgumentException>(() => result.AddError("Invalid value.", telemetrySafeMessage!));
+        Assert.True(result.IsValid);
     }
 
     [Fact]
-    public void ChangedUserMessage_UsesGenericTelemetryMessage()
+    public void Errors_CannotBeMutated()
     {
         var result = new ValidationResult();
-        result.AddError("Invalid value 'private input'.", "Invalid value.");
-        result.Errors[0] = "Another private input.";
+        result.AddError("Invalid value.", "Invalid value.");
 
-        Assert.Equal("Invalid options.", result.TelemetrySafeMessage);
+        var errors = Assert.IsAssignableFrom<IList<string>>(result.Errors);
+
+        Assert.Throws<NotSupportedException>(() => errors.Add("Another private input."));
+        Assert.Throws<NotSupportedException>(() => errors[0] = "Another private input.");
+        Assert.Equal(["Invalid value."], result.Errors);
     }
 }

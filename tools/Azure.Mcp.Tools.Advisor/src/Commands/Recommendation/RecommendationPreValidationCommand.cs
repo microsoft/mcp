@@ -44,20 +44,24 @@ public sealed class RecommendationPreValidationCommand(
         base.ValidateOptions(options, validationResult);
         if (!Guid.TryParse(options.RecommendationTypeId, out _))
         {
-            validationResult.Errors.Add("--recommendation-type-id must be a GUID.");
+            const string message = "--recommendation-type-id must be a GUID.";
+            validationResult.AddError(message, message);
         }
 
         if (options.ServiceGroup is not null && options.ResourceGroup is not null)
         {
-            validationResult.Errors.Add("--resource-group cannot be combined with --service-group.");
+            const string message = "--resource-group cannot be combined with --service-group.";
+            validationResult.AddError(message, message);
         }
         if (options.Top is < 1)
         {
-            validationResult.Errors.Add("--top must be positive.");
+            const string message = "--top must be positive.";
+            validationResult.AddError(message, message);
         }
         if (options.MinimumUnusedDays is < 1 or > UnusedAgePolicy.MaximumMinimumUnusedDays)
         {
-            validationResult.Errors.Add("--minimum-unused-days must be between 1 and 365.");
+            const string message = "--minimum-unused-days must be between 1 and 365.";
+            validationResult.AddError(message, message);
         }
         if (options.Resources?.Any(static resource => string.IsNullOrWhiteSpace(resource) ||
             resource.Length > 2048 ||
@@ -66,7 +70,8 @@ public sealed class RecommendationPreValidationCommand(
             string.IsNullOrWhiteSpace(identifier.ResourceGroupName) ||
             !resource.Contains("/providers/", StringComparison.OrdinalIgnoreCase)) == true)
         {
-            validationResult.Errors.Add("--resources must contain exact full affected-resource ARM IDs of at most 2048 characters, not resource names or scope IDs.");
+            const string message = "--resources must contain exact full affected-resource ARM IDs of at most 2048 characters, not resource names or scope IDs.";
+            validationResult.AddError(message, message);
         }
     }
 

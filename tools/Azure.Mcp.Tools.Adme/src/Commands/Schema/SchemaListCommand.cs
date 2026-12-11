@@ -42,37 +42,44 @@ public sealed class SchemaListCommand(IEndpointValidator endpointValidator, ISch
 
         if (options.LatestVersion && options.SchemaVersionMinor.HasValue && !options.SchemaVersionMajor.HasValue)
         {
-            validationResult.Errors.Add("--schema-version-minor requires --schema-version-major when --latest-version is true.");
+            const string message = "--schema-version-minor requires --schema-version-major when --latest-version is true.";
+            validationResult.AddError(message, message);
         }
 
         if (options.LatestVersion && options.SchemaVersionPatch.HasValue && !options.SchemaVersionMinor.HasValue)
         {
-            validationResult.Errors.Add("--schema-version-patch requires --schema-version-minor when --latest-version is true.");
+            const string message = "--schema-version-patch requires --schema-version-minor when --latest-version is true.";
+            validationResult.AddError(message, message);
         }
 
         if (options.SchemaVersionMajor < 0)
         {
-            validationResult.Errors.Add("--schema-version-major must not be negative.");
+            const string message = "--schema-version-major must not be negative.";
+            validationResult.AddError(message, message);
         }
 
         if (options.SchemaVersionMinor < 0)
         {
-            validationResult.Errors.Add("--schema-version-minor must not be negative.");
+            const string message = "--schema-version-minor must not be negative.";
+            validationResult.AddError(message, message);
         }
 
         if (options.SchemaVersionPatch < 0)
         {
-            validationResult.Errors.Add("--schema-version-patch must not be negative.");
+            const string message = "--schema-version-patch must not be negative.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Offset < 0)
         {
-            validationResult.Errors.Add("--offset must not be negative.");
+            const string message = "--offset must not be negative.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Limit <= 0)
         {
-            validationResult.Errors.Add("--limit must be greater than zero.");
+            const string message = "--limit must be greater than zero.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -28,7 +28,8 @@ internal static class GoalAssignmentValidation
                 parent.ResourceType != new ResourceType("Microsoft.Management/serviceGroups") ||
                 !string.Equals(parent.Name, serviceGroup, StringComparison.OrdinalIgnoreCase))
             {
-                validationResult.Errors.Add("Each service-level resource must be a Microsoft.Monitor/slis resource in the requested service group.");
+                const string message = "Each service-level resource must be a Microsoft.Monitor/slis resource in the requested service group.";
+                validationResult.AddError(message, message);
                 break;
             }
         }
@@ -46,7 +47,8 @@ internal static class GoalAssignmentValidation
         {
             if (!IsResourceId(id) || !uniqueIds.Add(id))
             {
-                validationResult.Errors.Add("Resource IDs must be unique, complete Azure resource ARM IDs.");
+                const string message = "Resource IDs must be unique, complete Azure resource ARM IDs.";
+                validationResult.AddError(message, message);
                 return;
             }
         }

@@ -36,17 +36,20 @@ public sealed class DrillCreateCommand(ILogger<DrillCreateCommand> logger, IResi
 
         if (options.Drill.Contains('/'))
         {
-            validationResult.Errors.Add("The drill name must be a single path segment.");
+            const string message = "The drill name must be a single path segment.";
+            validationResult.AddError(message, message);
         }
 
         if (options.ServiceGroup.Contains('/'))
         {
-            validationResult.Errors.Add("The service group name must be a single path segment.");
+            const string message = "The service group name must be a single path segment.";
+            validationResult.AddError(message, message);
         }
 
         if (options.ResourceGroup is { } resourceGroup && resourceGroup.Contains('/'))
         {
-            validationResult.Errors.Add("The resource group name must be a single path segment.");
+            const string message = "The resource group name must be a single path segment.";
+            validationResult.AddError(message, message);
         }
 
         try
@@ -58,7 +61,7 @@ public sealed class DrillCreateCommand(ILogger<DrillCreateCommand> logger, IResi
         }
         catch (ArgumentException ex)
         {
-            validationResult.Errors.Add(ex.Message);
+            validationResult.AddError(ex.Message, "Invalid drill options.");
         }
     }
 

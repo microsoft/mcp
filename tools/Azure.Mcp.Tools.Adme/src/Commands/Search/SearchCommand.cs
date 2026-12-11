@@ -51,8 +51,8 @@ public sealed class SearchCommand(IEndpointValidator endpointValidator, ISearchS
         if (UsesCursorPagination(options)
             && (options.Offset is not null || !string.IsNullOrWhiteSpace(options.AggregateBy)))
         {
-            validationResult.Errors.Add(
-                "Cursor pagination cannot be combined with --offset or --aggregate-by.");
+            const string message = "Cursor pagination cannot be combined with --offset or --aggregate-by.";
+            validationResult.AddError(message, message);
         }
     }
 

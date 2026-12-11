@@ -53,23 +53,27 @@ public sealed class ItemListCommand(
 
         if (!Guid.TryParse(options.WorkspaceId, out var workspaceId) || workspaceId == Guid.Empty)
         {
-            validationResult.Errors.Add("--workspace-id must be a nonempty UUID.");
+            const string message = "--workspace-id must be a nonempty UUID.";
+            validationResult.AddError(message, message);
         }
 
         if (options.RootFolderId is not null &&
             (!Guid.TryParse(options.RootFolderId, out var folderId) || folderId == Guid.Empty))
         {
-            validationResult.Errors.Add("--root-folder-id must be a nonempty UUID.");
+            const string message = "--root-folder-id must be a nonempty UUID.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Type is not null && string.IsNullOrWhiteSpace(options.Type))
         {
-            validationResult.Errors.Add("--type must not be empty or whitespace.");
+            const string message = "--type must not be empty or whitespace.";
+            validationResult.AddError(message, message);
         }
 
         if (options.ContinuationToken is not null && string.IsNullOrWhiteSpace(options.ContinuationToken))
         {
-            validationResult.Errors.Add("--continuation-token must not be empty or whitespace.");
+            const string message = "--continuation-token must not be empty or whitespace.";
+            validationResult.AddError(message, message);
         }
     }
 

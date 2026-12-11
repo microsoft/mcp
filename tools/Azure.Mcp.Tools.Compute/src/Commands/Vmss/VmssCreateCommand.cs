@@ -54,15 +54,16 @@ public sealed class VmssCreateCommand(ILogger<VmssCreateCommand> logger, IComput
         // Custom validation: For Windows VMSS, password is required
         if (effectiveOsType.Equals("windows", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(options.AdminPassword))
         {
-            validationResult.Errors.Add("The --admin-password option is required for Windows VMSS.");
+            const string message = "The --admin-password option is required for Windows VMSS.";
+            validationResult.AddError(message, message);
         }
 
         // Custom validation: For Windows VMSS, name cannot exceed 9 characters (Azure adds 6-char suffix for computer name)
         if (effectiveOsType.Equals("windows", StringComparison.OrdinalIgnoreCase) && options.VmssName?.Length > 9)
         {
-            validationResult.Errors.Add(
-                "Windows VMSS name cannot exceed 9 characters. Azure appends a 6-character suffix to create the computer name, " +
-                "and Windows computer names are limited to 15 characters total.");
+            const string message = "Windows VMSS name cannot exceed 9 characters. Azure appends a 6-character suffix to create the computer name, " +
+                "and Windows computer names are limited to 15 characters total.";
+            validationResult.AddError(message, message);
         }
 
         // Custom validation: For Linux VMSS, either SSH key or password must be provided
@@ -70,10 +71,10 @@ public sealed class VmssCreateCommand(ILogger<VmssCreateCommand> logger, IComput
             string.IsNullOrEmpty(options.SshPublicKey) &&
             string.IsNullOrEmpty(options.AdminPassword))
         {
-            validationResult.Errors.Add(
-                "Linux VMSS require authentication. Please provide either --ssh-public-key or --admin-password. " +
+            const string message = "Linux VMSS require authentication. Please provide either --ssh-public-key or --admin-password. " +
                 "To use SSH, first read the user's public key file (e.g., ~/.ssh/id_rsa.pub or ~/.ssh/id_ed25519.pub) " +
-                "and pass the full key content to --ssh-public-key.");
+                "and pass the full key content to --ssh-public-key.";
+            validationResult.AddError(message, message);
         }
     }
 

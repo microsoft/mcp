@@ -45,7 +45,8 @@ public sealed class DrillAddOrUpdateResourcesCommand(ILogger<DrillAddOrUpdateRes
 
         if (options.FaultDurationMinutes <= 0)
         {
-            validationResult.Errors.Add("--fault-duration-minutes must be greater than zero.");
+            const string message = "--fault-duration-minutes must be greater than zero.";
+            validationResult.AddError(message, message);
         }
 
         try
@@ -203,7 +204,8 @@ public sealed class DrillAddOrUpdateResourcesCommand(ILogger<DrillAddOrUpdateRes
     {
         if (string.IsNullOrWhiteSpace(value) || value.Contains('/'))
         {
-            validationResult.Errors.Add($"{optionName} must be a single non-empty path segment.");
+            var message = $"{optionName} must be a single non-empty path segment.";
+            validationResult.AddError(message, message);
         }
     }
 

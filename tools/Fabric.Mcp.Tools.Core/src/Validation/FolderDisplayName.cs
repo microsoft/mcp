@@ -13,7 +13,8 @@ internal static class FolderDisplayName
     {
         if (!IsValid(name))
         {
-            validation.Errors.Add("--display-name must be valid Unicode with 1 to 255 characters, no leading or trailing spaces, C0/C1 control codes, or ~\"#.&*:<>?/{|} characters. Reserved names $recycle.bin, recycled, and recycler are not allowed.");
+            const string message = "--display-name must be valid Unicode with 1 to 255 characters, no leading or trailing spaces, C0/C1 control codes, or ~\"#.&*:<>?/{|} characters. Reserved names $recycle.bin, recycled, and recycler are not allowed.";
+            validation.AddError(message, message);
         }
     }
 

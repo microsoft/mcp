@@ -80,12 +80,13 @@ public sealed class AccountUpdateCommand(
 
         if (!AccountNameValidator.IsValid(options.Account))
         {
-            validationResult.Errors.Add(AccountNameValidator.ErrorMessage);
+            validationResult.AddError(AccountNameValidator.ErrorMessage, AccountNameValidator.ErrorMessage);
         }
 
         if (options.Tags is null)
         {
-            validationResult.Errors.Add("The --tags property must be provided.");
+            const string message = "The --tags property must be provided.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Tags is not null)
@@ -94,12 +95,14 @@ public sealed class AccountUpdateCommand(
             {
                 if (JsonSerializer.Deserialize(options.Tags, NetAppFilesJsonContext.Default.DictionaryStringString) is null)
                 {
-                    validationResult.Errors.Add("--tags must be a JSON key-value object.");
+                    const string message = "--tags must be a JSON key-value object.";
+                    validationResult.AddError(message, message);
                 }
             }
             catch (JsonException)
             {
-                validationResult.Errors.Add("--tags must be a JSON key-value object with string values.");
+                const string message = "--tags must be a JSON key-value object with string values.";
+                validationResult.AddError(message, message);
             }
         }
     }

@@ -21,7 +21,8 @@ public abstract class BaseSpeechCommand<[DynamicallyAccessedMembers(TrimAnnotati
         // operation endpoint against the configured cloud.
         if (!SpeechEndpointValidator.IsValidForAnySupportedCloud(endpointValidator, options.Endpoint))
         {
-            validationResult.Errors.Add("Endpoint must be a valid Azure AI Services endpoint. It must be an HTTPS resource root in a supported Azure cloud.");
+            const string message = "Endpoint must be a valid Azure AI Services endpoint. It must be an HTTPS resource root in a supported Azure cloud.";
+            validationResult.AddError(message, message);
         }
     }
 }

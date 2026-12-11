@@ -32,7 +32,8 @@ public sealed class GoalAssignmentRecommendCapacityCommand(
         base.ValidateOptions(options, validationResult);
         if (options.ResourceIds?.Length > 50)
         {
-            validationResult.Errors.Add("At most 50 resource IDs may be assessed per request.");
+            const string message = "At most 50 resource IDs may be assessed per request.";
+            validationResult.AddError(message, message);
         }
 
         GoalAssignmentValidation.ValidateResourceIds(options.ResourceIds, validationResult);

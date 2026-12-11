@@ -52,7 +52,8 @@ public sealed class VmUpdateCommand(ILogger<VmUpdateCommand> logger, IComputeSer
             options.BootDiagnostics == null &&
             string.IsNullOrEmpty(options.UserData))
         {
-            validationResult.Errors.Add("At least one update property must be specified: --vm-size, --tags, --license-type, --boot-diagnostics, or --user-data.");
+            const string message = "At least one update property must be specified: --vm-size, --tags, --license-type, --boot-diagnostics, or --user-data.";
+            validationResult.AddError(message, message);
         }
     }
 

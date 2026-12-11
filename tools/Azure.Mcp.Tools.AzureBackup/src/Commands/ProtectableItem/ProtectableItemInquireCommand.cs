@@ -62,11 +62,13 @@ public sealed class ProtectableItemInquireCommand(ILogger<ProtectableItemInquire
 
         if (hasContainer && hasStorageAccount)
         {
-            validationResult.Errors.Add("--container and --storage-account are mutually exclusive. Specify only one.");
+            const string message = "--container and --storage-account are mutually exclusive. Specify only one.";
+            validationResult.AddError(message, message);
         }
         else if (!hasContainer && !hasStorageAccount)
         {
-            validationResult.Errors.Add("Specify either --container or --storage-account to identify the container to inquire.");
+            const string message = "Specify either --container or --storage-account to identify the container to inquire.";
+            validationResult.AddError(message, message);
         }
     }
 

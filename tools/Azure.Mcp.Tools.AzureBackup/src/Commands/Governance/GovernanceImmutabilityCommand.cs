@@ -50,11 +50,13 @@ public sealed class GovernanceImmutabilityCommand(ILogger<GovernanceImmutability
         {
             if (options.ImmutabilityDurationDays is null)
             {
-                validationResult.Errors.Add("--immutability-duration-days is required when --immutability-type is 'TimeBased' and --immutability-state is not 'Disabled'.");
+                const string message = "--immutability-duration-days is required when --immutability-type is 'TimeBased' and --immutability-state is not 'Disabled'.";
+                validationResult.AddError(message, message);
             }
             else if (options.ImmutabilityDurationDays < 30 || options.ImmutabilityDurationDays > 36135)
             {
-                validationResult.Errors.Add("--immutability-duration-days must be between 30 and 36135 for TimeBased immutability.");
+                const string message = "--immutability-duration-days must be between 30 and 36135 for TimeBased immutability.";
+                validationResult.AddError(message, message);
             }
         }
     }

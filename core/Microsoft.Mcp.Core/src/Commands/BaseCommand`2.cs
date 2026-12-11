@@ -267,13 +267,14 @@ public abstract class BaseCommand<[DynamicallyAccessedMembers(TrimAnnotations.Co
 
         if (!string.IsNullOrEmpty(missingOptionsJoined))
         {
-            result.Errors.Add($"{MissingRequiredOptionsPrefix}{missingOptionsJoined}");
+            var message = $"{MissingRequiredOptionsPrefix}{missingOptionsJoined}";
+            result.AddError(message, message);
         }
 
         // Check for parser/validator errors
         if (commandResult.Errors != null && commandResult.Errors.Any())
         {
-            result.Errors.Add(string.Join(", ", commandResult.Errors.Select(e => e.Message)));
+            result.AddError(string.Join(", ", commandResult.Errors.Select(e => e.Message)), "Invalid options.");
         }
 
         if (!result.IsValid && commandResponse != null)
