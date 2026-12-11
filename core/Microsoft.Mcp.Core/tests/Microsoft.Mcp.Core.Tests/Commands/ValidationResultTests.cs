@@ -45,15 +45,19 @@ public sealed class ValidationResultTests
     }
 
     [Fact]
-    public void Errors_CannotBeMutated()
+    public void Errors_CannotBeMutatedOrExposeUnderlyingCollection()
     {
         var result = new ValidationResult();
+        var errors = result.Errors;
+
+        Assert.False(errors is IList<string>);
+        Assert.False(errors is ICollection<string>);
+        Assert.False(errors is System.Collections.ICollection);
+
         result.AddError("Invalid value.", "Invalid value.");
 
-        var errors = Assert.IsAssignableFrom<IList<string>>(result.Errors);
-
-        Assert.Throws<NotSupportedException>(() => errors.Add("Another private input."));
-        Assert.Throws<NotSupportedException>(() => errors[0] = "Another private input.");
-        Assert.Equal(["Invalid value."], result.Errors);
+        Assert.Equal(["Invalid value."], errors);
+        Assert.False(result.IsValid);
+        Assert.Equal("Invalid value.", result.TelemetrySafeMessage);
     }
 }

@@ -7,13 +7,19 @@ public class ValidationResult
 {
     private readonly List<string> _errors = [];
     private readonly List<string> _telemetrySafeErrors = [];
+    private readonly IReadOnlyList<string> _errorsView;
+
+    public ValidationResult()
+    {
+        _errorsView = new ReadOnlyListView<string>(_errors);
+    }
 
     public bool IsValid => _errors.Count == 0;
 
     /// <summary>
     /// Gets the caller-facing validation error messages. Use <see cref="AddError"/> to add errors.
     /// </summary>
-    public IReadOnlyList<string> Errors => _errors.AsReadOnly();
+    public IReadOnlyList<string> Errors => _errorsView;
 
     /// <summary>
     /// Gets the telemetry-safe messages for all validation errors.

@@ -630,22 +630,24 @@ public async Task ExecuteAsync_ValidatesInput(
 public async Task ValidateOptions_RecordsTelemetrySafeErrorWithoutInputValues()
 {
     const string expectedError = "--my-option must be 3–24 lowercase alphanumeric characters.";
+    const string expectedTelemetryError = "Invalid --my-option.";
     var secretInput = "BAD_INPUT_VALUE!";
     var options = new {Resource}{Operation}Options { MyOption = secretInput, Subscription = "sub123" };
     var validationResult = new ValidationResult();
 
+    // The command's ValidateOptions adds expectedError with expectedTelemetryError.
     Command.ValidateOptions(options, validationResult);
 
     Assert.False(validationResult.IsValid);
     Assert.Equal(expectedError, Assert.Single(validationResult.Errors));
-    Assert.Equal(expectedError, validationResult.TelemetrySafeMessage);
+    Assert.Equal(expectedTelemetryError, validationResult.TelemetrySafeMessage);
     Assert.DoesNotContain(secretInput, validationResult.TelemetrySafeMessage);
 
     // End-to-end check: the response carries the caller message and the telemetry-safe message
     var response = await ExecuteCommandAsync("--my-option", secretInput, "--subscription", "sub123");
     Assert.Equal(HttpStatusCode.BadRequest, response.Status);
     Assert.Equal(expectedError, response.Message);
-    Assert.Equal(expectedError, response.TelemetryFailureMessage);
+    Assert.Equal(expectedTelemetryError, response.TelemetryFailureMessage);
 }
 
 [Fact]
