@@ -51,6 +51,29 @@ if (-not $vmReady) {
 # Write a blob to storage
 $context = New-AzStorageContext -StorageAccountName $testSettings.ResourceBaseName -UseConnectedAccount
 
+# Seed deterministic query fixtures with Microsoft Entra authentication, not account keys.
+# PUT without If-Match performs Insert Or Replace, so rerunning setup is safe.
+$storageToken = Get-AzAccessToken -ResourceUrl 'https://storage.azure.com/' -AsSecureString
+$tableEndpoint = $context.TableEndPoint.TrimEnd('/')
+foreach ($row in @(
+    @{ RowKey = '001'; CustomerName = 'Alice'; Age = 25 },
+    @{ RowKey = '002'; CustomerName = 'Bob'; Age = 42 },
+    @{ RowKey = '003'; CustomerName = "O'Brien"; Age = 55 }
+)) {
+    $entity = @{
+        PartitionKey = 'querytest'
+        RowKey = $row.RowKey
+        CustomerName = $row.CustomerName
+        Age = $row.Age
+    } | ConvertTo-Json -Compress
+    Invoke-WebRequest -Method Put `
+        -Uri "$tableEndpoint/foo(PartitionKey='querytest',RowKey='$($row.RowKey)')" `
+        -Authentication Bearer -Token $storageToken.Token `
+        -ContentType 'application/json' -Body $entity `
+        -Headers @{ 'x-ms-version' = '2019-02-02'; Accept = 'application/json;odata=nometadata' } `
+        -ProgressAction SilentlyContinue | Out-Null
+}
+
 foreach ($blob in @(
     "README.md",
     "hierarchy/root.txt",

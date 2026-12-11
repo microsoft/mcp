@@ -1,4 +1,4 @@
-{
+﻿{
   "consolidated_tools": [
     {
       "name": "get_azure_resilience_management_details",
@@ -2700,7 +2700,8 @@
         "storage_disk_diagnose",
         "managedlustre_fs_subnetsize_ask",
         "managedlustre_fs_subnetsize_validate",
-        "storage_table_list"
+        "storage_table_list",
+        "storage_table_entity_query"
       ]
     },
     {

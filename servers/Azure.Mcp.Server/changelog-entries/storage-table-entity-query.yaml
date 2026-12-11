@@ -1,0 +1,3 @@
+changes:
+  - section: Features Added
+    description: Added storage_table_entity_query to read Azure Storage table entities with OData filters, property selection, and cursor pagination using Microsoft Entra authentication. Pass nextCursor unchanged as cursor with the same account, table, filter, select, effective top (default 100), and tenant; top cannot change during continuation. Continue after empty pages while nextCursor is present; an omitted or null nextCursor means completion.
