@@ -21,7 +21,7 @@ internal static class ReplyFormat
         "Never use tables, bullet lists, headings or extra paragraphs, and never repeat or re-list what a card above already " +
         "shows (servers, VMs, costs or report sections). A link asked for below goes inside line 2, together with any note asked for with it (these do not count toward the 25 words); only a code block explicitly " +
         "asked for below may follow the 3 lines. No greeting, preamble, recap of earlier messages, closing questions or extra " +
-        "offers, and no tool or parameter names. Use plain, top-level words: never say 'assessment', 'HA', 'heterogeneous', 'TCO' or 'evaluation' to the user; call it the 'Azure cost estimate' (the only exception is an exact '**Next step:**' line given by a tool). Check the reply before sending: if it is longer than 3 lines, shorten it.";
+        "offers, and no tool or parameter names. Use plain, top-level words: never say 'assessment', 'HA', 'heterogeneous', 'TCO' or 'evaluation' to the user; call it the 'Azure cost estimate' (the only exception is the '**Next step:**' line, which may use the words of the example a tool gives for it). Check the reply before sending: if it is longer than 3 lines, shorten it.";
 
     /// <summary>Reply-length rule added to every Azure Catalyst tool description, so it also covers replies Copilot writes on its
     /// own (for example after a wait gives up or a tool fails), not only replies that follow a tool result.</summary>
@@ -29,14 +29,30 @@ internal static class ReplyFormat
         "HARD LIMIT for every reply to the user about Azure Catalyst, including after a timeout or error: at most 3 short lines " +
         "(a bold headline, one short sentence of key facts, and a '**Next step:**' line in bold on its own new line, each separated " +
         "by a blank line). No tables, bullet lists, headings or extra " +
-        "paragraphs, and never re-list servers, files or report content. Never say 'assessment', 'HA', 'heterogeneous' or 'TCO' to the user; say 'Azure cost estimate' (except in an exact '**Next step:**' line given by a tool).";
+        "paragraphs, and never re-list servers, files or report content. Never say 'assessment', 'HA', 'heterogeneous' or 'TCO' to the user; say 'Azure cost estimate' (except in a '**Next step:**' line using the words of the example a tool gives for it).";
 
-    /// <summary>Journey step after an inventory is ready.</summary>
-    internal const string AfterInventory =
-        "use exactly '**Next step:** Want me to create an assessment to estimate Azure cost for this inventory?' and stop. " +
-        "Do not start an assessment or business case, or ask for the target region or any other setting, in this turn, even if " +
-        "the user asked earlier for an assessment, business case, business proposal or ROI summary: wait for them to accept. " +
-        "A business case is only offered after the assessment report is ready.";
+    /// <summary>
+    /// Returns the instruction for a '**Next step:**' that guides the user to the next stage of the migration journey
+    /// (inventory, Azure cost estimate, ROI summary, migration plan): the agent words the offer itself to fit the conversation
+    /// instead of copying a fixed sentence, and waits for the user to accept before starting that stage.
+    /// </summary>
+    internal static string NextStage(string offer, string example) =>
+        $"in your own words, one short question of at most 90 characters, in the same plain, friendly style and length as " +
+        $"'{example}', that guides the user to the next stage of their migration journey: {offer}. Word it to fit the " +
+        "conversation rather than copying the example, then stop and wait for the user's reply; do not start that stage, or ask " +
+        "for any of its inputs, in this turn.";
+
+    /// <summary>Journey step after an inventory is ready: the Azure cost estimate.</summary>
+    internal static readonly string AfterInventory =
+        NextStage("offer to estimate the Azure cost of this inventory",
+            "Want me to create an assessment to estimate Azure cost for this inventory?") +
+        " Do this even if the user asked earlier for a business case, business proposal or ROI summary: that is only offered " +
+        "after the Azure cost estimate is ready.";
+
+    /// <summary>Journey step after the Azure cost estimate is ready: confirm the recommendations, then the ROI summary.</summary>
+    internal static readonly string AfterAssessment =
+        NextStage("ask whether the recommendations above look right and, if so, offer to build the ROI summary",
+            "Review the recommendations above. Do they look right? If yes, I'll build the ROI summary.");
 
     /// <summary>How to ask the user for a missing target region.</summary>
     internal const string AskRegion =
@@ -52,9 +68,9 @@ internal static class ReplyFormat
         "3 year reservation (as applicable)' (SavingsPlan3Year); pass the value in brackets as the savings option. ";
 
     /// <summary>Journey step after a business case is ready.</summary>
-    internal const string AfterBusinessCase =
-        "share the ROI report with stakeholders, or change assumptions (for example discount or savings option) and create the " +
-        "business case again; then plan the migration waves for the servers that save the most.";
+    internal static readonly string AfterBusinessCase =
+        NextStage("offer to plan the migration waves, starting with the servers that save the most",
+            "Want me to plan the migration waves, starting with the servers that save the most?");
 
     /// <summary>Returns the reply instructions with the content of the headline, the details line and the next step.</summary>
     internal static string Reply(string headline, string details, string nextStep) =>

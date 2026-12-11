@@ -414,6 +414,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
         var tool = new Tool
         {
             Name = fullName,
+            Title = command.Title,
             Description = underlyingCommand.Description,
         };
 

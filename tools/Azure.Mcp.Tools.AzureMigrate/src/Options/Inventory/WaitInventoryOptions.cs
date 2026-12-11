@@ -28,4 +28,10 @@ public sealed class WaitInventoryOptions
     [Option(Description = "Optional. Set true when tracking a text-only change or question started by the inventory update tool; " +
         "omit it for an inventory started from a file.")]
     public bool? TextOnly { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the upload panel is reporting that it finished uploading the operation's file.
+    /// </summary>
+    [Option(Description = "Optional. Set only by the upload panel once the file is uploaded; never set it yourself.")]
+    public bool? Uploaded { get; set; }
 }

@@ -26,12 +26,13 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 [CommandMetadata(
     Id = CommandId,
     Name = "status",
-    Title = "Get Azure Catalyst Inventory Status",
+    Title = "Summarizing your inventory",
     Description = "Tracks an Azure Catalyst inventory operation (file upload and transformation, or a text-only update) started by " +
-        "the inventory create or update tool. " +
-        "When: right after create or update succeeds, and again while the operation has not completed. " +
+        "the inventory upload or update tool. " + CreateInventoryCommand.ToolChain +
+        "Prerequisite: an operationId from an inventory upload or update result. " +
+        "When: once a wait result says the inventory completed (to show the summary card), or when the user asks for the status. " +
         UpdateInventoryCommand.QuestionsRule +
-        "How: pass 'session-id' and 'operation-id' from the latest create or update result in the conversation; ask the user to " +
+        "How: pass 'session-id' and 'operation-id' from the latest upload or update result in the conversation; ask the user to " +
         "start an inventory if there is none. " +
         "Returns: 'status' (for example Running, Succeeded or Failed), 'isCompleted', 'instructions' and, when finished, either " +
         "'result' or 'errorCode'/'errorMessage'. Each call waits up to about 25 seconds for the operation to finish. " +
@@ -210,6 +211,48 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
 
     /// <summary>The one progress line for a text-only change or correction to an existing inventory.</summary>
     internal const string UpdatingLine = "Updating your inventory…";
+
+    /// <summary>
+    /// Returns the instructions for a running inventory tracked by the wait tool: before the upload panel reports the file, keep
+    /// waiting silently; after it does, write the processing line once.
+    /// </summary>
+    internal static string RunningInstructions(bool uploaded) => RunningInstructions(uploaded, 0);
+
+    /// <summary>
+    /// The progress lines for the wait calls that return the inventory still processing after its upload, in order; the last one
+    /// repeats. The Discovery Service reports no progress, so they follow the number of waits rather than actual stages.
+    /// </summary>
+    internal static readonly string[] StillProcessingLines =
+    [
+        "Still processing: checking your server details…",
+        "Still processing: building your inventory summary…",
+        "Almost done: finishing your inventory summary…",
+    ];
+
+    /// <summary>Returns the progress line for the given processing wait (1 for the first).</summary>
+    internal static string StillProcessingLine(int processingWait) =>
+        StillProcessingLines[Math.Clamp(processingWait, 1, StillProcessingLines.Length) - 1];
+
+    /// <summary>
+    /// Returns the instructions for a running inventory tracked by the wait tool. Before the upload panel reports the file, keep
+    /// waiting silently; when it first does, write the processing line once; for each later wait that is still processing
+    /// (<paramref name="processingWait"/> 1 or more), write its own progress line so the user sees each wait move forward.
+    /// </summary>
+    internal static string RunningInstructions(bool uploaded, int processingWait) =>
+        !uploaded
+            ? "The file is not uploaded yet. Write exactly the line '" + CreateInventoryCommand.WaitingForFileLine + "' only if you " +
+                "have not already written it, otherwise write nothing, and call the inventory wait tool again with the same sessionId " +
+                "and operationId until isCompleted is true. Call the wait tool directly yourself; never write or run a script or " +
+                "code to call it."
+            : (processingWait > 0
+            ? "The inventory is still being processed. Write exactly this one line to the user: '" +
+                StillProcessingLine(processingWait) + "', and nothing else. "
+            : "The file was uploaded. If you have not already written it, write exactly this one line to the user: '" + ProcessingLine +
+                "', and nothing else. ") +
+        "Call the inventory wait tool again with the same sessionId and operationId, and keep calling it until isCompleted is " +
+        "true before exporting the inventory or creating a business case; give your explanation only in the final reply. If you " +
+        "must stop before it completes, reply only: 'Your inventory isn't ready yet. Ask me for its status in a minute.' Call the " +
+        "wait tool directly yourself; never write or run a script or code to call it.";
 
     internal static string GetInstructions(
         string status, bool isCompleted, string? errorCode, string subject = InventorySubject, bool hasWarnings = false)

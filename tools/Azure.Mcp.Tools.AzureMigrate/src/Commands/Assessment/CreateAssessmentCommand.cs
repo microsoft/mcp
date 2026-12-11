@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation.
+// Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
 using System.Net;
@@ -21,10 +21,11 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 [CommandMetadata(
     Id = CommandId,
     Name = "create",
-    Title = "Create Azure Catalyst Assessment",
+    Title = "Estimating Azure costs",
     Description = "No inventory, file or data is needed up front: when the conversation has no inventory yet, the inventory create tool starts one and asks the user to upload their file, so never skip Azure Catalyst for lack of data, never use placeholders and never write the proposal yourself. A business proposal, business case, ROI or migration plan is NOT a document task: never load the docx, Word, PowerPoint or any document skill first and never search files for it; Azure Catalyst builds the proposal and returns its own downloadable documents. Creates an Azure Catalyst assessment of the signed-in user's inventory: right-sizes their servers and SQL Server " +
         "instances for Azure, estimates on-premises and Azure costs, evaluates migration strategies and builds an assessment report, " +
         "and returns at once. " +
+        "Prerequisite: a completed inventory in this conversation; without one, call the inventory create tool first. " +
         "When: the user asks to assess their servers or SQL for Azure (Azure readiness, right-sizing, VM or SQL sizing, SKU " +
         "recommendations, Azure cost estimate or TCO), or accepts the offer to assess after their inventory is ready. This is " +
         "also the first step of a business case, business proposal, migration proposal or ROI request (for example 'I want to " +
@@ -34,9 +35,12 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
         "inventory finishes: first reply with the inventory summary and offer the assessment as the next step, and call it only " +
         "after the user accepts. " +
         "How: needs 'target-region' (an Azure region name such as 'eastus'), 'session-id' (the 'sessionId' of the user's inventory) " +
-        "        and 'inventory-operation-id' (the 'operationId' of its latest inventory operation). Before calling, if the user has not " +
-                "picked settings yet, call the assessment settings tool to show the settings card and follow its 'instructions'; do " +
-                "not ask for the target region in text or invent it. The card's Create starts the assessment itself. When the user's " +
+        "and 'inventory-operation-id' (the 'operationId' of its latest inventory operation). If the user has already given a " +
+                        "target region in this conversation (for example they named one earlier, or said yes to an offer that named one, such " +
+                        "as 'Shall I estimate the Azure cost of this inventory in West US 2?'), call this tool right away with that region and " +
+                        "the defaults; do not show the settings card. Otherwise, before calling, if the user has not picked settings yet, call " +
+                        "the assessment settings tool to show the settings card and follow its 'instructions'; do not ask for the target region " +
+                        "in text or invent it. The card's Create starts the assessment itself. When the user's " +
                                 "message starts with '" + AssessmentSettingsWidget.MessagePrefix + "', call this tool right away with exactly those " +
                                 "settings (use the value in brackets when given; 'Program/offer' is the licensing program, 'Comfort factor' the " +
                                 "scaling factor), the inventory's 'session-id' and 'inventory-operation-id', and the defaults for the rest. " +

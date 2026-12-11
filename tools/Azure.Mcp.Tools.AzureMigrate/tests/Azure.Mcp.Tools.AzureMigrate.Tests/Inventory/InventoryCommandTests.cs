@@ -175,15 +175,76 @@ public class InventoryCommandTests
         Assert.Contains("No HA assessment operation was found", notFound.Error);
     }
 
-    [Theory]
-    [InlineData(false, "Inventory started.")]
-    [InlineData(true, "Updating your existing inventory (not a new one).")]
-    public void FileInstructions_StartTrackingWithoutWaitingForUser(bool reused, string opening)
+    [Fact]
+    public void FileInstructions_StartTrackingWithoutWaitingForUser()
     {
-        string instructions = CreateInventoryCommand.FileInstructions(reused);
+        string instructions = CreateInventoryCommand.FileInstructions();
 
-        Assert.Contains(opening, instructions);
+        Assert.Contains("Inventory started.", instructions);
         Assert.Contains("do not wait for the user to say the upload has finished", instructions);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("only the VMware servers", true)]
+    public void UploadNextInstructions_HandSessionToUploadTool(string? message, bool mentionsMessage)
+    {
+        string instructions = CreateInventoryCommand.UploadNextInstructions("inv-1", message);
+
+        Assert.Contains("call the inventory upload tool with session-id 'inv-1'", instructions);
+        Assert.Equal(mentionsMessage, instructions.Contains("same message"));
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void RunningInstructions_WriteProcessingLineOnlyAfterUpload(bool uploaded, bool writesProcessingLine)
+    {
+        string instructions = GetInventoryStatusCommand.RunningInstructions(uploaded);
+
+        Assert.Equal(writesProcessingLine, instructions.Contains(GetInventoryStatusCommand.ProcessingLine));
+        Assert.Contains("call the inventory wait tool again", instructions, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void RunningInstructions_BeforeUpload_WriteWaitingLineOnceAndKeepWaiting()
+    {
+        string instructions = GetInventoryStatusCommand.RunningInstructions(false);
+
+        Assert.Contains(CreateInventoryCommand.WaitingForFileLine, instructions);
+        Assert.DoesNotContain("end your turn", instructions, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void WidgetFileInstructions_KeepWaitingInSameTurn()
+    {
+        string instructions = CreateInventoryCommand.WidgetFileInstructions();
+
+        Assert.Contains($"'{CreateInventoryCommand.WaitingForFileLine}', and nothing else, then right away, in the same turn", instructions);
+        Assert.DoesNotContain("end your turn", instructions, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void UploadWidget_DoesNotPostChatMessage()
+    {
+        string html = InventoryUploadWidget.Html;
+
+        Assert.Contains("'uploaded': true", html);
+        Assert.DoesNotContain("ui/message", html);
+    }
+
+    [Theory]
+    [InlineData(1, "checking your server details")]
+    [InlineData(2, "building your inventory summary")]
+    [InlineData(3, "Almost done")]
+    [InlineData(7, "Almost done")]
+    public void RunningInstructions_LaterProcessingWaitsWriteTheirOwnLine(int processingWait, string expected)
+    {
+        string instructions = GetInventoryStatusCommand.RunningInstructions(true, processingWait);
+
+        Assert.Contains(expected, instructions);
+        Assert.DoesNotContain(GetInventoryStatusCommand.ProcessingLine, instructions);
+        Assert.Contains("Call the inventory wait tool again", instructions);
     }
 
     [Theory]
@@ -303,6 +364,10 @@ public class InventoryCommandTests
     [InlineData("Warnings: 2 servers have missing memory.", true)]
     [InlineData("One remaining warning affects **3 servers** with no usable value in **Allocated storage (GB)**.", true)]
     [InlineData("2 warnings remain for servers with missing memory.", true)]
+    [InlineData("**3 servers** lack operating-system information; their OS remains unknown. This is a minor note and does not block import.", true)]
+    [InlineData("The operating system is invalid for server web-01.", true)]
+    [InlineData("Inventory ready: 12 servers, all with a known operating system.", false)]
+    [InlineData("0 servers lack operating-system information.", false)]
     [InlineData("Inventory ready: 12 servers. No warnings were found.", false)]
     [InlineData("Inventory ready: 12 servers. 0 warnings.", false)]
     [InlineData("Inventory ready: 12 servers. No issues were found.", false)]
@@ -498,16 +563,28 @@ public class InventoryCommandTests
         Assert.Empty(Azure.Mcp.Tools.AzureMigrate.Commands.Session.ArchiveSessionCommand.ReadActiveSessionIds(json, "Discovery"));
 
     [Fact]
-    public void ArchiveSession_BuildResult_BusinessCaseFails_ReportsPartialClose()
+    public void ArchiveSession_BuildResult_BusinessCaseFails_IsIgnored()
     {
         var r = Azure.Mcp.Tools.AzureMigrate.Commands.Session.ArchiveSessionCommand.BuildResult(
-            new(true, true, null), new(false, true, "timeout"));
+            new(true, true, null), new(false, true, "conflict"));
 
-        Assert.False(r.Success);
+        Assert.True(r.Success);
         Assert.True(r.InventoryArchived);
         Assert.False(r.BusinessCaseArchived);
-        Assert.Equal("Business case: timeout", r.Error);
-        Assert.Contains("inventory was closed, but your business case could not be closed", r.Instructions);
+        Assert.Equal("Business case: conflict", r.Error);
+        Assert.Contains("Previous session closed", r.Instructions);
+        Assert.DoesNotContain("business case", r.Instructions, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ArchiveSession_BuildResult_InventoryFails_ReportsInventoryOnly()
+    {
+        var r = Azure.Mcp.Tools.AzureMigrate.Commands.Session.ArchiveSessionCommand.BuildResult(
+            new(false, true, "timeout"), new(false, true, "conflict"));
+
+        Assert.False(r.Success);
+        Assert.Contains("inventory could not be closed", r.Instructions);
+        Assert.DoesNotContain("business case", r.Instructions, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

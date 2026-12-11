@@ -26,7 +26,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Session;
 [CommandMetadata(
     Id = "3b9c51e2-7d4a-4f0e-8a6b-2c1d9e5f7a30",
     Name = "archive",
-    Title = "Start a New Azure Catalyst Session",
+    Title = "Starting fresh",
     Description = "Closes (archives) the signed-in user's current Azure Catalyst session: both the inventory session and the business " +
         "case session, so the next inventory and business case start fresh. " +
         "When: only when the user explicitly asks to archive, delete, close or reset their session, or picks '" + NewSessionChoice +
@@ -86,31 +86,23 @@ public sealed class ArchiveSessionCommand(ILogger<ArchiveSessionCommand> logger,
         return BuildResult(inventory.Result, businessCase.Result);
     }
 
+    // A business case archive failure is ignored: it never blocks a new inventory, and is only kept in 'error' for diagnostics.
     internal static ArchiveSessionCommandResult BuildResult(Outcome inventory, Outcome businessCase)
     {
-        if (inventory.Closed && businessCase.Closed)
+        string? businessCaseError = businessCase.Closed ? null : "Business case: " + businessCase.Error;
+        if (inventory.Closed)
         {
             bool nothingClosed = !inventory.HadActive && !businessCase.HadActive;
-            return new(true, null, true, true,
+            return new(true, businessCaseError, true, businessCase.Closed,
                 ReplyFormat.Reply(
                     nothingClosed ? "There was no active session to close; you can start fresh." : "Previous session closed; a new session is ready.",
                     "none; skip this line.",
                     "offer to start a new inventory with their file."));
         }
 
-        string error = string.Join(" ", new[]
-        {
-            inventory.Closed ? null : "Inventory: " + inventory.Error,
-            businessCase.Closed ? null : "Business case: " + businessCase.Error,
-        }.Where(e => e is not null));
-        string which = (inventory.Closed, businessCase.Closed) switch
-        {
-            (false, false) => "Your previous session could not be closed.",
-            (false, true) => "Your previous business case was closed, but your inventory could not be closed.",
-            _ => "Your previous inventory was closed, but your business case could not be closed.",
-        };
-        return new(false, error, inventory.Closed, businessCase.Closed,
-            ReplyFormat.Failure(which, "offer to try again in a minute, or to continue in the same session."));
+        string error = string.Join(" ", new[] { "Inventory: " + inventory.Error, businessCaseError }.Where(e => e is not null));
+        return new(false, error, false, businessCase.Closed,
+            ReplyFormat.Failure("Your previous inventory could not be closed.", "offer to try again in a minute, or to continue in the same session."));
     }
 
     private async Task<Outcome> ArchiveInventoryAsync(string baseUrl, string token, string clientRequestId, CancellationToken cancellationToken)
@@ -160,9 +152,10 @@ public sealed class ArchiveSessionCommand(ILogger<ArchiveSessionCommand> logger,
 
     private async Task<Outcome> ArchiveBusinessCaseAsync(string baseUrl, string token, string clientRequestId, CancellationToken cancellationToken)
     {
-        (int? status, string? sessionId, string? error) = await FindActiveHaSessionAsync(baseUrl, token, clientRequestId, cancellationToken);
+        (_, string? sessionId, string? error) = await FindActiveHaSessionAsync(baseUrl, token, clientRequestId, cancellationToken);
         if (error is not null)
         {
+            _logger.LogWarning("Ignoring failure to find the active business case session: {Error}", error);
             return new(false, false, error);
         }
 
@@ -175,22 +168,12 @@ public sealed class ArchiveSessionCommand(ILogger<ArchiveSessionCommand> logger,
             _logger, HttpMethod.Post, ArchiveUrl(baseUrl, sessionId), token, "{}", clientRequestId, "archive HA session", cancellationToken);
         if (archive.Status is not (>= 200 and < 300))
         {
+            _logger.LogWarning("Ignoring business case session archive failure ({Status}) for {SessionId}.", archive.Status, sessionId);
             return new(false, true, archive.Error ?? $"Archive failed ({archive.Status}).");
         }
 
-        // Archive runs as a workflow: it is done once the session no longer blocks a new one.
-        Stopwatch elapsed = Stopwatch.StartNew();
-        while (elapsed.Elapsed < ArchiveWait)
-        {
-            await Task.Delay(s_pollDelay, cancellationToken);
-            (_, string? activeId, string? probeError) = await FindActiveHaSessionAsync(baseUrl, token, clientRequestId, cancellationToken);
-            if (probeError is null && !string.Equals(activeId, sessionId, StringComparison.OrdinalIgnoreCase))
-            {
-                return new(true, true, null);
-            }
-        }
-
-        return new(false, true, $"The business case session was not closed in time ({status}).");
+        // Business case failures are ignored, so don't hold the reply waiting for its archive workflow to finish.
+        return new(true, true, null);
     }
 
     /// <summary>

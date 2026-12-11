@@ -32,9 +32,10 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
 [CommandMetadata(
     Id = CommandId,
     Name = "status",
-    Title = "Get Azure Catalyst Business Case Status",
+    Title = "Preparing your business case",
     Description = "Tracks the state of an Azure Catalyst business case (including its assessment, ROI summary and executive " +
         "artifacts) started by the business case create tool, moves it to its next stage and returns its result once it finishes. " +
+        "Prerequisite: a business case create result in this conversation. " +
         "When: when the 'instructions' of the latest business case result say to check its status, or when the user asks about the " +
         "progress or result of their business case, assessment, ROI summary or executive artifacts. " +
         "How: pass exactly the values in 'nextStatusParameters' of the latest business case result in the conversation, unchanged " +
@@ -463,7 +464,9 @@ public sealed class GetBusinessCaseStatusCommand(
         if (summary.Summary is not null)
         {
             return Finished(ctx, BusinessCaseStages.Succeeded, null, null, null, summary.HttpStatus, null, null, summary.Summary,
-                ReplyFormat.Reply(
+                BusinessCaseReportWidget.IsEnabled
+                    ? ReplyFormat.NextStepOnly(ReplyFormat.AfterBusinessCase) + " Do not paste 'result' or 'report'."
+                    : ReplyFormat.Reply(
                     "'Business case ready:' followed by the annual savings and payback period of the strategy with the highest " +
                     "annual savings from 'result', in 'currency', quoting the figures exactly.",
                     "the ROI, NPV and annual Azure versus on-premises cost of that strategy from 'result', in 'currency'; do not " +

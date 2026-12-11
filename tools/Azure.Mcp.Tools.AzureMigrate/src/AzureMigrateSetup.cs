@@ -47,6 +47,7 @@ public class AzureMigrateSetup : IAreaSetup
 
         // Inventory (POC): create an inventory from a file or update it from text, then check its status, on the Discovery Service.
         services.AddSingleton<CreateInventoryCommand>();
+        services.AddSingleton<UploadInventoryCommand>();
         services.AddSingleton<UpdateInventoryCommand>();
         services.AddSingleton<GetInventoryStatusCommand>();
         services.AddSingleton<ExportInventoryCommand>();
@@ -75,9 +76,9 @@ public class AzureMigrateSetup : IAreaSetup
         services.AddSingleton<WaitAssessmentCommand>();
         services.AddSingleton<ShowAssessmentSettingsCommand>();
 
-        // MCP Apps upload widget for the create tool only; the update tool is text-only and shows no panel. Registered only when
-        // AZMIGRATE_INVENTORY_WIDGET_DOMAINS is set.
-        InventoryUploadWidget.Register(CreateInventoryCommand.CommandId);
+        // MCP Apps upload widget for the upload tool only: the create tool (session and the "continue or start new" question) and
+        // the text-only update tool show no panel. Registered only when AZMIGRATE_INVENTORY_WIDGET_DOMAINS is set.
+        InventoryUploadWidget.Register(UploadInventoryCommand.CommandId);
         // MCP Apps card that renders the ROI report (ROI.md) like a Markdown preview; set AZMIGRATE_REPORT_WIDGET_ENABLED=false to turn
         // it off. Shown only with status results: the agent tracks the business case with the wait tool and then calls the status tool
         // once, so the card appears together with the agent's summary and never shows a stale stage. With storage connect domains
@@ -88,7 +89,7 @@ public class AzureMigrateSetup : IAreaSetup
         InventorySummaryWidget.Register(GetInventoryStatusCommand.CommandId);
         // The same card in assessment mode, shown with assessment status results after the agent waits with the assessment wait tool.
         AssessmentReportWidget.Register(GetAssessmentStatusCommand.CommandId);
-        // Settings card (General and Advanced tabs) shown before an assessment is created; Create posts the settings to the chat.
+        // Settings card (General settings only) shown before an assessment is created; Create posts the settings to the chat.
         AssessmentSettingsWidget.Register(ShowAssessmentSettingsCommand.CommandId);
     }
 
@@ -118,11 +119,12 @@ public class AzureMigrateSetup : IAreaSetup
 
         var inventory = new CommandGroup(
             "inventory",
-            "Azure Catalyst inventory operations - Create a server inventory for the signed-in user from a file on the " +
-            "user's machine (the user uploads it with a returned azcopy command), update it from text, get the status of an inventory " +
+            "Azure Catalyst inventory operations - Create a server inventory session for the signed-in user, upload the user's " +
+            "file to it (with an upload panel or a returned azcopy command), update it from text, get the status of an inventory " +
             "operation, and get a download link for the output of a finished inventory.");
         azureMigrate.AddSubGroup(inventory);
         inventory.AddCommand<CreateInventoryCommand>(serviceProvider);
+        inventory.AddCommand<UploadInventoryCommand>(serviceProvider);
         inventory.AddCommand<UpdateInventoryCommand>(serviceProvider);
         inventory.AddCommand<GetInventoryStatusCommand>(serviceProvider);
         inventory.AddCommand<ExportInventoryCommand>(serviceProvider);

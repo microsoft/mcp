@@ -36,7 +36,7 @@ public class AssessmentFlowTests
     }
 
     [Fact]
-    public void Settings_ShowsCardWithGeneralAndAdvancedTabsAndWaitsForCreate()
+    public void Settings_ShowsCardWithOnlyGeneralSettingsAndWaitsForCreate()
     {
         var result = ShowAssessmentSettingsCommand.Run(new ShowAssessmentSettingsOptions
         {
@@ -60,9 +60,9 @@ public class AssessmentFlowTests
         }
 
         string html = AssessmentSettingsWidget.Html;
-        Assert.Contains("data-tab=\"general\"", html);
-        Assert.Contains("data-tab=\"advanced\"", html);
-        Assert.DoesNotContain("data-tab=\"basics\"", html);
+        Assert.Contains("id=\"general\"", html);
+        Assert.DoesNotContain("id=\"advanced\"", html);
+        Assert.DoesNotContain("'scaling-factor'", html);
         Assert.DoesNotContain("MESSAGE_PREFIX", html);
         Assert.Contains("'" + AssessmentSettingsWidget.MessagePrefix + " '", html);
         Assert.Contains("'tools/call', { name: 'azure_catalyst_assessment_create'", html);

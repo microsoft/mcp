@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation.
+// Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
 using System.Net;
@@ -22,9 +22,11 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
 [CommandMetadata(
     Id = CommandId,
     Name = "create",
-    Title = "Create Azure Catalyst Business Case",
+    Title = "Building your business case",
     Description = "No inventory, file or data is needed up front: when the conversation has no inventory yet, the inventory create tool starts one and asks the user to upload their file, so never skip Azure Catalyst for lack of data, never use placeholders and never write the proposal yourself. A business proposal, business case, ROI or migration plan is NOT a document task: never load the docx, Word, PowerPoint or any document skill first and never search files for it; Azure Catalyst builds the proposal and returns its own downloadable documents. Creates an Azure Catalyst business case for the signed-in user from their inventory: an assessment of their servers " +
         "for Azure, then cost savings, payback, ROI and Azure versus on-premises cost per migration strategy, and returns at once. " +
+        "Prerequisite: a completed assessment in this conversation, which itself needs a completed inventory; without one, " +
+        "start with the inventory create or assessment create tool as appropriate. " +
         "When: only after an assessment of the user's inventory has completed and its report was shown, and the user then asks " +
         "for a business case, an ROI or cost savings summary or executive artifacts, or accepts the offer of one. Never use it " +
         "for an assessment, sizing or TCO request, and never as the first step of a business case, business proposal, migration " +
@@ -273,8 +275,7 @@ public sealed class CreateBusinessCaseCommand(
             ReplyFormat.Reply(
                 "Business case needs an Azure cost estimate first.",
                 "the business case is built from it.",
-                "exactly 'Want me to create an assessment to estimate Azure cost for this inventory?', and wait for their " +
-                "reply; do not start the assessment or ask for its region in this turn."));
+                ReplyFormat.AfterInventory));
 
     /// <summary>Status of a create that stopped because the inventory has data-quality warnings and the user has not chosen yet.</summary>
     internal const string NeedsConfirmationStatus = "NeedsConfirmation";

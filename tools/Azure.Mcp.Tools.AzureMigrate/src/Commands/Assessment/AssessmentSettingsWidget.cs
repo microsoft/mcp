@@ -7,8 +7,8 @@ using Microsoft.Mcp.Core.Areas.Server.McpApps;
 namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 
 /// <summary>
-/// POC: MCP Apps card for the assessment settings tool, laid out like the portal's Create assessment blade with General (target
-/// location, pricing and licensing) and Advanced (Server and SQL Server) tabs, prefilled with the defaults. Create calls the
+/// POC: MCP Apps card for the assessment settings tool, with only the General settings of the portal's Create assessment blade
+/// (target location, pricing and licensing), prefilled with the defaults; workload settings use the recommended defaults. Create calls the
 /// assessment create tool itself ('tools/call'); the agent is already waiting for it with the wait tool, which picks up the started
 /// assessment for the session and tracks it to the report. When the host cannot call the tool, the card posts the chosen settings
 /// to the chat ('ui/message'); when it takes no message either, the card shows the text to paste.
@@ -16,7 +16,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 /// </summary>
 internal static class AssessmentSettingsWidget
 {
-    internal const string ResourceUri = "ui://azurecatalyst/assessment-settings-v7.html";
+    internal const string ResourceUri = "ui://azurecatalyst/assessment-settings-v8.html";
 
     internal const string Title = "Azure Catalyst · Azure cost estimate settings";
 
@@ -72,10 +72,6 @@ internal static class AssessmentSettingsWidget
         </head>
         <body>
         <h1>Settings</h1>
-        <div class="tabs" role="tablist">
-          <button class="tab on" data-tab="general" role="tab">General</button>
-          <button class="tab" data-tab="advanced" role="tab">Advanced</button>
-        </div>
 
         <div class="pane on" id="general">
           <div class="row"><label for="region">Default target location *</label><select id="region"></select></div>
@@ -89,34 +85,6 @@ internal static class AssessmentSettingsWidget
           <div class="row"><label for="discount">Discount (%)</label><input type="number" id="discount" min="0" max="100" step="any" value="0"></div>
           <div class="row"><label for="ahb">Azure Hybrid Benefit (Windows)</label><select id="ahb"><option>Yes</option><option>No</option></select></div>
           <div class="err" id="generalErr"></div>
-        </div>
-
-        <div class="pane" id="advanced">
-          <div class="muted">Customize workload specific settings to suit your migration requirements.</div>
-          <h2>Infrastructure settings</h2>
-          <div class="sec"><div class="hd"><span>Server (Machine)</span><button class="link" data-edit="serverEdit">Edit defaults</button></div>
-            <div class="edit" id="serverEdit">
-              <div class="row"><label for="scaling">Comfort factor</label><input type="number" id="scaling" min="1" max="2" step="0.1" value="1.3"></div>
-              <div class="row"><label for="storageScaling">Storage comfort factor</label><input type="number" id="storageScaling" min="1" max="2" step="0.1" value="1"></div>
-              <div class="row"><label>Disk types</label><div class="checks" id="disks">
-                <label><input type="checkbox" value="Standard">Standard HDD</label><label><input type="checkbox" value="StandardSSD" checked>Standard SSD</label>
-                <label><input type="checkbox" value="Premium">Premium SSD</label><label><input type="checkbox" value="PremiumV2">Premium SSD v2</label>
-                <label><input type="checkbox" value="Ultra">Ultra</label></div></div>
-              <div class="row"><label for="tier">Pricing tier</label><select id="tier"><option>Standard</option><option>Basic</option></select></div>
-              <div class="row"><label for="redundancy">Storage redundancy</label><select id="redundancy">
-                <option value="LocallyRedundant">Locally redundant</option><option value="ZoneRedundant">Zone redundant</option>
-                <option value="GeoRedundant">Geo redundant</option><option value="ReadAccessGeoRedundant">Read-access geo redundant</option></select></div>
-              <div class="row"><label>VM security type</label><div class="checks" id="security">
-                <label><input type="checkbox" value="Standard">Standard</label><label><input type="checkbox" value="TVM">Trusted launch</label>
-                <label><input type="checkbox" value="CVM">Confidential</label></div></div>
-              <div class="row"><label for="families">VM series</label><input type="text" id="families" placeholder="All series, or e.g. Dsv5_series, Ev5_series"></div>
-              <div class="row"><label for="mgmt">Management services</label><input type="text" id="mgmt" placeholder="None"></div>
-            </div></div>
-          <h2>Database settings</h2>
-          <div class="sec"><div class="hd"><span>SQL Server</span><button class="link" data-edit="sqlEdit">Edit defaults</button></div>
-            <div class="edit" id="sqlEdit"><div class="muted">SQL Server uses the recommended defaults together with the general settings.</div></div></div>
-          <div class="note">You can proceed without customizing advanced settings.</div>
-          <div class="err" id="advancedErr"></div>
         </div>
 
         <div class="bar">
@@ -135,7 +103,7 @@ internal static class AssessmentSettingsWidget
             ['southindia','South India'],['swedencentral','Sweden Central'],['switzerlandnorth','Switzerland North'],
             ['uaenorth','UAE North'],['uksouth','UK South'],['ukwest','UK West'],['westeurope','West Europe'],['westindia','West India'],
             ['westus','West US'],['westus2','West US 2'],['westus3','West US 3']];
-          var TABS = ['general', 'advanced'];
+          var TABS = ['general'];
           var el = function (id) { return document.getElementById(id); };
           var current = 0, done = false;
           var regionEl = el('region');
@@ -199,26 +167,13 @@ internal static class AssessmentSettingsWidget
             add('Savings option', text('savings'), el('savings').value, 'RI3Year');
             add('Discount (%)', el('discount').value, String(num('discount')), '0');
             add('Azure Hybrid Benefit (Windows)', text('ahb'), el('ahb').value, 'Yes');
-            add('Comfort factor', el('scaling').value, String(num('scaling')), '1.3');
-            add('Storage comfort factor', el('storageScaling').value, String(num('storageScaling')), '1');
-            var disks = checked('disks');
-            add('Disk types', disks.join(', '), disks.join(', '), 'StandardSSD');
-            add('Pricing tier', text('tier'), el('tier').value, 'Standard');
-            add('Storage redundancy', text('redundancy'), el('redundancy').value, 'LocallyRedundant');
-            var sec = checked('security');
-            add('VM security type', sec.join(', ') || 'Default', sec.join(', '), '');
-            add('VM series', list('families').join(', ') || 'All', list('families').join(', '), '');
-            add('Management services', list('mgmt').join(', ') || 'None', list('mgmt').join(', '), '');
             return s;
           }
           function errors() {
-            var e = { general: '', advanced: '' };
+            var e = { general: '' };
             var d = num('discount');
             if (!regionEl.value) { e.general = 'Select a target location.'; }
             else if (!(d >= 0 && d <= 100)) { e.general = 'Discount must be between 0 and 100.'; }
-            var sc = num('scaling'), ss = num('storageScaling');
-            if (!(sc >= 1 && sc <= 2) || !(ss >= 1 && ss <= 2)) { e.advanced = 'Comfort factors must be between 1 and 2.'; }
-            else if (!checked('disks').length) { e.advanced = 'Select at least one disk type.'; }
             return e;
           }
           var tried = false;
@@ -244,13 +199,8 @@ internal static class AssessmentSettingsWidget
             var a = {
               'target-region': regionEl.value, 'session-id': ids.session, 'inventory-operation-id': ids.inventory,
               'licensing-program': el('program').value, 'savings-option': el('savings').value,
-              'discount-percentage': num('discount'), 'azure-hybrid-benefit': el('ahb').value,
-              'scaling-factor': num('scaling'), 'storage-scaling-factor': num('storageScaling'), 'disk-types': checked('disks'),
-              'pricing-tier': el('tier').value, 'storage-redundancy': el('redundancy').value
+              'discount-percentage': num('discount'), 'azure-hybrid-benefit': el('ahb').value
             };
-            if (checked('security').length) { a['vm-security-options'] = checked('security'); }
-            if (list('families').length) { a['vm-families'] = list('families'); }
-            if (list('mgmt').length) { a['management-services'] = list('mgmt'); }
             return a;
           }
           function chat(textValue) {
@@ -291,9 +241,6 @@ internal static class AssessmentSettingsWidget
             });
           }
           document.querySelectorAll('.tab').forEach(function (t, i) { t.addEventListener('click', function () { current = i; render(); }); });
-          document.querySelectorAll('[data-edit]').forEach(function (b) {
-            b.addEventListener('click', function () { var p = el(b.getAttribute('data-edit')); p.className = 'edit' + (/ on/.test(p.className) ? '' : ' on'); size(); });
-          });
           document.querySelectorAll('input,select').forEach(function (i) { i.addEventListener('input', render); i.addEventListener('change', render); });
           el('create').addEventListener('click', function () {
             tried = true;

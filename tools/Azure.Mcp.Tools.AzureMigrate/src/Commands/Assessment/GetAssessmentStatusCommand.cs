@@ -24,9 +24,10 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 [CommandMetadata(
     Id = CommandId,
     Name = "status",
-    Title = "Get Azure Catalyst Assessment Status",
+    Title = "Preparing your cost estimate",
     Description = "Checks an Azure Catalyst assessment started by the assessment create tool, moves it to its next stage, and once " +
         "it finishes returns the assessment report. " +
+        "Prerequisite: an assessment create result in this conversation. " +
         "When: right after the assessment create tool, and again after each result that is not completed. " +
         "How: pass exactly the values in 'nextStatusParameters' of the previous result; never invent or change them. " +
         "Returns: 'status' (Running, Succeeded or Failed), 'isCompleted', 'stage', 'nextStatusParameters', 'retryAfterSeconds' and " +
@@ -49,9 +50,6 @@ public sealed partial class GetAssessmentStatusCommand(
     internal const string CommandId = "b8d2c4e6-1f3a-4b5c-8d7e-9a0b1c2d3e4f";
 
     internal const string ReportFileName = "assessment-report.md";
-
-    internal const string NextStepBusinessCase =
-        "Review the recommendations above. Do they look right? If yes, I'll build the ROI summary.";
 
     /// <summary>Reply body line that shows the recommendations from the report for the user to review.</summary>
     internal const string RecommendationsLine =
@@ -306,16 +304,18 @@ public sealed partial class GetAssessmentStatusCommand(
                 "'Azure cost estimate ready'.",
                 "that the report preview could not be loaded, then the download links in 'documentsUri' (documents) and 'excelUri' " +
                 "(Excel), noting they expire soon." + sqlLine,
-                "exactly 'Review the recommendations in the downloaded report. Do they look right? If yes, I'll build the ROI summary.'")
+                ReplyFormat.NextStage(
+                    "ask whether the recommendations in the downloaded report look right and, if so, offer to build the ROI summary",
+                    "Review the recommendations in the downloaded report. Do they look right? If yes, I'll build the ROI summary."))
             : AssessmentReportWidget.IsEnabled
-            ? ReplyFormat.NextStepOnly($"exactly '{NextStepBusinessCase}'.") + " Do not paste 'report' and do not create a file."
+            ? ReplyFormat.NextStepOnly(ReplyFormat.AfterAssessment) + " Do not paste 'report' and do not create a file."
             : $"First create a file named {ReportFileName} whose content is 'report' exactly as given, byte for byte, and open it in " +
               "your file preview (side panel); do not rewrite, summarise or reformat its content. Then " +
               ReplyFormat.Reply(
                 "'Azure cost estimate ready:' with the number of servers and SQL instances sized, taken from 'report'.",
                 RecommendationsLine + ", then the download links in 'documentsUri' " +
                 "(documents) and 'excelUri' (Excel), noting they expire soon." + sqlLine,
-                $"exactly '{NextStepBusinessCase}'");
+                ReplyFormat.AfterAssessment);
         instructions += " Do not build the ROI summary or business case until the user confirms the recommendations, even if they " +
             "asked for one earlier. If the user confirms, build the business case with 'assessment-operation-id' set to " +
             "'assessmentOperationId' from this result, the same region and inventory; never build one without it.";

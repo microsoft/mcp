@@ -19,14 +19,18 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 [CommandMetadata(
     Id = CommandId,
     Name = "settings",
-    Title = "Show Azure Catalyst Assessment Settings",
-    Description = "Shows the Azure cost estimate settings card, where the user picks the target location and the general and " +
-        "advanced (server and SQL Server) settings before an assessment is created. " +
+    Title = "Opening estimate settings",
+    Description = "Shows the Azure cost estimate settings card, where the user picks the target location and the " +
+        "general settings (pricing and licensing) before an assessment is created. " +
+        "Prerequisite: a completed inventory in this conversation (inventory create, upload and wait until complete); without " +
+        "one, call the inventory create tool instead. " +
         "When: the user has accepted the offer to create an assessment (Azure cost estimate) for their inventory, or asked for " +
         "one, and the inventory is ready, but the settings card has not been shown for it yet. Call it instead of asking for the " +
-        "target region or settings in text. " +
+        "target region or settings in text. Do not call it when the user has already given a target region in this conversation " +
+                "(for example they named one earlier, or said yes to an offer that named one): call the assessment create tool directly " +
+                "with that region and the defaults instead. " +
         "How: pass 'session-id' (the 'sessionId' of the user's inventory) and 'inventory-operation-id' (the 'operationId' of its " +
-        "latest inventory operation), so the card can pass them back with the picked settings; pass 'target-region' only if the user already gave one. " +
+        "latest inventory operation), so the card can pass them back with the picked settings. " +
         "Returns: 'targetRegion', 'sessionId', 'inventoryOperationId' and 'instructions'. " +
         "Next: follow 'instructions'. Do not mention tool or parameter names to the user. " + ReplyFormat.ToolRule,
     OperationPlane = ToolOperationPlane.NotApplicable,

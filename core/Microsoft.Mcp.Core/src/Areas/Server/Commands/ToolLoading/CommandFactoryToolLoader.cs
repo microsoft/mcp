@@ -292,6 +292,7 @@ public sealed class CommandFactoryToolLoader(
         var tool = new Tool
         {
             Name = fullName,
+            Title = command.Title,
             Description = underlyingCommand.Description,
         };
 

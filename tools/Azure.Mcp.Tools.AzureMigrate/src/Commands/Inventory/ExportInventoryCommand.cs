@@ -18,11 +18,12 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 [CommandMetadata(
     Id = "88304b20-dbf6-4c54-8202-c7a6613b0bb7",
     Name = "export",
-    Title = "Export Azure Catalyst Inventory",
-    Description = "Gets a download link for an output of a finished Azure Catalyst inventory. " +
+    Title = "Exporting your inventory",
+    Description = "Gets a download link for an output of a finished Azure Catalyst inventory. " + CreateInventoryCommand.ToolChain +
+        "Prerequisite: a completed inventory in this conversation (create, upload, then wait until complete). " +
         "When: the user asks to download, export or get the file of their inventory, after the inventory status tool reports it " +
         "as completed. " + UpdateInventoryCommand.QuestionsRule +
-        "How: pass 'session-id' from the latest create or update result in the conversation; ask the user to start an inventory if " +
+        "How: pass 'session-id' from the latest inventory result in the conversation; ask the user to start an inventory if " +
         "there is none. Set 'output' to 'refined' for the refined (cleaned-up) inventory file, which is the default, or to " +
         "'offline' for the offline zip package; ask the user if it is unclear which one they want. " +
         "Returns: 'downloadUrl', 'downloadCommand' (an azcopy command) and 'instructions'. " +

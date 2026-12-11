@@ -24,9 +24,11 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 [CommandMetadata(
     Id = CommandId,
     Name = "update",
-    Title = "Ask About Or Update Azure Catalyst Inventory",
+    Title = "Updating your inventory",
     Description = "Answers any question about, or changes, the signed-in user's existing Azure Catalyst inventory from text alone, " +
-        "with nothing to upload. It is the only way to read the inventory's servers and data. " +
+        "with nothing to upload. It is the only way to read the inventory's servers and data. " + CreateInventoryCommand.ToolChain +
+        "Prerequisite: an inventory created (inventory create, then inventory upload) and completed earlier in this conversation; " +
+        "without one, call the inventory create tool instead. " +
         "When: the user asks about, corrects or refines an inventory created earlier in the conversation, including follow-up " +
         "questions about the summary card, for example 'which servers have no usable storage capacity?', 'what are these VMs?', " +
         "'what are those VMs which have issues?', 'how many Linux servers are there?', 'set web-01's OS to Windows Server 2025', " +

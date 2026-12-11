@@ -25,13 +25,21 @@ internal static class InventoryIssues
 
     private const int MaxSummaryLength = 600;
 
-    /// <summary>Returns true when the inventory result reports data-quality warnings.</summary>
+    // The assessment cannot size a server whose operating system is missing or invalid, even when the import calls it "a minor
+    // note" (for example "3 servers lack operating-system information; their OS remains unknown").
+    private static readonly System.Text.RegularExpressions.Regex s_osIssue =
+        new(@"(?<!\b0\s+)(?<!\bno\s+)\bservers?\b[^.\n]{0,40}?\b(?:lacks?|lacking|missing|without|unknown|invalid|unrecognized)\b[^.\n]{0,30}?\b(?:operating[- ]systems?|OS)\b" +
+            @"|\b(?:operating[- ]systems?|OS)\b[^.\n]{0,30}?\b(?:is|are|remains?|stays?)\s+(?:unknown|missing|invalid|not\s+valid|unrecognized)\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>Returns true when the inventory result reports data-quality warnings, including missing or invalid operating systems.</summary>
     internal static bool HasWarnings(string? result) =>
         !string.IsNullOrWhiteSpace(result)
         && (result.Contains(WarningsMarker, StringComparison.OrdinalIgnoreCase)
             || result.Contains(ItemsMarker, StringComparison.OrdinalIgnoreCase)
             || s_warningItem.IsMatch(result)
-            || s_countedWarning.IsMatch(result));
+            || s_countedWarning.IsMatch(result)
+            || s_osIssue.IsMatch(result));
 
     /// <summary>
     /// Returns the data-quality items of the result as one line (for example "1 server has a missing or invalid CPU core count;

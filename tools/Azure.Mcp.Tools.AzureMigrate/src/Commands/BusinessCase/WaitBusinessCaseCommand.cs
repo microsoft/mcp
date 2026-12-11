@@ -19,9 +19,10 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.BusinessCase;
 [CommandMetadata(
     Id = "5b0f3c2e-8d1a-4f6b-9c7e-2a4d6e8f1b3c",
     Name = "wait",
-    Title = "Wait For Azure Catalyst Business Case",
+    Title = "Calculating your business case",
     Description = "Waits quietly, for up to a few minutes per call, for an Azure Catalyst business case started by the business " +
         "case create tool, moving it to its next stage. " +
+        "Prerequisite: a business case create result in this conversation. " +
         "When: only when the 'instructions' of the latest business case result say to call the business case wait tool. " +
         "How: pass exactly the values in 'nextStatusParameters' of the latest business case result, unchanged and without inventing " +
         "any. Call it directly yourself, one call at a time; never write or run a script or code to call it. " +

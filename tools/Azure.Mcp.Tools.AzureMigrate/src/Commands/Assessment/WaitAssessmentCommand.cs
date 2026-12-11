@@ -20,9 +20,10 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Assessment;
 [CommandMetadata(
     Id = "7c4e1a9d-3b2f-4e6a-8d5c-1f0b9a2e3d47",
     Name = "wait",
-    Title = "Wait For Azure Catalyst Assessment",
+    Title = "Calculating Azure costs",
     Description = "Waits quietly, for up to a few minutes per call, for an Azure Catalyst assessment started by the assessment " +
         "create tool, moving it to its next stage. " +
+        "Prerequisite: an assessment create result in this conversation. " +
         "When: only when the 'instructions' of the latest assessment or settings result say to call the assessment wait tool. " +
         "How: pass exactly the values in 'nextStatusParameters' of the latest assessment result, unchanged and without inventing " +
         "any; right after the settings card is shown, pass only 'session-id', and it waits for the user to select Create in the " +
