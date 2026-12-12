@@ -1,0 +1,14 @@
+{
+  "name": "cimd-test-client",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx client.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15"
+  }
+}
