@@ -251,7 +251,11 @@ public sealed class ServerToolLoader(
                 activity?.SetTag(TagName.ToolArea, TagConstants.Unknown);
             }
 
-            var resolvedTool = availableTools.FirstOrDefault(t => string.Equals(t.Name, command, StringComparison.OrdinalIgnoreCase));
+            var resolvedTool = ResolveRequestedTool(tool, command, availableTools);
+            if (resolvedTool != null && !string.Equals(resolvedTool.Name, command, StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogInformation("Resolved command {Command} to {ResolvedCommand} for tool {Tool}.", command, resolvedTool.Name, tool);
+            }
 
             // Try one supported sampling correction without falling back to the full learn response.
             if (resolvedTool == null)
@@ -260,14 +264,14 @@ public sealed class ServerToolLoader(
                 _logger.LogWarning("Tool {Tool} does not have a command {Command}.", tool, command);
                 if (availableTools.Count == 0 || !SupportsSampling(request.Server) || string.IsNullOrWhiteSpace(intent))
                 {
-                    return CreateUnknownCommandResult(tool, command, availableTools.Select(t => t.Name));
+                    return CreateUnknownCommandResult(tool, command, availableTools, parameters.Keys);
                 }
 
                 var samplingResult = await GetCommandAndParametersFromIntentAsync(request, intent, tool, availableTools, cancellationToken);
                 resolvedTool = availableTools.FirstOrDefault(t => string.Equals(t.Name, samplingResult.commandName, StringComparison.OrdinalIgnoreCase));
                 if (resolvedTool == null)
                 {
-                    return CreateUnknownCommandResult(tool, command, availableTools.Select(t => t.Name));
+                    return CreateUnknownCommandResult(tool, command, availableTools, parameters.Keys);
                 }
 
                 parameters = samplingResult.parameters;

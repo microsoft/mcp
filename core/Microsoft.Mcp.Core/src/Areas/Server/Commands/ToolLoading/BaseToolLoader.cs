@@ -4,6 +4,7 @@
 using System.CommandLine;
 using System.Diagnostics;
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
@@ -106,7 +107,85 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
         return availableTools.FirstOrDefault(tool => string.Equals(tool.Name, commandName, StringComparison.OrdinalIgnoreCase))?.Name;
     }
 
-    internal static CallToolResult CreateUnknownCommandResult(string toolName, string commandName, IEnumerable<string> availableCommandNames)
+    /// <summary>
+    /// Finds the tool for a requested command name: an exact (case-insensitive) match, or else the single tool whose
+    /// name differs only in formatting (separators, namespace prefix). Returns null when there is no unique match.
+    /// </summary>
+    internal static Tool? ResolveRequestedTool(string toolName, string? commandName, IReadOnlyList<Tool> availableTools)
+    {
+        if (string.IsNullOrWhiteSpace(commandName))
+        {
+            return null;
+        }
+
+        return availableTools.FirstOrDefault(t => string.Equals(t.Name, commandName, StringComparison.OrdinalIgnoreCase))
+            ?? (CommandNameMatcher.FindFormattingVariant(toolName, commandName, availableTools.Select(t => t.Name)) is { } variant
+                ? availableTools.First(t => t.Name == variant)
+                : null);
+    }
+
+    /// <summary>
+    /// Builds the unknown-command error with the closest available commands, their valid arguments, and which of the
+    /// request's arguments a single suggested command doesn't accept. Nothing is executed; the caller has to resend.
+    /// </summary>
+    internal static CallToolResult CreateUnknownCommandResult(
+        string toolName, string commandName, IReadOnlyList<Tool> availableTools, IEnumerable<string>? suppliedArgumentNames)
+    {
+        var suggestions = CommandNameMatcher.FindClosest(toolName, commandName, availableTools.Select(t => t.Name))
+            .Select(name => availableTools.First(t => t.Name == name))
+            .ToList();
+        string? suggestionText = null;
+        if (suggestions.Count == 1)
+        {
+            var tool = suggestions[0];
+            var arguments = GetSchemaArguments(tool);
+            var text = new StringBuilder($"Did you mean '{tool.Name}'?");
+            if (arguments.Count > 0)
+            {
+                text.Append($" Valid arguments for {tool.Name}: {CommandExtensions.FormatArgumentList(arguments)}.");
+                var argumentNames = arguments.Select(a => a.Name).ToList();
+                var supplied = suppliedArgumentNames?.ToList() ?? [];
+                var unknown = supplied.Where(k => !argumentNames.Contains(k, StringComparer.OrdinalIgnoreCase)).ToList();
+                if (unknown.Count > 0)
+                {
+                    var unsupplied = argumentNames.Where(n => !supplied.Contains(n, StringComparer.OrdinalIgnoreCase)).ToList();
+                    text.Append($" Arguments in this request that {tool.Name} doesn't accept: {CommandExtensions.FormatUnknownArgumentNames(unknown, unsupplied)}.");
+                }
+            }
+
+            suggestionText = text.ToString();
+        }
+        else if (suggestions.Count > 1)
+        {
+            suggestionText = "Closest commands: " + string.Join("; ", suggestions.Select(tool =>
+                GetSchemaArguments(tool) is { Count: > 0 } arguments
+                    ? $"{tool.Name} (valid arguments: {CommandExtensions.FormatArgumentList(arguments)})"
+                    : tool.Name)) + ".";
+        }
+
+        return CreateUnknownCommandResult(toolName, commandName, availableTools.Select(t => t.Name), suggestionText);
+    }
+
+    private static List<(string Name, bool Required)> GetSchemaArguments(Tool tool)
+    {
+        var schema = tool.InputSchema;
+        if (schema.ValueKind != JsonValueKind.Object
+            || !schema.TryGetProperty("properties", out var properties)
+            || properties.ValueKind != JsonValueKind.Object)
+        {
+            return [];
+        }
+
+        var required = schema.TryGetProperty("required", out var requiredElement) && requiredElement.ValueKind == JsonValueKind.Array
+            ? requiredElement.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToHashSet(StringComparer.Ordinal)
+            : [];
+        return [.. properties.EnumerateObject().Select(p => (p.Name, required.Contains(p.Name)))];
+    }
+
+    internal static CallToolResult CreateUnknownCommandResult(string toolName, string commandName, IEnumerable<string> availableCommandNames) =>
+        CreateUnknownCommandResult(toolName, commandName, availableCommandNames, suggestionText: null);
+
+    private static CallToolResult CreateUnknownCommandResult(string toolName, string commandName, IEnumerable<string> availableCommandNames, string? suggestionText)
     {
         var names = availableCommandNames.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         var availableCommands = names.Length == 0
@@ -116,19 +195,18 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
             ? string.Empty
             : "Select the command that best matches the current intent. ";
 
+        List<string> lines = [$"The command '{commandName}' is not available for the '{toolName}' tool."];
+        if (suggestionText != null)
+        {
+            lines.Add(suggestionText);
+        }
+
+        lines.Add(availableCommands);
+        lines.Add($"""{selectionGuidance}Use "learn=true" with an empty "intent" to get command descriptions and parameter schemas without executing a command.""");
+
         return new CallToolResult
         {
-            Content =
-            [
-                new TextContentBlock
-                {
-                    Text = $"""
-                        The command '{commandName}' is not available for the '{toolName}' tool.
-                        {availableCommands}
-                        {selectionGuidance}Use "learn=true" with an empty "intent" to get command descriptions and parameter schemas without executing a command.
-                        """
-                }
-            ],
+            Content = [new TextContentBlock { Text = string.Join('\n', lines) }],
             IsError = true
         };
     }

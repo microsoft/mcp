@@ -1,0 +1,3 @@
+changes:
+  - section: Other Changes
+    description: Namespace-mode tools now accept a command name that differs from an available command only in formatting (spaces, hyphens or underscores, or a missing namespace prefix) when exactly one command matches. Unknown-command errors now suggest the closest commands with their valid arguments and point out request arguments the suggested command doesn't accept, without running the suggestion automatically.

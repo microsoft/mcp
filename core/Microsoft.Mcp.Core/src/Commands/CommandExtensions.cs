@@ -119,20 +119,34 @@ public static class CommandExtensions
         var supplied = new HashSet<string>(suppliedKeys, StringComparer.OrdinalIgnoreCase);
         var unsuppliedNames = validNames.Where(n => !supplied.Contains(n)).ToList();
 
-        var unknown = invalidKeys.Select(key => FindClosestOptionName(key, unsuppliedNames) is { } suggestion
-            ? $"{key} (did you mean '{suggestion}'?)"
-            : key);
-
-        var error = new StringBuilder("Request rejected due to unknown arguments: ").AppendJoin(", ", unknown).Append('.');
+        var error = new StringBuilder("Request rejected due to unknown arguments: ")
+            .Append(FormatUnknownArgumentNames(invalidKeys, unsuppliedNames))
+            .Append('.');
         if (validOptions.Count > 0)
         {
             error.Append(" Valid arguments for this command: ")
-                .AppendJoin(", ", validOptions.Select((o, i) => o.Required && !o.HasDefaultValue ? $"{validNames[i]} (required)" : validNames[i]))
+                .Append(FormatArgumentList(validOptions.Select((o, i) => (validNames[i], o.Required && !o.HasDefaultValue))))
                 .Append('.');
         }
 
         return error.ToString();
     }
+
+    /// <summary>
+    /// Formats argument names as "a (required), b, c", listing required arguments first.
+    /// </summary>
+    internal static string FormatArgumentList(IEnumerable<(string Name, bool Required)> arguments) =>
+        string.Join(", ", arguments
+            .OrderByDescending(a => a.Required)
+            .Select(a => a.Required ? $"{a.Name} (required)" : a.Name));
+
+    /// <summary>
+    /// Formats unknown argument names as "key (did you mean 'x'?), key2", suggesting the closest valid name when there is exactly one.
+    /// </summary>
+    internal static string FormatUnknownArgumentNames(IEnumerable<string> unknownKeys, IReadOnlyList<string> candidateNames) =>
+        string.Join(", ", unknownKeys.Select(key => FindClosestOptionName(key, candidateNames) is { } suggestion
+            ? $"{key} (did you mean '{suggestion}'?)"
+            : key));
 
     /// <summary>
     /// Returns the valid option name closest to <paramref name="key"/>, or null when there's no single best match.
@@ -191,7 +205,7 @@ public static class CommandExtensions
         return tied ? null : best;
     }
 
-    private static int EditDistance(string a, string b)
+    internal static int EditDistance(string a, string b)
     {
         var previous = new int[b.Length + 1];
         var current = new int[b.Length + 1];

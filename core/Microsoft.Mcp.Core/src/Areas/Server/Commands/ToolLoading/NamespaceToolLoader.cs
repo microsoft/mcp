@@ -349,7 +349,11 @@ public sealed class NamespaceToolLoader(
             }
 
             var requestedCommand = command;
-            var resolvedTool = availableTools.FirstOrDefault(t => string.Equals(t.Name, command, StringComparison.OrdinalIgnoreCase));
+            var resolvedTool = ResolveRequestedTool(namespaceName, command, availableTools);
+            if (resolvedTool != null && !string.Equals(resolvedTool.Name, command, StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogInformation("Resolved command {Command} to {ResolvedCommand} in namespace {Namespace}.", command, resolvedTool.Name, namespaceName);
+            }
 
             // Try one supported sampling correction without falling back to the full learn response.
             if (resolvedTool == null)
@@ -358,14 +362,14 @@ public sealed class NamespaceToolLoader(
                 _logger.LogWarning("Namespace {Namespace} does not have a command {Command}.", namespaceName, command);
                 if (availableTools.Count == 0 || !SupportsSampling(request.Server) || string.IsNullOrWhiteSpace(intent))
                 {
-                    return CreateUnknownCommandResult(namespaceName, requestedCommand, availableTools.Select(t => t.Name));
+                    return CreateUnknownCommandResult(namespaceName, requestedCommand, availableTools, parameters.Keys);
                 }
 
                 var samplingResult = await GetCommandAndParametersFromIntentAsync(request, intent, namespaceName, availableTools, cancellationToken);
                 resolvedTool = availableTools.FirstOrDefault(t => string.Equals(t.Name, samplingResult.commandName, StringComparison.OrdinalIgnoreCase));
                 if (resolvedTool == null)
                 {
-                    return CreateUnknownCommandResult(namespaceName, requestedCommand, availableTools.Select(t => t.Name));
+                    return CreateUnknownCommandResult(namespaceName, requestedCommand, availableTools, parameters.Keys);
                 }
 
                 parameters = samplingResult.parameters;

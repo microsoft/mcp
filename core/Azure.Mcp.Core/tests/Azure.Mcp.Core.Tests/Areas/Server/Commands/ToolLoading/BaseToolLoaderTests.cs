@@ -192,6 +192,107 @@ public class BaseToolLoaderTests
         AssertUnknownCommandResult(result, "storage", "invalid_command", names);
     }
 
+    [Theory]
+    [InlineData("secret get", "keyvault_secret_get")]
+    [InlineData("secret_get", "keyvault_secret_get")]
+    [InlineData("keyvault secret-get", "keyvault_secret_get")]
+    [InlineData("KEYVAULT_SECRET_CREATE", "keyvault_secret_create")]
+    [InlineData("secret list", null)]
+    [InlineData("", null)]
+    public void ResolveRequestedTool_MatchesExactNameOrUniqueFormattingVariant(string requested, string? expected)
+    {
+        Tool[] tools = [CreateSchemaTool("keyvault_secret_create"), CreateSchemaTool("keyvault_secret_get"), CreateSchemaTool("keyvault_key_get")];
+
+        Assert.Equal(expected, BaseToolLoader.ResolveRequestedTool("keyvault", requested, tools)?.Name);
+    }
+
+    [Fact]
+    public void ResolveRequestedTool_WithAmbiguousFormattingVariant_ReturnsNull()
+    {
+        // "kv get" could mean either name once the namespace prefix is ignored.
+        Tool[] tools = [CreateSchemaTool("kv_get"), CreateSchemaTool("kv_kv_get")];
+
+        Assert.Null(BaseToolLoader.ResolveRequestedTool("kv", "kv get", tools));
+        Assert.Equal("kv_kv_get", BaseToolLoader.ResolveRequestedTool("kv", "KV_KV_GET", tools)?.Name);
+    }
+
+    [Theory]
+    [InlineData("appconfig", "kv show", "appconfig_kv_get")]
+    [InlineData("appconfig", "appconfig_kv_list", "appconfig_kv_get")]
+    [InlineData("storage", "blob container list", "storage_blob_container_get")]
+    [InlineData("managedlustre", "filesystem list", "managedlustre_fs_list")]
+    [InlineData("sreagent", "task list", "sreagent_scheduledtasks_list")]
+    [InlineData("monitor", "log query", "monitor_resource_log_query", "monitor_workspace_log_query")]
+    [InlineData("appconfig", "storage create")]
+    [InlineData("appconfig", "account create")]
+    public void FindClosest_SuggestsOnlyCommandsWithTheSameActionAndSubject(string ns, string requested, params string[] expected)
+    {
+        string[] names =
+        [
+            "appconfig_account_list", "appconfig_kv_delete", "appconfig_kv_get", "appconfig_kv_lock_set", "appconfig_kv_set",
+            "storage_account_get", "storage_blob_get", "storage_blob_container_create", "storage_blob_container_get",
+            "managedlustre_fs_create", "managedlustre_fs_list", "managedlustre_fs_blob_autoexport_get",
+            "sreagent_scheduledtasks_create", "sreagent_scheduledtasks_get", "sreagent_scheduledtasks_list",
+            "monitor_metrics_query", "monitor_resource_log_query", "monitor_traces_query_run", "monitor_workspace_log_query",
+        ];
+
+        Assert.Equal(expected, CommandNameMatcher.FindClosest(ns, requested, names.Where(n => n.StartsWith(ns + "_", StringComparison.Ordinal))));
+    }
+
+    [Fact]
+    public void CreateUnknownCommandResult_WithSingleSuggestion_ListsItsArgumentsAndRejectedArguments()
+    {
+        Tool[] tools = [CreateSchemaTool("appconfig_kv_get", ["account", "key"], "label"), CreateSchemaTool("appconfig_kv_set", ["account", "key", "value"])];
+
+        var result = BaseToolLoader.CreateUnknownCommandResult("appconfig", "kv show", tools, ["account-name", "key"]);
+
+        var text = AssertUnknownCommandResult(result, "appconfig", "kv show", "appconfig_kv_get", "appconfig_kv_set");
+        Assert.Contains(
+            "Did you mean 'appconfig_kv_get'? Valid arguments for appconfig_kv_get: account (required), key (required), label. " +
+            "Arguments in this request that appconfig_kv_get doesn't accept: account-name (did you mean 'account'?).",
+            text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CreateUnknownCommandResult_WithTiedSuggestions_ListsEachWithArguments()
+    {
+        Tool[] tools = [CreateSchemaTool("monitor_workspace_log_query", ["workspace", "query"]), CreateSchemaTool("monitor_resource_log_query", ["resource-id", "query"])];
+
+        var result = BaseToolLoader.CreateUnknownCommandResult("monitor", "log query", tools, ["workspace"]);
+
+        var text = AssertUnknownCommandResult(result, "monitor", "log query", "monitor_resource_log_query", "monitor_workspace_log_query");
+        Assert.Contains(
+            "Closest commands: monitor_resource_log_query (valid arguments: resource-id (required), query (required)); " +
+            "monitor_workspace_log_query (valid arguments: workspace (required), query (required)).",
+            text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Did you mean", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CreateUnknownCommandResult_WithNoCloseCommand_OmitsSuggestion()
+    {
+        Tool[] tools = [CreateSchemaTool("storage_account_list")];
+
+        var text = AssertUnknownCommandResult(
+            BaseToolLoader.CreateUnknownCommandResult("storage", "account_create", tools, ["name"]),
+            "storage", "account_create", "storage_account_list");
+        Assert.DoesNotContain("Did you mean", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Closest commands", text, StringComparison.Ordinal);
+    }
+
+    private static Tool CreateSchemaTool(string name, string[]? required = null, params string[] optional)
+    {
+        required ??= [];
+        var schema = new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = new JsonObject(required.Concat(optional).Select(p =>
+                KeyValuePair.Create(p, (JsonNode?)new JsonObject { ["type"] = "string" }))),
+            ["required"] = new JsonArray([.. required.Select(r => (JsonNode?)r)]),
+        };
+        return new Tool { Name = name, InputSchema = JsonSerializer.SerializeToElement(schema) };
+    }
+
     internal static string AssertUnknownCommandResult(
         CallToolResult result, string toolName, string commandName, params string[] availableNames)
     {
