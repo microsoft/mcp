@@ -1,7 +1,7 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.28/MicrosoftTeams.schema.json",
   "manifestVersion": "1.28",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "id": "__APP_ID__",
   "developer": {
     "name": "Azure Migrate",

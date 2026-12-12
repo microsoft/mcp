@@ -1,14 +1,20 @@
 # Deploying the Azure Catalyst tools to Azure App Service (Microsoft tenant)
 
 This guide hosts the Azure MCP Server on Azure App Service (Linux) in the Microsoft corporate tenant
-(`72f988bf-86f1-41af-91ab-2d7cd011db47`) and exposes only the eight Azure Catalyst tools:
+(`72f988bf-86f1-41af-91ab-2d7cd011db47`) and exposes only the fourteen Azure Catalyst tools:
 
 | Tool | Purpose |
 |---|---|
-| `azure_catalyst_inventory_createorupdate` | Creates (or reuses) the caller's inventory session on the Azure Migrate Discovery Service and returns a write-only upload URL and an `azcopy` command, or the upload panel when it is enabled. With `--text-only` (requires `--session-id` and `--message`), it updates an existing inventory from the message alone (Discovery Service invoke `inputType: Text`, no session PUT) and returns no upload command. |
-| `azure_catalyst_inventory_status` | Tracks the inventory operation started by create-or-update. Each call waits briefly for it to complete (or returns at once with `no-wait`); the agent repeats the call with the same session and operation until it completes. |
+| `azure_catalyst_inventory_create` | Creates (or reuses) the caller's inventory session on the Azure Migrate Discovery Service. Does not start processing; hands the session to the upload tool. |
+| `azure_catalyst_inventory_upload` | Starts the inventory operation for the session (Discovery Service invoke) and returns a write-only upload URL and an `azcopy` command, or the upload panel when it is enabled. |
+| `azure_catalyst_inventory_update` | Updates an existing inventory from the user's message alone (Discovery Service invoke `inputType: Text`), without a file. |
 | `azure_catalyst_inventory_wait` | Waits quietly, for up to a few minutes per call, for the inventory operation, when the latest inventory result asks for it. |
+| `azure_catalyst_inventory_status` | Returns the state of the inventory operation, and the inventory summary card when it finishes. |
 | `azure_catalyst_inventory_export` | Returns a read-only download URL and an `azcopy` command for an output of a finished inventory: the refined inventory (`output=refined`, the default; Discovery Service `artifacts=external`) or the offline zip (`output=offline`; `artifacts=internal`). |
+| `azure_catalyst_assessment_settings` | Shows the assessment settings card (target region and other settings), prefilled with a region found in the user's email when there is one. |
+| `azure_catalyst_assessment_create` | Starts an assessment of the user's inventory with the chosen settings. |
+| `azure_catalyst_assessment_wait` | Waits quietly, for up to a few minutes per call, for the assessment, when the latest assessment result asks for it. |
+| `azure_catalyst_assessment_status` | Returns the state of the assessment, and the assessment report card when it finishes. |
 | `azure_catalyst_businesscase_create` | Starts a business case from the user's inventory: a machine assessment from the collector ZIP (`inventory-sas-uri`) for a target region, then the HA skill on the Discovery Service and the business case evaluation. Returns at once with the `nextStatusParameters` for the status tool. The assessment calls go through `IAssessmentService`, which calls the Assessment Service with the caller's token. |
 | `azure_catalyst_businesscase_status` | Moves the business case to its next stage and returns its state, and the ROI report when it finishes. |
 | `azure_catalyst_businesscase_wait` | Waits quietly, for up to a few minutes per call, for the business case, when the latest business case result asks for it. |
@@ -103,10 +109,10 @@ az webapp config appsettings set -g $rg -n $app --settings `
 
 ```powershell
 az webapp config set -g $rg -n $app --startup-file `
-  "chmod +x /home/site/wwwroot/azmcp && /home/site/wwwroot/azmcp server start --transport http --tool azure_catalyst_inventory_createorupdate --tool azure_catalyst_inventory_status --tool azure_catalyst_inventory_wait --tool azure_catalyst_inventory_export --tool azure_catalyst_businesscase_create --tool azure_catalyst_businesscase_status --tool azure_catalyst_businesscase_wait --tool azure_catalyst_session_archive --outgoing-auth-strategy UseHostingEnvironmentIdentity"
+  "chmod +x /home/site/wwwroot/azmcp && /home/site/wwwroot/azmcp server start --transport http --tool azure_catalyst_inventory_create --tool azure_catalyst_inventory_upload --tool azure_catalyst_inventory_update --tool azure_catalyst_inventory_wait --tool azure_catalyst_inventory_status --tool azure_catalyst_inventory_export --tool azure_catalyst_assessment_settings --tool azure_catalyst_assessment_create --tool azure_catalyst_assessment_wait --tool azure_catalyst_assessment_status --tool azure_catalyst_businesscase_create --tool azure_catalyst_businesscase_status --tool azure_catalyst_businesscase_wait --tool azure_catalyst_session_archive --outgoing-auth-strategy UseHostingEnvironmentIdentity"
 ```
 
-- `--tool` limits the server to the eight Azure Catalyst tools.
+- `--tool` limits the server to the fourteen Azure Catalyst tools.
 - `--outgoing-auth-strategy UseHostingEnvironmentIdentity` avoids the default On-Behalf-Of setup; the tools
   forward the caller's token themselves and do not use the hosting identity.
 
@@ -137,14 +143,14 @@ curl.exe -s -X POST "$url/" -H "Authorization: Bearer $token" -H "Content-Type: 
 ```
 
 The second call requires Azure CLI to be pre-authorized on `<MCP_APP_ID>`. The response should list only
-the eight `azure_catalyst_*` tools in the table above.
+the fourteen `azure_catalyst_*` tools in the table above.
 
 ## 7. Optional: enable the inventory upload panel
 
-With the panel on, MCP Apps hosts such as Cowork show an upload panel for `azure_catalyst_inventory_createorupdate`
+With the panel on, MCP Apps hosts such as Cowork show an upload panel for `azure_catalyst_inventory_upload`
 instead of an `azcopy` command. The panel uploads the user's file with a single browser PUT to the write-only SAS URL,
-so the file never passes through MCP or the chat. It then polls `azure_catalyst_inventory_status` with `no-wait` and
-shows the operation's summary when the inventory finishes. Without the setting, the server keeps the `azcopy` flow.
+so the file never passes through MCP or the chat. It then tells `azure_catalyst_inventory_wait` that the file is
+uploaded, and the agent tracks the inventory to completion. Without the setting, the server keeps the `azcopy` flow.
 
 All three parts are needed:
 
@@ -168,8 +174,8 @@ All three parts are needed:
    `"validDomains": ["<WEB_APP_NAME>.azurewebsites.net", "<REPORT_STORAGE_ACCOUNT>.blob.core.windows.net"]`.
    Bump the plugin version and re-publish it.
 
-Verify with the same token as in step 6: in `tools/list`, `azure_catalyst_inventory_createorupdate` must have
-`_meta.ui.resourceUri` set to `ui://azuremigrate/inventory-upload-v3.html`, and `resources/read` for that URI must return
+Verify with the same token as in step 6: in `tools/list`, `azure_catalyst_inventory_upload` must have
+`_meta.ui.resourceUri` set to `ui://azuremigrate/inventory-upload-v6.html`, and `resources/read` for that URI must return
 the panel HTML with the storage origins in its CSP connect domains.
 
 Start a new chat after publishing, because an existing chat may keep the old tool list.
