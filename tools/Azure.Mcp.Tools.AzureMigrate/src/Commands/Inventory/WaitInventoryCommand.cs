@@ -14,8 +14,8 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 /// <summary>
 /// POC: waits quietly for an inventory operation, keeping the agent's turn open until it completes. Each call checks the operation
 /// like the status command, repeating for up to <see cref="WaitLimits.MaxWait"/>, and returns as soon as
-/// it completes or the time is up. While it waits the agent writes only the one progress line each result gives (none before the
-/// upload panel reports the file, so no "upload your file" text can reach the chat after the panel shows it arriving). Once it completes, the
+/// it completes or the time is up. While it waits the agent writes only the one progress line each result gives; waiting for the
+/// user's panel upload belongs to the upload tool ('await-upload'), which hands the operationId over here. Once it completes, the
 /// agent calls the status tool once to show the inventory summary card and replies once. A text-only change or question
 /// ('text-only') is tracked the same way but returns its result directly, so the agent answers in plain chat with no card.
 /// </summary>
@@ -26,12 +26,11 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
     Description = "Waits quietly, for up to a few minutes per call, for an Azure Catalyst inventory operation started by the " +
         "inventory upload or update tool. " + CreateInventoryCommand.ToolChain +
         "Prerequisite: an operationId from an inventory upload or update result. " +
-        "When: only when the 'instructions' of the latest inventory result say to call the inventory wait tool, including right " +
-        "after showing the upload panel (it then waits for the user's upload) and when " +
-        "the user says the file they chose in the upload panel is uploaded. " +
-        "How: pass 'session-id' and 'operation-id' from the latest upload or update result, unchanged (omit 'operation-id' when " +
-        "that result had none because the upload panel started it), and 'text-only' true when " +
-        "they came from the inventory update tool. Call it directly yourself, " +
+        "When: only when the 'instructions' of the latest inventory result say to call the inventory wait tool, including " +
+        "the hand-off once the inventory upload tool ('await-upload') returns the operationId of the user's panel upload. " +
+        "Never call it to wait for the user's file; the inventory upload tool does that. " +
+        "How: pass 'session-id' and 'operation-id' (required) from the latest upload or update result, unchanged, and " +
+        "'text-only' true when they came from the inventory update tool or an upload panel hand-off. Call it directly yourself, " +
         "one call at a time; never write or run a script or code to call it. " +
         "Returns: the same fields as the inventory status tool: 'status', 'isCompleted', 'instructions' and, when finished, either " +
         "'result' or 'errorCode'/'errorMessage'. " +
@@ -55,29 +54,11 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
     {
         if (string.IsNullOrWhiteSpace(options.OperationId))
         {
-            // The card-first upload panel starts the operation itself when the user picks the file, so the agent tracks it by
-            // session only. Hold the call, silently, until the panel reports the finished upload, so nothing appears in the chat
-            // (and the panel posts no message) until the file is in; then the agent writes the processing line.
-            string? sessionOperation = await WaitForPanelUploadAsync(options.SessionId, cancellationToken);
-            if (sessionOperation is null)
-            {
-                bool giveUp = InventoryUploadRegistry.UploadWaitExpired(options.SessionId, TimeSpan.FromMinutes(CreateInventoryCommand.UploadWindowMinutes));
-                context.Response.Status = HttpStatusCode.OK;
-                context.Response.Results = ResponseResult.Create(
-                    new GetInventoryStatusCommand.GetInventoryStatusCommandResult(true, null, null, options.SessionId, null,
-                        WaitingForFileUploadStatus, false, null, null, null, null,
-                        giveUp ? NotUploadedInstructions : WaitForUploadInstructions, false),
-                    AzureMigrateJsonContext.Default.GetInventoryStatusCommandResult);
-                context.Response.Message = string.Empty;
-                return context.Response;
-            }
-
-            InventoryUploadRegistry.ClearUploadWait(options.SessionId);
-            options.OperationId = sessionOperation;
+            // The wait tool only tracks an operation; receiving the panel's file belongs to the upload tool ('await-upload').
             context.Response.Status = HttpStatusCode.OK;
             context.Response.Results = ResponseResult.Create(
-                new GetInventoryStatusCommand.GetInventoryStatusCommandResult(true, null, null, options.SessionId, sessionOperation,
-                    "Running", false, null, null, null, null, GetInventoryStatusCommand.RunningInstructions(true, 0), false),
+                new GetInventoryStatusCommand.GetInventoryStatusCommandResult(false, "'operation-id' is required.", null,
+                    options.SessionId, null, null, false, null, null, null, null, MissingOperationInstructions, false),
                 AzureMigrateJsonContext.Default.GetInventoryStatusCommandResult);
             context.Response.Message = string.Empty;
             return context.Response;
@@ -137,8 +118,14 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
 
         if (result.Success && options.TextOnly == true)
         {
-            // A text change or question: keep 'result' so the agent answers in plain chat, and never hand off to the status card.
-            result = result with { Instructions = TextOnlyInstructions(result.Status, result.IsCompleted, result.ErrorCode, result.HasWarnings) };
+            // Text-only tracking (a refine change or question, or an import uploaded in the panel): keep 'result' so the agent
+            // answers in plain chat, and never hand off to the status card.
+            result = result with
+            {
+                Instructions = TextOnlyInstructions(
+                    result.Status, result.IsCompleted, result.ErrorCode, result.HasWarnings,
+                    import: InventoryUploadRegistry.IsUploaded(options.OperationId)),
+            };
         }
         else if (result.Success && result.IsCompleted && InventorySummaryWidget.IsEnabled)
         {
@@ -173,47 +160,13 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
         }
     }
 
-    /// <summary>How long one call without an operation-id holds for the panel's upload; tests shorten it.</summary>
-    internal static TimeSpan? UploadWaitOverride { get; set; }
-
-    /// <summary>Time between two checks for the panel's upload within one call.</summary>
-    internal static TimeSpan UploadCheckInterval { get; set; } = TimeSpan.FromSeconds(1);
-
-    /// <summary>Returns the operation the panel started and finished uploading for the session, or null if none within one call.</summary>
-    private static async Task<string?> WaitForPanelUploadAsync(string? sessionId, CancellationToken cancellationToken)
-    {
-        InventoryUploadRegistry.StartUploadWait(sessionId);
-        TimeSpan limit = UploadWaitOverride ?? WaitLimits.MaxWait;
-        Stopwatch elapsed = Stopwatch.StartNew();
-        while (true)
-        {
-            string? operationId = InventoryUploadRegistry.SessionOperation(sessionId);
-            if (operationId is not null && InventoryUploadRegistry.IsUploaded(operationId))
-            {
-                return operationId;
-            }
-
-            if (elapsed.Elapsed + UploadCheckInterval > limit)
-            {
-                return null;
-            }
-
-            await Task.Delay(UploadCheckInterval, cancellationToken);
-        }
-    }
-
     /// <summary>Status the wait returns while the inventory still waits for the user's file.</summary>
     internal const string WaitingForFileUploadStatus = "WaitingForFileUpload";
 
-    /// <summary>Instructions while the agent waits, by session, for the user to upload the file in the panel.</summary>
-    internal const string WaitForUploadInstructions = "The user has not finished uploading the file in the panel yet. Write " +
-        "nothing to the user. Call the inventory wait tool again right away with the same sessionId and no operation-id, and " +
-        "keep calling it until it returns an operationId. Call it directly yourself; never write or run a script or code to call it.";
-
-    /// <summary>Instructions when the user has not uploaded a file in the panel within the upload window.</summary>
-    internal const string NotUploadedInstructions = "The file has not been uploaded yet, so nothing is being processed. Reply " +
-        "only: 'I'll pick up your inventory as soon as you upload the file in the panel above and tell me.' and end your turn; do not " +
-        "call the inventory wait or status tool again until the user says the file is uploaded.";
+    /// <summary>Instructions when the wait tool is called without an operation-id.</summary>
+    internal const string MissingOperationInstructions = "Write nothing to the user. The inventory wait tool needs the " +
+        "operationId. If the upload panel is shown and the file is not in yet, call the inventory upload tool with the same " +
+        "sessionId and 'await-upload' true instead; it returns the operationId once the user's upload is done.";
 
     /// <summary>
     /// For a text-only change (not a question): the agent exports the refined inventory before replying and links it in the
@@ -228,14 +181,28 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
         "limit). If the export fails, leave the link out and do not mention it. For a question, do not call the export tool and " +
         "do not add a link.";
 
-    /// <summary>Returns the instructions for a text-only change or question: keep waiting quietly, or answer from its result.</summary>
-    internal static string TextOnlyInstructions(string? status, bool isCompleted, string? errorCode, bool hasWarnings = false)
+    /// <summary>Returns the instructions for text-only tracking: keep waiting quietly, or answer from its result.</summary>
+    /// <param name="status">The operation status.</param>
+    /// <param name="isCompleted">Whether the operation has completed.</param>
+    /// <param name="errorCode">The operation error code, if any.</param>
+    /// <param name="hasWarnings">Whether the inventory has data warnings.</param>
+    /// <param name="import">True for a new import uploaded in the panel: the final reply is the text inventory summary.</param>
+    internal static string TextOnlyInstructions(string? status, bool isCompleted, string? errorCode, bool hasWarnings = false, bool import = false)
     {
         if (!isCompleted)
         {
-            return "Write nothing to the user. Call the inventory wait tool again with the same sessionId, operationId and " +
+            return (import
+                    ? "Write once, only if you have not already, the exact line '" + GetInventoryStatusCommand.ProcessingLine +
+                        "', and nothing else. Call"
+                    : "Write nothing to the user. Call") + " the inventory wait tool again with the same sessionId, operationId and " +
                 "text-only true until isCompleted is true. If you must stop before it completes, reply only: 'I'm still checking " +
                 "your inventory. Ask me again in a minute.'";
+        }
+
+        if (import)
+        {
+            return "Reply once, in plain chat with no card; do not call the inventory status tool for it. " +
+                GetInventoryStatusCommand.GetInstructions(status ?? string.Empty, true, errorCode, hasWarnings: hasWarnings, summaryCard: false);
         }
 
         if (string.Equals(status, "Succeeded", StringComparison.OrdinalIgnoreCase))

@@ -151,19 +151,21 @@ With the panel on, MCP Apps hosts such as Cowork show an upload panel for `azure
 instead of an `azcopy` command. The flow is card-first:
 
 1. The agent calls `azure_catalyst_inventory_upload`. The server shows the panel without invoking the Discovery
-   Service. The agent writes one line asking the user to upload the file and, without ending its turn, calls
-   `azure_catalyst_inventory_wait` with the session id and no operation id. That call waits silently (no progress
-   messages) until the panel reports the upload; if nothing arrives it asks the agent to call it again, for up to 30 minutes.
+   Service and returns at once, so the panel renders. The agent writes one line asking the user to upload the file and,
+   in the same turn, calls `azure_catalyst_inventory_upload` again with `await-upload: true`. The upload tool only
+   receives the file: each such call waits quietly (about 80 seconds) for the panel's upload, and the agent calls it
+   again until it returns the operation id (the host shows its running indicator meanwhile). After about 30 minutes
+   without a file the agent stops and resumes at the user's next message.
 2. When the user picks a file, the panel calls `azure_catalyst_inventory_upload` with `start: true`. Only now does the
    server invoke the Discovery Service; it returns the write-only SAS URL and the operation id to the panel.
 3. The panel uploads the file with a single browser PUT to the SAS URL, so the file never passes through MCP or the
-   chat. It then silently tells the agent (`ui/update-model-context`) that the file is uploaded and to track it with
-   `azure_catalyst_inventory_status`, tells `azure_catalyst_inventory_wait` that the file is uploaded, and tracks the
-   inventory in the card by calling `azure_catalyst_inventory_status` with `no-wait: true` every 10 seconds. It posts
-   nothing to the chat; when the inventory finishes it passes the result to the agent with `ui/update-model-context`.
-4. The upload releases the agent's waiting call, which returns the operation id; the agent writes "Processing
-   inventory…" and tracks the inventory until it completes, then shows the summary. If the agent's turn had already
-   ended, it picks up the upload from its context at the user's next message.
+   chat. It then tells `azure_catalyst_inventory_wait` that the file is uploaded, silently tells the agent
+   (`ui/update-model-context`) the operation id as a fallback if its turn has ended, and shows only "Uploaded". The panel
+   shows no inventory progress of its own and posts nothing to the chat; progress appears in the chat as the agent's text.
+4. The pending `await-upload` call returns the operation id as soon as the upload finishes and hands tracking to the
+   status tracker: the agent writes "Processing inventory…" once, calls `azure_catalyst_inventory_wait` with the
+   operation id and `text-only` true until it completes (like a refine change), then replies in plain text with the
+   "Inventory ready: …" summary and download link; there is no summary card. The wait tool never waits for the file.
 
 Without the setting, the server keeps the `azcopy` flow.
 
@@ -190,7 +192,7 @@ All three parts are needed:
    Bump the plugin version and re-publish it.
 
 Verify with the same token as in step 6: in `tools/list`, `azure_catalyst_inventory_upload` must have
-`_meta.ui.resourceUri` set to `ui://azuremigrate/inventory-upload-v10.html`, and `resources/read` for that URI must return
+`_meta.ui.resourceUri` set to `ui://azuremigrate/inventory-upload-v12.html`, and `resources/read` for that URI must return
 the panel HTML with the storage origins in its CSP connect domains.
 
 Start a new chat after publishing, because an existing chat may keep the old tool list.

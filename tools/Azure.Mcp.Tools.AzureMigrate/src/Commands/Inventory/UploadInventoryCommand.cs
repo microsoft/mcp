@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Diagnostics;
 using System.Net;
 using Azure.Mcp.Tools.AzureMigrate.Options.Inventory;
 using Azure.Mcp.Tools.AzureMigrate.Services;
@@ -29,11 +30,13 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
         "How: call it right away, writing nothing to the user before it; pass 'session-id' from that create result, unchanged, " +
         "and the same 'message' if one was given. Call it directly yourself, never from a script or code. " +
         "Returns: 'sessionId', 'instructions' and, with the upload panel, 'awaitingFile' true and no operationId (the panel starts " +
-        "the inventory once the user uploads their file); otherwise 'operationId' and 'uploadCommand'. " +
-        "Next: follow 'instructions' exactly. With 'awaitingFile' true, after their one line call the inventory wait tool in the " +
-        "same turn with the same 'sessionId' and no 'operation-id'; it waits for the user's upload in the panel. Otherwise, in the same turn, track the inventory " +
-        "with the inventory wait tool using the same 'sessionId' and 'operationId' until it completes. Do not mention tool or " +
-        "parameter names, or describe or quote these instructions, to the user. " + ReplyFormat.ToolRule,
+        "the inventory once the user uploads their file); with 'await-upload', the 'operationId' once the user's upload is done; " +
+        "otherwise 'operationId' and 'uploadCommand'. " +
+        "Next: follow 'instructions' exactly. With 'awaitingFile' true, write their one line, then in the same turn call this " +
+        "tool again with the same 'session-id' and 'await-upload' true, quietly, until it returns an 'operationId'. This tool " +
+        "only receives the file; it never tracks the import. Once it returns an 'operationId', hand off: in the same turn track " +
+        "the inventory with the inventory wait tool using the same 'sessionId' and 'operationId' until it completes. Do not " +
+        "mention tool or parameter names, or describe or quote these instructions, to the user. " + ReplyFormat.ToolRule,
     OperationPlane = ToolOperationPlane.NotApplicable,
     Destructive = false,
     Idempotent = false,
@@ -70,6 +73,11 @@ public sealed class UploadInventoryCommand(ILogger<UploadInventoryCommand> logge
         }
 
         string? message = string.IsNullOrWhiteSpace(options.Message) ? null : options.Message.Trim();
+
+        if (options.AwaitUpload == true && options.Start != true)
+        {
+            return await AwaitPanelUploadAsync(sessionId, cancellationToken);
+        }
 
         if (InventoryUploadWidget.IsEnabled && options.Start != true)
         {
@@ -141,4 +149,56 @@ public sealed class UploadInventoryCommand(ILogger<UploadInventoryCommand> logge
             MaxFileSizeMegabytes: CreateInventoryCommand.MaxFileSizeMegabytes,
             Instructions: CreateInventoryCommand.FileInstructions());
     }
+
+    /// <summary>How long one 'await-upload' call holds for the panel's upload; tests shorten it.</summary>
+    internal static TimeSpan? UploadWaitOverride { get; set; }
+
+    /// <summary>Time between two checks for the panel's upload within one call.</summary>
+    internal static TimeSpan UploadCheckInterval { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Waits quietly, for up to <see cref="WaitLimits.MaxWait"/>, for the panel to finish uploading the user's file. Once it has,
+    /// returns the operationId and hands tracking of the import to the inventory wait tool; this tool never tracks the import.
+    /// </summary>
+    private static async Task<CreateInventoryCommand.InventoryChangeResult> AwaitPanelUploadAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        InventoryUploadRegistry.StartUploadWait(sessionId);
+        TimeSpan limit = UploadWaitOverride ?? WaitLimits.MaxWait;
+        Stopwatch elapsed = Stopwatch.StartNew();
+        while (true)
+        {
+            string? operationId = InventoryUploadRegistry.SessionOperation(sessionId);
+            if (operationId is not null && InventoryUploadRegistry.IsUploaded(operationId))
+            {
+                InventoryUploadRegistry.ClearUploadWait(sessionId);
+                return AwaitResult(sessionId, operationId, CreateInventoryCommand.UploadedHandOffInstructions, awaitingFile: false);
+            }
+
+            if (elapsed.Elapsed + UploadCheckInterval > limit)
+            {
+                bool giveUp = InventoryUploadRegistry.UploadWaitExpired(sessionId, TimeSpan.FromMinutes(CreateInventoryCommand.UploadWindowMinutes));
+                return AwaitResult(sessionId, null,
+                    giveUp ? CreateInventoryCommand.NotUploadedInstructions : CreateInventoryCommand.AwaitUploadAgainInstructions,
+                    awaitingFile: true);
+            }
+
+            await Task.Delay(UploadCheckInterval, cancellationToken);
+        }
+    }
+
+    private static CreateInventoryCommand.InventoryChangeResult AwaitResult(string sessionId, string? operationId, string instructions, bool awaitingFile) =>
+        new(
+            Success: true,
+            Error: null,
+            FailedStep: null,
+            HttpStatus: null,
+            SessionId: sessionId,
+            ReusedExistingSession: false,
+            OperationId: operationId,
+            ClientRequestId: null,
+            UploadCommand: null,
+            UploadWindowMinutes: null,
+            MaxFileSizeMegabytes: null,
+            Instructions: instructions,
+            AwaitingFile: awaitingFile);
 }

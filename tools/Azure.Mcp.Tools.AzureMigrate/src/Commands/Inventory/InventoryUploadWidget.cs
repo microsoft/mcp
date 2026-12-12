@@ -16,7 +16,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 /// </summary>
 internal static class InventoryUploadWidget
 {
-    internal const string ResourceUri = "ui://azuremigrate/inventory-upload-v10.html";
+    internal const string ResourceUri = "ui://azuremigrate/inventory-upload-v12.html";
 
     /// <summary>Comma-separated origins (e.g. https://acct.blob.core.windows.net) the widget may connect to.</summary>
     internal const string DomainsSetting = "AZMIGRATE_INVENTORY_WIDGET_DOMAINS";
@@ -261,30 +261,6 @@ internal static class InventoryUploadWidget
           function tellModel(textValue) {
             return send('ui/update-model-context', { content: [{ type: 'text', text: textValue }] }, 10000).catch(function () { });
           }
-          // The panel tracks the inventory itself with single status checks (no-wait), because the host cuts off widget tools/call
-          // after about 27 seconds. Each check is spaced on the panel's own timer.
-          var TRACK_INTERVAL_MS = 10000, TRACK_LIMIT_MS = 60 * 60 * 1000;
-          function track(startedAt) {
-            send('tools/call', { name: 'azure_catalyst_inventory_status', arguments: { 'session-id': ctx.sessionId, 'operation-id': ctx.operationId, 'no-wait': true } }, 20000)
-              .then(function (res) { return findResult(res, 0); }, function () { return null; })
-              .then(function (r) {
-                if (r && r.success && r.isCompleted) { finish(r); return; }
-                if (Date.now() - startedAt > TRACK_LIMIT_MS) {
-                  show('status', 'Still processing. Ask Copilot for the inventory status in a few minutes.', 'muted');
-                  return;
-                }
-                show('status', 'Processing your inventory' + (r && r.status ? ' (' + r.status + ')' : '') + '...', 'wait');
-                setTimeout(function () { track(startedAt); }, TRACK_INTERVAL_MS);
-              });
-          }
-          function finish(r) {
-            var ok = /^succeeded$/i.test(r.status || '');
-            el('title').textContent = ok ? 'Your inventory is ready' : 'Inventory did not complete';
-            show('status', ok ? 'Ask Copilot to show your inventory summary.' : 'Ask Copilot what went wrong with your inventory.', ok ? 'ok' : 'err');
-            tellModel('The user uploaded their inventory file in the upload panel and the inventory operation has finished with status ' +
-              (r.status || 'unknown') + ' (sessionId ' + ctx.sessionId + ', operationId ' + ctx.operationId + '). When the user next ' +
-              'asks about it, call the inventory wait tool with this sessionId and follow its instructions.');
-          }
           function put(f) {
             // A single Put Blob straight to the write-only SAS URL, like the portal's CSV import. The file never passes through
             // the MCP server or the chat. This needs a CORS rule on the storage account for the host's widget origin.
@@ -297,15 +273,16 @@ internal static class InventoryUploadWidget
               if (xhr.status === 201) {
                 setProgress(100); el('fmeta').textContent = '✓ Uploaded'; el('fmeta').className = 'fmeta ok';
                 rowEl.className = 'file done'; dropEl.style.display = 'none';
-                show('status', 'Uploaded. Processing your inventory...', 'wait');
-                // Silently tell the agent the file is uploaded and to track it with the status tool (no chat message).
+                show('status', 'Uploaded. Copilot shows the inventory progress in the chat.', 'ok');
+                // The agent is already tracking (chained wait); this silent note is a fallback if its turn ended (no chat message).
                 tellModel('The user has uploaded their inventory file in the upload panel (sessionId ' + ctx.sessionId +
-                  ', operationId ' + ctx.operationId + '). Call the inventory status tool with this sessionId and operationId ' +
-                  'now, or at your next turn, and follow its instructions to track the inventory until it completes.');
-                // Register the upload with the server, so a later wait from the agent finds the operation, then track it here.
-                var go = function () { track(Date.now()); };
+                  ', operationId ' + ctx.operationId + '). Tracking starts now: call the inventory wait tool with this sessionId and ' +
+                  'operationId and text-only true, unless you are already tracking it, and follow its instructions until ' +
+                  'the inventory completes; reply in plain text only.');
+                // Register the upload with the server: the agent's 'await-upload' call is waiting for it and then tracks the
+                // import in the chat as text. The panel shows no progress of its own.
                 send('tools/call', { name: 'azure_catalyst_inventory_wait', arguments: { 'session-id': ctx.sessionId, 'operation-id': ctx.operationId, 'uploaded': true } }, 20000)
-                  .then(go, go);
+                  .catch(function () { });
               } else {
                 setReady(true); rowEl.className = 'file failed';
                 show('status', 'Upload failed (HTTP ' + xhr.status + '). Try again, or ask for the command-line upload instead.', 'err');

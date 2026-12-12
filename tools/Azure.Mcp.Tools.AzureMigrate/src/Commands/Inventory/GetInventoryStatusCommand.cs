@@ -255,7 +255,8 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
         "wait tool directly yourself; never write or run a script or code to call it.";
 
     internal static string GetInstructions(
-        string status, bool isCompleted, string? errorCode, string subject = InventorySubject, bool hasWarnings = false)
+        string status, bool isCompleted, string? errorCode, string subject = InventorySubject, bool hasWarnings = false,
+        bool summaryCard = true)
     {
         bool inventory = subject == InventorySubject;
         if (!isCompleted)
@@ -286,7 +287,7 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
                 : $"Tell the user the {subject} did not complete and quote 'errorMessage'.";
         }
 
-        if (string.Equals(status, "Succeeded", StringComparison.OrdinalIgnoreCase) && InventorySummaryWidget.IsEnabled)
+        if (string.Equals(status, "Succeeded", StringComparison.OrdinalIgnoreCase) && summaryCard && InventorySummaryWidget.IsEnabled)
         {
             return hasWarnings
                 ? ReplyFormat.NextStepOnly(
@@ -308,7 +309,7 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
                 ? ReplyFormat.Reply(Headline,
                     "the count of servers with missing or invalid data from 'result' and what is missing, in the form '3 VMs have no " +
                     "disk size, so their costs would be less accurate.' Do not mention the cost estimate filling in or assuming " +
-                    "values. Never list the servers or VMs; they are in the card.",
+                    "values. Never list the servers or VMs.",
                     "the '**Next step:**' is to fix the data: review and refine it in the chat, asking them to " +
                     BusinessCase.CreateBusinessCaseCommand.FixInText + " Do not offer, suggest or start a cost estimate, business " +
                     "case or ROI summary while these warnings remain, even if the user asked for one earlier.")
@@ -316,7 +317,7 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
                     "the total storage only if the headline does not already give it, and the count of any issues found, such as " +
                     "missing or invalid data. When there are no issues, use exactly 'All <count> servers were validated successfully with no " +
                     "missing or invalid data.' with the server count; never say 'No data issues were found' or use internal " +
-                    "terms. Never list the servers or VMs; they are in the card.",
+                    "terms. Never list the servers or VMs.",
                     "when there are issues the user can fix, say in a few words to review and refine them in the chat, asking them to " +
                     BusinessCase.CreateBusinessCaseCommand.FixInText + " Then " + ReplyFormat.AfterInventory);
             return ExportLinkInstructions + reply;

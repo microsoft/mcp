@@ -29,4 +29,12 @@ public sealed class UploadInventoryOptions
     [Option(Description = "Optional. Set only by the upload panel when the user chooses their file, or by you only when the " +
         "user says the upload panel is missing or failed and needs the command-line upload. Otherwise omit it.")]
     public bool? Start { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether to wait, quietly, for the user to finish uploading the file in the upload panel.
+    /// The call returns the operationId once the upload is done, handing tracking to the inventory wait tool.
+    /// </summary>
+    [Option(Description = "Optional. Set true, with the same 'session-id', after the upload panel is shown, when the result's " +
+        "instructions say to wait for the user's upload. Otherwise omit it.")]
+    public bool? AwaitUpload { get; set; }
 }
