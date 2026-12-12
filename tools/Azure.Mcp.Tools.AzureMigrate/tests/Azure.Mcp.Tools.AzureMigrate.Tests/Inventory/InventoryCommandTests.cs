@@ -219,13 +219,14 @@ public class InventoryCommandTests
     }
 
     [Fact]
-    public void WidgetFileInstructions_ChainAwaitUploadAfterThePanelLine()
+    public void WidgetFileInstructions_ChainSessionOnlyWaitAfterThePanelLine()
     {
         string instructions = CreateInventoryCommand.WidgetFileInstructions();
 
         Assert.Contains($"'{CreateInventoryCommand.UploadInPanelLine}', and nothing else. Then, in the same turn", instructions);
-        Assert.Contains("inventory upload tool again with this sessionId and 'await-upload' true", instructions);
-        Assert.Contains("Never call the inventory status tool", instructions);
+        Assert.Contains("inventory wait tool with only this sessionId (no operation-id)", instructions);
+        Assert.Contains("Never call the inventory upload tool again", instructions);
+        Assert.DoesNotContain("await-upload", instructions);
         Assert.Contains("'start' true", instructions);
         Assert.DoesNotContain("end your turn", instructions, StringComparison.OrdinalIgnoreCase);
     }
@@ -258,49 +259,49 @@ public class InventoryCommandTests
     }
 
     [Fact]
-    public async Task Wait_WithoutOperationId_RedirectsToUploadAwait()
+    public async Task Wait_WithoutSessionOrOperation_AsksForSessionId()
     {
         var command = new WaitInventoryCommand(null!);
 
-        CommandResponse response = await command.ExecuteAsync(new CommandContext(), new WaitInventoryOptions { SessionId = "cardfirstnone" }, CancellationToken.None);
+        CommandResponse response = await command.ExecuteAsync(new CommandContext(), new WaitInventoryOptions(), CancellationToken.None);
 
         string json = JsonSerializer.Serialize(response.Results);
         Assert.Contains("operation-id", json);
-        Assert.Contains("await-upload", json);
+        Assert.DoesNotContain("await-upload", json);
     }
 
     [Fact]
-    public async Task UploadAwait_BeforePanelUpload_CallsAgainSilently()
+    public async Task SessionOnlyWait_BeforePanelUpload_CallsAgainSilently()
     {
-        UploadInventoryCommand.UploadWaitOverride = TimeSpan.FromMilliseconds(300);
-        UploadInventoryCommand.UploadCheckInterval = TimeSpan.FromMilliseconds(50);
+        WaitInventoryCommand.UploadWaitOverride = TimeSpan.FromMilliseconds(300);
+        WaitInventoryCommand.UploadCheckInterval = TimeSpan.FromMilliseconds(50);
         try
         {
-            CommandResponse response = await NewUploadCommand().ExecuteAsync(new CommandContext(), new UploadInventoryOptions { SessionId = "awaitnone", AwaitUpload = true }, CancellationToken.None);
+            CommandResponse response = await new WaitInventoryCommand(null!).ExecuteAsync(new CommandContext(), new WaitInventoryOptions { SessionId = "awaitnone" }, CancellationToken.None);
 
             string json = JsonSerializer.Serialize(response.Results);
             Assert.Contains("Write nothing to the user", json);
-            Assert.Contains("await-upload", json);
+            Assert.Contains("inventory wait tool again right away with only the same sessionId", json);
             Assert.DoesNotContain("end your turn", json);
         }
         finally
         {
-            UploadInventoryCommand.UploadWaitOverride = null;
-            UploadInventoryCommand.UploadCheckInterval = TimeSpan.FromSeconds(1);
+            WaitInventoryCommand.UploadWaitOverride = null;
+            WaitInventoryCommand.UploadCheckInterval = TimeSpan.FromSeconds(1);
             InventoryUploadRegistry.ClearUploadWait("awaitnone");
         }
     }
 
     [Fact]
-    public async Task UploadAwait_ReturnsOperationAndHandsOffToWaitOnceThePanelUploads()
+    public async Task SessionOnlyWait_ReturnsOperationAndHandsOffOnceThePanelUploads()
     {
         const string session = "awaitupload";
         InventoryUploadRegistry.SetSessionOperation(session, null);
-        UploadInventoryCommand.UploadWaitOverride = TimeSpan.FromSeconds(10);
-        UploadInventoryCommand.UploadCheckInterval = TimeSpan.FromMilliseconds(50);
+        WaitInventoryCommand.UploadWaitOverride = TimeSpan.FromSeconds(10);
+        WaitInventoryCommand.UploadCheckInterval = TimeSpan.FromMilliseconds(50);
         try
         {
-            Task<CommandResponse> wait = NewUploadCommand().ExecuteAsync(new CommandContext(), new UploadInventoryOptions { SessionId = session, AwaitUpload = true }, CancellationToken.None);
+            Task<CommandResponse> wait = new WaitInventoryCommand(null!).ExecuteAsync(new CommandContext(), new WaitInventoryOptions { SessionId = session }, CancellationToken.None);
 
             await Task.Delay(200, TestContext.Current.CancellationToken);
             Assert.False(wait.IsCompleted);
@@ -313,18 +314,22 @@ public class InventoryCommandTests
             Assert.Contains("op-await", json);
             Assert.Contains("Processing inventory", json);
             Assert.Contains("inventory wait tool with this sessionId and operationId and text-only true", json);
-            Assert.Contains("never call the inventory status tool", json);
+            Assert.Contains("Never call the inventory upload or status tool", json);
         }
         finally
         {
-            UploadInventoryCommand.UploadWaitOverride = null;
-            UploadInventoryCommand.UploadCheckInterval = TimeSpan.FromSeconds(1);
+            WaitInventoryCommand.UploadWaitOverride = null;
+            WaitInventoryCommand.UploadCheckInterval = TimeSpan.FromSeconds(1);
             InventoryUploadRegistry.SetSessionOperation(session, null);
         }
     }
 
-    private static UploadInventoryCommand NewUploadCommand() =>
-        new(Microsoft.Extensions.Logging.Abstractions.NullLogger<UploadInventoryCommand>.Instance, null!);
+    [Fact]
+    public void SessionSummaryInstructions_ShowBackendSummaryVerbatim()
+    {
+        Assert.Contains("exactly the text in 'summary', copied verbatim", WaitInventoryCommand.SessionSummaryInstructions);
+        Assert.Contains("no card", WaitInventoryCommand.SessionSummaryInstructions);
+    }
 
     [Theory]
     [InlineData(1, "checking your server details")]

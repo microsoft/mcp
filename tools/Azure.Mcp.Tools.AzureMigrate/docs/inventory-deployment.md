@@ -152,8 +152,9 @@ instead of an `azcopy` command. The flow is card-first:
 
 1. The agent calls `azure_catalyst_inventory_upload`. The server shows the panel without invoking the Discovery
    Service and returns at once, so the panel renders. The agent writes one line asking the user to upload the file and,
-   in the same turn, calls `azure_catalyst_inventory_upload` again with `await-upload: true`. The upload tool only
-   receives the file: each such call waits quietly (about 80 seconds) for the panel's upload, and the agent calls it
+   in the same turn, calls `azure_catalyst_inventory_wait` with only the `session-id` (no operation id). It does not call
+   the upload tool again, because the host would render a second panel for it. Each such wait call waits quietly
+   (about 80 seconds) for the panel's upload, and the agent calls it
    again until it returns the operation id (the host shows its running indicator meanwhile). After about 30 minutes
    without a file the agent stops and resumes at the user's next message.
 2. When the user picks a file, the panel calls `azure_catalyst_inventory_upload` with `start: true`. Only now does the
@@ -162,10 +163,12 @@ instead of an `azcopy` command. The flow is card-first:
    chat. It then tells `azure_catalyst_inventory_wait` that the file is uploaded, silently tells the agent
    (`ui/update-model-context`) the operation id as a fallback if its turn has ended, and shows only "Uploaded". The panel
    shows no inventory progress of its own and posts nothing to the chat; progress appears in the chat as the agent's text.
-4. The pending `await-upload` call returns the operation id as soon as the upload finishes and hands tracking to the
-   status tracker: the agent writes "Processing inventory…" once, calls `azure_catalyst_inventory_wait` with the
-   operation id and `text-only` true until it completes (like a refine change), then replies in plain text with the
-   "Inventory ready: …" summary and download link; there is no summary card. The wait tool never waits for the file.
+4. The pending session-only wait call returns the operation id as soon as the upload finishes and hands over to
+   tracking: the agent writes "Processing inventory…" once, calls `azure_catalyst_inventory_wait` with the
+   operation id and `text-only` true until it completes (like a refine change). When the import succeeds, the wait
+   tool reads the Discovery Service session (GET session) and returns its `outputSummary` as `summary`; the agent
+   replies with that text verbatim, in plain chat with no card. If the session has no summary, the agent falls back to
+   the "Inventory ready: …" reply.
 
 Without the setting, the server keeps the `azcopy` flow.
 

@@ -124,6 +124,29 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
     }
 
     /// <summary>
+    /// Reads the session's 'outputSummary' from the Discovery Service session (GET session), as the backend wrote it for the
+    /// latest operation. Returns null when it cannot be read or is empty.
+    /// </summary>
+    internal async Task<string?> GetSessionSummaryAsync(string baseUrl, string sessionId, CancellationToken cancellationToken)
+    {
+        (string? token, _) = DiscoveryServiceApi.GetBearerToken(_httpContextAccessor);
+        if (token is null)
+        {
+            return null;
+        }
+
+        DiscoveryServiceApi.DsResponse response = await DiscoveryServiceApi.SendAsync(
+            _logger, HttpMethod.Get, DiscoveryServiceApi.SessionUrl(baseUrl, sessionId), token, null, Guid.NewGuid().ToString(), "get session", cancellationToken);
+        if (response.Error is not null)
+        {
+            return null;
+        }
+
+        string? summary = DiscoveryServiceApi.ReadValue(response.Body, "properties", "outputSummary");
+        return string.IsNullOrWhiteSpace(summary) ? null : summary;
+    }
+
+    /// <summary>
     /// Checks the operation status and, while it is still running, checks again after each of <see cref="s_pollDelays"/>.
     /// A missing operation or a failure on the first check is returned straight away; later transient failures are retried.
     /// </summary>
@@ -375,5 +398,6 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
         string? ErrorMessage,
         int? RetryAfterSeconds,
         string? Instructions,
-        bool HasWarnings = false);
+        bool HasWarnings = false,
+        string? Summary = null);
 }

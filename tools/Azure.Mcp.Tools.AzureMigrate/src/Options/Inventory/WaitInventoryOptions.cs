@@ -19,8 +19,8 @@ public sealed class WaitInventoryOptions
     /// <summary>
     /// Gets or sets the operation ID.
     /// </summary>
-    [Option(Description = "Required. ID of the inventory operation (operationId, a GUID) returned by the inventory upload or " +
-        "update tool.")]
+    [Option(Description = "Optional. ID of the inventory operation (operationId, a GUID) returned by the inventory upload, update " +
+        "or wait tool. Omit it, passing only 'session-id', to wait for the user's upload in the upload panel.")]
     public string? OperationId { get; set; }
 
     /// <summary>

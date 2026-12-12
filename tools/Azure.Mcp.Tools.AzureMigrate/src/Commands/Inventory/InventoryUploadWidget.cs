@@ -279,7 +279,7 @@ internal static class InventoryUploadWidget
                   ', operationId ' + ctx.operationId + '). Tracking starts now: call the inventory wait tool with this sessionId and ' +
                   'operationId and text-only true, unless you are already tracking it, and follow its instructions until ' +
                   'the inventory completes; reply in plain text only.');
-                // Register the upload with the server: the agent's 'await-upload' call is waiting for it and then tracks the
+                // Register the upload with the server: the agent's session-only wait call is waiting for it and then tracks the
                 // import in the chat as text. The panel shows no progress of its own.
                 send('tools/call', { name: 'azure_catalyst_inventory_wait', arguments: { 'session-id': ctx.sessionId, 'operation-id': ctx.operationId, 'uploaded': true } }, 20000)
                   .catch(function () { });

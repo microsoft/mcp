@@ -74,8 +74,8 @@ public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logge
 
     /// <summary>The order of the inventory tools, repeated in each of their descriptions so the agent chains them correctly.</summary>
     internal const string ToolChain = "Inventory tool order: 1. inventory create (session, and the 'continue or start new' choice); " +
-        "2. inventory upload (upload panel, needs the sessionId from create; then 'await-upload' until the user's file is in, " +
-        "which returns the operationId); 3. inventory wait with that operationId until complete; 4. only after a completed " +
+        "2. inventory upload (upload panel, needs the sessionId from create); 3. inventory wait: first with only the sessionId " +
+        "until the user's file is in (it returns the operationId), then with that operationId until complete; 4. only after a completed " +
         "inventory: inventory update (questions and text changes) and inventory " +
         "export (download links). Never skip a step or call a later tool without the IDs from the earlier one. ";
     internal const string FilePathPlaceholder = "<path to your file>";
@@ -228,39 +228,40 @@ public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logge
     /// <summary>Returns the instructions for the card-first upload panel, shown before any inventory operation starts.</summary>
     /// <remarks>
     /// Reasons for each part of the text:
-    /// - Chain 'await-upload' in the same turn: the upload tool owns receiving the file and returns the operationId once the
-    ///   panel's upload is done, so tracking starts with no user message. The first call returns at once so the panel renders.
-    /// - Hand off to the wait tool: the upload tool never tracks the import; the wait tool (text-only) does, like a refine change.
+    /// - Chain the session-only wait in the same turn: the wait tool waits for the panel's upload and returns the operationId,
+    ///   so tracking starts with no user message. It is not the upload tool, so no second panel renders.
+    /// - Hand off to text-only tracking: the import is tracked like a refine change, and its final reply is the session summary.
     /// - Hide 'uploadCommand': the azcopy command is a fallback only, for hosts that cannot render the panel, or storage without
     ///   the CORS rule; the agent gets it by starting the upload itself.
     /// </remarks>
     internal static string WidgetFileInstructions() =>
         "The upload panel shown with this result lets the user choose their file " +
         $"(at most {MaxFileSizeMegabytes} MB). The inventory has not started yet: the panel starts it once the file is chosen. " +
-        $"Write exactly one line, '{UploadInPanelLine}', and nothing else. Then, in the same turn, call the inventory upload " +
-        "tool again with this sessionId and 'await-upload' true; it waits quietly for the user's upload in the panel and " +
-        "returns the operationId once the file is in. Follow its instructions. Never call the inventory status tool for it. " +
+        $"Write exactly one line, '{UploadInPanelLine}', and nothing else. Then, in the same turn, call the inventory wait " +
+        "tool with only this sessionId (no operation-id); it waits quietly for the user's upload in the panel and " +
+        "returns the operationId once the file is in. Follow its instructions. Never call the inventory upload tool again to " +
+        "wait for the file, and never call the inventory status tool for it. " +
         "Do not ask them to send the file in the chat. Only if they say the panel is missing or the upload failed, call the " +
         "inventory upload tool again with this sessionId and 'start' true, and follow that result's instructions for the " +
         "command-line upload (AzCopy v10).";
 
-    /// <summary>Instructions while an 'await-upload' call is still waiting for the panel's upload.</summary>
+    /// <summary>Instructions while a session-only wait is still waiting for the panel's upload.</summary>
     internal const string AwaitUploadAgainInstructions = "The user has not finished uploading the file in the panel yet. Write " +
-        "nothing to the user. Call the inventory upload tool again right away with the same sessionId and 'await-upload' true, " +
+        "nothing to the user. Call the inventory wait tool again right away with only the same sessionId (no operation-id), " +
         "and keep calling it until it returns an operationId. Call it directly yourself; never write or run a script or code to " +
         "call it.";
 
-    /// <summary>Instructions once the panel's upload is done: the upload tool hands tracking to the wait tool.</summary>
+    /// <summary>Instructions once the panel's upload is done: the session-only wait hands over the operationId.</summary>
     internal static readonly string UploadedHandOffInstructions = "The file is uploaded and the inventory is now being " +
         $"processed. Write exactly the line '{GetInventoryStatusCommand.ProcessingLine}' and nothing else. Then, in the same " +
-        "turn, hand off tracking: call the inventory wait tool with this sessionId and operationId and text-only true, calling " +
+        "turn, call the inventory wait tool with this sessionId and operationId and text-only true, calling " +
         "it again until isCompleted is true and writing nothing else to the user between calls; then reply once in plain text " +
-        "as its final result says. Do not call the inventory upload tool again for it, and never call the inventory status tool.";
+        "as its final result says. Never call the inventory upload or status tool for it.";
 
     /// <summary>Instructions when the user has not uploaded a file in the panel within the upload window.</summary>
     internal const string NotUploadedInstructions = "The file has not been uploaded yet, so nothing is being processed. Reply " +
         "only: 'I'll pick up your inventory as soon as you upload the file in the panel above and tell me.' and end your turn. " +
-        "When the user says the file is uploaded, call the inventory upload tool with the same sessionId and 'await-upload' true.";
+        "When the user says the file is uploaded, call the inventory wait tool with only the same sessionId.";
 
     internal static readonly string RetryOnceInstructions = ReplyFormat.Failure(
         "Inventory could not be started (temporary service problem).",
