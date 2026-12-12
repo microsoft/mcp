@@ -1,0 +1,68 @@
+# Targeted evals: argument names in namespace mode.
+# The agent reaches the right command but sends stale option names (for example --table-name, which
+# 0.5.3 renamed to --table) and gets "Request rejected due to unknown arguments: ...".
+# Pass means the agent reaches the command with its current option names. A server that silently
+# binds a stale name fails (no-silent-stale-option), which is what the PR #4437 alias would have done.
+#
+# No lab: SUBSCRIPTION defaults to a made-up GUID, so correctly routed calls fail at Azure.
+#   node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/ns-argument-names.yaml [--dry-run | --baseline-only]
+name: ns-argument-names
+
+target:
+  baselineRef: HEAD
+  # Argument validation and the router only. tools/* is read-only, so no per-option aliases.
+  editablePaths:
+    - core/Microsoft.Mcp.Core/src/Commands/CommandExtensions.cs
+    - core/Microsoft.Mcp.Core/src/Areas/Server/Commands/ToolLoading/
+    - core/Microsoft.Mcp.Core/tests/Microsoft.Mcp.Core.Tests/Areas/Server/Commands/CommandExtensionsTests.cs
+    - core/Microsoft.Mcp.Core/tests/Microsoft.Mcp.Core.Tests/Areas/Server/Commands/ToolLoading/
+    - servers/Azure.Mcp.Server/changelog-entries/
+
+evaluations:
+  root: eng/tools/McpHillClimber/evals
+  params: {}
+  development:
+    - ns-argument-names/dev.eval.yaml       # monitor, storage (container, blob), appconfig
+  heldOut:
+    - ns-argument-names/heldout.eval.yaml   # kusto (query, table schema), cosmos, servicebus, search, aks
+models:
+  answers: [claude-sonnet-5]
+  judges: [claude-sonnet-5]   # required by the schema; these evals use only deterministic graders
+
+improvementAgent:
+  enabled: true
+  model: claude-opus-5.5
+  maxTestRepairs: 2
+
+mcp:
+  serverName: azmcp
+
+# No objective.toolFailures: with a made-up subscription every routed call fails at Azure, so the
+# failure count would reward silently binding stale names. Acceptance is on pass rate instead; the
+# graders check the server's response text, not whether the call failed.
+
+experiment:
+  repetitions: 3
+  heldOutRepetitions: 3
+
+acceptance:
+  minimumPassRateImprovementPoints: 15
+  maximumScenarioRegressionPoints: 0
+  maximumModelRegressionPoints: 0
+  minimumMcpInvocationRate: 0.9
+
+heldOutAcceptance:
+  minimumPassRateImprovementPoints: 10
+  maximumScenarioRegressionPoints: 0
+  maximumModelRegressionPoints: 0
+  minimumMcpInvocationRate: 0.9
+
+refinement:
+  minimumScoreImprovementPoints: 1
+  maximumPassRateRegressionPoints: 0
+
+limits:
+  maxIterations: 4
+  maxAnswerGenerations: 200
+  maxJudgeCalls: 200   # the planner may count one per generation even without prompt graders
+  maxDurationMinutes: 240
