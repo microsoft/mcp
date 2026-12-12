@@ -272,4 +272,31 @@ public class PolicyCreateCommandTests : SubscriptionCommandUnitTestsBase<PolicyC
         Assert.Contains("instant restore 1-5 days for Standard policies", response.Message);
         Assert.DoesNotContain("NO_PARAM", response.Message);
     }
+
+    [Fact]
+    public async Task ExecuteAsync_AzureFileShareInvalidParameterWithoutName_DoesNotQuoteVmLimits()
+    {
+        Service.CreatePolicyAsync(
+            Arg.Any<PolicyCreateRequest>(),
+            Arg.Is("v"), Arg.Is("rg"), Arg.Is("sub"),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new RequestFailedException(400,
+                "Parameter NO_PARAM in request is invalid. Please provide correct value for parameter NO_PARAM",
+                "UserErrorInvalidRequestParameter", null));
+
+        var response = await ExecuteCommandAsync(
+            "--subscription", "sub",
+            "--vault", "v",
+            "--resource-group", "rg",
+            "--policy", "p",
+            "--workload-type", "AzureFileShare",
+            "--daily-retention-days", "30");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("Options supplied: --daily-retention-days.", response.Message);
+        Assert.Contains("Azure Files snapshot-tier policy limits", response.Message);
+        Assert.DoesNotContain("Azure VM policy limits", response.Message);
+        Assert.DoesNotContain("NO_PARAM", response.Message);
+    }
 }
