@@ -327,8 +327,32 @@ public class InventoryCommandTests
     [Fact]
     public void SessionSummaryInstructions_ShowBackendSummaryVerbatim()
     {
-        Assert.Contains("exactly the text in 'summary', copied verbatim", WaitInventoryCommand.SessionSummaryInstructions);
-        Assert.Contains("no card", WaitInventoryCommand.SessionSummaryInstructions);
+        string unknown = WaitInventoryCommand.SessionSummaryInstructions(outputResult: null, hasWarnings: false);
+        Assert.Contains("exactly the text in 'summary', copied verbatim", unknown);
+        Assert.Contains("no card", unknown);
+        Assert.Contains("'**Next step:** '", unknown);
+        Assert.Contains("create an assessment", unknown);
+        Assert.Contains("output 'refined'", unknown);
+        Assert.Contains("[Download the refined inventory](<downloadUrl>)", unknown);
+        Assert.Contains("if the summary reports any issue with the import or upload", unknown);
+        Assert.Contains("review and refine", unknown);
+
+        string completed = WaitInventoryCommand.SessionSummaryInstructions(outputResult: "Completed", hasWarnings: false);
+        Assert.Contains("[Download the refined inventory](<downloadUrl>)", completed);
+        Assert.Contains("create an assessment", completed);
+        Assert.DoesNotContain("review and refine", completed);
+
+        string backendWarnings = WaitInventoryCommand.SessionSummaryInstructions(outputResult: "CompletedWithWarnings", hasWarnings: false);
+        Assert.Contains("[Download the refined inventory](<downloadUrl>)", backendWarnings);
+        Assert.Contains("missing or invalid data", backendWarnings);
+        Assert.DoesNotContain("create an assessment", backendWarnings);
+
+        string textWarnings = WaitInventoryCommand.SessionSummaryInstructions(outputResult: "Completed", hasWarnings: true);
+        Assert.Contains("missing or invalid data", textWarnings);
+        Assert.DoesNotContain("create an assessment", textWarnings);
+
+        Assert.True(WaitInventoryCommand.HasImportWarnings("completedwithwarnings", false));
+        Assert.False(WaitInventoryCommand.HasImportWarnings("Completed", false));
     }
 
     [Theory]

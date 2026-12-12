@@ -167,8 +167,12 @@ instead of an `azcopy` command. The flow is card-first:
    tracking: the agent writes "Processing inventory…" once, calls `azure_catalyst_inventory_wait` with the
    operation id and `text-only` true until it completes (like a refine change). When the import succeeds, the wait
    tool reads the Discovery Service session (GET session) and returns its `outputSummary` as `summary`; the agent
-   replies with that text verbatim, in plain chat with no card. If the session has no summary, the agent falls back to
-   the "Inventory ready: …" reply.
+   replies with that text verbatim, in plain chat with no card, followed by the refined inventory download link (the
+   agent exports it with `output` `refined`, as for a refine change) and a bold **Next step:** line. The next step is
+   driven by the session's `outputResult` (operation status carries no warnings state): `CompletedWithWarnings` (or
+   warnings in the result text) asks the user to review and refine the inventory, and `Completed` offers the
+   assessment. When `outputResult` is absent or another value, the agent asks to refine if the summary reports any issue
+   and otherwise offers the assessment. If the session has no summary, the agent falls back to the "Inventory ready: …" reply.
 
 Without the setting, the server keeps the `azcopy` flow.
 

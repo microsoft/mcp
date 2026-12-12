@@ -124,12 +124,18 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
             // Text-only tracking (a refine change or question, or an import uploaded in the panel): keep 'result' so the agent
             // answers in plain chat, and never hand off to the status card.
             bool import = InventoryUploadRegistry.IsUploaded(options.OperationId);
-            string? summary = import && result.IsCompleted && string.Equals(result.Status, "Succeeded", StringComparison.OrdinalIgnoreCase)
+            (string? summary, string? outputResult) = import && result.IsCompleted && string.Equals(result.Status, "Succeeded", StringComparison.OrdinalIgnoreCase)
                 ? await _statusCommand.GetSessionSummaryAsync(DiscoveryServiceApi.BaseUrl, options.SessionId!.Trim(), cancellationToken)
-                : null;
+                : (null, null);
             result = summary is not null
                 // A panel import's final reply is the backend's session summary, shown exactly as the backend wrote it.
-                ? result with { Summary = summary, Result = null, Instructions = SessionSummaryInstructions }
+                ? result with
+                {
+                    Summary = summary,
+                    Result = null,
+                    HasWarnings = HasImportWarnings(outputResult, result.HasWarnings),
+                    Instructions = SessionSummaryInstructions(outputResult, result.HasWarnings),
+                }
                 : result with
                 {
                     Instructions = TextOnlyInstructions(
@@ -177,11 +183,47 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
         "sessionId from the latest inventory result: pass it alone to wait for the user's upload in the panel, or with the " +
         "operationId to track an inventory operation.";
 
-    /// <summary>Final instructions for a panel import: reply with the backend's session summary, unchanged.</summary>
-    internal const string SessionSummaryInstructions = "The inventory is ready. Reply once, in plain chat with no card, with " +
-        "exactly the text in 'summary', copied verbatim: every word, number, line break and Markdown mark. Do not add, remove, " +
-        "reword, shorten or summarise anything, and write nothing before or after it. Do not call the inventory status or " +
-        "export tool for it.";
+    /// <summary>
+    /// Returns true when a panel import has warnings: the session's 'outputResult' is 'CompletedWithWarnings', or the operation
+    /// result text reports data-quality warnings.
+    /// </summary>
+    internal static bool HasImportWarnings(string? outputResult, bool hasWarnings) =>
+        hasWarnings || string.Equals(outputResult, CompletedWithWarningsResult, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The Discovery Service session 'outputResult' for a run that completed with warnings.</summary>
+    internal const string CompletedWithWarningsResult = "CompletedWithWarnings";
+
+    /// <summary>
+    /// Final instructions for a panel import: reply with the backend's session summary, unchanged, then the refined inventory's
+    /// download link (as for a text-only change) and the journey's '**Next step:**' line: refining the data when the session's
+    /// 'outputResult' is 'CompletedWithWarnings' or the result reports warnings, the assessment offer when it is 'Completed'
+    /// without warnings, and otherwise (absent, 'Unknown' or 'Failed') whichever the summary calls for.
+    /// </summary>
+    /// <param name="outputResult">The session's 'outputResult', or null when absent.</param>
+    /// <param name="hasWarnings">Whether the operation result text reports data-quality warnings.</param>
+    internal static string SessionSummaryInstructions(string? outputResult, bool hasWarnings) =>
+        "The inventory is ready. Before you reply, call the inventory export tool once with the same sessionId and output " +
+        "'refined'; do not follow that export result's instructions and do not reply separately for it. Then reply once, in " +
+        "plain chat with no card. First write exactly the text in 'summary', copied verbatim: every word, number, line break and " +
+        "Markdown mark. Do not add, remove, reword, shorten or summarise anything in it, and write nothing before it. This " +
+        "overrides the 3-line rule for this reply. Then, after one blank line, write exactly: 'Here is your refined inventory: " +
+        "**[Download the refined inventory](<downloadUrl>)**. The link stays active for a limited time; ask me anytime for a " +
+        "fresh one.', using downloadUrl exactly as returned, without retyping or shortening it. If the export fails, leave this " +
+        "line out and do not mention it. Then, after one blank line, add one line in bold, '**Next step:** ' followed by " +
+        (HasImportWarnings(outputResult, hasWarnings)
+            ? RefineNextStep
+            : string.Equals(outputResult, "Completed", StringComparison.OrdinalIgnoreCase)
+                ? ReplyFormat.AfterInventory
+                : "this rule: if the summary reports any issue with the import or upload (for example warnings, errors, missing " +
+                    "or invalid data, or records that could not be read or processed), " + RefineNextStep + " Otherwise, " +
+                    ReplyFormat.AfterInventory) +
+        " Write nothing after that line. Do not call the inventory status tool for it.";
+
+    /// <summary>The '**Next step:**' text asking the user to refine an inventory whose import reported issues.</summary>
+    private const string RefineNextStep =
+        "a few words asking them to review and refine the servers with missing or invalid data in the chat, asking them to " +
+        BusinessCase.CreateBusinessCaseCommand.FixInText + " Do not offer, suggest or start a cost estimate, business case or " +
+        "ROI summary while these issues remain, even if the user asked for one earlier.";
 
     /// <summary>How long one session-only wait call holds for the panel's upload; tests shorten it.</summary>
     internal static TimeSpan? UploadWaitOverride { get; set; }

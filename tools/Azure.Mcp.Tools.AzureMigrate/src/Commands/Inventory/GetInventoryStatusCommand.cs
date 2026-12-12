@@ -124,26 +124,28 @@ public sealed class GetInventoryStatusCommand(ILogger<GetInventoryStatusCommand>
     }
 
     /// <summary>
-    /// Reads the session's 'outputSummary' from the Discovery Service session (GET session), as the backend wrote it for the
-    /// latest operation. Returns null when it cannot be read or is empty.
+    /// Reads the session's 'outputSummary' and 'outputResult' from the Discovery Service session (GET session), as the backend
+    /// wrote them for the latest operation. Summary is null when it cannot be read or is empty; OutputResult is null when absent
+    /// (otherwise 'Completed', 'CompletedWithWarnings', 'Failed' or 'Unknown').
     /// </summary>
-    internal async Task<string?> GetSessionSummaryAsync(string baseUrl, string sessionId, CancellationToken cancellationToken)
+    internal async Task<(string? Summary, string? OutputResult)> GetSessionSummaryAsync(string baseUrl, string sessionId, CancellationToken cancellationToken)
     {
         (string? token, _) = DiscoveryServiceApi.GetBearerToken(_httpContextAccessor);
         if (token is null)
         {
-            return null;
+            return (null, null);
         }
 
         DiscoveryServiceApi.DsResponse response = await DiscoveryServiceApi.SendAsync(
             _logger, HttpMethod.Get, DiscoveryServiceApi.SessionUrl(baseUrl, sessionId), token, null, Guid.NewGuid().ToString(), "get session", cancellationToken);
         if (response.Error is not null)
         {
-            return null;
+            return (null, null);
         }
 
         string? summary = DiscoveryServiceApi.ReadValue(response.Body, "properties", "outputSummary");
-        return string.IsNullOrWhiteSpace(summary) ? null : summary;
+        string? outputResult = DiscoveryServiceApi.ReadValue(response.Body, "properties", "outputResult");
+        return (string.IsNullOrWhiteSpace(summary) ? null : summary, string.IsNullOrWhiteSpace(outputResult) ? null : outputResult);
     }
 
     /// <summary>
