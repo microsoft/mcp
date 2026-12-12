@@ -142,7 +142,7 @@ To use a CIMD-capable client with the remote server:
 3. **Configure the authorization server.** Set `McpServer:AuthorizationServers` to the `https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08` identifier, which supports CIMD. Without it, the server advertises the standard v2.0 identifier, which may not support CIMD.
 4. **Approve access.** The client requests the advertised resource and delegated scope. Follow Microsoft's [CIMD client management guide](https://learn.microsoft.com/entra/agent-id/manage-client-id-metadata-document-clients) for current tenant approval and consent requirements. The signed-in user also needs appropriate Azure RBAC permissions for the requested operations.
 
-To validate CIMD authentication end to end in a test tenant and subscription, use the [Validate Remote CIMD skill](../.github/skills/validate-remote-cimd/SKILL.md). It walks you through deploying the remote server to Azure Container Apps, publishing the client metadata document as a public GitHub gist, and running a test MCP client to verify sign-in and tool discovery.
+To validate CIMD authentication end to end in a test tenant and subscription, use the [Validate Remote CIMD skill](https://github.com/microsoft/mcp/blob/main/.github/skills/validate-remote-cimd/SKILL.md). It walks you through deploying the remote server to Azure Container Apps, publishing the client metadata document as a public GitHub gist, and running a test MCP client to verify sign-in and tool discovery.
 
 ### Protected Resource Metadata and Endpoint Configuration
 
