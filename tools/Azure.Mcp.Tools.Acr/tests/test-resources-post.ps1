@@ -12,6 +12,7 @@ $ProgressPreference = "SilentlyContinue"
 
 . "$PSScriptRoot/../../../eng/common/scripts/common.ps1"
 . "$PSScriptRoot/../../../eng/scripts/helpers/TestResourcesHelpers.ps1"
+. "$PSScriptRoot/../../../eng/common/scripts/Helpers/PSModule-Helpers.ps1"
 
 $testSettings = New-TestSettings @PSBoundParameters -OutputPath $PSScriptRoot
 
@@ -35,16 +36,15 @@ function Install-AzModulesIfNeeded {
     $hasResources = [bool](Get-Module -ListAvailable Az.Resources)
     if ($hasAccounts -and $hasAcr -and $hasResources) { return $true }
 
-    Write-Host "Required Az modules missing. Attempting installation (CurrentUser scope)..."
+    Write-Host "Required Az modules missing. Installing from the azure-sdk-tools feed (CurrentUser scope)..."
     try {
-        if (-not $hasAccounts) { Install-Module -Name Az.Accounts -Scope CurrentUser -Force -AllowClobber -ErrorAction Stop }
-        if (-not $hasAcr) { Install-Module -Name Az.ContainerRegistry -Scope CurrentUser -Force -AllowClobber -ErrorAction Stop }
-        if (-not $hasResources) { Install-Module -Name Az.Resources -Scope CurrentUser -Force -AllowClobber -ErrorAction Stop }
+        if (-not $hasAccounts) { $null = Install-ModuleIfNotInstalled "Az.Accounts" "5.5.5" }
+        if (-not $hasAcr) { $null = Install-ModuleIfNotInstalled "Az.ContainerRegistry" "5.2.1" }
+        if (-not $hasResources) { $null = Install-ModuleIfNotInstalled "Az.Resources" "10.2.3" }
     }
     catch {
-        Write-Warning "Failed to install specific Az modules: $($_.Exception.Message). Attempting to install Az meta-module..."
-        try { Install-Module -Name Az -Scope CurrentUser -Force -AllowClobber -ErrorAction Stop }
-        catch { Write-Warning "Failed to install Az modules: $($_.Exception.Message)"; return $false }
+        Write-Warning "Failed to install Az modules: $($_.Exception.Message)"
+        return $false
     }
 
     return ([bool](Get-Module -ListAvailable Az.Accounts) -and [bool](Get-Module -ListAvailable Az.ContainerRegistry) -and [bool](Get-Module -ListAvailable Az.Resources))

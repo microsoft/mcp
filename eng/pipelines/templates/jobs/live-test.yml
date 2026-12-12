@@ -56,6 +56,14 @@ jobs:
       EnvVars:
         Pool: $(Pool)
 
+  # Test resource scripts install PowerShell modules from the azure-sdk-tools feed anonymously,
+  # which only serves versions already saved in the feed. Authenticate to save pinned versions from upstream.
+  - pwsh: ./eng/scripts/Initialize-TestResourcesPSModules.ps1 -TestResourcesDirectory '$(Build.SourcesDirectory)/$(TestResourcesPath)'
+    displayName: "Save test resource PowerShell modules to feed"
+    workingDirectory: $(Build.SourcesDirectory)
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
   - template: /eng/common/TestResources/deploy-test-resources.yml
     parameters:
       ServiceConnection: azure-sdk-tests-public
