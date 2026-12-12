@@ -298,6 +298,7 @@ public sealed class CommandFactoryToolLoader(
         var tool = new Tool
         {
             Name = fullName,
+            Title = command.Title,
             Description = underlyingCommand.Description,
         };
 
@@ -323,6 +324,7 @@ public sealed class CommandFactoryToolLoader(
         {
             meta[McpHelper.LocalRequiredHintMetaKey] = metadata.LocalRequired;
         }
+        Microsoft.Mcp.Core.Areas.Server.McpApps.McpAppRegistry.AddToolMeta(command.Id, meta);
         tool.Meta = meta;
 
         var resultTypeInfo = structuredOutputEnabled

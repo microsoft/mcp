@@ -445,6 +445,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
         var tool = new Tool
         {
             Name = fullName,
+            Title = command.Title,
             Description = underlyingCommand.Description,
         };
 
@@ -469,6 +470,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
         {
             meta[McpHelper.LocalRequiredHintMetaKey] = metadata.LocalRequired;
         }
+        Microsoft.Mcp.Core.Areas.Server.McpApps.McpAppRegistry.AddToolMeta(command.Id, meta);
         tool.Meta = meta;
 
         var options = command.GetCommand().Options
