@@ -10,25 +10,25 @@ namespace Azure.Mcp.Tools.StorageSync.Models;
 /// Upload or download activity details for a server endpoint sync session.
 /// </summary>
 public sealed record ServerEndpointSyncActivityStatusSchema(
-    [property: JsonPropertyName("timestamp")] DateTimeOffset? Timestamp = null,
-    [property: JsonPropertyName("perItemErrorCount")] long? PerItemErrorCount = null,
-    [property: JsonPropertyName("appliedItemCount")] long? AppliedItemCount = null,
-    [property: JsonPropertyName("totalItemCount")] long? TotalItemCount = null,
-    [property: JsonPropertyName("appliedBytes")] long? AppliedBytes = null,
-    [property: JsonPropertyName("totalBytes")] long? TotalBytes = null,
-    [property: JsonPropertyName("syncMode")] string? SyncMode = null,
-    [property: JsonPropertyName("sessionMinutesRemaining")] int? SessionMinutesRemaining = null,
-    [property: JsonPropertyName("remainingFileCount")] long? RemainingFileCount = null,
-    [property: JsonPropertyName("remainingDirectoryCount")] long? RemainingDirectoryCount = null,
-    [property: JsonPropertyName("remainingDeleteCount")] long? RemainingDeleteCount = null,
-    [property: JsonPropertyName("remainingLogicalSizeBytes")] long? RemainingLogicalSizeBytes = null,
-    [property: JsonPropertyName("isRemainingFinal")] bool? IsRemainingFinal = null,
-    [property: JsonPropertyName("recentItemsPerSecond")] double? RecentItemsPerSecond = null,
-    [property: JsonPropertyName("recentMegabytesPerSecond")] double? RecentMegabytesPerSecond = null,
-    [property: JsonPropertyName("inProgressLargeFilePath")] string? InProgressLargeFilePath = null,
-    [property: JsonPropertyName("inProgressLargeFileSizeBytes")] long? InProgressLargeFileSizeBytes = null,
-    [property: JsonPropertyName("inProgressLargeFilePercentComplete")] int? InProgressLargeFilePercentComplete = null,
-    [property: JsonPropertyName("warning")] string? Warning = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? Timestamp = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? PerItemErrorCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? AppliedItemCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? TotalItemCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? AppliedBytes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? TotalBytes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? SyncMode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? SessionMinutesRemaining = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? RemainingFileCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? RemainingDirectoryCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? RemainingDeleteCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? RemainingLogicalSizeBytes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool? IsRemainingFinal = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] double? RecentItemsPerSecond = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] double? RecentMegabytesPerSecond = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? InProgressLargeFilePath = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? InProgressLargeFileSizeBytes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? InProgressLargeFilePercentComplete = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Warning = null)
 {
     public static ServerEndpointSyncActivityStatusSchema? FromSdkObject(ServerEndpointSyncActivityStatus? activity)
     {

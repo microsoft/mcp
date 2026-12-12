@@ -767,6 +767,10 @@ To understand how platform-specific binaries are installed with @azure/mcp, revi
 
 Install the Python package: [msmcp-azure](https://pypi.org/project/msmcp-azure/).
 
+The Python package is a small launcher. On first use, it downloads the matching server version for your OS and architecture from the official `microsoft/mcp` GitHub Release, verifies SHA-256 integrity, and caches the executable and its dependencies. Later runs use the verified cache and can work offline. The first run requires network access to GitHub and a writable cache directory; set `AZURE_MCP_CACHE_DIR` to override the default per-user cache location. See [PyPI launcher documentation](https://github.com/microsoft/mcp/blob/main/eng/pypi/README.md) for cache locations and offline provisioning.
+
+If your organization blocks GitHub downloads, set `AZURE_MCP_DOWNLOAD_BASE_URL` to an organization-approved HTTPS mirror of the unchanged release ZIPs. Version pinning and integrity verification remain enforced. See [download mirror configuration](https://github.com/microsoft/mcp/blob/main/eng/pypi/README.md#download-mirrors) for URL layout, examples, and certificate troubleshooting.
+
 **Run directly without installation (using uvx - recommended):**
 
 ```bash
@@ -1149,10 +1153,14 @@ Example prompts that generate Azure CLI commands:
 * "Aggregate ADME search results by kind and sort them by id"
 * "Start a point-in-time ADME search snapshot to process more than 10,000 records"
 * "Continue an ADME snapshot search from its cursor"
+* "Continue an ADME search or record listing using the previous response's nextCursor"
 * "Fetch multiple OSDU records by id from my ADME data partition"
 * "Get an OSDU record by id or version from my ADME data partition"
 * "List OSDU record ids for a kind in my ADME data partition"
 * "List all versions of an OSDU record in my ADME data partition"
+
+ADME search and record listings return `nextCursor` for continuation. Pass it unchanged as `--cursor` with the original
+target and query parameters. Record listings allow you to change `--limit` between pages.
 
 For customer-hosted ADME instances, pass the resource application ID or App ID URI with `--auth-app-id`. The server requests the corresponding `/.default` scope; when this option is omitted, it uses the standard Azure Energy resource audience.
 
@@ -1174,6 +1182,9 @@ For customer-hosted ADME instances, pass the resource application ID or App ID U
 * "Show me Device Provisioning Service 'my-dps' in resource group 'my-resource-group' of my subscription 'my-subscription'"
 * "Get the ID scope, allocation policy, endpoints, and linked IoT Hubs for DPS instance 'my-dps'"
 * "Show the configuration of DPS instance 'my-dps' without returning connection strings or keys"
+* "Show the current provisioning status of these 10 registration IDs in DPS 'my-dps'"
+* "Which devices in this DPS test cohort are assigned, still assigning, failed, or missing?"
+* "Verify whether this device cohort was assigned to the expected IoT Hub"
 
 ### 📣 Azure Event Grid
 
@@ -1245,6 +1256,8 @@ For customer-hosted ADME instances, pass the resource application ID or App ID U
 * "List all Azure IoT Operations instances in my subscription"
 * "Get details for Azure IoT Operations instance 'my-instance' in resource group 'my-resource-group'"
 
+The instance list response always includes `areResultsTruncated`, indicating whether results were truncated.
+
 ### 🔑 Azure Key Vault
 
 * "List all secrets in my key vault 'my-vault'"
@@ -1278,6 +1291,11 @@ For customer-hosted ADME instances, pass the resource application ID or App ID U
 * "List all expansion jobs for the AMLFS filesystem 'my-filesystem' in resource group 'my-rg'"
 * "Delete the expansion job 'my-expansion-job' for AMLFS filesystem 'my-filesystem' in resource group 'my-rg'"
 
+### Azure Marketplace
+
+Marketplace product listings return one page at a time. To get the next page, pass `nextCursor` unchanged as `--cursor`
+with the same subscription, tenant, and listing options. Stop when `nextCursor` is absent.
+
 ### 📊 Azure Monitor
 
 * "Query an Analytics table in my Log Analytics workspace"
@@ -1286,6 +1304,7 @@ For customer-hosted ADME instances, pass the resource application ID or App ID U
 * "Upload these log records to Azure Monitor using data collection endpoint 'my-endpoint', data collection rule 'my-dcr-immutable-id', and stream 'Custom-MyTable_CL'"
 * "List my Azure Monitor Health Models"
 * "Get details for my Azure Monitor Health Model 'my-health-model'"
+* "Why is my Azure Monitor Health Model 'my-health-model' degraded? Trace it to the signals that drive it"
 * "List the distributed trace accounts in my subscription"
 * "Show me the trace and span schema fields for Azure Monitor Workspace 'my-trace-workspace' in resource group 'my-rg'"
 * "Query the last 30 minutes of distributed traces in 'my-trace-workspace' in resource group 'my-rg' where duration exceeds 100ms"
@@ -1320,6 +1339,9 @@ _These tools come from the [Azure Monitor dashboards with Grafana remote MCP ser
 * "Get details about my NetApp account 'mynetappaccount'"
 * "Create a new NetApp account in East US"
 * "Update tags on my NetApp account 'mynetappaccount'"
+* "Create a 4 TiB Premium capacity pool named 'my-pool' in Azure NetApp Files account 'my-account' in resource group 'my-resource-group'"
+* "Show the configuration and provisioning state of capacity pool 'my-pool' in Azure NetApp Files account 'my-account'"
+* "Resize capacity pool 'my-pool' in Azure NetApp Files account 'my-account' to 8 TiB"
 
 ### 📊 Azure Quota
 
@@ -1400,7 +1422,13 @@ _These tools come from the [Azure Monitor dashboards with Grafana remote MCP ser
 * "Create a new storage account in East US with Data Lake support"
 * "Get details about my Storage container"
 * "Diagnose disk performance and throttling for my Azure virtual machine"
+* "Browse the top-level blobs and virtual folders in my blob container, returning at most 100 results"
+* "Show the blobs and subfolders directly under datasets/ in my blob container"
 * "Upload my file to the blob container"
+
+Blob, container, and table listings return one page of up to 100 items. To continue, pass `nextCursor` unchanged as
+`--cursor` with the same account and tenant, plus the same container, prefix, and delimiter where applicable.
+An empty page can still include `nextCursor`; continue until it is absent.
 
 ### 🔄 Azure Migrate
 
@@ -1469,6 +1497,25 @@ for payloads and completion semantics. The tools use the released
 * "Create a Basic resilience usage plan 'my-plan' in resource group 'my-rg'"
 * "Enroll service group 'my-service-group' into usage plan 'my-plan' in resource group 'my-rg'"
 
+### 🧭 Azure Resiliency Agent
+
+Use the Azure Resiliency Agent for conversational, backend-authoritative resiliency workflows that
+may require interpretation, clarification, prerequisite orchestration, confirmation, or generated
+artifacts. Use the atomic Azure Resilience Management and Azure Backup commands when the requested
+operation is already fully specified and maps directly to one command.
+
+* "Show the zonal-resiliency posture of Service Group 'my-service-group'"
+* "Check the zonal-resiliency prerequisites and blockers for existing resource '<resource-id>' without changing Azure"
+* "Make existing App Service plan '<resource-id>' zone-redundant only after explicit confirmation"
+* "Generate a PowerShell remediation script for existing non-zonal resource '<resource-id>' without running it"
+* "List my saved Azure application discoveries and show the selected application-resource boundary report"
+* "Create a proposed Service Group arrangement from my latest discovery, then execute the persisted arrangement only after confirmation"
+* "Assess Azure Backup protected-versus-unprotected coverage for Service Group 'my-service-group'"
+* "Assess and safely enable Azure VM Backup for '<resource-id>', including compatible vault, policy, and disk choices"
+* "Generate native PowerShell automation to configure Azure VM Backup for '<resource-id>' without executing it"
+* "Compare drill outcomes across my visible Service Groups and explain their readiness blockers"
+* "Compare Recovery Plans and guide me through the missing prerequisites for a confirmed plan configuration"
+
 ### Azure Resource Manager
 
 * Use Azure resource graph to query Azure resources
@@ -1527,7 +1574,7 @@ The Azure MCP Server provides tools for interacting with **45+ Azure service are
 - 🧮 **Azure Data Explorer** - Analytics queries and KQL
 - 🐬 **Azure Database for MySQL** - MySQL database management
 - 🐘 **Azure Database for PostgreSQL** - PostgreSQL database management
-- 🔧 **Azure Device Provisioning Service** - Device Provisioning Service resource configuration and linked IoT Hub metadata
+- 🔧 **Azure Device Provisioning Service** - Resource configuration, onboarding validation, and bounded cohort provisioning status
 - 🏭 **Azure Device Registry** - Device Registry namespace management
 - 📊 **Azure Event Grid** - Event routing and management
 - ⚡ **Azure Event Hubs** - Namespace, event hub, and consumer group management
@@ -1544,7 +1591,7 @@ The Azure MCP Server provides tools for interacting with **45+ Azure service are
 - 🏪 **Azure Marketplace** - Product discovery
 - 🔄 **Azure Migrate** - Platform Landing Zone generation and modification guidance
 - 📈 **Azure Monitor** - Log queries, Basic and Auxiliary table search, custom log ingestion upload and validation, metrics, distributed tracing, health models, health monitoring, and instrumentation onboarding/migration workflow for local applications
-- 💾 **Azure NetApp Files** - Enterprise file storage account management
+- 💾 **Azure NetApp Files** - Enterprise file storage account and capacity pool management
 - ⚖️ **Azure Policy** - Policies set to enforce organizational standards
 - ⚙️ **Azure Native ISV Services** - Third-party integrations
 - 🛡️ **Azure Quick Review CLI** - Compliance scanning (requires the Azure Quick Review CLI (`azqr`) v3.0.0 or later installed and available on `PATH`)
@@ -1553,7 +1600,7 @@ The Azure MCP Server provides tools for interacting with **45+ Azure service are
 - 🎭 **Azure RBAC** - Access control management
 - 🔴 **Azure Redis Cache** - In-memory data store
 - 🛡️ **Azure Resilience Management** - Resilience goal assignment lifecycle, zonal capacity recommendations, goal resource rediscovery, participation and attestation, usage plans, usage plan enrollments, recovery plans, recovery plan resources, recovery plan readiness checks, recovery jobs, recovery job resources, drills, drill resources, drill runs, drill run resources, recovery operations, and recovery plan failover validation
-- 🧭 **Azure Resiliency Agent** - General Azure resiliency guidance, application architecture assessment, resilient infrastructure-as-code generation, and review of existing Bicep, ARM JSON, and Terraform
+- 🧭 **Azure Resiliency Agent** - Conversational resiliency guidance, architecture and infrastructure-as-code workflows, deployed zonal-resiliency assessment and remediation, Application Discovery, Service Groups, Goals, Usage Plans, Data Resiliency, drills, and Recovery Plans
 - 🏗️ **Azure Resource Groups** - Resource organization
 - 🚌 **Azure Service Bus** - Message queuing
 - 🧵 **Azure Service Fabric** - Managed cluster node operations

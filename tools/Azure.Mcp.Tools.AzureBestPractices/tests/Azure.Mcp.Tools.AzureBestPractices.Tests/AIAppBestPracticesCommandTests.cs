@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json;
 using Azure.Mcp.Tools.AzureBestPractices.Commands;
 using Microsoft.Mcp.Tests.Client;
 using Xunit;
@@ -22,6 +23,11 @@ public class AIAppBestPracticesCommandTests : CommandUnitTestsBase<AIAppBestPrac
         Assert.Contains("Build and Verification", result.BestPractices[0]);
         Assert.Contains("Understanding AI Models Hierarchy", result.BestPractices[0]);
         Assert.Contains("CORRECT Pattern", result.BestPractices[0]);
+
+        var output = JsonSerializer.SerializeToElement(response.Results);
+        var property = Assert.Single(output.EnumerateObject());
+        Assert.Equal("bestPractices", property.Name);
+        Assert.Equal(result.BestPractices[0], Assert.Single(property.Value.EnumerateArray()).GetString());
     }
 
     [Fact]

@@ -5,13 +5,13 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Azure.Core;
+using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.Adme.Models.Search;
 using Azure.Mcp.Tools.Adme.Services;
 using Azure.Mcp.Tools.Adme.Tests.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Helpers;
-using Microsoft.Mcp.Core.Services.Azure.Authentication;
 using NSubstitute;
 using Xunit;
 
@@ -74,6 +74,22 @@ public sealed class SearchServiceTests
             cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("""{"kind":["*:*:*:*"]}""", handler.LastRequestBody);
+    }
+
+    [Fact]
+    public async Task QueryAsync_PreservesFalseAndZeroRequestValues()
+    {
+        var handler = JsonHandler(HttpStatusCode.OK, """{"results":[],"totalCount":0}""");
+        var service = CreateService(handler);
+
+        await service.QueryAsync(
+            TestConstants.Endpoint, TestConstants.DataPartition,
+            new SearchQueryRequest { Kind = ["*:*:*:*"], Offset = 0, TrackTotalCount = false, QueryAsOwner = false },
+            null, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            """{"kind":["*:*:*:*"],"offset":0,"trackTotalCount":false,"queryAsOwner":false}""",
+            handler.LastRequestBody);
     }
 
     [Fact]
@@ -146,19 +162,19 @@ public sealed class SearchServiceTests
     }
 
     private static SearchService CreateService(StubHttpMessageHandler handler) =>
-        new(new EndpointValidator(new SsrfProtectionPolicy(null), NullLogger<EndpointValidator>.Instance, new CommandContextAccessor()), CreateCredentialProvider(), new FakeHttpClientFactory(handler));
+        new(new EndpointValidator(new SsrfProtectionPolicy(null), NullLogger<EndpointValidator>.Instance, new CommandContextAccessor()), CreateAzureService(), new FakeHttpClientFactory(handler));
 
     private static SearchService CreateService(IHttpClientFactory httpClientFactory) =>
-        new(new EndpointValidator(new SsrfProtectionPolicy(null), NullLogger<EndpointValidator>.Instance, new CommandContextAccessor()), CreateCredentialProvider(), httpClientFactory);
+        new(new EndpointValidator(new SsrfProtectionPolicy(null), NullLogger<EndpointValidator>.Instance, new CommandContextAccessor()), CreateAzureService(), httpClientFactory);
 
-    private static IAzureTokenCredentialProvider CreateCredentialProvider()
+    private static IAzureService CreateAzureService()
     {
         var credential = Substitute.For<TokenCredential>();
         credential.GetTokenAsync(Arg.Any<TokenRequestContext>(), Arg.Any<CancellationToken>())
             .Returns(new AccessToken("fake-token", DateTimeOffset.UtcNow.AddHours(1)));
-        var provider = Substitute.For<IAzureTokenCredentialProvider>();
-        provider.GetTokenCredentialAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(credential);
-        return provider;
+        var azureService = AzureServiceSubstitute.Create();
+        azureService.GetTokenCredentialAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(credential);
+        return azureService;
     }
 
     private static StubHttpMessageHandler JsonHandler(HttpStatusCode status, string content) =>

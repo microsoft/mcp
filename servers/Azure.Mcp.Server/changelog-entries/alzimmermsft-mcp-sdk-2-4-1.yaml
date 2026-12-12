@@ -1,0 +1,4 @@
+changes:
+  - section: "Other Changes"
+    description: "Updated ModelContextProtocol and ModelContextProtocol.AspNetCore to 2.4.1, fixing discovery-to-initialize negotiation and annotated-content serialization."
+    subsection: "Dependency Updates"

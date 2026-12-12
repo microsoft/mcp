@@ -60,6 +60,12 @@ public class OneLakeServiceShortcutTests
             capturedRequest.RequestUri!.ToString());
 
         Assert.NotNull(capturedBody);
+        using var sentDocument = JsonDocument.Parse(capturedBody);
+        var target = sentDocument.RootElement.GetProperty("target");
+        Assert.Equal(JsonValueKind.Null, target.GetProperty("amazonS3").ValueKind);
+        Assert.Equal(JsonValueKind.Null, target.GetProperty("adlsGen2").ValueKind);
+        Assert.False(target.GetProperty("oneLake").TryGetProperty("connectionId", out _));
+
         var sentShortcut = JsonSerializer.Deserialize(capturedBody, OneLakeJsonContext.Default.OneLakeShortcut);
         Assert.NotNull(sentShortcut);
         Assert.Equal(expectedShortcut.Name, sentShortcut!.Name);

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Compute.Options.Disk;
@@ -78,5 +79,5 @@ public sealed class DiskDeleteCommand(ILogger<DiskDeleteCommand> logger, IComput
     /// <summary>
     /// Result record for the disk delete command.
     /// </summary>
-    public sealed record DiskDeleteCommandResult(bool Deleted, string DiskName);
+    public sealed record DiskDeleteCommandResult([property: JsonPropertyName("Deleted")] bool Deleted, [property: JsonPropertyName("DiskName")] string DiskName);
 }

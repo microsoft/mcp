@@ -46,7 +46,7 @@ public class RecoveryResourceGetCommandTests : CommandUnitTestsBase<RecoveryReso
 
         var result = ValidateAndDeserializeResponse(response, ResilienceManagementJsonContext.Default.RecoveryResourceGetCommandResult);
         Assert.Null(result.RecoveryResources);
-        Assert.Equal("member1", result.RecoveryResource.GetProperty("name").GetString());
+        Assert.Equal("member1", result.RecoveryResource!.Value.GetProperty("name").GetString());
     }
 
     [Fact]

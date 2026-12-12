@@ -12,15 +12,28 @@ namespace Microsoft.Mcp.Core.Helpers;
 /// </summary>
 public static class KqlSanitizer
 {
+    private const string MultiLineLiteralDelimiter = "```";
+
     /// <summary>
-    /// Escapes a single-quoted KQL string value by doubling any embedded single quotes.
+    /// Escapes a value for use inside a single-quoted, non-verbatim KQL string literal by
+    /// backslash-escaping backslashes and single quotes.
     /// Use this when interpolating a value into a KQL <c>where</c> clause, e.g.:
     /// <c>$"MyTable | where Name == '{KqlSanitizer.EscapeStringValue(name)}'"</c>
     /// </summary>
+    /// <remarks>
+    /// Doubling quotes (<c>''</c>) is only an escape in verbatim (<c>@'...'</c>) literals. In regular
+    /// literals, <c>'a''b'</c> is two adjacent literals that concatenate to <c>ab</c>, and a trailing
+    /// backslash would escape the closing quote. See
+    /// https://learn.microsoft.com/kusto/query/scalar-data-types/string.
+    /// </remarks>
     public static string EscapeStringValue(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return value.Replace("'", "''", StringComparison.Ordinal);
+
+        // Escape backslashes first so the backslashes added for quotes aren't doubled.
+        return value
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("'", "\\'", StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -31,16 +44,17 @@ public static class KqlSanitizer
     public static string EscapeIdentifier(string identifier)
     {
         ArgumentNullException.ThrowIfNull(identifier);
-        return $"['{identifier.Replace("'", "''", StringComparison.Ordinal)}']";
+        return $"['{EscapeStringValue(identifier)}']";
     }
 
     /// <summary>
-    /// Sanitizes KQL string literals by parsing each single-quoted literal,
-    /// normalizing doubled-quote escapes, and re-encoding with proper escaping.
-    /// This prevents injection through string literal breakout where a crafted
-    /// literal value could escape the quote context and inject KQL operators.
+    /// Sanitizes KQL string literals by parsing each single-quoted literal and
+    /// closing any literal left unterminated, so a crafted value cannot leave the
+    /// quote context and inject KQL operators. Well-formed literals, including
+    /// backslash escapes such as <c>\'</c> and <c>\\</c>, are preserved as written.
     /// Correctly skips double-quoted strings, verbatim strings (@'...', @"..."),
-    /// obfuscated strings (h'...', h@'...'), and line comments (//).
+    /// multi-line strings (```...```), obfuscated strings (h'...', h@'...'),
+    /// and line comments (//).
     /// </summary>
     public static string SanitizeStringLiterals(string query)
     {
@@ -50,8 +64,18 @@ public static class KqlSanitizer
 
         while (i < query.Length)
         {
+            // Handle multi-line string literals: ```...```. Their content has no escapes,
+            // so copy them unchanged rather than scanning quotes or backslashes inside.
+            if (query.AsSpan(i).StartsWith(MultiLineLiteralDelimiter, StringComparison.Ordinal))
+            {
+                var contentStart = i + MultiLineLiteralDelimiter.Length;
+                var closing = query.IndexOf(MultiLineLiteralDelimiter, contentStart, StringComparison.Ordinal);
+                var end = closing < 0 ? query.Length : closing + MultiLineLiteralDelimiter.Length;
+                result.Append(query, i, end - i);
+                i = end;
+            }
             // Handle h prefix (obfuscated strings): h'...', h"...", h@'...', h@"..."
-            if ((query[i] == 'h' || query[i] == 'H') && i + 1 < query.Length &&
+            else if ((query[i] == 'h' || query[i] == 'H') && i + 1 < query.Length &&
                 (query[i + 1] == '\'' || query[i + 1] == '"' || query[i + 1] == '@'))
             {
                 if (query[i + 1] == '@' && i + 2 < query.Length && (query[i + 2] == '\'' || query[i + 2] == '"'))
@@ -62,7 +86,7 @@ public static class KqlSanitizer
                     result.Append(query[i + 1]); // @
                     result.Append(query[i + 2]); // opening quote
                     i += 3;
-                    SkipQuotedContent(query, result, ref i, quoteChar);
+                    SkipQuotedContent(query, result, ref i, quoteChar, allowBackslashEscapes: false);
                 }
                 else if (query[i + 1] == '\'' || query[i + 1] == '"')
                 {
@@ -71,7 +95,7 @@ public static class KqlSanitizer
                     result.Append(query[i]);     // h
                     result.Append(query[i + 1]); // opening quote
                     i += 2;
-                    SkipQuotedContent(query, result, ref i, quoteChar);
+                    SkipQuotedContent(query, result, ref i, quoteChar, allowBackslashEscapes: true);
                 }
                 else
                 {
@@ -86,14 +110,14 @@ public static class KqlSanitizer
                 result.Append(query[i]);     // @
                 result.Append(query[i + 1]); // opening quote
                 i += 2;
-                SkipQuotedContent(query, result, ref i, quoteChar);
+                SkipQuotedContent(query, result, ref i, quoteChar, allowBackslashEscapes: false);
             }
             // Handle double-quoted strings: "..."
             else if (query[i] == '"')
             {
                 result.Append(query[i]);
                 i++;
-                SkipQuotedContent(query, result, ref i, '"');
+                SkipQuotedContent(query, result, ref i, '"', allowBackslashEscapes: true);
             }
             // Handle line comments: // to end of line
             else if (query[i] == '/' && i + 1 < query.Length && query[i + 1] == '/')
@@ -107,34 +131,52 @@ public static class KqlSanitizer
             // Handle single-quoted string literals — sanitize these
             else if (query[i] == '\'')
             {
-                var value = new StringBuilder();
+                result.Append('\'');
                 i++; // skip opening quote
 
+                var terminated = false;
                 while (i < query.Length)
                 {
-                    if (query[i] == '\'' && i + 1 < query.Length && query[i + 1] == '\'')
+                    if (query[i] == '\\')
                     {
-                        // KQL doubled-quote escape
-                        value.Append('\'');
+                        if (i + 1 < query.Length)
+                        {
+                            // Backslash escape (e.g. \' or \\): keep the pair intact
+                            result.Append(query, i, 2);
+                            i += 2;
+                        }
+                        else
+                        {
+                            // Dangling backslash would escape the closing quote we append below
+                            result.Append("\\\\");
+                            i++;
+                        }
+                    }
+                    else if (query[i] == '\'' && i + 1 < query.Length && query[i + 1] == '\'')
+                    {
+                        // Doubled quote: adjacent literals that KQL concatenates; stay in string context
+                        result.Append("''");
                         i += 2;
                     }
                     else if (query[i] == '\'')
                     {
                         // End of string literal
+                        result.Append('\'');
                         i++;
+                        terminated = true;
                         break;
                     }
                     else
                     {
-                        value.Append(query[i]);
+                        result.Append(query[i]);
                         i++;
                     }
                 }
 
-                // Re-encode with proper escaping
-                result.Append('\'');
-                result.Append(value.ToString().Replace("'", "''", StringComparison.Ordinal));
-                result.Append('\'');
+                if (!terminated)
+                {
+                    result.Append('\'');
+                }
             }
             else
             {
@@ -149,12 +191,22 @@ public static class KqlSanitizer
     /// <summary>
     /// Copies characters from <paramref name="query"/> into <paramref name="result"/>
     /// until the matching closing <paramref name="quoteChar"/> is found.
-    /// Doubled quotes are treated as escape sequences and preserved as-is.
+    /// Doubled quotes are treated as escape sequences and preserved as-is. When
+    /// <paramref name="allowBackslashEscapes"/> is <see langword="true"/> (non-verbatim
+    /// literals), a backslash and the character after it are copied together so an
+    /// escaped quote does not end the literal.
     /// </summary>
-    private static void SkipQuotedContent(string query, StringBuilder result, ref int i, char quoteChar)
+    private static void SkipQuotedContent(string query, StringBuilder result, ref int i, char quoteChar, bool allowBackslashEscapes)
     {
         while (i < query.Length)
         {
+            if (allowBackslashEscapes && query[i] == '\\' && i + 1 < query.Length)
+            {
+                result.Append(query, i, 2);
+                i += 2;
+                continue;
+            }
+
             result.Append(query[i]);
             if (query[i] == quoteChar)
             {

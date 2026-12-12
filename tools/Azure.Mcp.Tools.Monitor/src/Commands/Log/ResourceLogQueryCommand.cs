@@ -23,6 +23,8 @@ namespace Azure.Mcp.Tools.Monitor.Commands.Log;
 
         When to use: User asks for logs from a specific resource by name or ID.
         When NOT to use: User asks for general workspace-wide logs without mentioning a specific resource.
+
+        Queries are limited to 10,000 characters; tautology patterns such as `or 1==1` and management commands such as `.drop` are rejected.
         """,
     OperationPlane = ToolOperationPlane.Data,
     Destructive = false,

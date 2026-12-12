@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -72,7 +73,7 @@ public sealed class OneLakeItemListCommand(ILogger<OneLakeItemListCommand> logge
     protected override HttpStatusCode GetStatusCode(Exception ex) =>
         OneLakeCommandValidators.GetStatusCode(ex, base.GetStatusCode);
 
-    public sealed record OneLakeItemListCommandResult(string? XmlResponse);
+    public sealed record OneLakeItemListCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? XmlResponse);
 }
 
 public sealed class OneLakeItemListOptions

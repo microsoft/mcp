@@ -2,9 +2,12 @@
 // Licensed under the MIT License.
 
 using System.Security;
+using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tests.Helpers;
 using Azure.Mcp.Tools.SreAgent.Services;
 using Azure.ResourceManager;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using Xunit;
 
 namespace Azure.Mcp.Tools.SreAgent.Tests.Services;
@@ -49,4 +52,59 @@ public class SreAgentServiceEndpointValidationTests
         Assert.Throws<SecurityException>(() =>
             SreAgentService.ValidateDataPlaneEndpoint(AzureServiceTestHelpers.CreateAzureService(armEnvironment: armEnvironment), new Uri("https://agent1.azuresre.ai")));
     }
+
+    [Theory]
+    [InlineData("/api/v1/threads", "https://agent1.azuresre.ai/api/v1/threads")]
+    [InlineData("/api/v1/AgentMemory/documents?query=a%20b&k=5", "https://agent1.azuresre.ai/api/v1/AgentMemory/documents?query=a%20b&k=5")]
+    public void BuildDataPlaneRequestUri_TrustedEndpoint_ReturnsResolvedUri(string path, string expected)
+    {
+        var service = CreateService(AzureServiceTestHelpers.CreateAzureService());
+
+        var requestUri = service.BuildDataPlaneRequestUri("https://agent1.azuresre.ai", path);
+
+        Assert.Equal(expected, requestUri.AbsoluteUri);
+    }
+
+    [Fact]
+    public void BuildDataPlaneRequestUri_PathChangesAuthority_ThrowsSecurityException()
+    {
+        var service = CreateService(AzureServiceTestHelpers.CreateAzureService());
+
+        Assert.Throws<SecurityException>(() =>
+            service.BuildDataPlaneRequestUri("https://agent1.azuresre.ai", "//evil.example/api/v1/threads"));
+    }
+
+    [Theory]
+    [InlineData("https://evil.example", typeof(SecurityException))]
+    [InlineData("https://agent1.azuresre.ai.evil.example", typeof(SecurityException))]
+    [InlineData("http://agent1.azuresre.ai", typeof(ArgumentException))]
+    [InlineData("agent1.azuresre.ai", typeof(ArgumentException))]
+    public async Task UploadMemoryAsync_UntrustedEndpoint_ThrowsBeforeAcquiringToken(string endpoint, Type expectedException)
+    {
+        var azureService = AzureServiceTestHelpers.CreateAzureService();
+        var service = CreateService(azureService);
+
+        var exception = await Assert.ThrowsAnyAsync<Exception>(() =>
+            service.UploadMemoryAsync(endpoint, "notes.md", "content", cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.IsType(expectedException, exception);
+        await azureService.DidNotReceive().GetTokenCredentialAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        azureService.DidNotReceiveWithAnyArgs().GetClient();
+    }
+
+    [Fact]
+    public async Task CallDataPlaneAsync_UntrustedEndpoint_ThrowsBeforeAcquiringToken()
+    {
+        var azureService = AzureServiceTestHelpers.CreateAzureService();
+        var service = CreateService(azureService);
+
+        await Assert.ThrowsAsync<SecurityException>(() =>
+            service.CallDataPlaneAsync("https://evil.example", "/api/v1/threads", HttpMethod.Get, cancellationToken: TestContext.Current.CancellationToken));
+
+        await azureService.DidNotReceive().GetTokenCredentialAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        azureService.DidNotReceiveWithAnyArgs().GetClient();
+    }
+
+    private static SreAgentService CreateService(IAzureService azureService) =>
+        new(azureService, NullLogger<SreAgentService>.Instance);
 }
