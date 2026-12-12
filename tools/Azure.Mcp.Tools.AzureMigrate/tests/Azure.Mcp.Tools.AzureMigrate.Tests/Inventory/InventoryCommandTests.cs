@@ -325,10 +325,11 @@ public class InventoryCommandTests
     }
 
     [Fact]
-    public void SessionSummaryInstructions_ShowBackendSummaryVerbatim()
+    public void SessionSummaryInstructions_SummariseBackendSummaryInFewLines()
     {
         string unknown = WaitInventoryCommand.SessionSummaryInstructions(outputResult: null, hasWarnings: false);
-        Assert.Contains("exactly the text in 'summary', copied verbatim", unknown);
+        Assert.Contains("summarise the text in 'summary' in 3 to 4 short lines", unknown);
+        Assert.Contains("at most 2 lines", unknown);
         Assert.Contains("no card", unknown);
         Assert.Contains("'**Next step:** '", unknown);
         Assert.Contains("create an assessment", unknown);

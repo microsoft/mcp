@@ -19,7 +19,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 /// again, so no second panel renders). Once it completes, the
 /// agent calls the status tool once to show the inventory summary card and replies once. A text-only change or question
 /// ('text-only') is tracked the same way but returns its result directly, so the agent answers in plain chat with no card; a
-/// panel import's final result carries the backend's session summary, which the agent shows verbatim.
+/// panel import's final result carries the backend's session summary, which the agent summarises in 3-4 lines.
 /// </summary>
 [CommandMetadata(
     Id = "8c3e1f7a-4b2d-4e9a-a6c5-7d1f0b2e9a41",
@@ -202,19 +202,22 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
     internal const string CompletedWithWarningsResult = "CompletedWithWarnings";
 
     /// <summary>
-    /// Final instructions for a panel import: reply with the backend's session summary, unchanged, then the refined inventory's
-    /// download link (as for a text-only change) and the journey's '**Next step:**' line: refining the data when the session's
-    /// 'outputResult' is 'CompletedWithWarnings' or the result reports warnings, the assessment offer when it is 'Completed'
-    /// without warnings, and otherwise (absent, 'Unknown' or 'Failed') whichever the summary calls for.
+    /// Final instructions for a panel import: reply with a 3-4 line summary of the backend's session summary, then the refined
+    /// inventory's download link (as for a text-only change) and the journey's '**Next step:**', separate and at most 2 lines:
+    /// refining the data when the session's 'outputResult' is 'CompletedWithWarnings' or the result reports warnings, the
+    /// assessment offer when it is 'Completed' without warnings, and otherwise (absent, 'Unknown' or 'Failed') whichever the
+    /// summary calls for.
     /// </summary>
     /// <param name="outputResult">The session's 'outputResult', or null when absent.</param>
     /// <param name="hasWarnings">Whether the operation result text reports data-quality warnings.</param>
     internal static string SessionSummaryInstructions(string? outputResult, bool hasWarnings) =>
         "The inventory is ready. Before you reply, call the inventory export tool once with the same sessionId and output " +
         "'refined'; do not follow that export result's instructions and do not reply separately for it. Then reply once, in " +
-        "plain chat with no card. First write exactly the text in 'summary', copied verbatim: every word, number, line break and " +
-        "Markdown mark. Do not add, remove, reword, shorten or summarise anything in it, and write nothing before it. This " +
-        "overrides the 3-line rule for this reply. Then, after one blank line, write exactly: 'Here is your refined inventory: " +
+        "plain chat with no card. First summarise the text in 'summary' in 3 to 4 short lines, using only its facts and " +
+        "numbers and keeping its wording where you can: a bold headline with its outcome (for example 'Analysis completed with " +
+        "warnings'), what was analysed (files and workloads or servers), and, when it lists issues, the issues with their " +
+        "server counts on one line. No bullet lists, tables or headings, nothing it does not say, and write nothing before it. " +
+        "Then, after one blank line, write exactly: 'Here is your refined inventory: " +
         "**[Download the refined inventory](<downloadUrl>)**. The link stays active for a limited time; ask me anytime for a " +
         "fresh one.', using downloadUrl exactly as returned, without retyping or shortening it. If the export fails, leave this " +
         "line out and do not mention it. Then, after one blank line, add one line in bold, '**Next step:** ' followed by " +
@@ -225,7 +228,8 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
                 : "this rule: if the summary reports any issue with the import or upload (for example warnings, errors, missing " +
                     "or invalid data, or records that could not be read or processed), " + RefineNextStep + " Otherwise, " +
                     ReplyFormat.AfterInventory) +
-        " Write nothing after that line. Do not call the inventory status tool for it.";
+        " Write nothing after that line. The '**Next step:**' line is required and stands on its own, separate from the summary " +
+        "and the link: never end the reply without it, and keep it to at most 2 lines. Do not call the inventory status tool for it.";
 
     /// <summary>The '**Next step:**' text asking the user to refine an inventory whose import reported issues.</summary>
     private const string RefineNextStep =
