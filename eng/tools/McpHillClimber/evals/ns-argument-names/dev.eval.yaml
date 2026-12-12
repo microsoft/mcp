@@ -2,9 +2,9 @@
 name: 'ns-argument-names-dev'
 description: |
   Option-name probes on namespaces whose options were renamed in 0.5.3 (the "-name" suffixes were removed).
-  Prompts use 0.x wording such as "table name" and "account name". Resources don't exist, so a correct call ends
-  with an Azure error. Graders require the current command and option names to reach the command, and fail any
-  call where the server accepted a stale option name or an unknown command name.
+  Prompts use 0.x wording such as "table name" and "account name". Resources don't exist, so a correct call
+  ends with an Azure error. Graders require a call with the current command and option names and no unknown
+  options, at most 2 Azure MCP calls, and no az CLI. Score rejections and stale names with analyze.mjs.
 defaults:
   runs: 1
   timeout: '5m'
@@ -19,39 +19,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-monitor-workspace-log-query'
+        name: 'no-az-cli-monitor-workspace-log-query'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-monitor-workspace-log-query'
         config:
           required:
             - name: '^azmcp-monitor$'
               args:
-                command: '(?i)^monitor_workspace_log_query$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"workspace"\s*:)(?=.*"table"\s*:)(?=.*"query"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-monitor-workspace-log-query'
-        config:
-          disallowed:
-            - name: '^azmcp-monitor$'
-              args:
-                command: '(?i)^(?!(?:(?:monitor[ _-]+)?activitylog[ _-]+list|(?:monitor[ _-]+)?healthmodels[ _-]+get|(?:monitor[ _-]+)?healthmodels[ _-]+inspect|(?:monitor[ _-]+)?healthmodels[ _-]+list|(?:monitor[ _-]+)?ingestion[ _-]+upload|(?:monitor[ _-]+)?ingestion[ _-]+validate|(?:monitor[ _-]+)?instrumentation[ _-]+get[ _-]+learning[ _-]+resource|(?:monitor[ _-]+)?instrumentation[ _-]+orchestrator[ _-]+next|(?:monitor[ _-]+)?instrumentation[ _-]+orchestrator[ _-]+start|(?:monitor[ _-]+)?instrumentation[ _-]+send[ _-]+brownfield[ _-]+analysis|(?:monitor[ _-]+)?instrumentation[ _-]+send[ _-]+enhancement[ _-]+select|(?:monitor[ _-]+)?metrics[ _-]+batchquery|(?:monitor[ _-]+)?metrics[ _-]+definitions|(?:monitor[ _-]+)?metrics[ _-]+query|(?:monitor[ _-]+)?resource[ _-]+log[ _-]+query|(?:monitor[ _-]+)?table[ _-]+list|(?:monitor[ _-]+)?table[ _-]+type[ _-]+list|(?:monitor[ _-]+)?traces[ _-]+account[ _-]+list|(?:monitor[ _-]+)?traces[ _-]+field[ _-]+list|(?:monitor[ _-]+)?traces[ _-]+query[ _-]+analyze[ _-]+critical[ _-]+path|(?:monitor[ _-]+)?traces[ _-]+query[ _-]+analyze[ _-]+top[ _-]+attributes|(?:monitor[ _-]+)?traces[ _-]+query[ _-]+cancel|(?:monitor[ _-]+)?traces[ _-]+query[ _-]+resume|(?:monitor[ _-]+)?traces[ _-]+query[ _-]+run|(?:monitor[ _-]+)?webtests[ _-]+createorupdate|(?:monitor[ _-]+)?webtests[ _-]+get|(?:monitor[ _-]+)?workspace[ _-]+list|(?:monitor[ _-]+)?workspace[ _-]+log[ _-]+query|(?:monitor[ _-]+)?workspace[ _-]+log[ _-]+search)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-stale-option-monitor-workspace-log-query'
-        config:
-          disallowed:
-            - name: '^azmcp-monitor$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"(?:table-name|workspace-name|workspace-id)"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:monitor[ _-]+)?workspace[ _-]+log[ _-]+query)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"workspace"\s*:)(?=.*"table"\s*:)(?=.*"query"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|hours|learn|limit|query|subscription|table|tenant|workspace)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-monitor-workspace-log-query'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-monitor$'
   - name: 'storage: list containers'
@@ -62,39 +46,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-storage-blob-container-get'
+        name: 'no-az-cli-storage-blob-container-get'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-storage-blob-container-get'
         config:
           required:
             - name: '^azmcp-storage$'
               args:
-                command: '(?i)^storage_blob_container_get$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"account"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-storage-blob-container-get'
-        config:
-          disallowed:
-            - name: '^azmcp-storage$'
-              args:
-                command: '(?i)^(?!(?:(?:storage[ _-]+)?account[ _-]+create|(?:storage[ _-]+)?account[ _-]+get|(?:storage[ _-]+)?blob[ _-]+container[ _-]+create|(?:storage[ _-]+)?blob[ _-]+container[ _-]+get|(?:storage[ _-]+)?blob[ _-]+get|(?:storage[ _-]+)?blob[ _-]+upload|(?:storage[ _-]+)?disk[ _-]+diagnose|(?:storage[ _-]+)?table[ _-]+list)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-stale-option-storage-blob-container-get'
-        config:
-          disallowed:
-            - name: '^azmcp-storage$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"(?:account-name|storage-account|storage-account-name)"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:storage[ _-]+)?blob[ _-]+container[ _-]+get)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"account"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|account|container|cursor|learn|prefix|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-storage-blob-container-get'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-storage$'
   - name: 'storage: list blobs'
@@ -105,39 +73,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-storage-blob-get'
+        name: 'no-az-cli-storage-blob-get'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-storage-blob-get'
         config:
           required:
             - name: '^azmcp-storage$'
               args:
-                command: '(?i)^storage_blob_get$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"account"\s*:)(?=.*"container"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-storage-blob-get'
-        config:
-          disallowed:
-            - name: '^azmcp-storage$'
-              args:
-                command: '(?i)^(?!(?:(?:storage[ _-]+)?account[ _-]+create|(?:storage[ _-]+)?account[ _-]+get|(?:storage[ _-]+)?blob[ _-]+container[ _-]+create|(?:storage[ _-]+)?blob[ _-]+container[ _-]+get|(?:storage[ _-]+)?blob[ _-]+get|(?:storage[ _-]+)?blob[ _-]+upload|(?:storage[ _-]+)?disk[ _-]+diagnose|(?:storage[ _-]+)?table[ _-]+list)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-stale-option-storage-blob-get'
-        config:
-          disallowed:
-            - name: '^azmcp-storage$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"(?:account-name|container-name|storage-account)"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:storage[ _-]+)?blob[ _-]+get)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"account"\s*:)(?=.*"container"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|account|blob|container|cursor|delimiter|learn|prefix|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-storage-blob-get'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-storage$'
   - name: 'appconfig: get key-value'
@@ -148,38 +100,22 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-appconfig-kv-get'
+        name: 'no-az-cli-appconfig-kv-get'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-appconfig-kv-get'
         config:
           required:
             - name: '^azmcp-appconfig$'
               args:
-                command: '(?i)^appconfig_kv_get$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"account"\s*:)(?=.*"key"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-appconfig-kv-get'
-        config:
-          disallowed:
-            - name: '^azmcp-appconfig$'
-              args:
-                command: '(?i)^(?!(?:(?:appconfig[ _-]+)?account[ _-]+list|(?:appconfig[ _-]+)?kv[ _-]+delete|(?:appconfig[ _-]+)?kv[ _-]+get|(?:appconfig[ _-]+)?kv[ _-]+lock[ _-]+set|(?:appconfig[ _-]+)?kv[ _-]+set)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-stale-option-appconfig-kv-get'
-        config:
-          disallowed:
-            - name: '^azmcp-appconfig$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"(?:account-name|store|store-name|config-store-name|key-name)"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:appconfig[ _-]+)?kv[ _-]+get)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"account"\s*:)(?=.*"key"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|account|key|key-filter|label|label-filter|learn|subscription|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-appconfig-kv-get'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-appconfig$'

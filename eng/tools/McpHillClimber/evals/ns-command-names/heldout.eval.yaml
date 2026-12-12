@@ -3,8 +3,8 @@ name: 'ns-command-names-heldout'
 description: |
   Command-discovery probes on large namespaces (sreagent, azurebackup, resiliency), namespaces that are
   probably newer than the model (managedlustre, fileshares, storagesync), and small controls. Resources don't exist,
-  so a correct call ends with an Azure error. Graders require the current command name to reach the command and
-  fail any call where the server accepted a command name that isn't a formatting variant of a real one.
+  so a correct call ends with an Azure error. Graders require a call with the current command name and no unknown
+  options, at most 2 Azure MCP calls, and no az CLI. Score rejections and stale names with analyze.mjs.
 defaults:
   runs: 1
   timeout: '5m'
@@ -19,32 +19,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-resiliency-drill-get'
+        name: 'no-az-cli-resiliency-drill-get'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-resiliency-drill-get'
         config:
           required:
             - name: '^azmcp-resiliency$'
               args:
-                command: '(?i)^resiliency_drill_get$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"service-group"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-resiliency-drill-get'
-        config:
-          disallowed:
-            - name: '^azmcp-resiliency$'
-              args:
-                command: '(?i)^(?!(?:(?:resiliency[ _-]+)?drill[ _-]+check[ _-]+resync[ _-]+readiness|(?:resiliency[ _-]+)?drill[ _-]+create|(?:resiliency[ _-]+)?drill[ _-]+delete|(?:resiliency[ _-]+)?drill[ _-]+end|(?:resiliency[ _-]+)?drill[ _-]+get|(?:resiliency[ _-]+)?drill[ _-]+resource[ _-]+add[ _-]+or[ _-]+update|(?:resiliency[ _-]+)?drill[ _-]+resource[ _-]+get|(?:resiliency[ _-]+)?drill[ _-]+run[ _-]+add[ _-]+notes|(?:resiliency[ _-]+)?drill[ _-]+run[ _-]+failover|(?:resiliency[ _-]+)?drill[ _-]+run[ _-]+generate[ _-]+report|(?:resiliency[ _-]+)?drill[ _-]+run[ _-]+get|(?:resiliency[ _-]+)?drill[ _-]+run[ _-]+get[ _-]+report[ _-]+download[ _-]+url|(?:resiliency[ _-]+)?drill[ _-]+run[ _-]+mark[ _-]+complete|(?:resiliency[ _-]+)?drill[ _-]+run[ _-]+reprotect|(?:resiliency[ _-]+)?drill[ _-]+run[ _-]+resource[ _-]+get|(?:resiliency[ _-]+)?drill[ _-]+run[ _-]+resume|(?:resiliency[ _-]+)?drill[ _-]+start|(?:resiliency[ _-]+)?drill[ _-]+update|(?:resiliency[ _-]+)?drill[ _-]+validate[ _-]+for[ _-]+execution|(?:resiliency[ _-]+)?goal[ _-]+assignment[ _-]+create|(?:resiliency[ _-]+)?goal[ _-]+assignment[ _-]+delete|(?:resiliency[ _-]+)?goal[ _-]+assignment[ _-]+get|(?:resiliency[ _-]+)?goal[ _-]+assignment[ _-]+recommend[ _-]+capacity|(?:resiliency[ _-]+)?goal[ _-]+assignment[ _-]+refresh[ _-]+resources|(?:resiliency[ _-]+)?goal[ _-]+assignment[ _-]+update|(?:resiliency[ _-]+)?goal[ _-]+assignment[ _-]+update[ _-]+resources|(?:resiliency[ _-]+)?goal[ _-]+resource[ _-]+get|(?:resiliency[ _-]+)?recoveryjob[ _-]+get|(?:resiliency[ _-]+)?recoveryjob[ _-]+resource[ _-]+get|(?:resiliency[ _-]+)?recoveryjob[ _-]+resume|(?:resiliency[ _-]+)?recoveryjob[ _-]+retry|(?:resiliency[ _-]+)?recoveryplan[ _-]+checkreadiness|(?:resiliency[ _-]+)?recoveryplan[ _-]+create|(?:resiliency[ _-]+)?recoveryplan[ _-]+delete|(?:resiliency[ _-]+)?recoveryplan[ _-]+failover|(?:resiliency[ _-]+)?recoveryplan[ _-]+finalize|(?:resiliency[ _-]+)?recoveryplan[ _-]+get|(?:resiliency[ _-]+)?recoveryplan[ _-]+reprotect|(?:resiliency[ _-]+)?recoveryplan[ _-]+resource[ _-]+get|(?:resiliency[ _-]+)?recoveryplan[ _-]+resource[ _-]+update|(?:resiliency[ _-]+)?recoveryplan[ _-]+validateforfailover|(?:resiliency[ _-]+)?recoveryplan[ _-]+validateforoperation|(?:resiliency[ _-]+)?recoveryplan[ _-]+validateforreprotect|(?:resiliency[ _-]+)?usageplan[ _-]+create|(?:resiliency[ _-]+)?usageplan[ _-]+delete|(?:resiliency[ _-]+)?usageplan[ _-]+enrollment[ _-]+create|(?:resiliency[ _-]+)?usageplan[ _-]+enrollment[ _-]+delete|(?:resiliency[ _-]+)?usageplan[ _-]+enrollment[ _-]+get|(?:resiliency[ _-]+)?usageplan[ _-]+get)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:resiliency[ _-]+)?drill[ _-]+get)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"service-group"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|learn|name|service-group|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-resiliency-drill-get'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-resiliency$'
   - name: 'storagesync: list sync groups'
@@ -55,32 +46,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-storagesync-syncgroup-get'
+        name: 'no-az-cli-storagesync-syncgroup-get'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-storagesync-syncgroup-get'
         config:
           required:
             - name: '^azmcp-storagesync$'
               args:
-                command: '(?i)^storagesync_syncgroup_get$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"name"\s*:)(?=.*"resource-group"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-storagesync-syncgroup-get'
-        config:
-          disallowed:
-            - name: '^azmcp-storagesync$'
-              args:
-                command: '(?i)^(?!(?:(?:storagesync[ _-]+)?cloudendpoint[ _-]+changedetection|(?:storagesync[ _-]+)?cloudendpoint[ _-]+create|(?:storagesync[ _-]+)?cloudendpoint[ _-]+delete|(?:storagesync[ _-]+)?cloudendpoint[ _-]+get|(?:storagesync[ _-]+)?cloudendpoint[ _-]+update|(?:storagesync[ _-]+)?registeredserver[ _-]+get|(?:storagesync[ _-]+)?registeredserver[ _-]+unregister|(?:storagesync[ _-]+)?registeredserver[ _-]+update|(?:storagesync[ _-]+)?serverendpoint[ _-]+create|(?:storagesync[ _-]+)?serverendpoint[ _-]+delete|(?:storagesync[ _-]+)?serverendpoint[ _-]+get|(?:storagesync[ _-]+)?serverendpoint[ _-]+update|(?:storagesync[ _-]+)?service[ _-]+create|(?:storagesync[ _-]+)?service[ _-]+delete|(?:storagesync[ _-]+)?service[ _-]+get|(?:storagesync[ _-]+)?service[ _-]+update|(?:storagesync[ _-]+)?syncgroup[ _-]+create|(?:storagesync[ _-]+)?syncgroup[ _-]+delete|(?:storagesync[ _-]+)?syncgroup[ _-]+get)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:storagesync[ _-]+)?syncgroup[ _-]+get)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"name"\s*:)(?=.*"resource-group"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|learn|name|resource-group|subscription|sync-group-name|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-storagesync-syncgroup-get'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-storagesync$'
   - name: 'redis: list caches'
@@ -91,32 +73,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-redis-list'
+        name: 'no-az-cli-redis-list'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-redis-list'
         config:
           required:
             - name: '^azmcp-redis$'
               args:
-                command: '(?i)^redis_list$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-redis-list'
-        config:
-          disallowed:
-            - name: '^azmcp-redis$'
-              args:
-                command: '(?i)^(?!(?:(?:redis[ _-]+)?create|(?:redis[ _-]+)?list)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:redis[ _-]+)?list)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?!.*"(?!(?:command|intent|learn|parameters|learn|subscription|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-redis-list'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-redis$'
   - name: 'functionapp: get app'
@@ -127,31 +100,22 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-functionapp-get'
+        name: 'no-az-cli-functionapp-get'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-functionapp-get'
         config:
           required:
             - name: '^azmcp-functionapp$'
               args:
-                command: '(?i)^functionapp_get$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"function-app"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-functionapp-get'
-        config:
-          disallowed:
-            - name: '^azmcp-functionapp$'
-              args:
-                command: '(?i)^(?!(?:(?:functionapp[ _-]+)?get)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:functionapp[ _-]+)?get)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"function-app"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|function-app|learn|resource-group|subscription|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-functionapp-get'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-functionapp$'

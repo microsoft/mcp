@@ -1,8 +1,13 @@
 # Targeted evals: command names in namespace mode.
 # The agent guesses stale or differently formatted command names ("log query", "workspace_log_query")
 # and gets "The command 'X' is not available for the 'Y' tool."
-# Pass means the agent reaches the exact current command. A server that silently runs an unrelated
-# or fuzzy-matched command fails (no-silent-reroute); formatting variants of a real command are allowed.
+# Pass means the agent sends the current command (or a formatting variant of it) with no unknown options,
+# in at most 2 Azure MCP calls, without the az CLI.
+#
+# Graders see only call arguments: vally drops the error text of failed calls, and every call here fails.
+# So they can't catch a server that silently runs an unrelated or fuzzy-matched command. Score every run,
+# and any accepted candidate, with analyze.mjs; reject a candidate with any stale, unknown, or reroute accepted:
+#   node eng/tools/McpHillClimber/fixtures/ns-tool-discovery/analyze.mjs .work/hillclimb/<run>
 #
 # No lab: SUBSCRIPTION defaults to a made-up GUID, so correctly routed calls fail at Azure.
 #   node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/ns-command-names.yaml [--dry-run | --baseline-only]
@@ -36,8 +41,7 @@ mcp:
   serverName: azmcp
 
 # No objective.toolFailures: with a made-up subscription every routed call fails at Azure, so the
-# failure count would reward silently binding stale names. Acceptance is on pass rate instead; the
-# graders check the server's response text, not whether the call failed.
+# failure count would reward silently binding stale names. Acceptance is on pass rate instead.
 
 experiment:
   repetitions: 3

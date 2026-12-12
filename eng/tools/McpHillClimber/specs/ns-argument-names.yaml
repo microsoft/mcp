@@ -1,8 +1,14 @@
 # Targeted evals: argument names in namespace mode.
 # The agent reaches the right command but sends stale option names (for example --table-name, which
 # 0.5.3 renamed to --table) and gets "Request rejected due to unknown arguments: ...".
-# Pass means the agent reaches the command with its current option names. A server that silently
-# binds a stale name fails (no-silent-stale-option), which is what the PR #4437 alias would have done.
+# Pass means the agent sends the command with its current option names and no unknown options, in at
+# most 2 Azure MCP calls, without the az CLI.
+#
+# Graders see only call arguments: vally drops the error text of failed calls, and every call here fails.
+# So they can't catch a server that silently binds a stale name (what the PR #4437 alias would have done).
+# Score every run, and any accepted candidate, with analyze.mjs; reject a candidate with any
+# stale, unknown, or reroute accepted:
+#   node eng/tools/McpHillClimber/fixtures/ns-tool-discovery/analyze.mjs .work/hillclimb/<run>
 #
 # No lab: SUBSCRIPTION defaults to a made-up GUID, so correctly routed calls fail at Azure.
 #   node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/ns-argument-names.yaml [--dry-run | --baseline-only]
@@ -38,8 +44,7 @@ mcp:
   serverName: azmcp
 
 # No objective.toolFailures: with a made-up subscription every routed call fails at Azure, so the
-# failure count would reward silently binding stale names. Acceptance is on pass rate instead; the
-# graders check the server's response text, not whether the call failed.
+# failure count would reward silently binding stale names. Acceptance is on pass rate instead.
 
 experiment:
   repetitions: 3

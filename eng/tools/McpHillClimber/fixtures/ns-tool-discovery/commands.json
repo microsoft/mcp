@@ -1,0 +1,2468 @@
+{
+  "aks_cluster_get": [
+    "cluster",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "aks_nodepool_get": [
+    "cluster",
+    "learn",
+    "nodepool",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "appconfig_account_list": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "appconfig_kv_delete": [
+    "account",
+    "key",
+    "label",
+    "learn",
+    "subscription",
+    "tenant"
+  ],
+  "appconfig_kv_get": [
+    "account",
+    "key",
+    "key-filter",
+    "label",
+    "label-filter",
+    "learn",
+    "subscription",
+    "tenant"
+  ],
+  "appconfig_kv_lock_set": [
+    "account",
+    "key",
+    "label",
+    "learn",
+    "lock",
+    "subscription",
+    "tenant"
+  ],
+  "appconfig_kv_set": [
+    "account",
+    "content-type",
+    "key",
+    "label",
+    "learn",
+    "subscription",
+    "tags",
+    "tenant",
+    "value"
+  ],
+  "azurebackup_backup_status": [
+    "datasource-id",
+    "learn",
+    "location",
+    "subscription",
+    "tenant"
+  ],
+  "azurebackup_container_get": [
+    "container",
+    "learn",
+    "resource-group",
+    "storage-account",
+    "subscription",
+    "tenant",
+    "vault"
+  ],
+  "azurebackup_container_list-available": [
+    "filter",
+    "learn",
+    "resource-group",
+    "storage-account",
+    "subscription",
+    "tenant",
+    "vault"
+  ],
+  "azurebackup_container_refresh": [
+    "backup-management-type",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault"
+  ],
+  "azurebackup_container_register": [
+    "acquire-lock",
+    "learn",
+    "resource-group",
+    "storage-account",
+    "subscription",
+    "tenant",
+    "vault"
+  ],
+  "azurebackup_disasterrecovery_enable-crr": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_governance_find-unprotected": [
+    "learn",
+    "resource-group",
+    "resource-type-filter",
+    "subscription",
+    "tag-filter",
+    "tenant"
+  ],
+  "azurebackup_governance_immutability": [
+    "immutability-duration-days",
+    "immutability-state",
+    "immutability-type",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_governance_soft-delete": [
+    "learn",
+    "resource-group",
+    "soft-delete",
+    "soft-delete-retention-days",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_job_get": [
+    "job",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_operation_get": [
+    "container",
+    "fabric",
+    "learn",
+    "operation",
+    "protected-item",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault"
+  ],
+  "azurebackup_policy_create": [
+    "archive-tier-after-days",
+    "archive-tier-mode",
+    "backup-mode",
+    "daily-retention-days",
+    "differential-retention-days",
+    "differential-schedule-days-of-week",
+    "enable-snapshot-backup",
+    "enable-vault-tier-copy",
+    "full-schedule-days-of-week",
+    "full-schedule-frequency",
+    "hourly-interval-hours",
+    "hourly-window-duration-hours",
+    "hourly-window-start-time",
+    "incremental-retention-days",
+    "incremental-schedule-days-of-week",
+    "instant-rp-resource-group",
+    "instant-rp-retention-days",
+    "is-compression",
+    "is-sql-compression",
+    "learn",
+    "log-frequency-minutes",
+    "log-retention-days",
+    "monthly-retention-days-of-month",
+    "monthly-retention-days-of-week",
+    "monthly-retention-months",
+    "monthly-retention-week-of-month",
+    "pitr-retention-days",
+    "policy",
+    "policy-sub-type",
+    "policy-tags",
+    "resource-group",
+    "schedule-days-of-week",
+    "schedule-frequency",
+    "schedule-times",
+    "smart-tier",
+    "snapshot-consistency",
+    "snapshot-instant-rp-resource-group",
+    "snapshot-instant-rp-retention-days",
+    "subscription",
+    "tenant",
+    "time-zone",
+    "vault",
+    "vault-tier-copy-after-days",
+    "vault-type",
+    "weekly-retention-days-of-week",
+    "weekly-retention-weeks",
+    "workload-type",
+    "yearly-retention-days-of-month",
+    "yearly-retention-days-of-week",
+    "yearly-retention-months",
+    "yearly-retention-week-of-month",
+    "yearly-retention-years"
+  ],
+  "azurebackup_policy_get": [
+    "learn",
+    "policy",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_policy_update": [
+    "archive-tier-after-days",
+    "archive-tier-mode",
+    "daily-retention-days",
+    "hourly-interval-hours",
+    "hourly-window-duration-hours",
+    "hourly-window-start-time",
+    "instant-rp-resource-group",
+    "instant-rp-retention-days",
+    "learn",
+    "monthly-retention-days-of-month",
+    "monthly-retention-days-of-week",
+    "monthly-retention-months",
+    "monthly-retention-week-of-month",
+    "policy",
+    "policy-sub-type",
+    "policy-tags",
+    "resource-group",
+    "schedule-days-of-week",
+    "schedule-frequency",
+    "schedule-time",
+    "schedule-times",
+    "smart-tier",
+    "snapshot-consistency",
+    "subscription",
+    "tenant",
+    "time-zone",
+    "vault",
+    "vault-type",
+    "weekly-retention-days-of-week",
+    "weekly-retention-weeks",
+    "yearly-retention-days-of-month",
+    "yearly-retention-days-of-week",
+    "yearly-retention-months",
+    "yearly-retention-week-of-month",
+    "yearly-retention-years"
+  ],
+  "azurebackup_protectableitem_inquire": [
+    "container",
+    "learn",
+    "resource-group",
+    "storage-account",
+    "subscription",
+    "tenant",
+    "vault"
+  ],
+  "azurebackup_protectableitem_list": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type",
+    "workload-type"
+  ],
+  "azurebackup_protecteditem_get": [
+    "container",
+    "learn",
+    "protected-item",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_protecteditem_protect": [
+    "aks-include-cluster-scope-resources",
+    "aks-label-selectors",
+    "aks-snapshot-resource-group",
+    "container",
+    "datasource-id",
+    "datasource-type",
+    "disk-list-setting",
+    "disks-list",
+    "exclude-all-data-disks",
+    "learn",
+    "policy",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_protecteditem_undelete": [
+    "container",
+    "datasource-id",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_protecteditem_update-protection": [
+    "container",
+    "datasource-id",
+    "disk-list-setting",
+    "disks-list",
+    "exclude-all-data-disks",
+    "learn",
+    "policy",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_recoverypoint_get": [
+    "container",
+    "learn",
+    "protected-item",
+    "recovery-point",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_resourceguard_create": [
+    "excluded-operations",
+    "learn",
+    "location",
+    "resource-group",
+    "resource-guard",
+    "subscription",
+    "tags",
+    "tenant"
+  ],
+  "azurebackup_resourceguard_delete": [
+    "learn",
+    "resource-group",
+    "resource-guard",
+    "subscription",
+    "tenant"
+  ],
+  "azurebackup_resourceguard_get": [
+    "learn",
+    "resource-group",
+    "resource-guard",
+    "subscription",
+    "tenant"
+  ],
+  "azurebackup_security_configure-encryption": [
+    "identity-type",
+    "key-name",
+    "key-vault-uri",
+    "key-version",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "user-assigned-identity-id",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_security_disable-mua": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_security_enable-mua": [
+    "learn",
+    "resource-group",
+    "resource-guard-id",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_vault_create": [
+    "enable-public-network-access",
+    "learn",
+    "location",
+    "resource-group",
+    "sku",
+    "storage-type",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_vault_get": [
+    "expand",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_vault_privateendpoint_approve-reject": [
+    "action",
+    "description",
+    "learn",
+    "private-endpoint-name",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_vault_privateendpoint_create": [
+    "auto-approve",
+    "group-id",
+    "learn",
+    "location",
+    "private-dns-zone-group-name",
+    "private-dns-zone-ids",
+    "private-endpoint-name",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type",
+    "vnet-subnet-id"
+  ],
+  "azurebackup_vault_privateendpoint_delete": [
+    "learn",
+    "private-endpoint-name",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_vault_privateendpoint_get": [
+    "learn",
+    "private-endpoint-name",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "vault",
+    "vault-type"
+  ],
+  "azurebackup_vault_update": [
+    "identity-type",
+    "immutability-state",
+    "learn",
+    "public-network-access",
+    "redundancy",
+    "resource-group",
+    "soft-delete",
+    "soft-delete-retention-days",
+    "subscription",
+    "tags",
+    "tenant",
+    "user-assigned-identity",
+    "vault",
+    "vault-type"
+  ],
+  "cosmos_database_container_item_get": [
+    "account",
+    "auth-method",
+    "container",
+    "database",
+    "id",
+    "learn",
+    "partition-key",
+    "subscription",
+    "tenant"
+  ],
+  "cosmos_database_container_item_list-recent": [
+    "account",
+    "auth-method",
+    "container",
+    "count",
+    "database",
+    "learn",
+    "subscription",
+    "tenant"
+  ],
+  "cosmos_database_container_item_query": [
+    "account",
+    "auth-method",
+    "container",
+    "database",
+    "learn",
+    "query",
+    "subscription",
+    "tenant"
+  ],
+  "cosmos_database_container_item_text-search": [
+    "account",
+    "auth-method",
+    "container",
+    "count",
+    "database",
+    "learn",
+    "properties-to-select",
+    "search-phrase",
+    "search-property",
+    "subscription",
+    "tenant"
+  ],
+  "cosmos_database_container_item_vector-search": [
+    "account",
+    "auth-method",
+    "container",
+    "count",
+    "database",
+    "embedding-deployment",
+    "embedding-dimensions",
+    "learn",
+    "openai-endpoint",
+    "properties-to-select",
+    "search-text",
+    "subscription",
+    "tenant",
+    "vector-property"
+  ],
+  "cosmos_database_container_schema_infer": [
+    "account",
+    "auth-method",
+    "container",
+    "database",
+    "learn",
+    "sample-size",
+    "subscription",
+    "tenant"
+  ],
+  "cosmos_list": [
+    "account",
+    "auth-method",
+    "database",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "fileshares_fileshare_check-name-availability": [
+    "learn",
+    "location",
+    "name",
+    "subscription",
+    "tenant"
+  ],
+  "fileshares_fileshare_create": [
+    "allowed-subnets",
+    "learn",
+    "location",
+    "media-tier",
+    "mount-name",
+    "name",
+    "nfs-encryption-in-transit",
+    "nfs-root-squash",
+    "protocol",
+    "provisioned-io-per-sec",
+    "provisioned-storage-in-gib",
+    "provisioned-throughput-mib-per-sec",
+    "public-network-access",
+    "redundancy",
+    "resource-group",
+    "subscription",
+    "tags",
+    "tenant"
+  ],
+  "fileshares_fileshare_delete": [
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "fileshares_fileshare_get": [
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "fileshares_fileshare_peconnection_get": [
+    "connection-name",
+    "file-share-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "fileshares_fileshare_peconnection_update": [
+    "connection-name",
+    "description",
+    "file-share-name",
+    "learn",
+    "resource-group",
+    "status",
+    "subscription",
+    "tenant"
+  ],
+  "fileshares_fileshare_snapshot_create": [
+    "file-share-name",
+    "learn",
+    "metadata",
+    "resource-group",
+    "snapshot-name",
+    "subscription",
+    "tenant"
+  ],
+  "fileshares_fileshare_snapshot_delete": [
+    "file-share-name",
+    "learn",
+    "resource-group",
+    "snapshot-name",
+    "subscription",
+    "tenant"
+  ],
+  "fileshares_fileshare_snapshot_get": [
+    "file-share-name",
+    "learn",
+    "resource-group",
+    "snapshot-name",
+    "subscription",
+    "tenant"
+  ],
+  "fileshares_fileshare_snapshot_update": [
+    "file-share-name",
+    "learn",
+    "metadata",
+    "resource-group",
+    "snapshot-name",
+    "subscription",
+    "tenant"
+  ],
+  "fileshares_fileshare_update": [
+    "allowed-subnets",
+    "learn",
+    "name",
+    "nfs-encryption-in-transit",
+    "nfs-root-squash",
+    "provisioned-io-per-sec",
+    "provisioned-storage-in-gib",
+    "provisioned-throughput-mib-per-sec",
+    "public-network-access",
+    "resource-group",
+    "subscription",
+    "tags",
+    "tenant"
+  ],
+  "fileshares_limits": [
+    "learn",
+    "location",
+    "subscription",
+    "tenant"
+  ],
+  "fileshares_rec": [
+    "learn",
+    "location",
+    "provisioned-storage-in-gib",
+    "subscription",
+    "tenant"
+  ],
+  "fileshares_usage": [
+    "learn",
+    "location",
+    "subscription",
+    "tenant"
+  ],
+  "functionapp_get": [
+    "function-app",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "keyvault_admin_settings_get": [
+    "learn",
+    "tenant",
+    "vault"
+  ],
+  "keyvault_certificate_create": [
+    "certificate",
+    "learn",
+    "tenant",
+    "vault"
+  ],
+  "keyvault_certificate_get": [
+    "certificate",
+    "learn",
+    "tenant",
+    "vault"
+  ],
+  "keyvault_certificate_import": [
+    "certificate",
+    "certificate-data",
+    "learn",
+    "password",
+    "tenant",
+    "vault"
+  ],
+  "keyvault_key_create": [
+    "key",
+    "key-type",
+    "learn",
+    "tenant",
+    "vault"
+  ],
+  "keyvault_key_get": [
+    "include-managed",
+    "key",
+    "learn",
+    "tenant",
+    "vault"
+  ],
+  "keyvault_secret_create": [
+    "learn",
+    "secret",
+    "tenant",
+    "value",
+    "vault"
+  ],
+  "keyvault_secret_get": [
+    "learn",
+    "secret",
+    "tenant",
+    "vault"
+  ],
+  "kusto_cluster_get": [
+    "cluster",
+    "learn",
+    "subscription",
+    "tenant"
+  ],
+  "kusto_cluster_list": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "kusto_database_list": [
+    "cluster",
+    "cluster-uri",
+    "learn",
+    "subscription",
+    "tenant"
+  ],
+  "kusto_query": [
+    "cluster",
+    "cluster-uri",
+    "database",
+    "learn",
+    "query",
+    "subscription",
+    "tenant"
+  ],
+  "kusto_sample": [
+    "cluster",
+    "cluster-uri",
+    "database",
+    "learn",
+    "limit",
+    "subscription",
+    "table",
+    "tenant"
+  ],
+  "kusto_table_list": [
+    "cluster",
+    "cluster-uri",
+    "database",
+    "learn",
+    "subscription",
+    "tenant"
+  ],
+  "kusto_table_schema": [
+    "cluster",
+    "cluster-uri",
+    "database",
+    "learn",
+    "subscription",
+    "table",
+    "tenant"
+  ],
+  "managedlustre_fs_blob_autoexport_cancel": [
+    "filesystem-name",
+    "job-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_blob_autoexport_create": [
+    "admin-status",
+    "autoexport-prefix",
+    "filesystem-name",
+    "job-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_blob_autoexport_delete": [
+    "filesystem-name",
+    "job-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_blob_autoexport_get": [
+    "filesystem-name",
+    "job-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_blob_autoimport_cancel": [
+    "filesystem-name",
+    "job-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_blob_autoimport_create": [
+    "admin-status",
+    "autoimport-prefixes",
+    "conflict-resolution-mode",
+    "enable-deletions",
+    "filesystem-name",
+    "job-name",
+    "learn",
+    "maximum-errors",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_blob_autoimport_delete": [
+    "filesystem-name",
+    "job-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_blob_autoimport_get": [
+    "filesystem-name",
+    "job-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_blob_import_cancel": [
+    "filesystem-name",
+    "job-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_blob_import_create": [
+    "conflict-resolution-mode",
+    "filesystem-name",
+    "import-prefixes",
+    "job-name",
+    "learn",
+    "maximum-errors",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_blob_import_delete": [
+    "filesystem-name",
+    "job-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_blob_import_get": [
+    "filesystem-name",
+    "job-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_create": [
+    "custom-encryption",
+    "hsm-container",
+    "hsm-log-container",
+    "import-prefix",
+    "key-url",
+    "learn",
+    "location",
+    "maintenance-day",
+    "maintenance-time",
+    "name",
+    "no-squash-nid-list",
+    "resource-group",
+    "root-squash-mode",
+    "size",
+    "sku",
+    "source-vault",
+    "squash-gid",
+    "squash-uid",
+    "subnet-id",
+    "subscription",
+    "tenant",
+    "user-assigned-identity-id",
+    "zone"
+  ],
+  "managedlustre_fs_expansion_create": [
+    "expansion-job-name",
+    "filesystem-name",
+    "learn",
+    "new-size",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_expansion_delete": [
+    "expansion-job-name",
+    "filesystem-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_expansion_get": [
+    "expansion-job-name",
+    "filesystem-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_list": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_sku_get": [
+    "learn",
+    "location",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_subnetsize_ask": [
+    "learn",
+    "size",
+    "sku",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_subnetsize_validate": [
+    "learn",
+    "location",
+    "size",
+    "sku",
+    "subnet-id",
+    "subscription",
+    "tenant"
+  ],
+  "managedlustre_fs_update": [
+    "learn",
+    "maintenance-day",
+    "maintenance-time",
+    "name",
+    "no-squash-nid-list",
+    "resource-group",
+    "root-squash-mode",
+    "squash-gid",
+    "squash-uid",
+    "subscription",
+    "tenant"
+  ],
+  "monitor_activitylog_list": [
+    "event-level",
+    "hours",
+    "learn",
+    "resource-group",
+    "resource-name",
+    "resource-type",
+    "subscription",
+    "tenant",
+    "top"
+  ],
+  "monitor_healthmodels_get": [
+    "health-model",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "monitor_healthmodels_inspect": [
+    "cursor",
+    "end-at",
+    "entity",
+    "health-model",
+    "include",
+    "learn",
+    "resource-group",
+    "start-at",
+    "subscription",
+    "tenant",
+    "timestamp",
+    "top",
+    "walk",
+    "where-health"
+  ],
+  "monitor_healthmodels_list": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "monitor_ingestion_upload": [
+    "data-collection-rule",
+    "ingestion-endpoint",
+    "learn",
+    "log-data",
+    "stream",
+    "tenant"
+  ],
+  "monitor_ingestion_validate": [
+    "data-collection-rule",
+    "learn",
+    "log-data",
+    "resource-group",
+    "stream",
+    "subscription",
+    "tenant"
+  ],
+  "monitor_instrumentation_get-learning-resource": [
+    "learn",
+    "path"
+  ],
+  "monitor_instrumentation_orchestrator-next": [
+    "completion-note",
+    "learn",
+    "session-id"
+  ],
+  "monitor_instrumentation_orchestrator-start": [
+    "learn",
+    "workspace-path"
+  ],
+  "monitor_instrumentation_send-brownfield-analysis": [
+    "findings-json",
+    "learn",
+    "session-id"
+  ],
+  "monitor_instrumentation_send-enhancement-select": [
+    "enhancement-keys",
+    "learn",
+    "session-id"
+  ],
+  "monitor_metrics_batchquery": [
+    "aggregation",
+    "end-time",
+    "filter",
+    "interval",
+    "learn",
+    "max-buckets",
+    "metric-names",
+    "metric-namespace",
+    "order-by",
+    "resource-group",
+    "resource-type",
+    "resources",
+    "start-time",
+    "subscription",
+    "tenant",
+    "top"
+  ],
+  "monitor_metrics_definitions": [
+    "learn",
+    "limit",
+    "metric-namespace",
+    "resource",
+    "resource-group",
+    "resource-type",
+    "search-string",
+    "subscription",
+    "tenant"
+  ],
+  "monitor_metrics_query": [
+    "aggregation",
+    "end-time",
+    "filter",
+    "interval",
+    "learn",
+    "max-buckets",
+    "metric-names",
+    "metric-namespace",
+    "resource",
+    "resource-group",
+    "resource-type",
+    "start-time",
+    "subscription",
+    "tenant"
+  ],
+  "monitor_resource_log_query": [
+    "hours",
+    "learn",
+    "limit",
+    "query",
+    "resource-id",
+    "subscription",
+    "table",
+    "tenant"
+  ],
+  "monitor_table_list": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "table-type",
+    "tenant",
+    "workspace"
+  ],
+  "monitor_table_type_list": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "workspace"
+  ],
+  "monitor_traces_account_list": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "monitor_traces_field_list": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "workspace"
+  ],
+  "monitor_traces_query_analyze-critical-path": [
+    "aggregate-by",
+    "deprioritize-subtree-prefixes",
+    "end-time",
+    "exclude-subtree-prefixes",
+    "include-rollups",
+    "include-samples",
+    "learn",
+    "max-results",
+    "percentiles",
+    "resolve-trace-links",
+    "resource-group",
+    "start-time",
+    "subscription",
+    "tenant",
+    "trace-ids",
+    "workspace"
+  ],
+  "monitor_traces_query_analyze-top-attributes": [
+    "learn",
+    "max-results",
+    "overall-end-time",
+    "overall-query",
+    "overall-start-time",
+    "resource-group",
+    "selection-end-time",
+    "selection-field",
+    "selection-op",
+    "selection-start-time",
+    "selection-value",
+    "subscription",
+    "tenant",
+    "top-n",
+    "workspace"
+  ],
+  "monitor_traces_query_cancel": [
+    "learn",
+    "operation-id",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "workspace"
+  ],
+  "monitor_traces_query_resume": [
+    "include-spans",
+    "learn",
+    "operation-id",
+    "page-size",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "workspace"
+  ],
+  "monitor_traces_query_run": [
+    "end-time",
+    "include-spans",
+    "learn",
+    "max-results",
+    "query",
+    "resource-group",
+    "start-time",
+    "subscription",
+    "tenant",
+    "workspace"
+  ],
+  "monitor_webtests_createorupdate": [
+    "appinsights-component",
+    "description",
+    "enabled",
+    "expected-status-code",
+    "follow-redirects",
+    "frequency",
+    "headers",
+    "http-verb",
+    "ignore-status-code",
+    "learn",
+    "location",
+    "parse-requests",
+    "request-body",
+    "request-url",
+    "resource-group",
+    "retry-enabled",
+    "ssl-check",
+    "ssl-lifetime-check",
+    "subscription",
+    "tenant",
+    "timeout",
+    "webtest",
+    "webtest-locations",
+    "webtest-resource"
+  ],
+  "monitor_webtests_get": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "webtest-resource"
+  ],
+  "monitor_workspace_list": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "monitor_workspace_log_query": [
+    "hours",
+    "learn",
+    "limit",
+    "query",
+    "subscription",
+    "table",
+    "tenant",
+    "workspace"
+  ],
+  "monitor_workspace_log_search": [
+    "learn",
+    "limit",
+    "query",
+    "resource-group",
+    "subscription",
+    "table",
+    "tenant",
+    "timespan",
+    "workspace"
+  ],
+  "redis_create": [
+    "access-keys-authentication",
+    "learn",
+    "location",
+    "modules",
+    "public-network-access",
+    "resource",
+    "resource-group",
+    "sku",
+    "subscription",
+    "tenant"
+  ],
+  "redis_list": [
+    "learn",
+    "subscription",
+    "tenant"
+  ],
+  "resiliency_drill_check-resync-readiness": [
+    "drill",
+    "learn",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_drill_create": [
+    "chaos-resource-properties",
+    "drill",
+    "drill-type",
+    "goal-assignment-properties",
+    "health-model-monitoring-properties",
+    "identity",
+    "learn",
+    "monitoring-properties",
+    "rbac-setup-mode",
+    "recovery-plan-properties",
+    "region",
+    "resource-group",
+    "service-group",
+    "sli-monitoring-properties",
+    "subscription",
+    "tenant"
+  ],
+  "resiliency_drill_delete": [
+    "drill",
+    "learn",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_drill_end": [
+    "attestation",
+    "attestation-notes",
+    "drill",
+    "learn",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_drill_get": [
+    "learn",
+    "name",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_drill_resource_add-or-update": [
+    "drill",
+    "exclude-resources",
+    "fault-duration-minutes",
+    "force-inclusion-and-update",
+    "include-resources",
+    "learn",
+    "service-group",
+    "tenant",
+    "update-resources"
+  ],
+  "resiliency_drill_resource_get": [
+    "drill",
+    "learn",
+    "name",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_drill_run_add-notes": [
+    "drill",
+    "drill-run",
+    "learn",
+    "notes",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_drill_run_failover": [
+    "auto-failover",
+    "drill",
+    "drill-run",
+    "learn",
+    "selected-resource-ids",
+    "service-group",
+    "source-locations",
+    "tenant",
+    "user-consent"
+  ],
+  "resiliency_drill_run_generate-report": [
+    "drill",
+    "drill-run",
+    "learn",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_drill_run_get": [
+    "drill",
+    "learn",
+    "name",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_drill_run_get-report-download-url": [
+    "drill",
+    "drill-run",
+    "format",
+    "learn",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_drill_run_mark-complete": [
+    "drill",
+    "drill-run",
+    "learn",
+    "service-group",
+    "stage",
+    "tenant"
+  ],
+  "resiliency_drill_run_reprotect": [
+    "drill",
+    "drill-run",
+    "learn",
+    "selected-resource-ids",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_drill_run_resource_get": [
+    "drill",
+    "drill-run",
+    "learn",
+    "name",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_drill_run_resume": [
+    "drill",
+    "drill-run",
+    "learn",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_drill_start": [
+    "drill",
+    "learn",
+    "mode",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_drill_update": [
+    "chaos-resource-properties",
+    "drill",
+    "goal-assignment-properties",
+    "health-model-monitoring-properties",
+    "identity",
+    "learn",
+    "monitoring-properties",
+    "rbac-setup-mode",
+    "recovery-plan-properties",
+    "region",
+    "resource-group",
+    "service-group",
+    "sli-monitoring-properties",
+    "subscription",
+    "tenant"
+  ],
+  "resiliency_drill_validate-for-execution": [
+    "drill",
+    "learn",
+    "operation-name",
+    "service-group",
+    "source-locations",
+    "tenant"
+  ],
+  "resiliency_goal_assignment_create": [
+    "goal-assignment",
+    "learn",
+    "require-zonal-resiliency",
+    "service-group",
+    "service-level-resource-ids",
+    "tenant"
+  ],
+  "resiliency_goal_assignment_delete": [
+    "goal-assignment",
+    "learn",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_goal_assignment_get": [
+    "learn",
+    "name",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_goal_assignment_recommend-capacity": [
+    "goal-assignment",
+    "learn",
+    "resource-ids",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_goal_assignment_refresh-resources": [
+    "goal-assignment",
+    "learn",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_goal_assignment_update": [
+    "clear-service-level-resources",
+    "goal-assignment",
+    "learn",
+    "service-group",
+    "service-level-resource-ids",
+    "tenant"
+  ],
+  "resiliency_goal_assignment_update-resources": [
+    "goal-assignment",
+    "learn",
+    "resources",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_goal_resource_get": [
+    "goal-assignment",
+    "learn",
+    "name",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_recoveryjob_get": [
+    "learn",
+    "name",
+    "recoveryplan",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_recoveryjob_resource_get": [
+    "learn",
+    "name",
+    "recoveryjob",
+    "recoveryplan",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_recoveryjob_resume": [
+    "description",
+    "learn",
+    "recoveryjob",
+    "recoveryplan",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_recoveryjob_retry": [
+    "learn",
+    "recoveryjob",
+    "recoveryplan",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_recoveryplan_checkreadiness": [
+    "learn",
+    "recoveryplan",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_recoveryplan_create": [
+    "additional-groups",
+    "default-group-description",
+    "default-group-post-actions",
+    "default-group-pre-actions",
+    "default-group-unique-id",
+    "identity-type",
+    "learn",
+    "plan-description",
+    "plan-type",
+    "recoveryplan",
+    "service-group",
+    "tenant",
+    "user-assigned-identity"
+  ],
+  "resiliency_recoveryplan_delete": [
+    "learn",
+    "recoveryplan",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_recoveryplan_failover": [
+    "learn",
+    "recoveryplan",
+    "selected-resource-ids",
+    "service-group",
+    "source-locations",
+    "tenant",
+    "user-consent"
+  ],
+  "resiliency_recoveryplan_finalize": [
+    "learn",
+    "recoveryplan",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_recoveryplan_get": [
+    "learn",
+    "name",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_recoveryplan_reprotect": [
+    "learn",
+    "recoveryplan",
+    "selected-resource-ids",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_recoveryplan_resource_get": [
+    "learn",
+    "name",
+    "recoveryplan",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_recoveryplan_resource_update": [
+    "learn",
+    "recoveryplan",
+    "resources-to-remove",
+    "resources-to-update",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_recoveryplan_validateforfailover": [
+    "learn",
+    "recoveryplan",
+    "selected-resource-ids",
+    "service-group",
+    "source-locations",
+    "tenant",
+    "user-consent"
+  ],
+  "resiliency_recoveryplan_validateforoperation": [
+    "learn",
+    "operation-name",
+    "recoveryplan",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_recoveryplan_validateforreprotect": [
+    "learn",
+    "recoveryplan",
+    "selected-resource-ids",
+    "service-group",
+    "tenant"
+  ],
+  "resiliency_usageplan_create": [
+    "learn",
+    "plan-type",
+    "resource-group",
+    "subscription",
+    "tags",
+    "tenant",
+    "usage-plan"
+  ],
+  "resiliency_usageplan_delete": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "usage-plan"
+  ],
+  "resiliency_usageplan_enrollment_create": [
+    "enrollment",
+    "learn",
+    "resource-group",
+    "service-group",
+    "subscription",
+    "tenant",
+    "usage-plan"
+  ],
+  "resiliency_usageplan_enrollment_delete": [
+    "enrollment",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "usage-plan"
+  ],
+  "resiliency_usageplan_enrollment_get": [
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "usage-plan"
+  ],
+  "resiliency_usageplan_get": [
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "search_index_get": [
+    "index",
+    "learn",
+    "service"
+  ],
+  "search_index_query": [
+    "index",
+    "learn",
+    "query",
+    "query-type",
+    "semantic-configuration",
+    "service"
+  ],
+  "search_knowledge_base_get": [
+    "knowledge-base",
+    "learn",
+    "service"
+  ],
+  "search_knowledge_base_retrieve": [
+    "include-reference-source-data",
+    "knowledge-base",
+    "learn",
+    "messages",
+    "query",
+    "service"
+  ],
+  "search_knowledge_source_get": [
+    "knowledge-source",
+    "learn",
+    "service"
+  ],
+  "search_service_list": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "servicebus_queue_details": [
+    "learn",
+    "namespace",
+    "queue",
+    "tenant"
+  ],
+  "servicebus_topic_details": [
+    "learn",
+    "namespace",
+    "tenant",
+    "topic"
+  ],
+  "servicebus_topic_subscription_details": [
+    "learn",
+    "namespace",
+    "subscription-name",
+    "tenant",
+    "topic"
+  ],
+  "sreagent_agents_create": [
+    "agent",
+    "description",
+    "handoffs",
+    "instructions",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "tools"
+  ],
+  "sreagent_agents_delete": [
+    "agent",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_agents_get": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_agents_list": [
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_agents_tools_create": [
+    "agent",
+    "connector",
+    "database",
+    "description",
+    "learn",
+    "name",
+    "parameters",
+    "query",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "tool-type",
+    "url-template"
+  ],
+  "sreagent_agents_tools_get": [
+    "agent",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_agents_tools_list": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_architecture_plan": [
+    "kusto-connector",
+    "learn",
+    "requirements",
+    "trigger-type"
+  ],
+  "sreagent_commonprompts_create": [
+    "agent",
+    "content",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_commonprompts_delete": [
+    "agent",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_commonprompts_get": [
+    "agent",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_commonprompts_list": [
+    "agent",
+    "learn",
+    "resource-group",
+    "search",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_connectors_create_kusto": [
+    "agent",
+    "cluster-url",
+    "database",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_connectors_create_mcp": [
+    "agent",
+    "args",
+    "auth-type",
+    "bearer-token-env",
+    "command",
+    "endpoint",
+    "envs-json",
+    "headers-json",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "type"
+  ],
+  "sreagent_connectors_delete": [
+    "agent",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_connectors_get": [
+    "agent",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_connectors_list": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_connectors_test": [
+    "agent",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_docs_get": [
+    "learn",
+    "topic"
+  ],
+  "sreagent_docs_memories_add": [
+    "agent",
+    "content",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_docs_memories_delete": [
+    "agent",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_docs_memories_list": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_docs_memories_reindex": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_docs_memories_search": [
+    "agent",
+    "learn",
+    "query",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_hooks_delete": [
+    "agent",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_hooks_get": [
+    "agent",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_hooks_list": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_hooks_thread_activate": [
+    "agent",
+    "hook-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "thread-id"
+  ],
+  "sreagent_hooks_thread_deactivate": [
+    "agent",
+    "hook-name",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "thread-id"
+  ],
+  "sreagent_hooks_thread_list": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "thread-id"
+  ],
+  "sreagent_incidents_active_list": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_incidents_create": [
+    "agent",
+    "description",
+    "learn",
+    "resource-group",
+    "services",
+    "severity",
+    "subscription",
+    "tenant",
+    "title"
+  ],
+  "sreagent_incidents_plans_create": [
+    "agent",
+    "agent-mode",
+    "escalation",
+    "learn",
+    "name",
+    "resource-group",
+    "runbook-url",
+    "services",
+    "severity",
+    "steps",
+    "subscription",
+    "tenant",
+    "trigger-condition"
+  ],
+  "sreagent_incidents_plans_list": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_incidents_setup_pagerduty": [
+    "agent",
+    "api-key-env",
+    "learn",
+    "name",
+    "resource-group",
+    "subdomain",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_incidents_setup_servicenow": [
+    "agent",
+    "auth-type",
+    "instance-url",
+    "learn",
+    "name",
+    "password-env",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "token-env",
+    "username-env"
+  ],
+  "sreagent_scheduledtasks_create": [
+    "agent",
+    "cron-expression",
+    "description",
+    "learn",
+    "message",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_scheduledtasks_delete": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "task-id",
+    "tenant"
+  ],
+  "sreagent_scheduledtasks_get": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "task-id",
+    "tenant"
+  ],
+  "sreagent_scheduledtasks_list": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_scheduledtasks_pause": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "task-id",
+    "tenant"
+  ],
+  "sreagent_scheduledtasks_resume": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "task-id",
+    "tenant"
+  ],
+  "sreagent_skills_create": [
+    "agent",
+    "content",
+    "description",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_skills_delete": [
+    "agent",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_skills_list": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_threads_create": [
+    "agent",
+    "learn",
+    "message",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_threads_delete": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "thread-id"
+  ],
+  "sreagent_threads_get": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "thread-id"
+  ],
+  "sreagent_threads_investigate": [
+    "agent",
+    "learn",
+    "max-iterations",
+    "message",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "timeout-seconds"
+  ],
+  "sreagent_threads_investigate_yolo": [
+    "agent",
+    "learn",
+    "max-iterations",
+    "message",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "timeout-seconds"
+  ],
+  "sreagent_threads_list": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "sreagent_threads_send_message": [
+    "agent",
+    "learn",
+    "message",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "thread-id"
+  ],
+  "sreagent_workflows_apply": [
+    "agent",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant",
+    "yaml-content"
+  ],
+  "sreagent_workflows_generate": [
+    "connector",
+    "database",
+    "description",
+    "handoffs",
+    "kind",
+    "learn",
+    "model-or-type",
+    "name",
+    "parameters",
+    "query",
+    "tools",
+    "url-template"
+  ],
+  "sreagent_workflows_validate": [
+    "learn",
+    "yaml-content"
+  ],
+  "storage_account_create": [
+    "access-tier",
+    "account",
+    "allow-shared-key-access",
+    "enable-hierarchical-namespace",
+    "learn",
+    "location",
+    "resource-group",
+    "sku",
+    "subscription",
+    "tenant"
+  ],
+  "storage_account_get": [
+    "account",
+    "learn",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "storage_blob_container_create": [
+    "account",
+    "container",
+    "learn",
+    "tenant"
+  ],
+  "storage_blob_container_get": [
+    "account",
+    "container",
+    "cursor",
+    "learn",
+    "prefix",
+    "tenant"
+  ],
+  "storage_blob_get": [
+    "account",
+    "blob",
+    "container",
+    "cursor",
+    "delimiter",
+    "learn",
+    "prefix",
+    "tenant"
+  ],
+  "storage_blob_upload": [
+    "account",
+    "blob",
+    "container",
+    "learn",
+    "local-file-path",
+    "tenant"
+  ],
+  "storage_disk_diagnose": [
+    "disk",
+    "end-time",
+    "learn",
+    "resource-group",
+    "resource-id",
+    "start-time",
+    "subscription",
+    "tenant",
+    "vm"
+  ],
+  "storage_table_list": [
+    "account",
+    "cursor",
+    "learn",
+    "tenant"
+  ],
+  "storagesync_cloudendpoint_changedetection": [
+    "change-detection-mode",
+    "cloud-endpoint-name",
+    "directory-path",
+    "learn",
+    "name",
+    "paths",
+    "resource-group",
+    "subscription",
+    "sync-group-name",
+    "tenant"
+  ],
+  "storagesync_cloudendpoint_create": [
+    "azure-file-share-name",
+    "change-enumeration-interval-days",
+    "cloud-endpoint-name",
+    "learn",
+    "name",
+    "resource-group",
+    "storage-account-resource-id",
+    "subscription",
+    "sync-group-name",
+    "tenant"
+  ],
+  "storagesync_cloudendpoint_delete": [
+    "cloud-endpoint-name",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "sync-group-name",
+    "tenant"
+  ],
+  "storagesync_cloudendpoint_get": [
+    "cloud-endpoint-name",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "sync-group-name",
+    "tenant"
+  ],
+  "storagesync_cloudendpoint_update": [
+    "change-enumeration-interval-days",
+    "cloud-endpoint-name",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "sync-group-name",
+    "tenant"
+  ],
+  "storagesync_registeredserver_get": [
+    "learn",
+    "name",
+    "resource-group",
+    "server-id",
+    "subscription",
+    "tenant"
+  ],
+  "storagesync_registeredserver_unregister": [
+    "learn",
+    "name",
+    "resource-group",
+    "server-id",
+    "subscription",
+    "tenant"
+  ],
+  "storagesync_registeredserver_update": [
+    "learn",
+    "name",
+    "resource-group",
+    "server-id",
+    "subscription",
+    "tenant"
+  ],
+  "storagesync_serverendpoint_create": [
+    "cloud-tiering",
+    "learn",
+    "local-cache-mode",
+    "name",
+    "resource-group",
+    "server-endpoint-name",
+    "server-local-path",
+    "server-resource-id",
+    "subscription",
+    "sync-group-name",
+    "tenant",
+    "tier-files-older-than-days",
+    "volume-free-space-percent"
+  ],
+  "storagesync_serverendpoint_delete": [
+    "learn",
+    "name",
+    "resource-group",
+    "server-endpoint-name",
+    "subscription",
+    "sync-group-name",
+    "tenant"
+  ],
+  "storagesync_serverendpoint_get": [
+    "learn",
+    "name",
+    "resource-group",
+    "server-endpoint-name",
+    "subscription",
+    "sync-group-name",
+    "tenant"
+  ],
+  "storagesync_serverendpoint_update": [
+    "cloud-tiering",
+    "learn",
+    "local-cache-mode",
+    "name",
+    "resource-group",
+    "server-endpoint-name",
+    "subscription",
+    "sync-group-name",
+    "tenant",
+    "tier-files-older-than-days",
+    "volume-free-space-percent"
+  ],
+  "storagesync_service_create": [
+    "learn",
+    "location",
+    "name",
+    "resource-group",
+    "subscription",
+    "tags",
+    "tenant"
+  ],
+  "storagesync_service_delete": [
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "storagesync_service_get": [
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tenant"
+  ],
+  "storagesync_service_update": [
+    "identity-type",
+    "incoming-traffic-policy",
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "tags",
+    "tenant"
+  ],
+  "storagesync_syncgroup_create": [
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "sync-group-name",
+    "tenant"
+  ],
+  "storagesync_syncgroup_delete": [
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "sync-group-name",
+    "tenant"
+  ],
+  "storagesync_syncgroup_get": [
+    "learn",
+    "name",
+    "resource-group",
+    "subscription",
+    "sync-group-name",
+    "tenant"
+  ]
+}

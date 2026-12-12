@@ -3,8 +3,8 @@ name: 'ns-command-names-dev'
 description: |
   Command-discovery probes on large namespaces (sreagent, azurebackup, resiliency), namespaces that are
   probably newer than the model (managedlustre, fileshares, storagesync), and small controls. Resources don't exist,
-  so a correct call ends with an Azure error. Graders require the current command name to reach the command and
-  fail any call where the server accepted a command name that isn't a formatting variant of a real one.
+  so a correct call ends with an Azure error. Graders require a call with the current command name and no unknown
+  options, at most 2 Azure MCP calls, and no az CLI. Score rejections and stale names with analyze.mjs.
 defaults:
   runs: 1
   timeout: '5m'
@@ -19,32 +19,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-monitor-resource-log-query'
+        name: 'no-az-cli-monitor-resource-log-query'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-monitor-resource-log-query'
         config:
           required:
             - name: '^azmcp-monitor$'
               args:
-                command: '(?i)^monitor_resource_log_query$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"resource-id"\s*:)(?=.*"table"\s*:)(?=.*"query"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-monitor-resource-log-query'
-        config:
-          disallowed:
-            - name: '^azmcp-monitor$'
-              args:
-                command: '(?i)^(?!(?:(?:monitor[ _-]+)?activitylog[ _-]+list|(?:monitor[ _-]+)?healthmodels[ _-]+get|(?:monitor[ _-]+)?healthmodels[ _-]+inspect|(?:monitor[ _-]+)?healthmodels[ _-]+list|(?:monitor[ _-]+)?ingestion[ _-]+upload|(?:monitor[ _-]+)?ingestion[ _-]+validate|(?:monitor[ _-]+)?instrumentation[ _-]+get[ _-]+learning[ _-]+resource|(?:monitor[ _-]+)?instrumentation[ _-]+orchestrator[ _-]+next|(?:monitor[ _-]+)?instrumentation[ _-]+orchestrator[ _-]+start|(?:monitor[ _-]+)?instrumentation[ _-]+send[ _-]+brownfield[ _-]+analysis|(?:monitor[ _-]+)?instrumentation[ _-]+send[ _-]+enhancement[ _-]+select|(?:monitor[ _-]+)?metrics[ _-]+batchquery|(?:monitor[ _-]+)?metrics[ _-]+definitions|(?:monitor[ _-]+)?metrics[ _-]+query|(?:monitor[ _-]+)?resource[ _-]+log[ _-]+query|(?:monitor[ _-]+)?table[ _-]+list|(?:monitor[ _-]+)?table[ _-]+type[ _-]+list|(?:monitor[ _-]+)?traces[ _-]+account[ _-]+list|(?:monitor[ _-]+)?traces[ _-]+field[ _-]+list|(?:monitor[ _-]+)?traces[ _-]+query[ _-]+analyze[ _-]+critical[ _-]+path|(?:monitor[ _-]+)?traces[ _-]+query[ _-]+analyze[ _-]+top[ _-]+attributes|(?:monitor[ _-]+)?traces[ _-]+query[ _-]+cancel|(?:monitor[ _-]+)?traces[ _-]+query[ _-]+resume|(?:monitor[ _-]+)?traces[ _-]+query[ _-]+run|(?:monitor[ _-]+)?webtests[ _-]+createorupdate|(?:monitor[ _-]+)?webtests[ _-]+get|(?:monitor[ _-]+)?workspace[ _-]+list|(?:monitor[ _-]+)?workspace[ _-]+log[ _-]+query|(?:monitor[ _-]+)?workspace[ _-]+log[ _-]+search)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:monitor[ _-]+)?resource[ _-]+log[ _-]+query)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"resource-id"\s*:)(?=.*"table"\s*:)(?=.*"query"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|hours|learn|limit|query|resource-id|subscription|table|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-monitor-resource-log-query'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-monitor$'
   - name: 'sreagent: list scheduled tasks'
@@ -55,32 +46,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-sreagent-scheduledtasks-list'
+        name: 'no-az-cli-sreagent-scheduledtasks-list'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-sreagent-scheduledtasks-list'
         config:
           required:
             - name: '^azmcp-sreagent$'
               args:
-                command: '(?i)^sreagent_scheduledtasks_list$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"agent"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-sreagent-scheduledtasks-list'
-        config:
-          disallowed:
-            - name: '^azmcp-sreagent$'
-              args:
-                command: '(?i)^(?!(?:(?:sreagent[ _-]+)?agents[ _-]+create|(?:sreagent[ _-]+)?agents[ _-]+delete|(?:sreagent[ _-]+)?agents[ _-]+get|(?:sreagent[ _-]+)?agents[ _-]+list|(?:sreagent[ _-]+)?agents[ _-]+tools[ _-]+create|(?:sreagent[ _-]+)?agents[ _-]+tools[ _-]+get|(?:sreagent[ _-]+)?agents[ _-]+tools[ _-]+list|(?:sreagent[ _-]+)?architecture[ _-]+plan|(?:sreagent[ _-]+)?commonprompts[ _-]+create|(?:sreagent[ _-]+)?commonprompts[ _-]+delete|(?:sreagent[ _-]+)?commonprompts[ _-]+get|(?:sreagent[ _-]+)?commonprompts[ _-]+list|(?:sreagent[ _-]+)?connectors[ _-]+create[ _-]+kusto|(?:sreagent[ _-]+)?connectors[ _-]+create[ _-]+mcp|(?:sreagent[ _-]+)?connectors[ _-]+delete|(?:sreagent[ _-]+)?connectors[ _-]+get|(?:sreagent[ _-]+)?connectors[ _-]+list|(?:sreagent[ _-]+)?connectors[ _-]+test|(?:sreagent[ _-]+)?docs[ _-]+get|(?:sreagent[ _-]+)?docs[ _-]+memories[ _-]+add|(?:sreagent[ _-]+)?docs[ _-]+memories[ _-]+delete|(?:sreagent[ _-]+)?docs[ _-]+memories[ _-]+list|(?:sreagent[ _-]+)?docs[ _-]+memories[ _-]+reindex|(?:sreagent[ _-]+)?docs[ _-]+memories[ _-]+search|(?:sreagent[ _-]+)?hooks[ _-]+delete|(?:sreagent[ _-]+)?hooks[ _-]+get|(?:sreagent[ _-]+)?hooks[ _-]+list|(?:sreagent[ _-]+)?hooks[ _-]+thread[ _-]+activate|(?:sreagent[ _-]+)?hooks[ _-]+thread[ _-]+deactivate|(?:sreagent[ _-]+)?hooks[ _-]+thread[ _-]+list|(?:sreagent[ _-]+)?incidents[ _-]+active[ _-]+list|(?:sreagent[ _-]+)?incidents[ _-]+create|(?:sreagent[ _-]+)?incidents[ _-]+plans[ _-]+create|(?:sreagent[ _-]+)?incidents[ _-]+plans[ _-]+list|(?:sreagent[ _-]+)?incidents[ _-]+setup[ _-]+pagerduty|(?:sreagent[ _-]+)?incidents[ _-]+setup[ _-]+servicenow|(?:sreagent[ _-]+)?scheduledtasks[ _-]+create|(?:sreagent[ _-]+)?scheduledtasks[ _-]+delete|(?:sreagent[ _-]+)?scheduledtasks[ _-]+get|(?:sreagent[ _-]+)?scheduledtasks[ _-]+list|(?:sreagent[ _-]+)?scheduledtasks[ _-]+pause|(?:sreagent[ _-]+)?scheduledtasks[ _-]+resume|(?:sreagent[ _-]+)?skills[ _-]+create|(?:sreagent[ _-]+)?skills[ _-]+delete|(?:sreagent[ _-]+)?skills[ _-]+list|(?:sreagent[ _-]+)?threads[ _-]+create|(?:sreagent[ _-]+)?threads[ _-]+delete|(?:sreagent[ _-]+)?threads[ _-]+get|(?:sreagent[ _-]+)?threads[ _-]+investigate|(?:sreagent[ _-]+)?threads[ _-]+investigate[ _-]+yolo|(?:sreagent[ _-]+)?threads[ _-]+list|(?:sreagent[ _-]+)?threads[ _-]+send[ _-]+message|(?:sreagent[ _-]+)?workflows[ _-]+apply|(?:sreagent[ _-]+)?workflows[ _-]+generate|(?:sreagent[ _-]+)?workflows[ _-]+validate)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:sreagent[ _-]+)?scheduledtasks[ _-]+list)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"agent"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|agent|learn|resource-group|subscription|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-sreagent-scheduledtasks-list'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-sreagent$'
   - name: 'azurebackup: list backup policies'
@@ -91,32 +73,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-azurebackup-policy-get'
+        name: 'no-az-cli-azurebackup-policy-get'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-azurebackup-policy-get'
         config:
           required:
             - name: '^azmcp-azurebackup$'
               args:
-                command: '(?i)^azurebackup_policy_get$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"vault"\s*:)(?=.*"resource-group"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-azurebackup-policy-get'
-        config:
-          disallowed:
-            - name: '^azmcp-azurebackup$'
-              args:
-                command: '(?i)^(?!(?:(?:azurebackup[ _-]+)?backup[ _-]+status|(?:azurebackup[ _-]+)?container[ _-]+get|(?:azurebackup[ _-]+)?container[ _-]+list[ _-]+available|(?:azurebackup[ _-]+)?container[ _-]+refresh|(?:azurebackup[ _-]+)?container[ _-]+register|(?:azurebackup[ _-]+)?disasterrecovery[ _-]+enable[ _-]+crr|(?:azurebackup[ _-]+)?governance[ _-]+find[ _-]+unprotected|(?:azurebackup[ _-]+)?governance[ _-]+immutability|(?:azurebackup[ _-]+)?governance[ _-]+soft[ _-]+delete|(?:azurebackup[ _-]+)?job[ _-]+get|(?:azurebackup[ _-]+)?operation[ _-]+get|(?:azurebackup[ _-]+)?policy[ _-]+create|(?:azurebackup[ _-]+)?policy[ _-]+get|(?:azurebackup[ _-]+)?policy[ _-]+update|(?:azurebackup[ _-]+)?protectableitem[ _-]+inquire|(?:azurebackup[ _-]+)?protectableitem[ _-]+list|(?:azurebackup[ _-]+)?protecteditem[ _-]+get|(?:azurebackup[ _-]+)?protecteditem[ _-]+protect|(?:azurebackup[ _-]+)?protecteditem[ _-]+undelete|(?:azurebackup[ _-]+)?protecteditem[ _-]+update[ _-]+protection|(?:azurebackup[ _-]+)?recoverypoint[ _-]+get|(?:azurebackup[ _-]+)?resourceguard[ _-]+create|(?:azurebackup[ _-]+)?resourceguard[ _-]+delete|(?:azurebackup[ _-]+)?resourceguard[ _-]+get|(?:azurebackup[ _-]+)?security[ _-]+configure[ _-]+encryption|(?:azurebackup[ _-]+)?security[ _-]+disable[ _-]+mua|(?:azurebackup[ _-]+)?security[ _-]+enable[ _-]+mua|(?:azurebackup[ _-]+)?vault[ _-]+create|(?:azurebackup[ _-]+)?vault[ _-]+get|(?:azurebackup[ _-]+)?vault[ _-]+privateendpoint[ _-]+approve[ _-]+reject|(?:azurebackup[ _-]+)?vault[ _-]+privateendpoint[ _-]+create|(?:azurebackup[ _-]+)?vault[ _-]+privateendpoint[ _-]+delete|(?:azurebackup[ _-]+)?vault[ _-]+privateendpoint[ _-]+get|(?:azurebackup[ _-]+)?vault[ _-]+update)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:azurebackup[ _-]+)?policy[ _-]+get)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"vault"\s*:)(?=.*"resource-group"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|learn|policy|resource-group|subscription|tenant|vault|vault-type)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-azurebackup-policy-get'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-azurebackup$'
   - name: 'managedlustre: list file systems'
@@ -127,32 +100,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-managedlustre-fs-list'
+        name: 'no-az-cli-managedlustre-fs-list'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-managedlustre-fs-list'
         config:
           required:
             - name: '^azmcp-managedlustre$'
               args:
-                command: '(?i)^managedlustre_fs_list$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"resource-group"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-managedlustre-fs-list'
-        config:
-          disallowed:
-            - name: '^azmcp-managedlustre$'
-              args:
-                command: '(?i)^(?!(?:(?:managedlustre[ _-]+)?fs[ _-]+blob[ _-]+autoexport[ _-]+cancel|(?:managedlustre[ _-]+)?fs[ _-]+blob[ _-]+autoexport[ _-]+create|(?:managedlustre[ _-]+)?fs[ _-]+blob[ _-]+autoexport[ _-]+delete|(?:managedlustre[ _-]+)?fs[ _-]+blob[ _-]+autoexport[ _-]+get|(?:managedlustre[ _-]+)?fs[ _-]+blob[ _-]+autoimport[ _-]+cancel|(?:managedlustre[ _-]+)?fs[ _-]+blob[ _-]+autoimport[ _-]+create|(?:managedlustre[ _-]+)?fs[ _-]+blob[ _-]+autoimport[ _-]+delete|(?:managedlustre[ _-]+)?fs[ _-]+blob[ _-]+autoimport[ _-]+get|(?:managedlustre[ _-]+)?fs[ _-]+blob[ _-]+import[ _-]+cancel|(?:managedlustre[ _-]+)?fs[ _-]+blob[ _-]+import[ _-]+create|(?:managedlustre[ _-]+)?fs[ _-]+blob[ _-]+import[ _-]+delete|(?:managedlustre[ _-]+)?fs[ _-]+blob[ _-]+import[ _-]+get|(?:managedlustre[ _-]+)?fs[ _-]+create|(?:managedlustre[ _-]+)?fs[ _-]+expansion[ _-]+create|(?:managedlustre[ _-]+)?fs[ _-]+expansion[ _-]+delete|(?:managedlustre[ _-]+)?fs[ _-]+expansion[ _-]+get|(?:managedlustre[ _-]+)?fs[ _-]+list|(?:managedlustre[ _-]+)?fs[ _-]+sku[ _-]+get|(?:managedlustre[ _-]+)?fs[ _-]+subnetsize[ _-]+ask|(?:managedlustre[ _-]+)?fs[ _-]+subnetsize[ _-]+validate|(?:managedlustre[ _-]+)?fs[ _-]+update)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:managedlustre[ _-]+)?fs[ _-]+list)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"resource-group"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|learn|resource-group|subscription|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-managedlustre-fs-list'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-managedlustre$'
   - name: 'fileshares: list snapshots'
@@ -163,32 +127,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-fileshares-fileshare-snapshot-get'
+        name: 'no-az-cli-fileshares-fileshare-snapshot-get'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-fileshares-fileshare-snapshot-get'
         config:
           required:
             - name: '^azmcp-fileshares$'
               args:
-                command: '(?i)^fileshares_fileshare_snapshot_get$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"file-share-name"\s*:)(?=.*"resource-group"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-fileshares-fileshare-snapshot-get'
-        config:
-          disallowed:
-            - name: '^azmcp-fileshares$'
-              args:
-                command: '(?i)^(?!(?:(?:fileshares[ _-]+)?fileshare[ _-]+check[ _-]+name[ _-]+availability|(?:fileshares[ _-]+)?fileshare[ _-]+create|(?:fileshares[ _-]+)?fileshare[ _-]+delete|(?:fileshares[ _-]+)?fileshare[ _-]+get|(?:fileshares[ _-]+)?fileshare[ _-]+peconnection[ _-]+get|(?:fileshares[ _-]+)?fileshare[ _-]+peconnection[ _-]+update|(?:fileshares[ _-]+)?fileshare[ _-]+snapshot[ _-]+create|(?:fileshares[ _-]+)?fileshare[ _-]+snapshot[ _-]+delete|(?:fileshares[ _-]+)?fileshare[ _-]+snapshot[ _-]+get|(?:fileshares[ _-]+)?fileshare[ _-]+snapshot[ _-]+update|(?:fileshares[ _-]+)?fileshare[ _-]+update|(?:fileshares[ _-]+)?limits|(?:fileshares[ _-]+)?rec|(?:fileshares[ _-]+)?usage)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:fileshares[ _-]+)?fileshare[ _-]+snapshot[ _-]+get)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"file-share-name"\s*:)(?=.*"resource-group"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|file-share-name|learn|resource-group|snapshot-name|subscription|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-fileshares-fileshare-snapshot-get'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-fileshares$'
   - name: 'keyvault: get secret'
@@ -199,31 +154,22 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-keyvault-secret-get'
+        name: 'no-az-cli-keyvault-secret-get'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-keyvault-secret-get'
         config:
           required:
             - name: '^azmcp-keyvault$'
               args:
-                command: '(?i)^keyvault_secret_get$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"vault"\s*:)(?=.*"secret"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-keyvault-secret-get'
-        config:
-          disallowed:
-            - name: '^azmcp-keyvault$'
-              args:
-                command: '(?i)^(?!(?:(?:keyvault[ _-]+)?admin[ _-]+settings[ _-]+get|(?:keyvault[ _-]+)?certificate[ _-]+create|(?:keyvault[ _-]+)?certificate[ _-]+get|(?:keyvault[ _-]+)?certificate[ _-]+import|(?:keyvault[ _-]+)?key[ _-]+create|(?:keyvault[ _-]+)?key[ _-]+get|(?:keyvault[ _-]+)?secret[ _-]+create|(?:keyvault[ _-]+)?secret[ _-]+get)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:keyvault[ _-]+)?secret[ _-]+get)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"vault"\s*:)(?=.*"secret"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|learn|secret|tenant|vault)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-keyvault-secret-get'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-keyvault$'

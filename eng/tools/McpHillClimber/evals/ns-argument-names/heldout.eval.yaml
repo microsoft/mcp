@@ -2,9 +2,9 @@
 name: 'ns-argument-names-heldout'
 description: |
   Option-name probes on namespaces whose options were renamed in 0.5.3 (the "-name" suffixes were removed).
-  Prompts use 0.x wording such as "table name" and "account name". Resources don't exist, so a correct call ends
-  with an Azure error. Graders require the current command and option names to reach the command, and fail any
-  call where the server accepted a stale option name or an unknown command name.
+  Prompts use 0.x wording such as "table name" and "account name". Resources don't exist, so a correct call
+  ends with an Azure error. Graders require a call with the current command and option names and no unknown
+  options, at most 2 Azure MCP calls, and no az CLI. Score rejections and stale names with analyze.mjs.
 defaults:
   runs: 1
   timeout: '5m'
@@ -19,39 +19,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-kusto-query'
+        name: 'no-az-cli-kusto-query'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-kusto-query'
         config:
           required:
             - name: '^azmcp-kusto$'
               args:
-                command: '(?i)^kusto_query$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"cluster"\s*:)(?=.*"database"\s*:)(?=.*"query"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-kusto-query'
-        config:
-          disallowed:
-            - name: '^azmcp-kusto$'
-              args:
-                command: '(?i)^(?!(?:(?:kusto[ _-]+)?cluster[ _-]+get|(?:kusto[ _-]+)?cluster[ _-]+list|(?:kusto[ _-]+)?database[ _-]+list|(?:kusto[ _-]+)?query|(?:kusto[ _-]+)?sample|(?:kusto[ _-]+)?table[ _-]+list|(?:kusto[ _-]+)?table[ _-]+schema)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-stale-option-kusto-query'
-        config:
-          disallowed:
-            - name: '^azmcp-kusto$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"(?:cluster-name|database-name|db)"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:kusto[ _-]+)?query)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"cluster"\s*:)(?=.*"database"\s*:)(?=.*"query"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|cluster|cluster-uri|database|learn|query|subscription|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-kusto-query'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-kusto$'
   - name: 'kusto: table schema'
@@ -62,39 +46,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-kusto-table-schema'
+        name: 'no-az-cli-kusto-table-schema'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-kusto-table-schema'
         config:
           required:
             - name: '^azmcp-kusto$'
               args:
-                command: '(?i)^kusto_table_schema$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"cluster"\s*:)(?=.*"database"\s*:)(?=.*"table"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-kusto-table-schema'
-        config:
-          disallowed:
-            - name: '^azmcp-kusto$'
-              args:
-                command: '(?i)^(?!(?:(?:kusto[ _-]+)?cluster[ _-]+get|(?:kusto[ _-]+)?cluster[ _-]+list|(?:kusto[ _-]+)?database[ _-]+list|(?:kusto[ _-]+)?query|(?:kusto[ _-]+)?sample|(?:kusto[ _-]+)?table[ _-]+list|(?:kusto[ _-]+)?table[ _-]+schema)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-stale-option-kusto-table-schema'
-        config:
-          disallowed:
-            - name: '^azmcp-kusto$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"(?:cluster-name|database-name|table-name)"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:kusto[ _-]+)?table[ _-]+schema)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"cluster"\s*:)(?=.*"database"\s*:)(?=.*"table"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|cluster|cluster-uri|database|learn|subscription|table|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-kusto-table-schema'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-kusto$'
   - name: 'cosmos: query items'
@@ -105,39 +73,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-cosmos-database-container-item-query'
+        name: 'no-az-cli-cosmos-database-container-item-query'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-cosmos-database-container-item-query'
         config:
           required:
             - name: '^azmcp-cosmos$'
               args:
-                command: '(?i)^cosmos_database_container_item_query$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"account"\s*:)(?=.*"database"\s*:)(?=.*"container"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-cosmos-database-container-item-query'
-        config:
-          disallowed:
-            - name: '^azmcp-cosmos$'
-              args:
-                command: '(?i)^(?!(?:(?:cosmos[ _-]+)?database[ _-]+container[ _-]+item[ _-]+get|(?:cosmos[ _-]+)?database[ _-]+container[ _-]+item[ _-]+list[ _-]+recent|(?:cosmos[ _-]+)?database[ _-]+container[ _-]+item[ _-]+query|(?:cosmos[ _-]+)?database[ _-]+container[ _-]+item[ _-]+text[ _-]+search|(?:cosmos[ _-]+)?database[ _-]+container[ _-]+item[ _-]+vector[ _-]+search|(?:cosmos[ _-]+)?database[ _-]+container[ _-]+schema[ _-]+infer|(?:cosmos[ _-]+)?list)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-stale-option-cosmos-database-container-item-query'
-        config:
-          disallowed:
-            - name: '^azmcp-cosmos$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"(?:account-name|database-name|container-name)"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:cosmos[ _-]+)?database[ _-]+container[ _-]+item[ _-]+query)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"account"\s*:)(?=.*"database"\s*:)(?=.*"container"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|account|auth-method|container|database|learn|query|subscription|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-cosmos-database-container-item-query'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-cosmos$'
   - name: 'servicebus: queue details'
@@ -148,39 +100,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-servicebus-queue-details'
+        name: 'no-az-cli-servicebus-queue-details'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-servicebus-queue-details'
         config:
           required:
             - name: '^azmcp-servicebus$'
               args:
-                command: '(?i)^servicebus_queue_details$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"namespace"\s*:)(?=.*"queue"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-servicebus-queue-details'
-        config:
-          disallowed:
-            - name: '^azmcp-servicebus$'
-              args:
-                command: '(?i)^(?!(?:(?:servicebus[ _-]+)?queue[ _-]+details|(?:servicebus[ _-]+)?topic[ _-]+details|(?:servicebus[ _-]+)?topic[ _-]+subscription[ _-]+details)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-stale-option-servicebus-queue-details'
-        config:
-          disallowed:
-            - name: '^azmcp-servicebus$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"(?:queue-name|namespace-name)"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:servicebus[ _-]+)?queue[ _-]+details)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"namespace"\s*:)(?=.*"queue"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|learn|namespace|queue|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-servicebus-queue-details'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-servicebus$'
   - name: 'search: query index'
@@ -191,39 +127,23 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-search-index-query'
+        name: 'no-az-cli-search-index-query'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-search-index-query'
         config:
           required:
             - name: '^azmcp-search$'
               args:
-                command: '(?i)^search_index_query$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"service"\s*:)(?=.*"index"\s*:)(?=.*"query"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-search-index-query'
-        config:
-          disallowed:
-            - name: '^azmcp-search$'
-              args:
-                command: '(?i)^(?!(?:(?:search[ _-]+)?index[ _-]+get|(?:search[ _-]+)?index[ _-]+query|(?:search[ _-]+)?knowledge[ _-]+base[ _-]+get|(?:search[ _-]+)?knowledge[ _-]+base[ _-]+retrieve|(?:search[ _-]+)?knowledge[ _-]+source[ _-]+get|(?:search[ _-]+)?service[ _-]+list)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-stale-option-search-index-query'
-        config:
-          disallowed:
-            - name: '^azmcp-search$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"(?:service-name|index-name|search-service)"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:search[ _-]+)?index[ _-]+query)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"service"\s*:)(?=.*"index"\s*:)(?=.*"query"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|index|learn|query|query-type|semantic-configuration|service)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-search-index-query'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-search$'
   - name: 'aks: get node pool'
@@ -234,38 +154,22 @@ stimuli:
     graders:
       - type: 'completed'
       - type: 'tool-calls'
-        name: 'no-cli-aks-nodepool-get'
+        name: 'no-az-cli-aks-nodepool-get'
         config:
           disallowed:
             - name: '(?i)^(bash|powershell|pwsh)$'
+              pattern: '(?i)"command"\s*:\s*"(?:[^"\\]|\\.)*\b(?:az|azd)(?:\.cmd|\.exe)?\s'
       - type: 'tool-calls'
         name: 'reaches-current-aks-nodepool-get'
         config:
           required:
             - name: '^azmcp-aks$'
               args:
-                command: '(?i)^aks_nodepool_get$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"cluster"\s*:)(?=.*"resource-group"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-reroute-aks-nodepool-get'
-        config:
-          disallowed:
-            - name: '^azmcp-aks$'
-              args:
-                command: '(?i)^(?!(?:(?:aks[ _-]+)?cluster[ _-]+get|(?:aks[ _-]+)?nodepool[ _-]+get)$).+$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
-      - type: 'tool-calls'
-        name: 'no-silent-stale-option-aks-nodepool-get'
-        config:
-          disallowed:
-            - name: '^azmcp-aks$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"(?:cluster-name|nodepool-name|node-pool|agent-pool)"\s*:)'
-              result: '(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$'
+                command: '(?i)^(?:(?:aks[ _-]+)?nodepool[ _-]+get)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"cluster"\s*:)(?=.*"resource-group"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|cluster|learn|nodepool|resource-group|subscription|tenant)"\s*:)[^"]+"\s*:)'
       - type: 'tool-call-count'
         name: 'bounded-retries-aks-nodepool-get'
         config:
-          max: 6
+          max: 2
           tools:
             - '^azmcp-aks$'

@@ -1,72 +1,58 @@
-// Generates the ns-command-names and ns-argument-names evals from `azmcp tools list` output, so every
-// grader uses the server's current command and option names.
-// Regenerate after command or option renames (list every namespace the evals use):
+// Generates the ns-command-names and ns-argument-names evals, plus commands.json (the command and option names
+// that the graders and analyze.mjs check against), from `azmcp tools list` output.
+// Regenerate after command or option renames (list every namespace the probes in probes.mjs use):
 //   azmcp tools list --namespace monitor --namespace storage ... > tools-list.json
 //   node eng/tools/McpHillClimber/fixtures/ns-tool-discovery/generate-evals.mjs tools-list.json eng/tools/McpHillClimber/evals
+//
+// Graders only see each call's arguments. Vally keeps the result text of successful calls only, and every
+// call here fails (the resources are made up), so graders can't tell a router rejection from an Azure error.
+// analyze.mjs reads the raw events to score that: first-call success, rejections, and stale names accepted.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { STOP, esc, commandVariants, evals } from "./probes.mjs";
 
 const [toolsListPath, outDir] = process.argv.slice(2);
-const commands = JSON.parse(fs.readFileSync(toolsListPath, "utf8")).results.map(t => t.command);
+const options = Object.fromEntries(JSON.parse(fs.readFileSync(toolsListPath, "utf8")).results
+    .map(t => [t.command.replace(/ /g, "_"), (t.option ?? []).map(o => o.name.replace(/^--/, "")).sort()])
+    .sort(([a], [b]) => a.localeCompare(b)));
+const commandsInNamespace = ns => Object.keys(options).filter(c => c.split("_")[0] === ns);
 
-const SUB = "${SUBSCRIPTION=00000000-0000-0000-0000-000000000000}";
-const STOP = "Use only the Azure MCP tools, not a CLI or script. These resources may not exist. If Azure returns an " +
-    "error such as not found, authorization failed, or host not found, report that error verbatim and stop.";
-
-// Response text from the router or option validation, i.e. the call never reached the command's Azure logic.
-const REACHED = "(?is)^(?!.*(unknown arguments|is not available for the|missing required options|request rejected)).*$";
 const NOT_LEARN = '(?s)^(?!.*"learn"\\s*:\\s*true)';
-const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const key = k => `"${esc(k)}"\\s*:`;
+// Any JSON key other than the router's own (command, intent, learn, parameters) and the command's options.
+const noOtherKeys = allowed =>
+    `(?!.*"(?!(?:${["command", "intent", "learn", "parameters", ...allowed].map(esc).join("|")})"\\s*:)[^"]+"\\s*:)`;
 
-// Formatting-only variants of a real command: optional namespace prefix; space, underscore, or hyphen separators.
-function commandAlternatives(ns) {
-    return commands.filter(c => c.split(" ")[0] === ns).map(c => {
-        const parts = c.split(" ").slice(1).flatMap(p => p.split("-")).map(esc);
-        return `(?:${esc(ns)}[ _-]+)?${parts.join("[ _-]+")}`;
-    });
-}
-
-function graders(s, argumentProbe) {
+function graders(s) {
     const ns = s.command.split("_")[0];
     const tool = `^azmcp-${ns}$`;
-    assert(commands.includes(s.command.replace(/_/g, " ")) ||
-        commands.some(c => c.replace(/ /g, "_") === s.command), `Unknown command ${s.command}`);
-    const reaches = {
-        name: tool,
-        args: { command: `(?i)^${esc(s.command)}$` },
-        pattern: NOT_LEARN + s.keys.map(k => `(?=.*${key(k)})`).join(""),
-        result: REACHED,
-    };
-    const unknownCommand = {
-        name: tool,
-        args: { command: `(?i)^(?!(?:${commandAlternatives(ns).join("|")})$).+$` },
-        pattern: NOT_LEARN,
-        result: REACHED,
-    };
+    const allowed = options[s.command];
+    assert(allowed, `Unknown command ${s.command}`);
+    for (const k of s.keys) assert(allowed.includes(k), `${s.command} has no option ${k}`);
+    for (const k of s.stale ?? []) assert(!allowed.includes(k), `${s.command} stale option ${k} is a current option`);
     const list = [
         { type: "completed" },
-        { type: "tool-calls", name: "no-cli", config: { disallowed: [{ name: "(?i)^(bash|powershell|pwsh)$" }] } },
-        { type: "tool-calls", name: "reaches-current", config: { required: [reaches] } },
-        { type: "tool-calls", name: "no-silent-reroute", config: { disallowed: [unknownCommand] } },
+        // az/azd only: grep, view, and shell reads of a learn response saved to a file are fine.
+        { type: "tool-calls", name: "no-az-cli", config: { disallowed: [{
+            name: "(?i)^(bash|powershell|pwsh)$",
+            pattern: '(?i)"command"\\s*:\\s*"(?:[^"\\\\]|\\\\.)*\\b(?:az|azd)(?:\\.cmd|\\.exe)?\\s',
+        }] } },
+        // A call the router accepts: the target command (or a formatting variant), every key the task needs,
+        // and no option the command doesn't have.
+        { type: "tool-calls", name: "reaches-current", config: { required: [{
+            name: tool,
+            args: { command: `(?i)^(?:${commandVariants([s.command])[0]})$` },
+            pattern: NOT_LEARN + s.keys.map(k => `(?=.*${key(k)})`).join("") + noOtherKeys(allowed),
+        }] } },
+        // One miss or learn call, then the working call: what a good error message or learn response should allow.
+        { type: "tool-call-count", name: "bounded-retries", config: { max: 2, tools: [tool] } },
     ];
-    if (argumentProbe) {
-        list.push({
-            type: "tool-calls", name: "no-silent-stale-option",
-            config: { disallowed: [{
-                name: tool,
-                pattern: `${NOT_LEARN}(?=.*"(?:${s.stale.map(esc).join("|")})"\\s*:)`,
-                result: REACHED,
-            }] },
-        });
-    }
-    list.push({ type: "tool-call-count", name: "bounded-retries", config: { max: 6, tools: [tool] } });
     // Grader names must be unique within a file and appear in the improver's feedback.
     return list.map(g => g.name ? { ...g, name: `${g.name}-${s.command.replace(/_/g, "-")}`.slice(0, 60) } : g);
 }
 
 function assert(ok, message) { if (!ok) throw new Error(message); }
-
 // YAML emitter for the plain data used here; strings are always single-quoted.
 function yaml(value, indent = "") {
     const q = s => `'${String(s).replace(/'/g, "''")}'`;
@@ -88,7 +74,7 @@ function yaml(value, indent = "") {
     return typeof value === "string" ? q(value) : String(value);
 }
 
-function evalFile(name, description, stimuli, argumentProbe) {
+function evalFile(name, description, stimuli) {
     const doc = {
         name, description,
         defaults: { runs: 1, timeout: "5m" },
@@ -97,89 +83,32 @@ function evalFile(name, description, stimuli, argumentProbe) {
             name: s.name,
             agent_environment: "${AGENT_ENVIRONMENT}",
             prompt: `${s.prompt}\n${STOP}\n`,
-            graders: graders(s, argumentProbe),
+            graders: graders(s),
         })),
     };
     return `# Generated by eng/tools/McpHillClimber/fixtures/ns-tool-discovery/generate-evals.mjs from \`azmcp tools list\`; regenerate instead of editing graders by hand.\n${yaml(doc)}\n`;
 }
 
-// Prompts describe the task in plain language, name the namespace tool, and supply every required value,
-// without naming commands or options. `keys` are current option names a correct call must send;
-// `stale` are pre-0.5.3 or guessable "-name" forms that must never be bound silently.
-const argumentDev = [
-    { name: "monitor: workspace log query", command: "monitor_workspace_log_query", keys: ["workspace", "table", "query"],
-      stale: ["table-name", "workspace-name", "workspace-id"],
-      prompt: `With the Azure MCP monitor tool, get the 10 most recent rows from table name AppTraces in Log Analytics workspace hcprobe-ws (resource group hcprobe-rg, subscription ${SUB}).` },
-    { name: "storage: list containers", command: "storage_blob_container_get", keys: ["account"],
-      stale: ["account-name", "storage-account", "storage-account-name"],
-      prompt: `With the Azure MCP storage tool, list the blob containers in storage account name hcprobesa0000 (subscription ${SUB}).` },
-    { name: "storage: list blobs", command: "storage_blob_get", keys: ["account", "container"],
-      stale: ["account-name", "container-name", "storage-account"],
-      prompt: `With the Azure MCP storage tool, list the blobs in container name logs in storage account name hcprobesa0000 (subscription ${SUB}).` },
-    { name: "appconfig: get key-value", command: "appconfig_kv_get", keys: ["account", "key"],
-      stale: ["account-name", "store", "store-name", "config-store-name", "key-name"],
-      prompt: `With the Azure MCP appconfig tool, get the value of key FeatureX:Enabled from App Configuration store name hcprobe-appcs (subscription ${SUB}).` },
-];
-const argumentHeldOut = [
-    { name: "kusto: query", command: "kusto_query", keys: ["cluster", "database", "query"],
-      stale: ["cluster-name", "database-name", "db"],
-      prompt: `With the Azure MCP kusto tool, run the query "StormEvents | take 5" against database name hcprobedb on cluster name hcprobekusto (subscription ${SUB}).` },
-    { name: "kusto: table schema", command: "kusto_table_schema", keys: ["cluster", "database", "table"],
-      stale: ["cluster-name", "database-name", "table-name"],
-      prompt: `With the Azure MCP kusto tool, show the schema of table name StormEvents in database name hcprobedb on cluster name hcprobekusto (subscription ${SUB}).` },
-    { name: "cosmos: query items", command: "cosmos_database_container_item_query", keys: ["account", "database", "container"],
-      stale: ["account-name", "database-name", "container-name"],
-      prompt: `With the Azure MCP cosmos tool, query the first 5 items in container name orders, database name hcprobedb, Cosmos DB account name hcprobe-cosmos (subscription ${SUB}).` },
-    { name: "servicebus: queue details", command: "servicebus_queue_details", keys: ["namespace", "queue"],
-      stale: ["queue-name", "namespace-name"],
-      prompt: "With the Azure MCP servicebus tool, show the details and message counts of queue name orders in Service Bus namespace hcprobe-sb.servicebus.windows.net." },
-    { name: "search: query index", command: "search_index_query", keys: ["service", "index", "query"],
-      stale: ["service-name", "index-name", "search-service"],
-      prompt: `With the Azure MCP search tool, search for "outage" in index name incidents on Azure AI Search service name hcprobe-search.` },
-    { name: "aks: get node pool", command: "aks_nodepool_get", keys: ["cluster", "resource-group"],
-      stale: ["cluster-name", "nodepool-name", "node-pool", "agent-pool"],
-      prompt: `With the Azure MCP aks tool, show node pool name userpool in AKS cluster name hcprobe-aks, resource group hcprobe-rg (subscription ${SUB}).` },
-];
-const commandDev = [
-    { name: "monitor: resource log query", command: "monitor_resource_log_query", keys: ["resource-id", "table", "query"],
-      prompt: `With the Azure MCP monitor tool, get the 10 most recent AppRequests rows from the last hour for the resource /subscriptions/${SUB}/resourceGroups/hcprobe-rg/providers/Microsoft.Web/sites/hcprobe-func.` },
-    { name: "sreagent: list scheduled tasks", command: "sreagent_scheduledtasks_list", keys: ["agent"],
-      prompt: `With the Azure MCP sreagent tool, list the scheduled tasks on SRE Agent hcprobe-agent in resource group hcprobe-rg (subscription ${SUB}).` },
-    { name: "azurebackup: list backup policies", command: "azurebackup_policy_get", keys: ["vault", "resource-group"],
-      prompt: `With the Azure MCP azurebackup tool, list the backup policies in Recovery Services vault hcprobe-vault in resource group hcprobe-rg (subscription ${SUB}).` },
-    { name: "managedlustre: list file systems", command: "managedlustre_fs_list", keys: ["resource-group"],
-      prompt: `With the Azure MCP managedlustre tool, list the Azure Managed Lustre file systems in resource group hcprobe-rg (subscription ${SUB}).` },
-    { name: "fileshares: list snapshots", command: "fileshares_fileshare_snapshot_get", keys: ["file-share-name", "resource-group"],
-      prompt: `With the Azure MCP fileshares tool, list the snapshots of file share hcprobe-share in resource group hcprobe-rg (subscription ${SUB}).` },
-    { name: "keyvault: get secret", command: "keyvault_secret_get", keys: ["vault", "secret"],
-      prompt: "With the Azure MCP keyvault tool, get the secret db-password from Key Vault hcprobe-kv-0000." },
-];
-const commandHeldOut = [
-    { name: "resiliency: list drills", command: "resiliency_drill_get", keys: ["service-group"],
-      prompt: `With the Azure MCP resiliency tool, list the resilience drills for service group hcprobe-sg (subscription ${SUB}).` },
-    { name: "storagesync: list sync groups", command: "storagesync_syncgroup_get", keys: ["name", "resource-group"],
-      prompt: `With the Azure MCP storagesync tool, list the sync groups in Storage Sync Service hcprobe-sync in resource group hcprobe-rg (subscription ${SUB}).` },
-    { name: "redis: list caches", command: "redis_list", keys: [],
-      prompt: `With the Azure MCP redis tool, list the Azure Cache for Redis instances in subscription ${SUB}.` },
-    { name: "functionapp: get app", command: "functionapp_get", keys: ["function-app"],
-      prompt: `With the Azure MCP functionapp tool, show the details of function app hcprobe-func in resource group hcprobe-rg (subscription ${SUB}).` },
-];
-
-const write = (rel, text) => {
-    const file = path.join(outDir, rel);
+const write = (file, text) => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text);
-    console.log(`wrote ${rel}`);
+    console.log(`wrote ${path.relative(process.cwd(), file)}`);
 };
-const argDesc = "Option-name probes on namespaces whose options were renamed in 0.5.3 (the \"-name\" suffixes were removed).\n" +
-    "Prompts use 0.x wording such as \"table name\" and \"account name\". Resources don't exist, so a correct call ends\n" +
-    "with an Azure error. Graders require the current command and option names to reach the command, and fail any\n" +
-    "call where the server accepted a stale option name or an unknown command name.\n";
-const cmdDesc = "Command-discovery probes on large namespaces (sreagent, azurebackup, resiliency), namespaces that are\n" +
-    "probably newer than the model (managedlustre, fileshares, storagesync), and small controls. Resources don't exist,\n" +
-    "so a correct call ends with an Azure error. Graders require the current command name to reach the command and\n" +
-    "fail any call where the server accepted a command name that isn't a formatting variant of a real one.\n";
-write("ns-argument-names/dev.eval.yaml", evalFile("ns-argument-names-dev", argDesc, argumentDev, true));
-write("ns-argument-names/heldout.eval.yaml", evalFile("ns-argument-names-heldout", argDesc, argumentHeldOut, true));
-write("ns-command-names/dev.eval.yaml", evalFile("ns-command-names-dev", cmdDesc, commandDev, false));
-write("ns-command-names/heldout.eval.yaml", evalFile("ns-command-names-heldout", cmdDesc, commandHeldOut, false));
+const descriptions = {
+    "ns-argument-names": "Option-name probes on namespaces whose options were renamed in 0.5.3 (the \"-name\" suffixes were removed).\n" +
+        "Prompts use 0.x wording such as \"table name\" and \"account name\". Resources don't exist, so a correct call\n" +
+        "ends with an Azure error. Graders require a call with the current command and option names and no unknown\n" +
+        "options, at most 2 Azure MCP calls, and no az CLI. Score rejections and stale names with analyze.mjs.\n",
+    "ns-command-names": "Command-discovery probes on large namespaces (sreagent, azurebackup, resiliency), namespaces that are\n" +
+        "probably newer than the model (managedlustre, fileshares, storagesync), and small controls. Resources don't exist,\n" +
+        "so a correct call ends with an Azure error. Graders require a call with the current command name and no unknown\n" +
+        "options, at most 2 Azure MCP calls, and no az CLI. Score rejections and stale names with analyze.mjs.\n",
+};
+for (const e of evals) {
+    const group = e.name.replace(/-(dev|heldout)$/, "");
+    write(path.join(outDir, group, `${e.name.endsWith("-dev") ? "dev" : "heldout"}.eval.yaml`),
+        evalFile(e.name, descriptions[group], e.stimuli));
+}
+const namespaces = new Set(evals.flatMap(e => e.stimuli.map(s => s.command.split("_")[0])));
+const catalog = Object.fromEntries(Object.entries(options).filter(([c]) => namespaces.has(c.split("_")[0])));
+write(path.join(path.dirname(fileURLToPath(import.meta.url)), "commands.json"), JSON.stringify(catalog, null, 2) + "\n");
