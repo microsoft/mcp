@@ -97,12 +97,122 @@ public static class CommandExtensions
         if (invalidKeys.Count > 0)
         {
             parseResult = null;
-            parseError = $"Request rejected due to unknown arguments: {string.Join(", ", invalidKeys)}";
+            parseError = FormatUnknownArgumentsError(command, arguments.Keys, invalidKeys);
             return false;
         }
 
         parseResult = command.Parse([.. args]);
         return true;
+    }
+
+    /// <summary>
+    /// Builds the unknown-arguments error: each unknown name with its closest valid option when there is exactly one,
+    /// followed by every valid argument name. Suggestions are never bound; the caller has to resend the request.
+    /// </summary>
+    private static string FormatUnknownArgumentsError(Command command, IEnumerable<string> suppliedKeys, List<string> invalidKeys)
+    {
+        var validOptions = command.Options
+            .Where(o => !CommandFactory.IsLearnOption(o))
+            .OrderByDescending(o => o.Required && !o.HasDefaultValue)
+            .ToList();
+        var validNames = validOptions.Select(o => NameNormalization.NormalizeOptionName(o.Name)).ToList();
+        var supplied = new HashSet<string>(suppliedKeys, StringComparer.OrdinalIgnoreCase);
+        var unsuppliedNames = validNames.Where(n => !supplied.Contains(n)).ToList();
+
+        var unknown = invalidKeys.Select(key => FindClosestOptionName(key, unsuppliedNames) is { } suggestion
+            ? $"{key} (did you mean '{suggestion}'?)"
+            : key);
+
+        var error = new StringBuilder("Request rejected due to unknown arguments: ").AppendJoin(", ", unknown).Append('.');
+        if (validOptions.Count > 0)
+        {
+            error.Append(" Valid arguments for this command: ")
+                .AppendJoin(", ", validOptions.Select((o, i) => o.Required && !o.HasDefaultValue ? $"{validNames[i]} (required)" : validNames[i]))
+                .Append('.');
+        }
+
+        return error.ToString();
+    }
+
+    /// <summary>
+    /// Returns the valid option name closest to <paramref name="key"/>, or null when there's no single best match.
+    /// Handles stale "-name"/"-id" suffixes (account-name -> account), missing ones (file-share -> file-share-name),
+    /// extra qualifiers (storage-account -> account), and small typos.
+    /// </summary>
+    private static string? FindClosestOptionName(string key, IReadOnlyList<string> validNames)
+    {
+        static string Simplify(string name) => name.Replace("-", "").Replace("_", "").ToLowerInvariant();
+        static string StripSuffix(string name) =>
+            name.EndsWith("name", StringComparison.Ordinal) && name.Length > 4 ? name[..^4] :
+            name.EndsWith("id", StringComparison.Ordinal) && name.Length > 2 ? name[..^2] : name;
+
+        var simpleKey = Simplify(key);
+        if (simpleKey.Length == 0)
+        {
+            return null;
+        }
+
+        var bestScore = int.MaxValue;
+        string? best = null;
+        var tied = false;
+        foreach (var name in validNames)
+        {
+            var simpleName = Simplify(name);
+            int score;
+            if (StripSuffix(simpleKey) == simpleName || StripSuffix(simpleName) == simpleKey || StripSuffix(simpleKey) == StripSuffix(simpleName))
+            {
+                score = 0;
+            }
+            else if (key.EndsWith($"-{name}", StringComparison.OrdinalIgnoreCase) || name.EndsWith($"-{key}", StringComparison.OrdinalIgnoreCase))
+            {
+                score = 1;
+            }
+            else
+            {
+                var distance = EditDistance(simpleKey, simpleName);
+                if (distance > Math.Max(1, Math.Min(simpleKey.Length, simpleName.Length) / 3))
+                {
+                    continue;
+                }
+
+                score = 1 + distance;
+            }
+
+            if (score < bestScore)
+            {
+                (bestScore, best, tied) = (score, name, false);
+            }
+            else if (score == bestScore)
+            {
+                tied = true;
+            }
+        }
+
+        return tied ? null : best;
+    }
+
+    private static int EditDistance(string a, string b)
+    {
+        var previous = new int[b.Length + 1];
+        var current = new int[b.Length + 1];
+        for (var j = 0; j <= b.Length; j++)
+        {
+            previous[j] = j;
+        }
+
+        for (var i = 1; i <= a.Length; i++)
+        {
+            current[0] = i;
+            for (var j = 1; j <= b.Length; j++)
+            {
+                var cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
+            }
+
+            (previous, current) = (current, previous);
+        }
+
+        return previous[b.Length];
     }
 
     public static ParseResult ParseFromRawMcpToolInput(this Command command, IDictionary<string, JsonElement>? arguments)
