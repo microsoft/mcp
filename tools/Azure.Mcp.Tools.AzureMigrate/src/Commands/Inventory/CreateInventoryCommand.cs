@@ -74,7 +74,8 @@ public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logge
 
     /// <summary>The order of the inventory tools, repeated in each of their descriptions so the agent chains them correctly.</summary>
     internal const string ToolChain = "Inventory tool order: 1. inventory create (session, and the 'continue or start new' choice); " +
-        "2. inventory upload (upload panel, needs the sessionId from create); 3. inventory wait until complete, then inventory status " +
+        "2. inventory upload (upload panel, needs the sessionId from create); 3. after the user uploads the file, inventory wait " +
+        "until complete, then inventory status " +
         "once for the summary; 4. only after a completed inventory: inventory update (questions and text changes) and inventory " +
         "export (download links). Never skip a step or call a later tool without the IDs from the earlier one. ";
     internal const string FilePathPlaceholder = "<path to your file>";
@@ -186,12 +187,11 @@ public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logge
     /// <summary>Line written while the upload panel waits for the user's file.</summary>
     internal const string WaitingForFileLine = "Waiting for the file to be uploaded…";
 
-    /// <summary>Returns the instructions for a successful file upload start.</summary>
-    /// <remarks>The upload panel is enabled for the whole server (see <see cref="InventoryUploadWidget.IsEnabled"/>), so the server
-    /// returns one set of instructions or the other, never both.</remarks>
-    internal static string FileInstructions() => InventoryUploadWidget.IsEnabled
-        ? WidgetFileInstructions()
-        : ReplyFormat.Reply(
+    /// <summary>Returns the instructions for a started file upload, which hands the user the command-line upload.</summary>
+    /// <remarks>With the upload panel, only the panel's own start returns this, and the panel ignores it; the agent sees it only
+    /// when it starts the upload itself because the user says the panel is missing or failed.</remarks>
+    internal static string FileInstructions() =>
+        ReplyFormat.Reply(
             "Inventory started.",
             $"the file limit ({MaxFileSizeMegabytes} MB) and the upload window ({UploadWindowMinutes} minutes); that AzCopy v10 is " +
             "required (https://aka.ms/downloadazcopy-v10-windows). After the 3 lines show uploadCommand exactly as returned, in " +
@@ -222,26 +222,31 @@ public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logge
         "cannot tell whether it has arrived. If you must stop before it completes, reply only: 'Your inventory isn't ready yet. Ask " +
         "me for its status in a minute.' Do not export the inventory or create a business case before it completes.";
 
-    /// <summary>Returns the instructions for a successful file-based create or update when the upload widget is shown.</summary>
+    /// <summary>The one line the agent writes under the upload panel before it ends its turn.</summary>
+    internal const string UploadInPanelLine = "Upload your inventory file in the panel above.";
+
+    /// <summary>The message the upload panel posts to the chat once the file is uploaded, which starts the agent's tracking.</summary>
+    internal const string UploadedMessage = "I've uploaded my inventory file.";
+
+    /// <summary>Returns the instructions for the card-first upload panel, shown before any inventory operation starts.</summary>
     /// <remarks>
     /// Reasons for each part of the text:
-    /// - Hide 'uploadCommand': the panel uploads the file, and a second path confuses users. The azcopy command is a fallback only,
-    ///   for hosts that cannot render the panel, or storage without the CORS rule.
-    /// - "Write one short line first": a card shown mid-turn is hidden inside the collapsed tool-call group unless the agent writes
-    ///   text after the tool call, so the line keeps the panel visible while the agent tracks.
-    /// - "Do not mention uploading": Cowork may show that line only when the turn ends, after the file is in, so any text about
-    ///   uploading would contradict the panel.
-    /// - "Stays in progress until the file arrives": the Discovery Service reports Running both while it waits for the file and
-    ///   while it processes it, so Running alone is not a reason to stop. The agent keeps waiting in the same turn; the panel
-    ///   reports the upload to the server, so the next wait returns and the agent moves on to processing.
+    /// - "End your turn": nothing has started yet. The panel starts the Discovery Service import only when the user chooses the
+    ///   file, so a wait now would hold the turn open with a "Working…" spinner while the card waits for the user.
+    /// - "When the user says the file is uploaded": the panel posts that message once the file is in, which starts a new turn;
+    ///   the agent never sees the operationId, so the wait finds it from the sessionId.
+    /// - Hide 'uploadCommand': the azcopy command is a fallback only, for hosts that cannot render the panel, or storage without
+    ///   the CORS rule; the agent gets it by starting the upload itself.
     /// </remarks>
     internal static string WidgetFileInstructions() =>
-        "The upload panel shown with this result asks the user to choose their file " +
-        $"(at most {MaxFileSizeMegabytes} MB, within {UploadWindowMinutes} minutes). Write exactly " +
-        $"one line now, '{WaitingForFileLine}', and nothing else, then right away, in the same turn, track the inventory with " +
-        "this sessionId and operationId. " + TrackUploadUntilDone + " Do not show uploadCommand or the URL, and do not ask them " +
-        "to send the file in the chat. Only if they say the panel is missing or the upload failed, show uploadCommand exactly " +
-        $"as returned in a code block and ask them to replace {FilePathPlaceholder} with their file path and run it (AzCopy v10).";
+        "The upload panel shown with this result lets the user choose their file " +
+        $"(at most {MaxFileSizeMegabytes} MB). The inventory has not started yet: the panel starts it once the file is chosen. " +
+        $"Write exactly one line, '{UploadInPanelLine}', and nothing else, then end your turn. Do not call the inventory wait " +
+        "or status tool now, and do not ask them to send the file in the chat. " +
+        $"When the user later says the file is uploaded (the panel posts '{UploadedMessage}'), call the inventory wait tool " +
+        "with this sessionId and no operation-id, write once the exact line '" + GetInventoryStatusCommand.ProcessingLine + "', then " +
+        TrackUploadUntilDone + " Only if they say the panel is missing or the upload failed, call the inventory upload tool again " +
+        "with this sessionId and 'start' true, and follow that result's instructions for the command-line upload (AzCopy v10).";
 
     internal static readonly string RetryOnceInstructions = ReplyFormat.Failure(
         "Inventory could not be started (temporary service problem).",
@@ -367,5 +372,6 @@ public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logge
         string? UploadCommand,
         int? UploadWindowMinutes,
         int? MaxFileSizeMegabytes,
-        string? Instructions);
+        string? Instructions,
+        bool? AwaitingFile = null);
 }

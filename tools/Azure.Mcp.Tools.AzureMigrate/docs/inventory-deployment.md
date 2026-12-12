@@ -6,7 +6,7 @@ This guide hosts the Azure MCP Server on Azure App Service (Linux) in the Micros
 | Tool | Purpose |
 |---|---|
 | `azure_catalyst_inventory_create` | Creates (or reuses) the caller's inventory session on the Azure Migrate Discovery Service. Does not start processing; hands the session to the upload tool. |
-| `azure_catalyst_inventory_upload` | Starts the inventory operation for the session (Discovery Service invoke) and returns a write-only upload URL and an `azcopy` command, or the upload panel when it is enabled. |
+| `azure_catalyst_inventory_upload` | Starts the inventory operation for the session (Discovery Service invoke) and returns a write-only upload URL and an `azcopy` command. When the upload panel is enabled, it first returns only the panel; the invoke happens when the user picks a file (`start: true`). |
 | `azure_catalyst_inventory_update` | Updates an existing inventory from the user's message alone (Discovery Service invoke `inputType: Text`), without a file. |
 | `azure_catalyst_inventory_wait` | Waits quietly, for up to a few minutes per call, for the inventory operation, when the latest inventory result asks for it. |
 | `azure_catalyst_inventory_status` | Returns the state of the inventory operation, and the inventory summary card when it finishes. |
@@ -148,9 +148,19 @@ the fourteen `azure_catalyst_*` tools in the table above.
 ## 7. Optional: enable the inventory upload panel
 
 With the panel on, MCP Apps hosts such as Cowork show an upload panel for `azure_catalyst_inventory_upload`
-instead of an `azcopy` command. The panel uploads the user's file with a single browser PUT to the write-only SAS URL,
-so the file never passes through MCP or the chat. It then tells `azure_catalyst_inventory_wait` that the file is
-uploaded, and the agent tracks the inventory to completion. Without the setting, the server keeps the `azcopy` flow.
+instead of an `azcopy` command. The flow is card-first:
+
+1. The agent calls `azure_catalyst_inventory_upload`. The server shows the panel without invoking the Discovery
+   Service, and the agent ends its turn with one line asking the user to upload the file (no tracking spinner).
+2. When the user picks a file, the panel calls `azure_catalyst_inventory_upload` with `start: true`. Only now does the
+   server invoke the Discovery Service; it returns the write-only SAS URL and the operation id to the panel.
+3. The panel uploads the file with a single browser PUT to the SAS URL, so the file never passes through MCP or the
+   chat, tells `azure_catalyst_inventory_wait` that the file is uploaded, and posts "I've uploaded my inventory file."
+   to the chat.
+4. The agent then calls `azure_catalyst_inventory_wait` with the session id (the server finds the operation) and
+   tracks the inventory to completion.
+
+Without the setting, the server keeps the `azcopy` flow.
 
 All three parts are needed:
 
@@ -175,7 +185,7 @@ All three parts are needed:
    Bump the plugin version and re-publish it.
 
 Verify with the same token as in step 6: in `tools/list`, `azure_catalyst_inventory_upload` must have
-`_meta.ui.resourceUri` set to `ui://azuremigrate/inventory-upload-v6.html`, and `resources/read` for that URI must return
+`_meta.ui.resourceUri` set to `ui://azuremigrate/inventory-upload-v8.html`, and `resources/read` for that URI must return
 the panel HTML with the storage origins in its CSP connect domains.
 
 Start a new chat after publishing, because an existing chat may keep the old tool list.

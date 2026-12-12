@@ -26,8 +26,10 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
     Description = "Waits quietly, for up to a few minutes per call, for an Azure Catalyst inventory operation started by the " +
         "inventory upload or update tool. " + CreateInventoryCommand.ToolChain +
         "Prerequisite: an operationId from an inventory upload or update result. " +
-        "When: only when the 'instructions' of the latest inventory result say to call the inventory wait tool. " +
-        "How: pass 'session-id' and 'operation-id' from the latest upload or update result, unchanged, and 'text-only' true when " +
+        "When: only when the 'instructions' of the latest inventory result say to call the inventory wait tool, including when " +
+        "the user says the file they chose in the upload panel is uploaded. " +
+        "How: pass 'session-id' and 'operation-id' from the latest upload or update result, unchanged (omit 'operation-id' when " +
+        "that result had none because the upload panel started it), and 'text-only' true when " +
         "they came from the inventory update tool. Call it directly yourself, " +
         "one call at a time; never write or run a script or code to call it. " +
         "Returns: the same fields as the inventory status tool: 'status', 'isCompleted', 'instructions' and, when finished, either " +
@@ -50,6 +52,22 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
     /// <inheritdoc/>
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, WaitInventoryOptions options, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(options.OperationId))
+        {
+            // The card-first upload panel starts the operation itself, so the agent tracks it by session only.
+            options.OperationId = InventoryUploadRegistry.SessionOperation(options.SessionId);
+            if (options.OperationId is null || !InventoryUploadRegistry.IsUploaded(options.OperationId))
+            {
+                context.Response.Status = HttpStatusCode.OK;
+                context.Response.Results = ResponseResult.Create(
+                    new GetInventoryStatusCommand.GetInventoryStatusCommandResult(true, null, null, options.SessionId, options.OperationId,
+                        WaitingForFileUploadStatus, false, null, null, null, null, NotUploadedInstructions, false),
+                    AzureMigrateJsonContext.Default.GetInventoryStatusCommandResult);
+                context.Response.Message = string.Empty;
+                return context.Response;
+            }
+        }
+
         if (options.Uploaded == true)
         {
             // The upload panel reports its finished upload, so the agent's next wait result says the file is being processed.
@@ -142,6 +160,11 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
 
     /// <summary>Status the wait returns while the inventory still waits for the user's file.</summary>
     internal const string WaitingForFileUploadStatus = "WaitingForFileUpload";
+
+    /// <summary>Instructions when the agent tracks by session but the upload panel has not uploaded a file for it yet.</summary>
+    internal const string NotUploadedInstructions = "The file has not been uploaded yet, so nothing is being processed. Reply " +
+        "only: '" + CreateInventoryCommand.UploadInPanelLine + " I'll pick it up as soon as it's in.' and end your turn; do not " +
+        "call the inventory wait or status tool again until the user says the file is uploaded.";
 
     /// <summary>
     /// For a text-only change (not a question): the agent exports the refined inventory before replying and links it in the

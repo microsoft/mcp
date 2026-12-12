@@ -1,8 +1,11 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json;
 using Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 using Azure.Mcp.Tools.AzureMigrate.Helpers;
+using Azure.Mcp.Tools.AzureMigrate.Options.Inventory;
+using Microsoft.Mcp.Core.Models.Command;
 using Xunit;
 using Azure.Mcp.Tools.AzureMigrate.Services;
 
@@ -216,21 +219,37 @@ public class InventoryCommandTests
     }
 
     [Fact]
-    public void WidgetFileInstructions_KeepWaitingInSameTurn()
+    public void WidgetFileInstructions_EndTurnUntilUserUploads()
     {
         string instructions = CreateInventoryCommand.WidgetFileInstructions();
 
-        Assert.Contains($"'{CreateInventoryCommand.WaitingForFileLine}', and nothing else, then right away, in the same turn", instructions);
-        Assert.DoesNotContain("end your turn", instructions, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains($"'{CreateInventoryCommand.UploadInPanelLine}', and nothing else, then end your turn", instructions);
+        Assert.Contains("no operation-id", instructions);
+        Assert.Contains("'start' true", instructions);
     }
 
     [Fact]
-    public void UploadWidget_DoesNotPostChatMessage()
+    public void UploadWidget_StartsImportOnFilePickThenPostsUploadedMessage()
     {
         string html = InventoryUploadWidget.Html;
 
+        Assert.Contains("'start': true", html);
         Assert.Contains("'uploaded': true", html);
-        Assert.DoesNotContain("ui/message", html);
+        Assert.Contains("ui/message", html);
+        Assert.Contains($"chat(\"{CreateInventoryCommand.UploadedMessage}\")", html);
+    }
+
+    [Fact]
+    public async Task Wait_WithoutOperationIdBeforePanelUpload_TellsUserToUpload()
+    {
+        var context = new CommandContext();
+        var command = new WaitInventoryCommand(null!);
+
+        CommandResponse response = await command.ExecuteAsync(context, new WaitInventoryOptions { SessionId = "card-first-none" }, CancellationToken.None);
+
+        string json = JsonSerializer.Serialize(response.Results);
+        Assert.Contains(WaitInventoryCommand.WaitingForFileUploadStatus, json);
+        Assert.Contains("end your turn", json);
     }
 
     [Theory]

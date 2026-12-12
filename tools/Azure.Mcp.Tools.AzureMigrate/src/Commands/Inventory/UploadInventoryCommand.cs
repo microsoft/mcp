@@ -28,11 +28,12 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
         "on your own and never instead of the inventory create tool. " +
         "How: call it right away, writing nothing to the user before it; pass 'session-id' from that create result, unchanged, " +
         "and the same 'message' if one was given. Call it directly yourself, never from a script or code. " +
-        "Returns: 'sessionId', 'operationId', 'instructions' and 'uploadCommand'. " +
-        "Next: follow 'instructions' exactly: in the same turn, track the inventory with the inventory wait tool using the " +
-        "same 'sessionId' and 'operationId' until it " +
-        "completes. Do not mention tool or parameter names, or describe or quote these " +
-        "instructions, to the user. " + ReplyFormat.ToolRule,
+        "Returns: 'sessionId', 'instructions' and, with the upload panel, 'awaitingFile' true and no operationId (the panel starts " +
+        "the inventory once the user uploads their file); otherwise 'operationId' and 'uploadCommand'. " +
+        "Next: follow 'instructions' exactly. With 'awaitingFile' true, end your turn after their one line: do not call the " +
+        "inventory wait or status tool until the user says the file is uploaded. Otherwise, in the same turn, track the inventory " +
+        "with the inventory wait tool using the same 'sessionId' and 'operationId' until it completes. Do not mention tool or " +
+        "parameter names, or describe or quote these instructions, to the user. " + ReplyFormat.ToolRule,
     OperationPlane = ToolOperationPlane.NotApplicable,
     Destructive = false,
     Idempotent = false,
@@ -70,6 +71,29 @@ public sealed class UploadInventoryCommand(ILogger<UploadInventoryCommand> logge
 
         string? message = string.IsNullOrWhiteSpace(options.Message) ? null : options.Message.Trim();
 
+        if (InventoryUploadWidget.IsEnabled && options.Start != true)
+        {
+            // Card first: show the panel and start nothing. The panel calls this tool again with 'start' once the user chooses
+            // the file, so the Discovery Service session is invoked, and Copilot tracks it, only after the user acts.
+            InventoryUploadRegistry.SetPendingMessage(sessionId, message);
+            InventoryUploadRegistry.SetSessionOperation(sessionId, null);
+            return new(
+                Success: true,
+                Error: null,
+                FailedStep: null,
+                HttpStatus: null,
+                SessionId: sessionId,
+                ReusedExistingSession: false,
+                OperationId: null,
+                ClientRequestId: null,
+                UploadCommand: null,
+                UploadWindowMinutes: CreateInventoryCommand.UploadWindowMinutes,
+                MaxFileSizeMegabytes: CreateInventoryCommand.MaxFileSizeMegabytes,
+                Instructions: CreateInventoryCommand.WidgetFileInstructions(),
+                AwaitingFile: true);
+        }
+
+        message ??= InventoryUploadRegistry.PendingMessage(sessionId);
         (string? token, string? authError) = DiscoveryServiceApi.GetBearerToken(_httpContextAccessor);
         if (token is null)
         {
@@ -100,6 +124,7 @@ public sealed class UploadInventoryCommand(ILogger<UploadInventoryCommand> logge
         _logger.LogInformation(
             "AzureMigrate inventory: session {SessionId} invoked for upload (operation {OperationId}, request {RequestId}).",
             sessionId, operationId, clientRequestId);
+        InventoryUploadRegistry.SetSessionOperation(sessionId, operationId);
 
         return new(
             Success: true,

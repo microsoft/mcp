@@ -6,15 +6,17 @@ using Microsoft.Mcp.Core.Areas.Server.McpApps;
 namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 
 /// <summary>
-/// POC: MCP Apps upload widget for the inventory create tool (not the text-only update tool). The host renders it with the tool result; it reads
-/// the write-only SAS URL from 'uploadCommand', lets the user pick the file, PUTs it straight to blob storage from the browser
-/// (needs storage CORS for the host's widget origin). It does not track the inventory: the agent waits for it and then calls the
-/// status tool once, whose card shows the summary together with the agent's reply, so the panel never shows a stale state.
+/// POC: MCP Apps upload widget for the inventory upload tool. Card first: the agent's upload call returns 'awaitingFile' without
+/// starting anything, so the panel shows the file picker and the agent ends its turn. When the user chooses a file, the panel calls
+/// the upload tool with 'start' true, which starts the Discovery Service import and returns the write-only SAS URL in
+/// 'uploadCommand'; the panel PUTs the file straight to blob storage from the browser (needs storage CORS for the host's widget
+/// origin), registers the upload with the wait tool, and posts "I've uploaded my inventory file." to the chat, which starts the
+/// agent's tracking turn. The panel does not track the inventory itself.
 /// Enabled only when <see cref="DomainsSetting"/> lists the storage origins the widget may connect to.
 /// </summary>
 internal static class InventoryUploadWidget
 {
-    internal const string ResourceUri = "ui://azuremigrate/inventory-upload-v6.html";
+    internal const string ResourceUri = "ui://azuremigrate/inventory-upload-v8.html";
 
     /// <summary>Comma-separated origins (e.g. https://acct.blob.core.windows.net) the widget may connect to.</summary>
     internal const string DomainsSetting = "AZMIGRATE_INVENTORY_WIDGET_DOMAINS";
@@ -157,7 +159,7 @@ internal static class InventoryUploadWidget
           }
           function onToolResult(params) {
             var r = findResult(params, 0);
-            if (!r || ctx.uploadUrl) { show('status', ''); return; }
+            if (!r || ctx.sessionId) { show('status', ''); return; }
             if (!r.success) {
               if (r.failedStep === 'chooseSession') {
                 // The chat already asks whether to continue or start new, so the panel collapses instead of repeating it.
@@ -171,20 +173,21 @@ internal static class InventoryUploadWidget
               show('hint', reason || 'The inventory could not be started. See the chat for details.', 'err');
               return;
             }
-            ctx.sessionId = r.sessionId; ctx.operationId = r.operationId;
+            ctx.sessionId = r.sessionId; ctx.operationId = r.operationId || null;
             var m = /"(https:\/\/[^"]+)"\s+--from-to/.exec(r.uploadCommand || '');
-            if (!m) {
+            if (!m && r.awaitingFile !== true) {
               // The host renders the panel on every call of the tool, including text-only updates. Show progress, not a file picker.
               el('title').textContent = 'Updating your inventory';
               show('hint', 'Applying your change; nothing needs to be uploaded. Copilot posts the result in the chat when it is done.', 'muted');
               return;
             }
-            ctx.uploadUrl = m[1];
+            // Card first: the upload URL normally arrives only after the user chooses the file (see startImport).
+            ctx.uploadUrl = m ? m[1] : null;
             el('title').textContent = 'Upload your inventory file';
             dropEl.style.display = ''; el('foot').style.display = '';
             setReady(true);
             show('hint', 'Azure Catalyst uses AI-powered discovery to transform inventory exports from tools such as ServiceNow, Ansible, Dynatrace, RVTools, and similar tools into a migration-ready inventory for modernization insights and recommendations.', 'muted');
-            show('status', 'Waiting for your file to be uploaded...', 'wait');
+            show('status', '');
           }
           // Dropping a file outside the area must not make the browser open it in place of the panel.
           ['dragover', 'drop'].forEach(function (n) { window.addEventListener(n, function (ev) { ev.preventDefault(); }); });
@@ -201,7 +204,7 @@ internal static class InventoryUploadWidget
             }
           });
 
-          function canPick() { return !!ctx.uploadUrl && !busy; }
+          function canPick() { return !!ctx.sessionId && !busy; }
           pickEl.addEventListener('click', function (ev) { ev.stopPropagation(); if (canPick()) { fileEl.click(); } });
           dropEl.addEventListener('click', function () { if (canPick()) { fileEl.click(); } });
           dropEl.addEventListener('keydown', function (ev) {
@@ -233,6 +236,35 @@ internal static class InventoryUploadWidget
             rowEl.className = 'file'; rowEl.style.display = 'block';
             setProgress(0);
             setReady(false);
+            show('status', 'Starting your inventory...', 'wait');
+            // Card first: the Discovery Service import starts only now that the user has chosen a file. A retry after a failed
+            // upload reuses the URL instead of starting another import.
+            (ctx.uploadUrl ? Promise.resolve() : startImport()).then(function () { put(f); }, function (err) {
+              setReady(true); rowEl.className = 'file failed';
+              show('status', (err && err.userText) || 'The inventory could not be started. Try again, or ask Copilot for the command-line upload.', 'err');
+            });
+          }
+          function startImport() {
+            return send('tools/call', { name: 'azure_catalyst_inventory_upload', arguments: { 'session-id': ctx.sessionId, 'start': true } }, 25000)
+              .then(function (res) {
+                var r = findResult(res, 0);
+                var m = r && r.success ? /"(https:\/\/[^"]+)"\s+--from-to/.exec(r.uploadCommand || '') : null;
+                if (!m) {
+                  var e = new Error('no upload url');
+                  if (r && typeof r.error === 'string' && r.error.length < 300 && !/^\s*[{\[]/.test(r.error)) { e.userText = r.error; }
+                  throw e;
+                }
+                ctx.uploadUrl = m[1]; ctx.operationId = r.operationId;
+              });
+          }
+          function chat(textValue) {
+            return send('ui/message', { role: 'user', content: [{ type: 'text', text: textValue }] }, 10000).then(function (res) {
+              if (res && res.isError) { throw new Error('rejected'); }
+            }).catch(function () {
+              show('status', 'Uploaded. Type "' + textValue + '" in the chat so Copilot starts building your inventory.', 'wait');
+            });
+          }
+          function put(f) {
             // A single Put Blob straight to the write-only SAS URL, like the portal's CSV import. The file never passes through
             // the MCP server or the chat. This needs a CORS rule on the storage account for the host's widget origin.
             var xhr = new XMLHttpRequest();
@@ -244,10 +276,11 @@ internal static class InventoryUploadWidget
               if (xhr.status === 201) {
                 setProgress(100); el('fmeta').textContent = '✓ Uploaded'; el('fmeta').className = 'fmeta ok';
                 rowEl.className = 'file done'; dropEl.style.display = 'none';
-                show('status', 'Building your inventory. Copilot posts the result in the chat when it is ready.', 'wait');
-                // Register the upload with the server, so the agent's running wait returns and it starts reporting processing.
+                show('status', 'Uploaded. Copilot is building your inventory and posts the result in the chat.', 'wait');
+                // Register the upload with the server first, so the agent's wait (started by the chat message) finds it.
+                var mark = function () { return chat("I've uploaded my inventory file."); };
                 send('tools/call', { name: 'azure_catalyst_inventory_wait', arguments: { 'session-id': ctx.sessionId, 'operation-id': ctx.operationId, 'uploaded': true } }, 20000)
-                  .then(function () { }, function () { });
+                  .then(mark, mark);
               } else {
                 setReady(true); rowEl.className = 'file failed';
                 show('status', 'Upload failed (HTTP ' + xhr.status + '). Try again, or ask for the command-line upload instead.', 'err');
