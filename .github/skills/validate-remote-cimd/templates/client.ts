@@ -56,7 +56,8 @@ function waitForCode(): Promise<string> {
       if (u.pathname !== redirect.pathname) { res.writeHead(404).end(); return; }
       const code = u.searchParams.get("code");
       const err = `${u.searchParams.get("error")}: ${u.searchParams.get("error_description")}`;
-      res.end(code ? "Signed in. You can close this tab." : err);
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.end(code ? "Signed in. You can close this tab." : "Sign-in failed. You can close this tab and check the client logs.");
       srv.close();
       code ? resolve(code) : reject(new Error(err));
     }).listen(Number(redirect.port));
