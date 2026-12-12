@@ -82,7 +82,6 @@ public sealed class TraceAnalyzeCriticalPathCommand(
 
     internal static void ValidateSubtreePrefixes(string[]? exclude, string[]? deprioritize, ValidationResult result)
     {
-        // These messages contain no customer input, so they are safe as telemetry too.
         void Reject(string message) => result.AddError(message, message);
         if (exclude?.Any(string.IsNullOrWhiteSpace) == true)
         {
