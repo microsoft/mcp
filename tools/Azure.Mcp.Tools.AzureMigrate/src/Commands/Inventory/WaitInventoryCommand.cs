@@ -124,9 +124,15 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
             // Text-only tracking (a refine change or question, or an import uploaded in the panel): keep 'result' so the agent
             // answers in plain chat, and never hand off to the status card.
             bool import = InventoryUploadRegistry.IsUploaded(options.OperationId);
-            (string? summary, string? outputResult) = import && result.IsCompleted && string.Equals(result.Status, "Succeeded", StringComparison.OrdinalIgnoreCase)
+            // Whether the run completed with warnings comes from the session's 'outputResult'; operation status has no such state.
+            (string? summary, string? outputResult) = result.IsCompleted && string.Equals(result.Status, "Succeeded", StringComparison.OrdinalIgnoreCase)
                 ? await _statusCommand.GetSessionSummaryAsync(DiscoveryServiceApi.BaseUrl, options.SessionId!.Trim(), cancellationToken)
                 : (null, null);
+            if (!import)
+            {
+                summary = null;
+            }
+
             result = summary is not null
                 // A panel import's final reply is the backend's session summary, shown exactly as the backend wrote it.
                 ? result with
@@ -136,10 +142,12 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
                     HasWarnings = HasImportWarnings(outputResult, result.HasWarnings),
                     Instructions = SessionSummaryInstructions(outputResult, result.HasWarnings),
                 }
+                // A refine or question replies from the operation status 'result'; its warnings come from the session.
                 : result with
                 {
+                    HasWarnings = HasImportWarnings(outputResult, result.HasWarnings),
                     Instructions = TextOnlyInstructions(
-                        result.Status, result.IsCompleted, result.ErrorCode, result.HasWarnings, import: import),
+                        result.Status, result.IsCompleted, result.ErrorCode, HasImportWarnings(outputResult, result.HasWarnings), import: import),
                 };
         }
         else if (result.Success && result.IsCompleted && InventorySummaryWidget.IsEnabled)
@@ -223,7 +231,12 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
     private const string RefineNextStep =
         "a few words asking them to review and refine the servers with missing or invalid data in the chat, asking them to " +
         BusinessCase.CreateBusinessCaseCommand.FixInText + " Do not offer, suggest or start a cost estimate, business case or " +
-        "ROI summary while these issues remain, even if the user asked for one earlier.";
+        "ROI summary while these issues remain, even if the user asked for one earlier. " + AssessmentIsNext;
+
+    /// <summary>Names the stage that follows a refined inventory, whatever the user asked for earlier.</summary>
+    private const string AssessmentIsNext =
+        "If the '**Next step:**' line says what the values are needed for, call it the 'assessment' (for example 'Before we " +
+        "create the assessment, ...'); never 'business proposal', 'business case', 'ROI summary' or 'cost estimate'.";
 
     /// <summary>How long one session-only wait call holds for the panel's upload; tests shorten it.</summary>
     internal static TimeSpan? UploadWaitOverride { get; set; }
@@ -308,7 +321,7 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
                 "status tool for it, and do not say which tool you used. " + ChangeLinkInstructions +
                 (hasWarnings
                     ? " The inventory still has warnings, so the '**Next step:**' is to give the missing or invalid values in the " +
-                        "chat; never offer, suggest or start a cost estimate or business case from this reply."
+                        "chat; never offer, suggest or start a cost estimate or business case from this reply. " + AssessmentIsNext
                     : " Do not start a cost estimate, business case or ROI summary, or ask for its region or any other input, in " +
                         "this turn, even if the user asked for one earlier: reply first. If the user changed or corrected data, the " +
                         "'**Next step:**' is " + ReplyFormat.AfterInventory);

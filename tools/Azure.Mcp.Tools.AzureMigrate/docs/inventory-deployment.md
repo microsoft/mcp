@@ -171,7 +171,8 @@ instead of an `azcopy` command. The flow is card-first:
    agent exports it with `output` `refined`, as for a refine change) and a bold **Next step:** line. The next step is
    driven by the session's `outputResult` (operation status carries no warnings state): `CompletedWithWarnings` (or
    warnings in the result text) asks the user to review and refine the inventory, and `Completed` offers the
-   assessment. When `outputResult` is absent or another value, the agent asks to refine if the summary reports any issue
+   assessment. A refine change or question still replies from the operation status `result`, but whether it still has
+   warnings is also read from the session's `outputResult`. When `outputResult` is absent or another value, the agent asks to refine if the summary reports any issue
    and otherwise offers the assessment. If the session has no summary, the agent falls back to the "Inventory ready: …" reply.
 
 Without the setting, the server keeps the `azcopy` flow.
