@@ -1,0 +1,3 @@
+changes:
+  - section: Features Added
+    description: "Extended `azurebackup container register` to register SQL Server (and SAP HANA/ASE) in Azure VMs as workload backup containers via the new `--vm` and `--workload-type` options. `--storage-account` is now optional; provide exactly one of `--storage-account` or `--vm`."
