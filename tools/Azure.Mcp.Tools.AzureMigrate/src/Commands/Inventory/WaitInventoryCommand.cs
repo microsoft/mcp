@@ -26,7 +26,8 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
     Description = "Waits quietly, for up to a few minutes per call, for an Azure Catalyst inventory operation started by the " +
         "inventory upload or update tool. " + CreateInventoryCommand.ToolChain +
         "Prerequisite: an operationId from an inventory upload or update result. " +
-        "When: only when the 'instructions' of the latest inventory result say to call the inventory wait tool, including when " +
+        "When: only when the 'instructions' of the latest inventory result say to call the inventory wait tool, including right " +
+        "after showing the upload panel (it then waits for the user's upload) and when " +
         "the user says the file they chose in the upload panel is uploaded. " +
         "How: pass 'session-id' and 'operation-id' from the latest upload or update result, unchanged (omit 'operation-id' when " +
         "that result had none because the upload panel started it), and 'text-only' true when " +
@@ -54,18 +55,32 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
     {
         if (string.IsNullOrWhiteSpace(options.OperationId))
         {
-            // The card-first upload panel starts the operation itself, so the agent tracks it by session only.
-            options.OperationId = InventoryUploadRegistry.SessionOperation(options.SessionId);
-            if (options.OperationId is null || !InventoryUploadRegistry.IsUploaded(options.OperationId))
+            // The card-first upload panel starts the operation itself when the user picks the file, so the agent tracks it by
+            // session only. Hold the call, silently, until the panel reports the finished upload, so nothing appears in the chat
+            // (and the panel posts no message) until the file is in; then the agent writes the processing line.
+            string? sessionOperation = await WaitForPanelUploadAsync(options.SessionId, cancellationToken);
+            if (sessionOperation is null)
             {
+                bool giveUp = InventoryUploadRegistry.UploadWaitExpired(options.SessionId, TimeSpan.FromMinutes(CreateInventoryCommand.UploadWindowMinutes));
                 context.Response.Status = HttpStatusCode.OK;
                 context.Response.Results = ResponseResult.Create(
-                    new GetInventoryStatusCommand.GetInventoryStatusCommandResult(true, null, null, options.SessionId, options.OperationId,
-                        WaitingForFileUploadStatus, false, null, null, null, null, NotUploadedInstructions, false),
+                    new GetInventoryStatusCommand.GetInventoryStatusCommandResult(true, null, null, options.SessionId, null,
+                        WaitingForFileUploadStatus, false, null, null, null, null,
+                        giveUp ? NotUploadedInstructions : WaitForUploadInstructions, false),
                     AzureMigrateJsonContext.Default.GetInventoryStatusCommandResult);
                 context.Response.Message = string.Empty;
                 return context.Response;
             }
+
+            InventoryUploadRegistry.ClearUploadWait(options.SessionId);
+            options.OperationId = sessionOperation;
+            context.Response.Status = HttpStatusCode.OK;
+            context.Response.Results = ResponseResult.Create(
+                new GetInventoryStatusCommand.GetInventoryStatusCommandResult(true, null, null, options.SessionId, sessionOperation,
+                    "Running", false, null, null, null, null, GetInventoryStatusCommand.RunningInstructions(true, 0), false),
+                AzureMigrateJsonContext.Default.GetInventoryStatusCommandResult);
+            context.Response.Message = string.Empty;
+            return context.Response;
         }
 
         if (options.Uploaded == true)
@@ -158,12 +173,46 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
         }
     }
 
+    /// <summary>How long one call without an operation-id holds for the panel's upload; tests shorten it.</summary>
+    internal static TimeSpan? UploadWaitOverride { get; set; }
+
+    /// <summary>Time between two checks for the panel's upload within one call.</summary>
+    internal static TimeSpan UploadCheckInterval { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>Returns the operation the panel started and finished uploading for the session, or null if none within one call.</summary>
+    private static async Task<string?> WaitForPanelUploadAsync(string? sessionId, CancellationToken cancellationToken)
+    {
+        InventoryUploadRegistry.StartUploadWait(sessionId);
+        TimeSpan limit = UploadWaitOverride ?? WaitLimits.MaxWait;
+        Stopwatch elapsed = Stopwatch.StartNew();
+        while (true)
+        {
+            string? operationId = InventoryUploadRegistry.SessionOperation(sessionId);
+            if (operationId is not null && InventoryUploadRegistry.IsUploaded(operationId))
+            {
+                return operationId;
+            }
+
+            if (elapsed.Elapsed + UploadCheckInterval > limit)
+            {
+                return null;
+            }
+
+            await Task.Delay(UploadCheckInterval, cancellationToken);
+        }
+    }
+
     /// <summary>Status the wait returns while the inventory still waits for the user's file.</summary>
     internal const string WaitingForFileUploadStatus = "WaitingForFileUpload";
 
-    /// <summary>Instructions when the agent tracks by session but the upload panel has not uploaded a file for it yet.</summary>
+    /// <summary>Instructions while the agent waits, by session, for the user to upload the file in the panel.</summary>
+    internal const string WaitForUploadInstructions = "The user has not finished uploading the file in the panel yet. Write " +
+        "nothing to the user. Call the inventory wait tool again right away with the same sessionId and no operation-id, and " +
+        "keep calling it until it returns an operationId. Call it directly yourself; never write or run a script or code to call it.";
+
+    /// <summary>Instructions when the user has not uploaded a file in the panel within the upload window.</summary>
     internal const string NotUploadedInstructions = "The file has not been uploaded yet, so nothing is being processed. Reply " +
-        "only: '" + CreateInventoryCommand.UploadInPanelLine + " I'll pick it up as soon as it's in.' and end your turn; do not " +
+        "only: 'I'll pick up your inventory as soon as you upload the file in the panel above and tell me.' and end your turn; do not " +
         "call the inventory wait or status tool again until the user says the file is uploaded.";
 
     /// <summary>

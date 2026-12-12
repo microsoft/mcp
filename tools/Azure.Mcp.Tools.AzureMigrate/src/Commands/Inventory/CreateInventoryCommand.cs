@@ -225,28 +225,25 @@ public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logge
     /// <summary>The one line the agent writes under the upload panel before it ends its turn.</summary>
     internal const string UploadInPanelLine = "Upload your inventory file in the panel above.";
 
-    /// <summary>The message the upload panel posts to the chat once the file is uploaded, which starts the agent's tracking.</summary>
-    internal const string UploadedMessage = "I've uploaded my inventory file.";
-
     /// <summary>Returns the instructions for the card-first upload panel, shown before any inventory operation starts.</summary>
     /// <remarks>
     /// Reasons for each part of the text:
-    /// - "End your turn": nothing has started yet. The panel starts the Discovery Service import only when the user chooses the
-    ///   file, so a wait now would hold the turn open with a "Working…" spinner while the card waits for the user.
-    /// - "When the user says the file is uploaded": the panel posts that message once the file is in, which starts a new turn;
-    ///   the agent never sees the operationId, so the wait finds it from the sessionId.
+    /// - Wait right away, with no operation-id: the panel starts the Discovery Service import only when the user chooses the
+    ///   file and posts nothing to the chat, so the agent's turn stays open on a silent wait that returns only once the panel
+    ///   reports the finished upload; only then does the agent write the processing line and track it.
     /// - Hide 'uploadCommand': the azcopy command is a fallback only, for hosts that cannot render the panel, or storage without
     ///   the CORS rule; the agent gets it by starting the upload itself.
     /// </remarks>
     internal static string WidgetFileInstructions() =>
         "The upload panel shown with this result lets the user choose their file " +
         $"(at most {MaxFileSizeMegabytes} MB). The inventory has not started yet: the panel starts it once the file is chosen. " +
-        $"Write exactly one line, '{UploadInPanelLine}', and nothing else, then end your turn. Do not call the inventory wait " +
-        "or status tool now, and do not ask them to send the file in the chat. " +
-        $"When the user later says the file is uploaded (the panel posts '{UploadedMessage}'), call the inventory wait tool " +
-        "with this sessionId and no operation-id, write once the exact line '" + GetInventoryStatusCommand.ProcessingLine + "', then " +
-        TrackUploadUntilDone + " Only if they say the panel is missing or the upload failed, call the inventory upload tool again " +
-        "with this sessionId and 'start' true, and follow that result's instructions for the command-line upload (AzCopy v10).";
+        $"Write exactly one line, '{UploadInPanelLine}', and nothing else. Then, without ending your turn, call the inventory " +
+        "wait tool with this sessionId and no operation-id; it returns once the user has uploaded the file in the panel. Do not " +
+        "write anything while it waits for the upload, and do not ask them to send the file in the chat. Follow each wait " +
+        "result's instructions: once it returns an operationId, write once the exact line '" + GetInventoryStatusCommand.ProcessingLine +
+        "', then " + TrackUploadUntilDone + " Only if they say the panel is missing or the upload failed, call the inventory " +
+        "upload tool again with this sessionId and 'start' true, and follow that result's instructions for the command-line " +
+        "upload (AzCopy v10).";
 
     internal static readonly string RetryOnceInstructions = ReplyFormat.Failure(
         "Inventory could not be started (temporary service problem).",

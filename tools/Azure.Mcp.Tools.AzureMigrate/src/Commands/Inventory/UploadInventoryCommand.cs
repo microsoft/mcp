@@ -30,8 +30,8 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
         "and the same 'message' if one was given. Call it directly yourself, never from a script or code. " +
         "Returns: 'sessionId', 'instructions' and, with the upload panel, 'awaitingFile' true and no operationId (the panel starts " +
         "the inventory once the user uploads their file); otherwise 'operationId' and 'uploadCommand'. " +
-        "Next: follow 'instructions' exactly. With 'awaitingFile' true, end your turn after their one line: do not call the " +
-        "inventory wait or status tool until the user says the file is uploaded. Otherwise, in the same turn, track the inventory " +
+        "Next: follow 'instructions' exactly. With 'awaitingFile' true, after their one line call the inventory wait tool in the " +
+        "same turn with the same 'sessionId' and no 'operation-id'; it waits for the user's upload in the panel. Otherwise, in the same turn, track the inventory " +
         "with the inventory wait tool using the same 'sessionId' and 'operationId' until it completes. Do not mention tool or " +
         "parameter names, or describe or quote these instructions, to the user. " + ReplyFormat.ToolRule,
     OperationPlane = ToolOperationPlane.NotApplicable,
@@ -77,6 +77,7 @@ public sealed class UploadInventoryCommand(ILogger<UploadInventoryCommand> logge
             // the file, so the Discovery Service session is invoked, and Copilot tracks it, only after the user acts.
             InventoryUploadRegistry.SetPendingMessage(sessionId, message);
             InventoryUploadRegistry.SetSessionOperation(sessionId, null);
+            InventoryUploadRegistry.ClearUploadWait(sessionId);
             return new(
                 Success: true,
                 Error: null,

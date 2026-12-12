@@ -18,6 +18,7 @@ internal static class InventoryUploadRegistry
     private static readonly ConcurrentDictionary<string, int> s_processingWaits = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, string> s_sessionOperations = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, string> s_pendingMessages = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, DateTimeOffset> s_uploadWaits = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Records that the file of the operation was uploaded.</summary>
     internal static void MarkUploaded(string? operationId)
@@ -79,6 +80,40 @@ internal static class InventoryUploadRegistry
     /// <summary>Returns the latest operation the upload panel started for the session, if any.</summary>
     internal static string? SessionOperation(string? sessionId) =>
         !string.IsNullOrWhiteSpace(sessionId) && s_sessionOperations.TryGetValue(sessionId.Trim(), out string? operationId) ? operationId : null;
+
+    /// <summary>Records when the agent first started waiting for the panel's upload in the session, if not already.</summary>
+    internal static void StartUploadWait(string? sessionId)
+    {
+        if (!string.IsNullOrWhiteSpace(sessionId))
+        {
+            s_uploadWaits.TryAdd(sessionId.Trim(), DateTimeOffset.UtcNow);
+        }
+    }
+
+    /// <summary>
+    /// Returns whether the agent has waited longer than <paramref name="limit"/> for the panel's upload in the session; if so,
+    /// forgets the wait, so a later wait (after the user says the file is uploaded) starts a new window.
+    /// </summary>
+    internal static bool UploadWaitExpired(string? sessionId, TimeSpan limit)
+    {
+        if (string.IsNullOrWhiteSpace(sessionId) || !s_uploadWaits.TryGetValue(sessionId.Trim(), out DateTimeOffset started)
+            || DateTimeOffset.UtcNow - started <= limit)
+        {
+            return false;
+        }
+
+        ClearUploadWait(sessionId);
+        return true;
+    }
+
+    /// <summary>Forgets the agent's wait for the panel's upload in the session.</summary>
+    internal static void ClearUploadWait(string? sessionId)
+    {
+        if (!string.IsNullOrWhiteSpace(sessionId))
+        {
+            s_uploadWaits.TryRemove(sessionId.Trim(), out _);
+        }
+    }
 
     /// <summary>Returns whether the upload panel reported the operation's file as uploaded.</summary>
     internal static bool IsUploaded(string? operationId) => Key(operationId) is { } key && s_uploaded.ContainsKey(key);

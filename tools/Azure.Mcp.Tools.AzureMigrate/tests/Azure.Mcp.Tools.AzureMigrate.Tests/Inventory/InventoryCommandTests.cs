@@ -219,37 +219,82 @@ public class InventoryCommandTests
     }
 
     [Fact]
-    public void WidgetFileInstructions_EndTurnUntilUserUploads()
+    public void WidgetFileInstructions_WaitSilentlyForPanelUpload()
     {
         string instructions = CreateInventoryCommand.WidgetFileInstructions();
 
-        Assert.Contains($"'{CreateInventoryCommand.UploadInPanelLine}', and nothing else, then end your turn", instructions);
+        Assert.Contains($"'{CreateInventoryCommand.UploadInPanelLine}', and nothing else. Then, without ending your turn", instructions);
         Assert.Contains("no operation-id", instructions);
+        Assert.Contains("Do not write anything while it waits for the upload", instructions);
         Assert.Contains("'start' true", instructions);
     }
 
     [Fact]
-    public void UploadWidget_StartsImportOnFilePickThenPostsUploadedMessage()
+    public void UploadWidget_StartsImportOnFilePickThenTracksInCardWithoutChatMessage()
     {
         string html = InventoryUploadWidget.Html;
 
         Assert.Contains("'start': true", html);
         Assert.Contains("'uploaded': true", html);
-        Assert.Contains("ui/message", html);
-        Assert.Contains($"chat(\"{CreateInventoryCommand.UploadedMessage}\")", html);
+        Assert.Contains("name: 'azure_catalyst_inventory_status'", html);
+        Assert.Contains("'no-wait': true", html);
+        Assert.Contains("ui/update-model-context", html);
+        Assert.DoesNotContain("ui/message", html);
     }
 
     [Fact]
-    public async Task Wait_WithoutOperationIdBeforePanelUpload_TellsUserToUpload()
+    public async Task Wait_WithoutOperationIdBeforePanelUpload_KeepsWaitingSilently()
     {
-        var context = new CommandContext();
-        var command = new WaitInventoryCommand(null!);
+        WaitInventoryCommand.UploadWaitOverride = TimeSpan.FromMilliseconds(300);
+        WaitInventoryCommand.UploadCheckInterval = TimeSpan.FromMilliseconds(50);
+        try
+        {
+            var command = new WaitInventoryCommand(null!);
 
-        CommandResponse response = await command.ExecuteAsync(context, new WaitInventoryOptions { SessionId = "card-first-none" }, CancellationToken.None);
+            CommandResponse response = await command.ExecuteAsync(new CommandContext(), new WaitInventoryOptions { SessionId = "card-first-none" }, CancellationToken.None);
 
-        string json = JsonSerializer.Serialize(response.Results);
-        Assert.Contains(WaitInventoryCommand.WaitingForFileUploadStatus, json);
-        Assert.Contains("end your turn", json);
+            string json = JsonSerializer.Serialize(response.Results);
+            Assert.Contains(WaitInventoryCommand.WaitingForFileUploadStatus, json);
+            Assert.Contains("Write nothing to the user", json);
+            Assert.DoesNotContain("end your turn", json);
+        }
+        finally
+        {
+            WaitInventoryCommand.UploadWaitOverride = null;
+            WaitInventoryCommand.UploadCheckInterval = TimeSpan.FromSeconds(1);
+            InventoryUploadRegistry.ClearUploadWait("card-first-none");
+        }
+    }
+
+    [Fact]
+    public async Task Wait_WithoutOperationId_ReturnsProcessingOnceThePanelUploads()
+    {
+        const string session = "card-first-upload";
+        InventoryUploadRegistry.SetSessionOperation(session, null);
+        WaitInventoryCommand.UploadWaitOverride = TimeSpan.FromSeconds(10);
+        WaitInventoryCommand.UploadCheckInterval = TimeSpan.FromMilliseconds(50);
+        try
+        {
+            var command = new WaitInventoryCommand(null!);
+            Task<CommandResponse> wait = command.ExecuteAsync(new CommandContext(), new WaitInventoryOptions { SessionId = session }, CancellationToken.None);
+
+            await Task.Delay(200, TestContext.Current.CancellationToken);
+            Assert.False(wait.IsCompleted);
+            InventoryUploadRegistry.SetSessionOperation(session, "op-panel");
+            await Task.Delay(200, TestContext.Current.CancellationToken);
+            Assert.False(wait.IsCompleted);
+            InventoryUploadRegistry.MarkUploaded("op-panel");
+
+            string json = JsonSerializer.Serialize((await wait).Results);
+            Assert.Contains("op-panel", json);
+            Assert.Contains("Processing inventory", json);
+        }
+        finally
+        {
+            WaitInventoryCommand.UploadWaitOverride = null;
+            WaitInventoryCommand.UploadCheckInterval = TimeSpan.FromSeconds(1);
+            InventoryUploadRegistry.SetSessionOperation(session, null);
+        }
     }
 
     [Theory]
