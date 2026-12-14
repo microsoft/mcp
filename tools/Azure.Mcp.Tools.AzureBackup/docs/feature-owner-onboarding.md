@@ -57,7 +57,7 @@ backup tool yourself, and run the test suites.
 | **GitHub account** with two-factor authentication | Everyone | [github.com/signup](https://github.com/signup) |
 | **Microsoft onboarding** | Microsoft employees | Link your GitHub account to the Microsoft GitHub organization, then follow the internal onboarding referenced in the [Getting Started section of CONTRIBUTING.md](https://github.com/microsoft/mcp/blob/main/CONTRIBUTING.md#getting-started). |
 | **Contributor License Agreement (CLA)** | Non-Microsoft contributors | A CLA bot comments on your first PR; sign once. See the [README](https://github.com/microsoft/mcp/blob/main/README.md). |
-| **Azure subscription** for testing | Everyone who runs tools or live tests | Use a **dedicated test subscription or resource group**. You need *Contributor* on the resource group (to deploy test resources) and *Backup Contributor* on the vaults. Cross-subscription MUA and Resource Guard scenarios also need a second subscription. |
+| **Azure subscription** for testing | Everyone who runs tools or live tests | Use a **dedicated test subscription**. Two permission levels apply. **Running backup tools** (manual testing, live tests against existing resources) needs *Backup Reader* for read-only tools and *Backup Contributor* for write tools on the vaults' resource group. Some operations, such as protecting a VM or registering a storage account, also need permissions on the source resource. **Deploying the test infrastructure** (`Deploy-TestResources.ps1`) creates a resource group **and role assignments**, so it needs *Owner*, or *Contributor* plus *User Access Administrator* (or *Role Based Access Control Administrator*), on the test subscription. Cross-subscription MUA and Resource Guard scenarios also need a second subscription. |
 | **Azure OpenAI embeddings deployment** (`text-embedding-3-large`) | Anyone changing a tool description | Used by the ToolDescriptionEvaluator. Microsoft contributors can use the team deployment referenced in the [evaluator Quickstart](https://github.com/microsoft/mcp/blob/main/eng/tools/ToolDescriptionEvaluator/Quickstart.md); others need their own. |
 | **NuGet feed credentials** | Only when adding or upgrading a NuGet package | Install the Azure Artifacts Credential Provider as described in [CONTRIBUTING.md › Central NuGet Feed](https://github.com/microsoft/mcp/blob/main/CONTRIBUTING.md#central-nuget-feed). |
 
@@ -243,9 +243,17 @@ parameters, and select **Run Tool**. Use it to confirm the following:
 |:--|:--|:--|
 | Unit tests (mocked service) | `./eng/scripts/Test-Code.ps1 -Paths AzureBackup` | No |
 | One test class | `dotnet test --project tools/Azure.Mcp.Tools.AzureBackup/tests/Azure.Mcp.Tools.AzureBackup.Tests --filter-class "*PolicyGetCommandTests"` | No |
-| Recorded tests (playback) | `./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType Recorded` | No (replays saved HTTP) |
-| Unit + recorded | `./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType All` | No |
-| Live tests | `./eng/scripts/Deploy-TestResources.ps1 -Paths AzureBackup`, then `./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType Live` | **Yes**; creates billable resources, so ask first |
+| Recorded tests (playback) | `./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType Recorded` with **Playback** mode (see below) | No (replays saved HTTP) |
+| Unit + recorded | `./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType All` with **Playback** mode | No |
+| Live tests | `./eng/scripts/Deploy-TestResources.ps1 -Paths AzureBackup`, then `./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType Live` with **Live** mode | **Yes**; creates billable resources, so ask first |
+
+> **`-TestType` selects *which* tests run; it does not choose playback or live.** The mode comes
+> from `"TestMode"` in `tests/Azure.Mcp.Tools.AzureBackup.Tests/.testsettings.json`. If that
+> file is **absent**, recorded tests replay offline. If it exists, `"Playback"` replays offline,
+> while **`"Live"`** (the value `Deploy-TestResources.ps1` writes) and `"Record"` make **real
+> Azure calls, including writes**. Before any offline run with `-TestType Recorded` or `All`,
+> confirm `"TestMode": "Playback"` or remove the file. Set `"Live"` only when you intend live
+> validation.
 
 Run the unit tests right after your first build to confirm that your environment works. For
 recording new tests, see [section 7](#7-testing-in-depth).
@@ -307,7 +315,7 @@ To test **remote HTTP mode** (multi-user hosting), follow
 - **Fastest:** set breakpoints in VS Code and run `azmcp.exe` with the CLI arguments under a
   `coreclr` launch configuration (`"program"` set to the `azmcp.exe` path above and `"args"` set to
   `["azurebackup", "policy", "get", ...]`).
-  <!-- cspell:ignore coreclr VMPROTECTEDITEM DISKID -->
+  <!-- cspell:ignore coreclr VMPROTECTEDITEM DISKID OUTPUTKEY -->
 - **Through the agent:** start the local debug MCP server (C), then use **Debug: Attach to
   Process** and select `azmcp.exe`.
 - **From tests:** debug a single unit test with C# Dev Kit's Test Explorer.
@@ -707,7 +715,7 @@ Workload support is mostly **data-driven**:
 
 - [ ] `dotnet build tools/Azure.Mcp.Tools.AzureBackup/src` succeeds with **0 warnings** (warnings fail CI).
 - [ ] `dotnet format --include="tools/Azure.Mcp.Tools.AzureBackup/**/*.cs"`
-- [ ] `./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType All` passes (unit + recorded playback).
+- [ ] With `"TestMode": "Playback"` in `.testsettings.json` (or no settings file), `./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType All` passes (unit + recorded playback).
 - [ ] Anything that changed behavior or HTTP traffic has been re-recorded, and `assets.json` is committed.
 - [ ] Docs have been updated per the [change matrix](#8-what-to-update-for-each-kind-of-change).
 - [ ] A changelog entry exists for anything a user would notice.
@@ -719,7 +727,7 @@ Workload support is mostly **data-driven**:
 | Making an optional option **required** | Breaks existing callers and prompts | Avoid it. If unavoidable, treat it as a breaking change and use the `breaking-change` label. |
 | **Removing or renaming** an option, command, or group | Breaks callers; tool names are a public contract | Follow the [Tool Rename Checklist](https://github.com/microsoft/mcp/blob/main/docs/tool-rename-checklist.md) and update `consolidated-tools.json`. |
 | **Changing the response shape** | Agents and scripts parse the output | Add fields. Don't rename or remove them, and keep JSON property names camelCase. |
-| Changing **metadata flags** (`ReadOnly`, `Destructive`) | Changes client confirmation prompts and can move the tool to another consolidated group | Move the tool to the consolidated group whose flags match. |
+| Changing **metadata flags** (`ReadOnly`, `Destructive`, `Idempotent`, …) | Changes client confirmation prompts and can move the tool to another consolidated group | Move the tool to the consolidated group whose **six** flags all match, or add a new group (see [section 8](#8-what-to-update-for-each-kind-of-change)). |
 | Changing the **description** | Changes which tool agents choose | Re-run the evaluator for **all** backup prompts, not only yours. |
 
 ---
@@ -741,7 +749,8 @@ names to match your feature.
       `--resource-group-name`, or `-name` suffixes.
 - [ ] **Vault support:** RSV, DPP, or both, and the error to return for the unsupported type.
 - [ ] **Metadata flags:** decide `ReadOnly`, `Destructive`, and `Idempotent` (see
-      [section 2](#tool-metadata-safety-annotations)).
+      [section 2](#tool-metadata-safety-annotations)), then find the consolidated group whose six
+      flags match exactly, or plan a new group (see [section 8](#8-what-to-update-for-each-kind-of-change)).
 - [ ] **Long-running?** If the SDK call is an LRO, use `WaitUntil.Started` plus
       `WaitForLroCompletionAsync` so playback tests don't spin on polling delays. Decide
       whether to return a job ID or wait for completion.
@@ -984,7 +993,8 @@ public async Task BackupTrigger_RsvVm_ReturnsJobId()
             { "subscription", Settings.SubscriptionId },
             { "resource-group", Settings.ResourceGroupName },
             { "vault", $"{Settings.ResourceBaseName}-rsv" },
-            { "protected-item", Settings.DeploymentOutputs["VMPROTECTEDITEM"] }   // from a Bicep output named vmProtectedItem
+            // Saved while recording, replayed in playback (Settings.DeploymentOutputs is empty in playback)
+            { "protected-item", RegisterOrRetrieveDeploymentOutputVariable("vmProtectedItem", "VMPROTECTEDITEM") }
         });
 
     var jobId = result.AssertProperty("result").AssertProperty("jobId").GetString();
@@ -997,6 +1007,12 @@ scenario needs new Azure resources, add them to `test-resources.bicep` and decla
 `output` for each value the test needs. Outputs surface as upper-case keys in
 `Settings.DeploymentOutputs` (for example, `output diskId` → `DISKID`). Use
 `test-resources-post.ps1` only for setup that Bicep can't do.
+
+> **Never index `Settings.DeploymentOutputs` directly in a recorded test.** In playback, the
+> harness replaces your settings with sanitized defaults whose `DeploymentOutputs` is empty, so
+> the lookup throws `KeyNotFoundException` before the tool is called. Use
+> `RegisterOrRetrieveDeploymentOutputVariable("<variableName>", "<OUTPUTKEY>")`, which stores
+> the value in the recording during `Record` and reads it back during `Playback`.
 
 ### Step 9 — Make the tool discoverable
 
@@ -1052,8 +1068,14 @@ Follow the **New tool** row of the [change matrix](#8-what-to-update-for-each-ki
   ```
 
   This deploys [`test-resources.bicep`](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/tests/test-resources.bicep) (an RSV vault
-  `{base}-rsv`, a DPP vault `{base}-dpp`, and dependencies) and runs the pre and post scripts.
-  **Ask your lead before deploying**, because it creates billable resources.
+  `{base}-rsv`, a DPP vault `{base}-dpp`, dependencies, and **role assignments**) and runs the
+  pre and post scripts. Because it creates a resource group and role assignments, the deploying
+  identity needs *Owner*, or *Contributor* plus *User Access Administrator* (or *Role Based Access
+  Control Administrator*), on the subscription. *Contributor* or *Backup Contributor* alone fails
+  with an authorization error. **Ask your lead before deploying**, because it creates billable
+  resources.
+- The generated file sets **`"TestMode": "Live"`**. Switch it to `Playback` (see 7.3) before
+  running recorded tests offline, or they will call Azure.
 
 ### 7.3 Record and play back
 
@@ -1098,14 +1120,54 @@ before adding sanitizers. Full details are in [`docs/recorded-tests.md`](https:/
 | [Tool Rename Checklist](https://github.com/microsoft/mcp/blob/main/docs/tool-rename-checklist.md) + `breaking-change` label | — | — | — | — | — | ✅ |
 | [`cspell.yaml`](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/cspell.yaml) for new terms | ◻ | ◻ | ◻ | ◻ | ◻ | ◻ |
 
-**Consolidated tool groups for backup.** Pick the group whose flags match your command exactly:
+**Consolidated tool groups for backup.** A command can join a group only if **all six**
+metadata flags match the group's `toolMetadata` exactly: `Destructive`, `Idempotent`,
+`OpenWorld`, `ReadOnly`, `Secret`, and `LocalRequired`. Every command must also belong to a
+group. In Debug builds, consolidated tool discovery **throws** if a mapped command's metadata
+doesn't match or a command is unmapped. Release builds only log a warning, and consolidated
+discovery for that command breaks.
 
-| Consolidated tool | ReadOnly | Destructive | Used for |
-|:--|:-:|:-:|:--|
-| `get_azure_backup_details` | ✅ | ❌ | All `get`, `list`, and `status` reads |
-| `create_azure_backup_resources` | ❌ | ✅ | Creating vaults, policies, protection, guards, and endpoints |
-| `update_azure_backup_settings` | ❌ | ✅ | Updating, configuring, enabling or disabling, deleting, and undeleting |
-| `refresh_azure_backup_containers` | ❌ | ❌ | Non-destructive discovery and registration triggers |
+| Consolidated tool | ReadOnly | Destructive | Idempotent | Used for |
+|:--|:-:|:-:|:-:|:--|
+| `get_azure_backup_details` | ✅ | ❌ | ✅ | All `get`, `list`, and `status` reads |
+| `create_azure_backup_resources` | ❌ | ✅ | ❌ | Creating vaults, policies, protection, guards, and endpoints |
+| `update_azure_backup_settings` | ❌ | ✅ | ✅ | Updating, configuring, enabling or disabling, deleting, and undeleting |
+| `refresh_azure_backup_containers` | ❌ | ❌ | ✅ | Non-destructive, repeatable discovery and registration triggers |
+
+All four groups have `OpenWorld`, `Secret`, and `LocalRequired` set to `false`.
+
+**If no group matches, add a new one.** For example, the illustrative `backup trigger`
+command from [section 6](#6-playbook-add-a-new-tool) is `ReadOnly=false`, `Destructive=false`,
+and `Idempotent=false`. That matches none of the groups above, so it needs a new entry in
+`consolidated-tools.json`. Copy an existing backup entry and set each `toolMetadata.<flag>.value`
+to match the command:
+
+```jsonc
+{
+  "name": "start_azure_backup_operations",            // verb_azure_backup_noun, unique across the file
+  "description": "Start on-demand Azure Backup operations, such as an ad hoc backup of a protected item.",
+  "toolMetadata": {
+    "destructive":   { "value": false, "description": "..." },
+    "idempotent":    { "value": false, "description": "..." },
+    "openWorld":     { "value": false, "description": "..." },
+    "readOnly":      { "value": false, "description": "..." },
+    "secret":        { "value": false, "description": "..." },
+    "localRequired": { "value": false, "description": "..." }
+  },
+  "mappedToolList": [ "azurebackup_backup_trigger" ]
+}
+```
+
+Verify with the server's consolidated discovery tests, which load the real
+`consolidated-tools.json` and also run in CI:
+
+```powershell
+dotnet test --project servers/Azure.Mcp.Server/tests/Azure.Mcp.Server.Tests --filter-class "*ConsolidatedToolDiscoveryStrategyTests"
+```
+
+A metadata mismatch fails with `Command '...' has mismatched ToolMetadata for consolidated tool
+'...'`. You can also try the tool in consolidated mode from Copilot Chat (see
+[1.8](#18-test-in-other-server-modes)).
 
 **Changelog entry:**
 
@@ -1139,7 +1201,7 @@ Copy this list into your PR description.
 
 - [ ] `dotnet build` succeeds with 0 warnings.
 - [ ] `dotnet format --verify-no-changes --include "tools/Azure.Mcp.Tools.AzureBackup/**"` is clean.
-- [ ] `./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType All` passes.
+- [ ] `./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType All` passes in **Playback** mode (`"TestMode": "Playback"` or no `.testsettings.json`).
 - [ ] Recordings are pushed, the `assets.json` tag is committed, and playback is green.
 - [ ] `.\eng\common\spelling\Invoke-Cspell.ps1` is clean.
 - [ ] `./eng/scripts/Build-Local.ps1 -VerifyNpx` passes. For new SDK dependencies, run
@@ -1220,14 +1282,16 @@ dotnet format --include="tools/Azure.Mcp.Tools.AzureBackup/**/*.cs"
 
 # Tests
 ./eng/scripts/Test-Code.ps1 -Paths AzureBackup                       # unit
-./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType Recorded    # recorded (playback)
-./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType All         # both
+# -TestType picks tests; .testsettings.json "TestMode" picks playback vs live.
+# For offline runs, set "TestMode": "Playback" (or delete the file) first.
+./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType Recorded    # recorded (Playback mode)
+./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType All         # unit + recorded (Playback mode)
 dotnet test --project tools/Azure.Mcp.Tools.AzureBackup/tests/Azure.Mcp.Tools.AzureBackup.Tests `
   --filter-class "*PolicyGetCommandTests"                            # one class (xUnit v3 filter syntax)
 
 # Live resources and live tests (ask first; creates Azure resources)
-./eng/scripts/Deploy-TestResources.ps1 -Paths AzureBackup
-./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType Live
+./eng/scripts/Deploy-TestResources.ps1 -Paths AzureBackup          # writes "TestMode": "Live"; needs Owner or UAA/RBAC Admin
+./eng/scripts/Test-Code.ps1 -Paths AzureBackup -TestType Live       # Live mode: real Azure calls
 
 # Docs and metadata
 ./eng/scripts/Update-AzCommandsMetadata.ps1
@@ -1248,6 +1312,7 @@ dotnet test --project tools/Azure.Mcp.Tools.AzureBackup/tests/Azure.Mcp.Tools.Az
 |:--|:--|:--|
 | Build fails on a warning such as CS1998 or a nullable warning | `TreatWarningsAsErrors=true` | Fix the warning; don't suppress it. Remove `async` if nothing is awaited. |
 | Build or `dotnet test` fails with `MSB3026`/`MSB3027`: "Could not copy … The process cannot access the file … because it is being used by another process" | A running `azmcp.exe` (usually the local MCP server in VS Code, MCP Inspector, or a CLI run) locks the server's DLLs | Stop the server (**MCP: List Servers** → **Stop**, or close Inspector), or find the `azmcp` process with `Get-Process azmcp` and stop it by ID. Then rebuild. To run tests without rebuilding, add `--no-build`. |
+| Consolidated discovery (consolidated mode or `ConsolidatedToolDiscoveryStrategyTests`) fails with `has mismatched ToolMetadata for consolidated tool` or `Found N unmatched commands` (Debug build) | The command's six metadata flags don't match its group in `consolidated-tools.json`, or the command isn't mapped to any group | Map the command to the group whose `toolMetadata` matches all six flags, or add a new group (see [section 8](#8-what-to-update-for-each-kind-of-change)). |
 | Runtime error mentioning `JsonTypeInfo` or "not registered" | A type is missing from `AzureBackupJsonContext` | Add `[JsonSerializable(typeof(...))]` for the result **and** nested models. |
 | The tool doesn't appear in `azmcp tools list` or Copilot | The command isn't registered, or the server wasn't rebuilt or restarted | Check both lines in `AzureBackupSetup.cs`, rebuild the server, and restart the MCP server in VS Code. |
 | The CLI says an option is unknown | The property name doesn't produce the expected kebab-case name | `RetainUntil` → `--retain-until`. Use `[Option(Name = "...")]` only when necessary. |
@@ -1255,6 +1320,7 @@ dotnet test --project tools/Azure.Mcp.Tools.AzureBackup/tests/Azure.Mcp.Tools.Az
 | Copilot picks a different backup tool | The description is too similar to another tool's | Sharpen the verbs, nouns, and scope, then re-run the evaluator for all backup prompts. |
 | Playback fails with "no match for request" | The request changed after recording, or a non-sanitized value differs | Re-record. If a value is unstable, add a sanitizer (see the comments in `AzureBackupCommandTests.cs`). |
 | Recording fails with 401/403 | You're signed in to the wrong account or tenant, or lack RBAC | Run `Connect-AzAccount` / `az login` for the subscription in `.testsettings.json`, and check the Backup Contributor role. |
+| `Deploy-TestResources.ps1` fails with `AuthorizationFailed` on `Microsoft.Authorization/roleAssignments/write` | The Bicep template creates role assignments, which *Contributor* and *Backup Contributor* can't do | Deploy with an identity that has *Owner*, or *Contributor* plus *User Access Administrator* (or *Role Based Access Control Administrator*), on the test subscription. |
 | Tests hang when a stale proxy or server is running | Old `Azure.Sdk.Tools.TestProxy` or `azmcp` processes | Find them with `Get-Process` and stop them by ID (`Stop-Process -Id <pid>`). |
 | CI fails the commands metadata check | `azmcp-commands.md` metadata is out of date | Run `./eng/scripts/Update-AzCommandsMetadata.ps1` and commit. |
 | cspell flags a backup term | New vocabulary | Add it to [`cspell.yaml`](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/cspell.yaml). Cross-cutting terms go in `.vscode/cspell.json`. |
@@ -1280,7 +1346,7 @@ dotnet test --project tools/Azure.Mcp.Tools.AzureBackup/tests/Azure.Mcp.Tools.Az
 |:--|:--|:--|
 | [`azurebackup-add-tool`](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/skills/azurebackup-add-tool/SKILL.md), Phase 1 | Legacy `RegisterOptions`/`BindOptions`, `OptionDefinitions.Common.*`, and `.AsRequired()` | The `[Option]` POCO pattern in [section 6, step 1](#step-1--options) |
 | [`azurebackup-add-tool`](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/skills/azurebackup-add-tool/SKILL.md), Phase 3 | `CommandUnitTestsBase` | `SubscriptionCommandUnitTestsBase<TCommand, IAzureBackupService>` |
-| [`azurebackup-add-tool`](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/skills/azurebackup-add-tool/SKILL.md), Phase 4 | `CallToolAsync("azurebackup", "group", "op", …)` with bare `SubscriptionId` and `DeploymentOutputs[...]` | `CallToolAsync("azurebackup_<group>_<command>", new() { { "kebab-option", value } })` with `Settings.SubscriptionId` and `Settings.DeploymentOutputs[...]` |
+| [`azurebackup-add-tool`](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/skills/azurebackup-add-tool/SKILL.md), Phase 4 | `CallToolAsync("azurebackup", "group", "op", …)` with bare `SubscriptionId` and `DeploymentOutputs[...]` | `CallToolAsync("azurebackup_<group>_<command>", new() { { "kebab-option", value } })` with `Settings.SubscriptionId`, and `RegisterOrRetrieveDeploymentOutputVariable("<name>", "<OUTPUTKEY>")` for deployment outputs (direct `Settings.DeploymentOutputs[...]` lookups throw in playback) |
 | [`azurebackup-add-tool`](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/skills/azurebackup-add-tool/SKILL.md), Phase 6 | `dotnet run … -- --tool-name` | `--test-single-tool` or `Run-ToolDescriptionEvaluator.ps1` ([step 9](#step-9--make-the-tool-discoverable)) |
 | [`azurebackup-add-tool`](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/skills/azurebackup-add-tool/SKILL.md), Phase 8 | `eng/vscode/README.md` | That file no longer exists. Update `servers/Azure.Mcp.Server/README.md` instead. |
 | [`azurebackup-add-tool`](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/skills/azurebackup-add-tool/SKILL.md), Phases 3–4 | `dotnet test <path> --filter "FullyQualifiedName~…"` (VSTest syntax, which fails under Microsoft Testing Platform) | `dotnet test --project <path> --filter-class "*ClassName"` or `--filter-method "*Name*"` (xUnit v3), or `Test-Code.ps1` |
