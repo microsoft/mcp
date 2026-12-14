@@ -324,6 +324,30 @@ Add 2-3 natural language prompts that should trigger the new tool, in alphabetic
 Follow `docs/changelog-entries.md` instructions. Use the `-ChangelogPath` parameter pointing to
 `servers/Azure.Mcp.Server/CHANGELOG.md`.
 
+#### 7d. Update the Feature Owner Onboarding Guide (required)
+
+File: `tools/Azure.Mcp.Tools.AzureBackup/docs/feature-owner-onboarding.md`
+
+This guide is shared on its own with new Azure Backup feature owners, so it must match the
+toolset. Update it in the same PR as any command change:
+
+- **Section 4 (Current backup commands):** Add, update, or remove the tool's row in the
+  matching group table. Fill in the MCP tool name, purpose, vault support (`RSV`, `DPP`,
+  `Both`, or `Sub`), mode (`RO`, `Write`, or `Destructive`, from `[CommandMetadata]`), and
+  consolidated tool (from `servers/Azure.Mcp.Server/src/Resources/consolidated-tools.json`).
+  Create a new group table if you added a command group.
+- **Tool count:** Update the tool and command group totals at the top of Section 4.
+- **"Not covered yet" list:** Remove any gap your change closes, such as restore, on-demand
+  backup, stop protection, or DPP support for an RSV-only command.
+- **Patterns:** If you changed a pattern the guide teaches, update the affected sections.
+  Examples are base classes, option conventions, test helpers, scripts, or consolidated tool
+  groups, which appear in Sections 1, 3, and 5–8.
+- **Section 13 (Known documentation drift):** Remove any row your change fixes.
+
+Keep every link an absolute `https://github.com/microsoft/mcp/blob/main/...` URL. The guide is
+shared outside the repository, so relative links break. Run
+`.\eng\common\spelling\Invoke-Cspell.ps1` afterwards.
+
 ### Phase 8: PR Submission
 
 #### Final Checklist
@@ -341,6 +365,7 @@ Before creating the PR, verify:
 - [ ] **JSON context registered** for AOT safety
 - [ ] **Telemetry tags added** via `AzureBackupTelemetryTags`
 - [ ] **Documentation updated** (commands.md, e2eTestPrompts.md, changelog, README.md, eng/vscode/README.md)
+- [ ] **Feature Owner Onboarding Guide updated** (`docs/feature-owner-onboarding.md`: Section 4 inventory row and tool count, "Not covered yet" list, and any changed patterns)
 - [ ] **Commands metadata regenerated** via `Update-AzCommandsMetadata.ps1`
 - [ ] **AOT/native build passes** (`Build-Local.ps1 -IncludeNative`)
 - [ ] **One tool per PR** (don't bundle unrelated changes)
@@ -374,6 +399,8 @@ tools/Azure.Mcp.Tools.AzureBackup/
 │   │   └── DppBackupOperations.cs                     # DPP impl
 │   └── Models/
 │       └── AzureBackupTelemetryTags.cs                # Telemetry
+├── docs/
+│   └── feature-owner-onboarding.md                    # Update command inventory (7d)
 └── tests/
     ├── Azure.Mcp.Tools.AzureBackup.Tests/
     │   ├── {Group}/{Resource}{Operation}CommandTests.cs

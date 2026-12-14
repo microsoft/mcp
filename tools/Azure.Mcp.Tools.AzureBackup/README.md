@@ -2,6 +2,8 @@
 
 The Azure Backup toolset exposes backup operations through `azmcp azurebackup` for Recovery Services vaults (RSV) and Backup vaults (DPP). Individual commands have workload-specific support. See the [command reference](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/azmcp-commands.md#policy), [end-to-end test prompts](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/e2eTestPrompts.md#azure-backup), and [architecture](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/docs/architecture.md).
 
+Feature owners adding or extending backup tools should start with the [feature owner onboarding guide](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/docs/feature-owner-onboarding.md).
+
 ## Updating an existing backup policy
 
 `azmcp azurebackup policy update` requires `--subscription`, `--resource-group`, `--vault`, and `--policy`. The policy must already exist. Use `--vault-type rsv` to select Recovery Services explicitly; policy update does not support DPP vaults.
