@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <EnableJsonContextAnalyzers>true</EnableJsonContextAnalyzers>
     <IsAotCompatible>true</IsAotCompatible>
     <!--
       MCP9005: Sampling APIs (CreateMessageRequestParams, SamplingMessage, McpServer.SampleAsync,

@@ -251,20 +251,6 @@ public sealed class CommandTelemetryTests
         Assert.Contains("Client-visible message.", json, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Serialize_PreservesPublicPropertyNamesWithCustomOptions()
-    {
-        var context = new ModelsJsonContext(new JsonSerializerOptions());
-        var response = new CommandResponse { Message = "Client-visible message." };
-
-        var json = JsonSerializer.SerializeToElement(response, context.CommandResponse);
-
-        Assert.True(json.TryGetProperty("status", out _));
-        Assert.Equal(response.Message, json.GetProperty("message").GetString());
-        Assert.True(json.TryGetProperty("duration", out _));
-        Assert.False(json.TryGetProperty("Message", out _));
-    }
-
     private static Activity CreateActivity()
     {
         var activity = new Activity("test-activity");

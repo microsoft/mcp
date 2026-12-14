@@ -1,0 +1,3 @@
+changes:
+  - section: "Features Added"
+    description: "Add configurable MCP Resource and Authorization Servers options for CIMD authentication, while preserving existing default auth configurations. `AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS` also enables metadata discovery for a configured Resource behind a TLS-terminating proxy."
