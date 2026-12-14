@@ -3276,6 +3276,26 @@ azmcp deviceprovisioning service get --subscription <subscription> \
                                         --resource-group <resource-group> \
                                         --service <device-provisioning-service-name>
 
+# Diagnose one device from its latest stored DPS registration state.
+# Reports current state, journey-aware guidance, expected-Hub and expected-enrollment evidence,
+# deterministic confidence and unknowns, observed correlation IDs, and an escalation package.
+# Customer retry observations are bounded and are not represented as server-observed history.
+# The command does not retry or register the device, inspect internal telemetry, prove IoT Hub
+# connectivity or matched-enrollment selection, or claim an authoritative root cause.
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp deviceprovisioning device diagnose --subscription <subscription> \
+                                        --resource-group <resource-group> \
+                                        --service <device-provisioning-service-name> \
+                                        --registration-id <device-registration-id> \
+                                        [--expected-hub <iot-hub-hostname>] \
+                                        [--expected-journey <firstProvisioning|reprovisioning|reconnect|unknown>] \
+                                        [--expected-enrollment-id <individual-enrollment-id>] \
+                                        [--expected-enrollment-group-id <enrollment-group-id>] \
+                                        [--observed-attempt-count <count>] \
+                                        [--first-observed-attempt-utc <timestamp>] \
+                                        [--last-observed-attempt-utc <timestamp>] \
+                                        [--observed-device-error <bounded-error-text>]
+
 # Get a point-in-time stored registration-state snapshot for one to 10 devices.
 # Reports cohort progress, assigned-Hub distribution, expected-Hub mismatches, and exceptional devices.
 # The command does not poll, register devices, prove IoT Hub connectivity, or infer matched enrollments or retries.

@@ -827,6 +827,12 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | deviceprovisioning_service_get | Get details for Device Provisioning Service <service_name> in resource group <resource_group_name> | none |
 | deviceprovisioning_service_get | Show the configuration of DPS instance <service_name> in subscription <subscription_id> | none |
 | deviceprovisioning_service_get | Retrieve the ID scope, allocation policy, endpoints, and linked IoT Hubs for DPS instance <service_name> | none |
+| deviceprovisioning_device_diagnose | Diagnose why registration <registration_id> failed in DPS <service_name> and explain the error code and recommended next actions | none |
+| deviceprovisioning_device_diagnose | Device <registration_id> is stuck assigning in DPS <service_name>; diagnose the current stored state without changing anything | none |
+| deviceprovisioning_device_diagnose | Diagnose whether registration <registration_id> in DPS <service_name> was assigned to the expected IoT Hub <iot_hub_hostname> | none |
+| deviceprovisioning_device_diagnose | Diagnose registration <registration_id> as an IoT Hub reconnect journey and avoid unnecessary DPS reprovisioning advice | none |
+| deviceprovisioning_device_diagnose | Diagnose registration <registration_id> and assess whether enrollment group <enrollment_group_id> is configuration-ready without claiming DPS selected it | none |
+| deviceprovisioning_device_diagnose | Build a redacted customer escalation package for failed DPS registration <registration_id> using the available stored evidence | none |
 | deviceprovisioning_onboarding_validate | Validate the existing DPS individual enrollment <registration_id> in service <service_name> and explain blockers or unverified conditions | none |
 | deviceprovisioning_onboarding_validate | Check whether enrollment group <enrollment_group_id> is consistently configured with the linked IoT Hubs in DPS <service_name> | none |
 | deviceprovisioning_onboarding_validate | Compare this public device certificate chain with the selected DPS enrollment and explain compatibility limitations | none |
