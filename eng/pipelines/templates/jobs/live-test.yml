@@ -85,6 +85,7 @@ jobs:
   - template: /eng/common/TestResources/remove-test-resources.yml
     parameters:
       ServiceConnection: azure-sdk-tests-public
+      TestResourcesDirectory: $(Build.SourcesDirectory)/$(TestResourcesPath)
 
   - template: /eng/common/TestResources/deploy-test-resources.yml
     parameters:
@@ -126,3 +127,4 @@ jobs:
   - template: /eng/common/TestResources/remove-test-resources.yml
     parameters:
       ServiceConnection: azure-sdk-tests-public
+      TestResourcesDirectory: $(Build.SourcesDirectory)/$(TestResourcesPath)
