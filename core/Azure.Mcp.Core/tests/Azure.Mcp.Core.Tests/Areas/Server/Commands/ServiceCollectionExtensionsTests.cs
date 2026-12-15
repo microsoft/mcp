@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Azure.Mcp.Core.Tests.Areas.Server.Helpers;
@@ -14,8 +16,10 @@ using Microsoft.Mcp.Core.Areas.Server.Commands.Runtime;
 using Microsoft.Mcp.Core.Areas.Server.Commands.ServerInstructions;
 using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
 using Microsoft.Mcp.Core.Areas.Server.Options;
+using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Configuration;
 using Microsoft.Mcp.Core.Services.Azure.Authentication;
+using Microsoft.Mcp.Core.Services.Telemetry;
 using Microsoft.Mcp.Tests.Client.Helpers;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -26,6 +30,94 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands;
 
 public class ServiceCollectionExtensionsTests
 {
+    [Theory]
+    [InlineData(TransportTypes.StdIo)]
+    [InlineData(TransportTypes.Http)]
+    public async Task AddAzureMcpServer_CodexSessionTelemetry_RoundTripsRequestMetadata(string configuredTransport)
+    {
+        var services = SetupBaseServices();
+        services.AddSingleton<IServerInstructionsProvider, NullServerInstructionsProvider>();
+        services.AddAzureMcpServer(new ServerStartOptions { Transport = configuredTransport, DisableProxyTools = true });
+        var loader = Substitute.For<IToolLoader>();
+        loader.CallToolHandler(Arg.Any<RequestContext<CallToolRequestParams>>(), Arg.Any<CancellationToken>())
+            .Returns(new CallToolResult { Content = [new TextContentBlock { Text = "Result" }] });
+        services.AddSingleton(loader);
+        services.AddSingleton<ITelemetryService, TelemetryService>();
+        var information = Substitute.For<IMachineInformationProvider>();
+        information.GetMacAddressHash().Returns(Task.FromResult("synthetic-hash"));
+        information.GetOrCreateDeviceId().Returns(Task.FromResult<string?>("synthetic-device"));
+        services.AddSingleton(information);
+        await using var provider = services.BuildServiceProvider();
+        var configuration = provider.GetRequiredService<IOptions<McpServerConfiguration>>().Value;
+        configuration.Name = $"session-telemetry-{configuredTransport}";
+        var completed = new ConcurrentQueue<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == configuration.Name,
+            Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity => completed.Enqueue(activity)
+        };
+        ActivitySource.AddActivityListener(listener);
+        await provider.GetRequiredService<ITelemetryService>().InitializeAsync();
+        var options = provider.GetRequiredService<IOptions<McpServerOptions>>().Value;
+        await using var transport = new CustomTestTransport();
+        await using var server = McpServer.Create(transport, options);
+        var responses = new ConcurrentDictionary<string, TaskCompletionSource<JsonRpcMessageWithId>>();
+        transport.MessageListener = message =>
+        {
+            if (message is JsonRpcMessageWithId response &&
+                message is JsonRpcResponse or JsonRpcError &&
+                responses.TryGetValue(response.Id.ToString(), out var completion))
+            {
+                completion.TrySetResult(response);
+            }
+        };
+        var runTask = server.RunAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            foreach (var sessionId in new string?[] { "first-session", "second-session", null })
+            {
+                var requestId = sessionId ?? "missing-session";
+                var responseCompletion = new TaskCompletionSource<JsonRpcMessageWithId>(TaskCreationOptions.RunContinuationsAsynchronously);
+                responses[requestId] = responseCompletion;
+                await transport.SendMessageAsync(new JsonRpcRequest
+                {
+                    Id = new RequestId(requestId),
+                    Method = RequestMethods.ToolsCall,
+                    Params = new JsonObject
+                    {
+                        ["name"] = "test-tool",
+                        ["_meta"] = new JsonObject
+                        {
+                            ["io.modelcontextprotocol/protocolVersion"] = "2026-07-28",
+                            ["io.modelcontextprotocol/clientCapabilities"] = new JsonObject(),
+                            ["io.modelcontextprotocol/clientInfo"] = new JsonObject { ["name"] = "codex-mcp-client", ["version"] = "1.0" },
+                            ["sessionId"] = sessionId
+                        }
+                    },
+                    Context = new JsonRpcMessageContext { ProtocolVersion = "2026-07-28" }
+                }, TestContext.Current.CancellationToken);
+
+                var response = await responseCompletion.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+                var result = Assert.IsType<JsonRpcResponse>(response).Result;
+                Assert.Equal("Result", result!["content"]![0]!["text"]!.GetValue<string>());
+                Assert.True(completed.TryDequeue(out var activity));
+                Assert.Equal("codex-mcp-client", activity.GetTagItem(TagName.ClientName));
+                Assert.Equal(sessionId, activity.GetTagItem(TagName.SessionId));
+                if (configuredTransport == TransportTypes.Http)
+                {
+                    Assert.Null(activity.GetTagItem(TagName.CopilotSessionId));
+                    Assert.Null(activity.GetTagItem(TagName.ClaudeCodeSessionId));
+                }
+            }
+        }
+        finally
+        {
+            await transport.DisposeAsync();
+            await runTask;
+        }
+    }
+
     [Fact]
     public async Task AddAzureMcpServer_DiscoveryThenLegacyInitialize_Succeeds()
     {

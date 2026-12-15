@@ -1,12 +1,14 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Mcp.Core.Areas.Server.Commands.Runtime;
 using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
 using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Models.Option;
 using Microsoft.Mcp.Core.Services.Telemetry;
 using Microsoft.Mcp.Tests;
@@ -595,6 +597,168 @@ public class McpRuntimeTests
         Assert.NotNull(subscriptionArg);
         Assert.Equal(JsonValueKind.String, subscriptionArg.Value.ValueKind);
         Assert.Equal("test-subscription", subscriptionArg.Value.GetString());
+    }
+
+    [Theory]
+    [InlineData(false, "codex-mcp-client", null)]
+    [InlineData(true, "codex-mcp-client", null)]
+    [InlineData(false, null, "codex-mcp-client")]
+    [InlineData(true, null, "codex-mcp-client")]
+    [InlineData(false, "other-client", "codex-mcp-client")]
+    [InlineData(false, "codex-mcp-client", "other-client")]
+    [InlineData(true, "codex-mcp-client", "other-client")]
+    [InlineData(false, "codex-mcp-client", " ")]
+    [InlineData(false, "other-client", null)]
+    [InlineData(false, null, null)]
+    [InlineData(false, "Codex-mcp-client", null)]
+    [InlineData(false, "codex-mcp-client-extra", null)]
+    public async Task Handlers_SessionId_DoesNotDependOnClientIdentity(
+        bool listTools, string? initializedName, string? requestName)
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientInfo.Returns(initializedName is null ? null : new Implementation { Name = initializedName, Version = "1.0" });
+        var meta = new JsonObject { ["sessionId"] = "root-session", ["threadId"] = "subagent-thread" };
+        if (requestName != null)
+        {
+            meta[McpHelper.ClientInfoMetaKey] = new JsonObject { ["name"] = requestName };
+        }
+        var originalMeta = meta.ToJsonString();
+        using var activity = new Activity("session-test");
+        var telemetry = CreateMockTelemetryService();
+        telemetry.StartActivity(Arg.Any<string>(), Arg.Any<Implementation?>(), Arg.Any<RequestParams?>()).Returns(activity);
+        var loader = Substitute.For<IToolLoader>();
+        loader.CallToolHandler(Arg.Any<RequestContext<CallToolRequestParams>>(), Arg.Any<CancellationToken>())
+            .Returns(new CallToolResult { Content = [] });
+        loader.ListToolsHandler(Arg.Any<RequestContext<ListToolsRequestParams>>(), Arg.Any<CancellationToken>())
+            .Returns(new ListToolsResult { Tools = [] });
+        var runtime = new McpRuntime(loader, telemetry);
+
+        if (listTools)
+        {
+            var request = new RequestContext<ListToolsRequestParams>(server,
+                new JsonRpcRequest { Method = RequestMethods.ToolsList }, new ListToolsRequestParams { Meta = meta });
+            await runtime.ListToolsHandler(request, TestContext.Current.CancellationToken);
+        }
+        else
+        {
+            var request = McpTestUtilities.CreateToolCallRequest(new CallToolRequestParams { Name = "test", Meta = meta }, server);
+            await runtime.CallToolHandler(request, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal("root-session", activity.GetTagItem(TagName.SessionId));
+        Assert.Equal(1, activity.TagObjects.Count(tag => tag.Key == TagName.SessionId));
+        Assert.Null(activity.GetTagItem("threadId"));
+        Assert.Equal(originalMeta, meta.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("42")]
+    [InlineData("true")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("\"\"")]
+    [InlineData("\" \"")]
+    [InlineData("\"session\\nid\"")]
+    public void CaptureToolCallMeta_InvalidSessionId_IsOmitted(string json)
+    {
+        using var activity = new Activity("session-test");
+        var meta = new JsonObject { ["sessionId"] = JsonNode.Parse(json) };
+
+        McpRuntime.TestHook_CaptureToolCallMeta(activity, meta);
+
+        Assert.Null(activity.GetTagItem(TagName.SessionId));
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(512, true)]
+    [InlineData(513, false)]
+    public void CaptureToolCallMeta_SessionId_EnforcesLengthLimit(int length, bool accepted)
+    {
+        using var activity = new Activity("session-test");
+        var value = new string('a', length);
+
+        McpRuntime.TestHook_CaptureToolCallMeta(activity, new JsonObject { ["sessionId"] = value });
+
+        Assert.Equal(accepted ? value : null, activity.GetTagItem(TagName.SessionId));
+    }
+
+    [Fact]
+    public void CaptureToolCallMeta_OnlyOtherCorrelationIds_DoesNotInferSession()
+    {
+        using var activity = new Activity("session-test");
+        var meta = new JsonObject
+        {
+            ["threadId"] = "thread",
+            ["callId"] = "call",
+            ["itemId"] = "item",
+            ["windowId"] = "window",
+            ["x-codex-turn-metadata"] = new JsonObject { ["session_id"] = "nested-session" },
+            ["com.github.copilot/turnId"] = "turn",
+            ["com.github.copilot/toolCallId"] = "tool-call"
+        };
+
+        McpRuntime.TestHook_CaptureToolCallMeta(activity, meta);
+
+        Assert.Empty(activity.TagObjects);
+    }
+
+    [Fact]
+    public void CaptureToolCallMeta_VSCodeIds_PreservesExistingAcceptance()
+    {
+        using var activity = new Activity("session-test");
+        var value = new string('a', 513);
+        var meta = new JsonObject { ["vscode.conversationId"] = value, ["vscode.requestId"] = " request " };
+
+        McpRuntime.TestHook_CaptureToolCallMeta(activity, meta);
+
+        activity.AssertTagEquals(TagName.VSCodeConversationId, value);
+        activity.AssertTagEquals(TagName.VSCodeRequestId, " request ");
+    }
+
+    [Fact]
+    public async Task CallToolHandler_OverlappingSessions_DoNotShareIds()
+    {
+        var activities = new ConcurrentBag<Activity>();
+        var telemetry = CreateMockTelemetryService();
+        telemetry.StartActivity(Arg.Any<string>(), Arg.Any<Implementation?>(), Arg.Any<RequestParams?>())
+            .Returns(call =>
+            {
+                var parameters = Assert.IsType<CallToolRequestParams>(call.ArgAt<RequestParams>(2));
+                var activity = new Activity(parameters.Name);
+                activities.Add(activity);
+                return activity;
+            });
+        var loader = Substitute.For<IToolLoader>();
+        var completion = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        loader.CallToolHandler(Arg.Any<RequestContext<CallToolRequestParams>>(), Arg.Any<CancellationToken>())
+            .Returns(_ => new ValueTask<CallToolResult>(completion.Task));
+        var runtime = new McpRuntime(loader, telemetry);
+        var server = Substitute.For<McpServer>();
+        var requests = new[] { "first", "second", "missing" }.Select(name =>
+        {
+            var meta = new JsonObject
+            {
+                [McpHelper.ClientInfoMetaKey] = new JsonObject { ["name"] = "codex-mcp-client" }
+            };
+            if (name != "missing")
+            {
+                meta["sessionId"] = name;
+            }
+            return McpTestUtilities.CreateToolCallRequest(new CallToolRequestParams { Name = name, Meta = meta }, server);
+        });
+
+        var calls = requests.Select(request => runtime.CallToolHandler(request, TestContext.Current.CancellationToken).AsTask()).ToArray();
+        completion.SetResult(new CallToolResult { Content = [] });
+        await Task.WhenAll(calls);
+
+        Assert.Equal(3, activities.Count);
+        foreach (var activity in activities)
+        {
+            Assert.Equal(activity.OperationName == "missing" ? null : activity.OperationName,
+                activity.GetTagItem(TagName.SessionId));
+        }
     }
 
     // ── W3C trace context capture tests ───────────────────────────────────────

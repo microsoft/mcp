@@ -122,6 +122,76 @@ public class TelemetryServiceTests
     }
 
     [Fact]
+    public async Task StartActivity_LaunchSessionIds_AreScopedToStdioRequests()
+    {
+        const string childMarker = "MCP_SESSION_TELEMETRY_TEST_CHILD";
+        if (Environment.GetEnvironmentVariable(childMarker) != "1")
+        {
+            // Run only this test in an isolated process so parallel tests never change each other's environment.
+            var startInfo = new ProcessStartInfo("dotnet")
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            startInfo.ArgumentList.Add(typeof(TelemetryServiceTests).Assembly.Location);
+            startInfo.ArgumentList.Add("--filter-method");
+            startInfo.ArgumentList.Add($"{typeof(TelemetryServiceTests).FullName}.{nameof(StartActivity_LaunchSessionIds_AreScopedToStdioRequests)}");
+            startInfo.Environment[childMarker] = "1";
+            startInfo.Environment["COPILOT_AGENT_SESSION_ID"] = "synthetic-copilot-session";
+            startInfo.Environment["CLAUDE_CODE_SESSION_ID"] = "synthetic-claude-session";
+            using var process = Process.Start(startInfo);
+            Assert.NotNull(process);
+            var output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+            var error = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+            try
+            {
+                await process.WaitForExitAsync(TestContext.Current.CancellationToken)
+                    .WaitAsync(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
+                Assert.True(process.ExitCode == 0, $"{await output}\n{await error}");
+            }
+            finally
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+            }
+            return;
+        }
+
+        using var listener = CreateActivityListener();
+        foreach (var transport in new[] { TransportTypes.StdIo, TransportTypes.Http })
+        {
+            _mockConfiguration.Value.Returns(new ServerRuntimeConfiguration { Transport = transport });
+            using var service = new TelemetryService(_mockInformationProvider, _mockOptions, _mockConfiguration, _logger);
+            await service.InitializeAsync();
+            using var startup = service.StartActivity(ActivityName.ServerStarted);
+            using var call = service.StartActivity(ActivityName.ToolExecuted,
+                new Implementation { Name = "unrelated-client", Version = "1.0" }, null);
+            using var list = service.StartActivity(ActivityName.ListToolsHandler, null, null);
+
+            Assert.NotNull(startup);
+            Assert.Null(startup.GetTagItem(TagName.CopilotSessionId));
+            Assert.Null(startup.GetTagItem(TagName.ClaudeCodeSessionId));
+            foreach (var activity in new[] { call, list })
+            {
+                Assert.NotNull(activity);
+                Assert.Equal(transport == TransportTypes.StdIo ? "synthetic-copilot-session" : null,
+                    activity.GetTagItem(TagName.CopilotSessionId));
+                Assert.Equal(transport == TransportTypes.StdIo ? "synthetic-claude-session" : null,
+                    activity.GetTagItem(TagName.ClaudeCodeSessionId));
+                Assert.Equal(transport == TransportTypes.StdIo ? 1 : 0,
+                    activity.TagObjects.Count(tag => tag.Key == TagName.CopilotSessionId));
+                Assert.DoesNotContain(service.GetDefaultTags(), tag =>
+                    tag.Key is TagName.CopilotSessionId or TagName.ClaudeCodeSessionId);
+                Assert.DoesNotContain(service.Parent.Tags ?? [], tag =>
+                    tag.Key is TagName.CopilotSessionId or TagName.ClaudeCodeSessionId);
+            }
+        }
+    }
+
+    [Fact]
     public void Dispose_WithNullLogForwarder_ShouldNotThrow()
     {
         // Arrange
