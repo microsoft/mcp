@@ -56,4 +56,10 @@ public sealed class ServerRuntimeConfiguration
     /// How eligible tools advertise and return structured output, or <see langword="null"/> to disable structured output.
     /// </summary>
     public StructuredOutputMode? StructuredOutputMode { get; set; }
+
+    /// <summary>
+    /// The longest learn response (in characters) that lists every command's full input schema. Larger namespaces get
+    /// a compact catalog instead, because clients tend to save large tool results to files rather than read them.
+    /// </summary>
+    internal int MaxFullLearnResponseLength { get; set; } = 16 * 1024;
 }

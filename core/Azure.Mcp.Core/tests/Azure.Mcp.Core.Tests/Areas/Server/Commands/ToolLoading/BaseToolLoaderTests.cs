@@ -280,6 +280,90 @@ public class BaseToolLoaderTests
         Assert.DoesNotContain("Closest commands", text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void CreateLearnResponse_WithinLimit_ListsFullSchemas()
+    {
+        Tool[] tools = [CreateSchemaTool("appconfig_kv_get", ["account"], "label")];
+
+        var learn = BaseToolLoader.CreateLearnResponse("appconfig", tools, commandName: null, maxFullResponseLength: 100_000);
+        Assert.StartsWith("Here are the available commands and their input schema for 'appconfig' tool.", learn.Text, StringComparison.Ordinal);
+        Assert.Contains("\"inputSchema\"", learn.Text, StringComparison.Ordinal);
+        var entry = Assert.Single(learn.Tools)!;
+        Assert.Equal("appconfig_kv_get", entry["command"]!.GetValue<string>());
+        Assert.NotNull(entry["inputSchema"]);
+    }
+
+    [Fact]
+    public void CreateLearnResponse_OverLimit_ReturnsCompactCatalog()
+    {
+        var get = CreateSchemaTool("appconfig_kv_get", ["account", "key"], "label");
+        get.Description = "Gets a key-value. Use this when you know the key.";
+        var list = CreateSchemaTool("appconfig_account_list");
+        Tool[] tools = [get, list];
+        var limit = BaseToolLoader.CreateLearnResponse("appconfig", tools, null, int.MaxValue).Text.Length - 1;
+
+        var learn = BaseToolLoader.CreateLearnResponse("appconfig", tools, commandName: null, limit);
+        Assert.DoesNotContain("\"inputSchema\"", learn.Text, StringComparison.Ordinal);
+        Assert.Contains("""call this tool again with "learn=true" and "command" set to the command name""", learn.Text, StringComparison.Ordinal);
+        var lines = learn.Text.Split('\n');
+        Assert.Equal(
+            ["- appconfig_account_list Arguments: none", "- appconfig_kv_get: Gets a key-value. Arguments: account (required), key (required), label"],
+            lines.Where(l => l.StartsWith("- ", StringComparison.Ordinal)));
+        Assert.Equal(2, learn.Tools.Count);
+        var entry = learn.Tools[1]!;
+        Assert.Equal("appconfig_kv_get", entry["command"]!.GetValue<string>());
+        Assert.Equal("Gets a key-value.", entry["description"]!.GetValue<string>());
+        Assert.Equal(["account", "key", "label"], entry["arguments"]!.AsArray().Select(a => a!["name"]!.GetValue<string>()));
+        Assert.Null(entry["inputSchema"]);
+    }
+
+    [Theory]
+    [InlineData("appconfig_kv_get")]
+    [InlineData("kv get")]
+    public void CreateLearnResponse_WithKnownCommand_ReturnsOnlyThatCommandsSchema(string commandName)
+    {
+        Tool[] tools = [CreateSchemaTool("appconfig_kv_get", ["account"]), CreateSchemaTool("appconfig_kv_set", ["account", "value"])];
+
+        var learn = BaseToolLoader.CreateLearnResponse("appconfig", tools, commandName, maxFullResponseLength: 0);
+        Assert.StartsWith("Here is the full description and input schema for the 'appconfig_kv_get' command of the 'appconfig' tool.", learn.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("appconfig_kv_set", learn.Text, StringComparison.Ordinal);
+        var entry = Assert.Single(learn.Tools)!;
+        Assert.NotNull(entry["inputSchema"]);
+    }
+
+    [Theory]
+    [InlineData(100_000, "Here are the available commands and their input schema")]
+    [InlineData(0, "Here are the available commands for the 'appconfig' tool, each with a short description")]
+    public void CreateLearnResponse_WithUnknownCommand_ReportsItAheadOfTheListing(int limit, string listingStart)
+    {
+        Tool[] tools = [CreateSchemaTool("appconfig_kv_get"), CreateSchemaTool("appconfig_kv_set")];
+
+        var learn = BaseToolLoader.CreateLearnResponse("appconfig", tools, "kv show", limit);
+        Assert.StartsWith(
+            $"The command 'kv show' is not available for the 'appconfig' tool. Closest commands: appconfig_kv_get.\n\n{listingStart}",
+            learn.Text, StringComparison.Ordinal);
+        Assert.Equal(2, learn.Tools.Count);
+    }
+
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData("Lists accounts. Use this to find names.", "Lists accounts.")]
+    [InlineData("Gets settings, e.g. timeouts. Returns JSON.", "Gets settings, e.g. timeouts.")]
+    [InlineData("Lists  vaults\nin the subscription.", "Lists vaults")]
+    public void GetShortDescription_KeepsFirstSentenceOnOneLine(string? description, string expected)
+    {
+        Assert.Equal(expected, BaseToolLoader.GetShortDescription(description));
+    }
+
+    [Fact]
+    public void GetShortDescription_TruncatesLongSentence()
+    {
+        var shortened = BaseToolLoader.GetShortDescription(new string('a', 300));
+
+        Assert.Equal(200, shortened.Length);
+        Assert.EndsWith("...", shortened, StringComparison.Ordinal);
+    }
+
     private static Tool CreateSchemaTool(string name, string[]? required = null, params string[] optional)
     {
         required ??= [];

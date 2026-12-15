@@ -108,7 +108,7 @@ public sealed class NamespaceToolLoader(
             },
             "learn": {
                 "type": "boolean",
-                "description": "To learn about the tool and its supported child tools and parameters.",
+                "description": "To learn about the tool's commands and their parameters. Also set \"command\" to get the full parameter schema of one command.",
                 "default": false
             }
             },
@@ -153,7 +153,7 @@ public sealed class NamespaceToolLoader(
                 Description = group.Description + Environment.NewLine + Environment.NewLine + """
                     This tool is a hierarchical MCP command router.
                     To invoke a command, set "command" and wrap its args in "parameters".
-                    Set "learn=true" to discover available sub commands.
+                    Set "learn=true" to discover available sub commands, or "learn=true" with "command" to get one command's full parameter schema.
                     """,
                 InputSchema = s_toolSchema,
                 OutputSchema = StructuredOutputEnabled ? AggregateStructuredOutput.NamespaceOutputSchema : null,
@@ -219,7 +219,7 @@ public sealed class NamespaceToolLoader(
         {
             if (learn)
             {
-                return await InvokeToolLearn(request, intent ?? "", tool, cancellationToken);
+                return await InvokeToolLearn(request, intent ?? "", tool, command, cancellationToken);
             }
             else if (!string.IsNullOrEmpty(tool) && !string.IsNullOrEmpty(command))
             {
@@ -325,7 +325,7 @@ public sealed class NamespaceToolLoader(
                 activity?.SetTag(TagName.ToolArea, TagConstants.Unknown)
                     .SetTag(TagName.ToolName, TagConstants.Unknown);
                 _logger.LogError("Failed to get commands for namespace: {Namespace}", namespaceName);
-                return await InvokeToolLearn(request, intent, namespaceName, cancellationToken);
+                return await InvokeToolLearn(request, intent, namespaceName, command: null, cancellationToken);
             }
         }
         catch (Exception ex)
@@ -333,7 +333,7 @@ public sealed class NamespaceToolLoader(
             activity?.SetTag(TagName.ToolArea, TagConstants.Unknown)
                 .SetTag(TagName.ToolName, TagConstants.Unknown);
             _logger.LogError(ex, "Exception thrown while getting commands for namespace: {Namespace}", namespaceName);
-            return await InvokeToolLearn(request, intent, namespaceName, cancellationToken);
+            return await InvokeToolLearn(request, intent, namespaceName, command: null, cancellationToken);
         }
 
         try
@@ -579,6 +579,7 @@ public sealed class NamespaceToolLoader(
         RequestContext<CallToolRequestParams> request,
         string? intent,
         string namespaceName,
+        string? command,
         CancellationToken cancellationToken)
     {
         var activity = Activity.Current?.SetTag(TagName.IsServerCommandInvoked, false)
@@ -593,21 +594,12 @@ public sealed class NamespaceToolLoader(
             activity?.SetTag(TagName.ToolArea, TagConstants.Unknown);
         }
 
-        var learnTools = availableTools.Select(t => new ToolCommandInfo(t));
-        var learnToolsJson = JsonSerializer.Serialize(learnTools, ServerJsonContext.Default.IEnumerableToolCommandInfo);
-        var contentText = $"""
-            Here are the available commands and their input schema for '{namespaceName}' tool.
-            If you do not find a suitable "command", run again with the "learn=true" to get a list of available commands and their parameters.
-            Next, identify the command you want to execute and run again with the "command" and "parameters" arguments, respecting "required" parameters if present.
-
-            {learnToolsJson}
-            """;
-        var learnResponse = StructuredOutputHelper.CreateCallToolResult(
+        var learn = CreateLearnResponse(namespaceName, availableTools, command, _configuration.Value.MaxFullLearnResponseLength);
+        var response = StructuredOutputHelper.CreateCallToolResult(
             _configuration.Value.StructuredOutputMode,
-            () => contentText,
-            () => AggregateStructuredOutput.CreateToolList(learnToolsJson),
+            () => learn.Text,
+            () => AggregateStructuredOutput.CreateToolList(learn.Tools),
             isError: false);
-        var response = learnResponse;
         if (SupportsSampling(request.Server) && !string.IsNullOrWhiteSpace(intent))
         {
             (string? commandName, IDictionary<string, JsonElement> parameters) = await GetCommandAndParametersFromIntentAsync(request, intent, namespaceName, availableTools, cancellationToken);

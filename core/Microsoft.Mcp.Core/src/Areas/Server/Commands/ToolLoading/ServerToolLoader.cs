@@ -60,7 +60,7 @@ public sealed class ServerToolLoader(
             },
             "learn": {
                 "type": "boolean",
-                "description": "To learn about the tool and its supported child tools and parameters.",
+                "description": "To learn about the tool's commands and their parameters. Also set \"command\" to get the full parameter schema of one command.",
                 "default": false
             }
             },
@@ -87,7 +87,7 @@ public sealed class ServerToolLoader(
                     This tool is a hierarchical MCP command router.
                     Sub commands are routed to MCP servers that require specific fields inside the "parameters" object.
                     To invoke a command, set "command" and wrap its args in "parameters".
-                    Set "learn=true" to discover available sub commands.
+                    Set "learn=true" to discover available sub commands, or "learn=true" with "command" to get one command's full parameter schema.
                     """,
                 InputSchema = ToolSchema,
             };
@@ -153,7 +153,7 @@ public sealed class ServerToolLoader(
         {
             if (learn)
             {
-                return await InvokeToolLearn(request, intent ?? "", tool, cancellationToken);
+                return await InvokeToolLearn(request, intent ?? "", tool, command, cancellationToken);
             }
             else if (!string.IsNullOrEmpty(tool) && !string.IsNullOrEmpty(command))
             {
@@ -229,13 +229,13 @@ public sealed class ServerToolLoader(
             if (client == null)
             {
                 _logger.LogError("Failed to get provider client for tool: {Tool}", tool);
-                return await InvokeToolLearn(request, intent, tool, cancellationToken);
+                return await InvokeToolLearn(request, intent, tool, command: null, cancellationToken);
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Exception thrown while getting provider client for tool: {Tool}", tool);
-            return await InvokeToolLearn(request, intent, tool, cancellationToken);
+            return await InvokeToolLearn(request, intent, tool, command: null, cancellationToken);
         }
 
         try
@@ -396,7 +396,7 @@ public sealed class ServerToolLoader(
         }
     }
 
-    private async Task<CallToolResult> InvokeToolLearn(RequestContext<CallToolRequestParams> request, string? intent, string tool, CancellationToken cancellationToken)
+    private async Task<CallToolResult> InvokeToolLearn(RequestContext<CallToolRequestParams> request, string? intent, string tool, string? command, CancellationToken cancellationToken)
     {
         var activity = Activity.Current?.SetTag(TagName.IsServerCommandInvoked, false)
             .SetTag(TagName.IsLearn, true);
@@ -410,28 +410,14 @@ public sealed class ServerToolLoader(
             activity?.SetTag(TagName.ToolArea, TagConstants.Unknown);
         }
 
-        var toolsJson = JsonSerializer.Serialize(tools.Select(t => new ToolCommandInfo(t)), ServerJsonContext.Default.IEnumerableToolCommandInfo);
-
-        var learnResponse = new CallToolResult
+        var learn = CreateLearnResponse(tool, tools, command, configuration.Value.MaxFullLearnResponseLength);
+        CallToolResult response = new()
         {
-            Content =
-            [
-                new TextContentBlock {
-                    Text = $"""
-                        Here are the available commands and their input schema for '{tool}' tool.
-                        If you do not find a suitable command, run again with the "learn=true" to get a list of available commands and their input schema.
-                        Next, identify the command you want to execute and run again with the "command" and "parameters" arguments, respecting "required" parameters if present.
-
-                        {toolsJson}
-                        """
-                }
-            ]
+            Content = [new TextContentBlock { Text = learn.Text }]
         };
-        var response = learnResponse;
         if (SupportsSampling(request.Server) && !string.IsNullOrWhiteSpace(intent))
         {
-            var availableTools = await GetChildToolListAsync(request, tool, cancellationToken);
-            (string? commandName, Dictionary<string, object?> parameters) = await GetCommandAndParametersFromIntentAsync(request, intent, tool, availableTools, cancellationToken);
+            (string? commandName, Dictionary<string, object?> parameters) = await GetCommandAndParametersFromIntentAsync(request, intent, tool, tools, cancellationToken);
             if (commandName != null)
             {
                 response = await InvokeChildToolAsync(request, intent, tool, commandName, parameters, cancellationToken);

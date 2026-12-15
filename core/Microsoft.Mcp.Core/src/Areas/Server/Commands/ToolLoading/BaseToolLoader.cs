@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using Microsoft.Mcp.Core.Areas.Server.Models;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Extensions;
 using Microsoft.Mcp.Core.Helpers;
@@ -180,6 +181,144 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
             ? requiredElement.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToHashSet(StringComparer.Ordinal)
             : [];
         return [.. properties.EnumerateObject().Select(p => (p.Name, required.Contains(p.Name)))];
+    }
+
+    private const int MaxShortDescriptionLength = 200;
+
+    internal sealed record LearnResponse(string Text, JsonArray Tools);
+
+    /// <summary>
+    /// Builds the learn response for a tool. A <paramref name="commandName"/> that resolves to a command returns that
+    /// command's full description and input schema. Otherwise every command is listed with its full input schema,
+    /// or, when that text would exceed <paramref name="maxFullResponseLength"/>, as a compact catalog. An unresolved
+    /// <paramref name="commandName"/> is reported, with the closest commands, ahead of the listing.
+    /// </summary>
+    internal static LearnResponse CreateLearnResponse(string toolName, IReadOnlyList<Tool> tools, string? commandName, int maxFullResponseLength)
+    {
+        if (ResolveRequestedTool(toolName, commandName, tools) is { } tool)
+        {
+            var toolJson = JsonSerializer.Serialize([new ToolCommandInfo(tool)], ServerJsonContext.Default.IEnumerableToolCommandInfo);
+            var toolText = $"""
+                Here is the full description and input schema for the '{tool.Name}' command of the '{toolName}' tool.
+                To run it, call this tool again with "command" set to "{tool.Name}" and "parameters" matching the input schema, including any "required" parameters.
+
+                {toolJson}
+                """;
+            return new(toolText, JsonNode.Parse(toolJson)!.AsArray());
+        }
+
+        var preamble = string.IsNullOrWhiteSpace(commandName) ? null : CreateUnknownLearnCommandText(toolName, commandName, tools);
+        var toolsJson = JsonSerializer.Serialize(tools.Select(t => new ToolCommandInfo(t)), ServerJsonContext.Default.IEnumerableToolCommandInfo);
+        var fullText = $"""
+            Here are the available commands and their input schema for '{toolName}' tool.
+            If you do not find a suitable "command", run again with the "learn=true" to get a list of available commands and their parameters.
+            Next, identify the command you want to execute and run again with the "command" and "parameters" arguments, respecting "required" parameters if present.
+
+            {toolsJson}
+            """;
+        if (preamble != null)
+        {
+            fullText = $"{preamble}\n\n{fullText}";
+        }
+
+        if (fullText.Length <= maxFullResponseLength)
+        {
+            return new(fullText, JsonNode.Parse(toolsJson)!.AsArray());
+        }
+
+        var (compactText, entries) = CreateCompactCatalog(toolName, tools, preamble);
+        return new(compactText, entries);
+    }
+
+    /// <summary>
+    /// Builds the learn listing for tools whose full schemas are too long to return: one line per command with a short
+    /// description and its argument names (required first), instead of every command's full description and input
+    /// schema. Full schemas for large namespaces run to tens of kilobytes, which clients tend to spill to files rather than read.
+    /// </summary>
+    internal static (string Text, JsonArray Entries) CreateCompactCatalog(string toolName, IReadOnlyList<Tool> tools, string? preamble = null)
+    {
+        var text = new StringBuilder();
+        if (!string.IsNullOrEmpty(preamble))
+        {
+            text.Append(preamble).Append("\n\n");
+        }
+
+        var entries = new JsonArray();
+        if (tools.Count == 0)
+        {
+            text.Append("No commands are available for this tool in the current server configuration.");
+            return (text.ToString(), entries);
+        }
+
+        text.Append($"Here are the available commands for the '{toolName}' tool, each with a short description and its arguments (required ones first).\n");
+        text.Append("""To run a command, call this tool again with "command" set to the command name and "parameters" set to its arguments.""").Append('\n');
+        text.Append("""For a command's full description and parameter schema, call this tool again with "learn=true" and "command" set to the command name.""").Append('\n');
+        text.Append('\n');
+        foreach (var tool in tools.OrderBy(t => t.Name, StringComparer.Ordinal))
+        {
+            var arguments = GetSchemaArguments(tool);
+            var description = GetShortDescription(tool.Description);
+            text.Append($"- {tool.Name}");
+            if (description.Length > 0)
+            {
+                text.Append($": {description}");
+            }
+
+            text.Append($" Arguments: {(arguments.Count > 0 ? CommandExtensions.FormatArgumentList(arguments) : "none")}\n");
+            entries.Add((JsonNode)new JsonObject
+            {
+                ["command"] = tool.Name,
+                ["description"] = description,
+                ["arguments"] = new JsonArray([.. arguments
+                    .OrderByDescending(a => a.Required)
+                    .Select(a => (JsonNode?)new JsonObject { ["name"] = a.Name, ["required"] = a.Required })]),
+            });
+        }
+
+        return (text.ToString().TrimEnd('\n'), entries);
+    }
+
+    /// <summary>
+    /// Explains that a command passed with learn=true doesn't exist, naming the closest commands when there are any.
+    /// </summary>
+    internal static string CreateUnknownLearnCommandText(string toolName, string commandName, IReadOnlyList<Tool> availableTools)
+    {
+        var text = $"The command '{commandName}' is not available for the '{toolName}' tool.";
+        var suggestions = CommandNameMatcher.FindClosest(toolName, commandName, availableTools.Select(t => t.Name));
+        return suggestions.Count > 0
+            ? $"{text} Closest commands: {string.Join(", ", suggestions)}."
+            : text;
+    }
+
+    /// <summary>
+    /// Returns the first sentence of a description on a single line, shortened to at most 200 characters.
+    /// </summary>
+    internal static string GetShortDescription(string? description)
+    {
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            return string.Empty;
+        }
+
+        var text = description.Trim();
+        var lineEnd = text.IndexOfAny(['\r', '\n']);
+        if (lineEnd > 0)
+        {
+            text = text[..lineEnd];
+        }
+
+        // Treat ". " as a sentence end only before a capital letter, so abbreviations such as "e.g. " don't cut it short.
+        for (var i = text.IndexOf(". ", StringComparison.Ordinal); i > 0; i = text.IndexOf(". ", i + 1, StringComparison.Ordinal))
+        {
+            if (i + 2 < text.Length && char.IsUpper(text[i + 2]))
+            {
+                text = text[..(i + 1)];
+                break;
+            }
+        }
+
+        text = string.Join(' ', text.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return text.Length <= MaxShortDescriptionLength ? text : text[..(MaxShortDescriptionLength - 3)].TrimEnd() + "...";
     }
 
     internal static CallToolResult CreateUnknownCommandResult(string toolName, string commandName, IEnumerable<string> availableCommandNames) =>
