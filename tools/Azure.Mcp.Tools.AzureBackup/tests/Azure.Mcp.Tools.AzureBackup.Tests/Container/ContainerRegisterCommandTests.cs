@@ -38,6 +38,17 @@ public class ContainerRegisterCommandTests : SubscriptionCommandUnitTestsBase<Co
     }
 
     [Fact]
+    public void Metadata_IsDestructiveBecauseRegistrationLocksTheStorageAccount()
+    {
+        Assert.True(Command.Metadata.Destructive);
+        Assert.True(Command.Metadata.Idempotent);
+        Assert.False(Command.Metadata.ReadOnly);
+        Assert.False(Command.Metadata.Secret);
+        Assert.False(Command.Metadata.OpenWorld);
+        Assert.False(Command.Metadata.LocalRequired);
+    }
+
+    [Fact]
     public void BindOptions_BindsOptionsCorrectly()
     {
         var options = CommandDefinition.Options;

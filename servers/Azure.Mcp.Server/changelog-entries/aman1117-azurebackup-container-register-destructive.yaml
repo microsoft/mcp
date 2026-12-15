@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Marked `azurebackup container register` as destructive, because by default it places a CanNotDelete management lock on the customer's storage account. Clients that support elicitation now ask for confirmation before registering, consistent with the other Azure Backup write commands."
