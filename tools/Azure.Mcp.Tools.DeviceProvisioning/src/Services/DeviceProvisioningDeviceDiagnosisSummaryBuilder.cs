@@ -10,39 +10,28 @@ internal static class DeviceProvisioningDeviceDiagnosisSummaryBuilder
 {
     private const int MaximumSummaryErrorLength = 256;
 
-    public static string Build(
-        string serviceName,
-        string serviceState,
-        string provisioningState,
-        OnboardingDeviceStatusResult device,
-        string? expectedHub,
-        string diagnosis,
-        string category,
-        DeviceProvisioningDeviceDiagnosisContext context,
-        string evidenceConfidence,
-        List<string> observedCorrelationIds,
-        List<string> remainingUnknowns,
-        List<string> actions,
-        List<OnboardingValidationExecutionLimitation> executionLimitations,
-        List<string> limitations)
+    public static string Build(DeviceProvisioningDeviceDiagnosisFacts facts)
     {
+        var status = facts.Status;
+        var device = facts.Device;
+        var context = facts.Context;
         var summary = new StringBuilder()
             .Append("Device diagnosis: ")
             .AppendLine(
                 DeviceProvisioningDeviceDiagnosisClassifier.FormatDiagnosis(
-                    diagnosis))
+                    facts.Diagnosis))
             .Append("Target: ")
-            .Append(serviceName)
+            .Append(status.ServiceName)
             .Append(" / ")
             .AppendLine(device.RegistrationId)
             .Append("Expected journey: ")
             .AppendLine(context.ExpectedJourney)
             .Append("Evidence confidence: ")
-            .AppendLine(evidenceConfidence)
+            .AppendLine(facts.EvidenceConfidence)
             .Append("DPS resource: ")
-            .Append(serviceState)
+            .Append(status.ServiceState)
             .Append(" / ")
-            .AppendLine(provisioningState)
+            .AppendLine(status.ProvisioningState)
             .Append("Stored state: ")
             .Append(device.Status);
         if (!string.IsNullOrWhiteSpace(device.Substatus))
@@ -58,10 +47,10 @@ internal static class DeviceProvisioningDeviceDiagnosisSummaryBuilder
                 .AppendLine("`");
         }
 
-        if (!string.IsNullOrWhiteSpace(expectedHub))
+        if (!string.IsNullOrWhiteSpace(facts.ExpectedHub))
         {
             summary.Append("Expected Hub: `")
-                .Append(expectedHub)
+                .Append(facts.ExpectedHub)
                 .Append("` (")
                 .Append(device.ExpectedHubMatch == true
                     ? "match"
@@ -88,17 +77,19 @@ internal static class DeviceProvisioningDeviceDiagnosisSummaryBuilder
             summary.AppendLine();
         }
 
-        summary.Append("Likely category: ").AppendLine(category);
+        summary.Append("Likely category: ")
+            .AppendLine(facts.DiagnosticCategory);
         AppendSupplementalEvidence(
             summary,
             context,
-            observedCorrelationIds,
-            remainingUnknowns);
+            facts.ObservedCorrelationIds,
+            facts.RemainingUnknowns);
         AppendGuidance(
             summary,
-            actions,
-            executionLimitations,
-            limitations);
+            facts.RecommendedActions,
+            facts.ExecutionLimitations,
+            facts.Limitations);
+
         return summary.ToString().TrimEnd();
     }
 

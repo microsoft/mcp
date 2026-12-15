@@ -305,6 +305,54 @@ public sealed class DeviceProvisioningDeviceDiagnoseCommandTests
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
     }
 
+    [Theory]
+    [InlineData("2026-12-08T21:00:00")]
+    [InlineData("2026-12-08T21:00:00-05:00")]
+    [InlineData("December 8, 2026 21:00 UTC")]
+    public async Task ExecuteAsync_RejectsObservationTimestampWithoutExplicitUtc(
+        string timestamp)
+    {
+        var response = await ExecuteCommandAsync(
+            "--subscription", "sub123",
+            "--resource-group", "rg1",
+            "--service", "dps1",
+            "--registration-id", "device1",
+            "--first-observed-attempt-utc", timestamp);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        await Service.DidNotReceive().GetOnboardingStatus(
+            Arg.Any<DeviceProvisioningOnboardingStatusRequest>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("2026-12-08T21:00:00Z")]
+    [InlineData("2026-12-08T21:00:00.1234567Z")]
+    [InlineData("2026-12-08T21:00:00+00:00")]
+    public async Task ExecuteAsync_AcceptsExplicitUtcObservationTimestamp(
+        string timestamp)
+    {
+        Service.GetOnboardingStatus(
+                Arg.Any<DeviceProvisioningOnboardingStatusRequest>(),
+                Arg.Any<CancellationToken>())
+            .Returns(CreateStatus(CreateDevice("device1", "missing")));
+
+        var response = await ExecuteCommandAsync(
+            "--subscription", "sub123",
+            "--resource-group", "rg1",
+            "--service", "dps1",
+            "--registration-id", "device1",
+            "--first-observed-attempt-utc", timestamp);
+
+        var result = ValidateAndDeserializeResponse(
+            response,
+            Commands.DeviceProvisioningJsonContext.Default.DeviceProvisioningDeviceDiagnoseCommandResult);
+        Assert.Equal(
+            TimeSpan.Zero,
+            result.Diagnosis.RetryObservations?
+                .FirstObservedAttemptUtc?.Offset);
+    }
+
     [Fact]
     public async Task ExecuteAsync_RejectsPrivateKeyInObservedDeviceError()
     {

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Globalization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.DeviceProvisioning.Models;
@@ -46,8 +47,27 @@ public sealed class DeviceProvisioningDeviceDiagnoseCommand(
     private const int MaximumObservedDeviceErrorLength = 2048;
     private static readonly string[] SupportedJourneys =
         ["firstProvisioning", "reprovisioning", "reconnect", "unknown"];
+    // cspell:disable
+    private static readonly string[] UtcTimestampFormats =
+    [
+        "yyyy-MM-dd'T'HH:mm:ss'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'",
+        "yyyy-MM-dd'T'HH:mm:sszzz",
+        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz"
+    ];
+    // cspell:enable
     private readonly ILogger<DeviceProvisioningDeviceDiagnoseCommand> _logger = logger;
     private readonly IDeviceProvisioningOnboardingService _service = service;
+
+    public override void PostBindOptions(
+        DeviceProvisioningDeviceDiagnoseOptions options)
+    {
+        base.PostBindOptions(options);
+        options.ParsedFirstObservedAttemptUtc =
+            ParseUtcTimestamp(options.FirstObservedAttemptUtc);
+        options.ParsedLastObservedAttemptUtc =
+            ParseUtcTimestamp(options.LastObservedAttemptUtc);
+    }
 
     public override void ValidateOptions(
         DeviceProvisioningDeviceDiagnoseOptions options,
@@ -119,9 +139,21 @@ public sealed class DeviceProvisioningDeviceDiagnoseCommand(
             validationResult.AddError(message, message);
         }
 
-        if (options.FirstObservedAttemptUtc.HasValue &&
-            options.LastObservedAttemptUtc.HasValue &&
-            options.FirstObservedAttemptUtc > options.LastObservedAttemptUtc)
+        ValidateUtcTimestamp(
+            "--first-observed-attempt-utc",
+            options.FirstObservedAttemptUtc,
+            options.ParsedFirstObservedAttemptUtc,
+            validationResult);
+        ValidateUtcTimestamp(
+            "--last-observed-attempt-utc",
+            options.LastObservedAttemptUtc,
+            options.ParsedLastObservedAttemptUtc,
+            validationResult);
+
+        if (options.ParsedFirstObservedAttemptUtc.HasValue &&
+            options.ParsedLastObservedAttemptUtc.HasValue &&
+            options.ParsedFirstObservedAttemptUtc >
+            options.ParsedLastObservedAttemptUtc)
         {
             const string message =
                 "--first-observed-attempt-utc must not be later than --last-observed-attempt-utc.";
@@ -301,8 +333,8 @@ public sealed class DeviceProvisioningDeviceDiagnoseCommand(
             DeviceProvisioningDeviceDiagnoseOptions options)
     {
         if (!options.ObservedAttemptCount.HasValue &&
-            !options.FirstObservedAttemptUtc.HasValue &&
-            !options.LastObservedAttemptUtc.HasValue &&
+            !options.ParsedFirstObservedAttemptUtc.HasValue &&
+            !options.ParsedLastObservedAttemptUtc.HasValue &&
             string.IsNullOrWhiteSpace(options.ObservedDeviceError))
         {
             return null;
@@ -310,9 +342,42 @@ public sealed class DeviceProvisioningDeviceDiagnoseCommand(
 
         return new DeviceProvisioningDeviceRetryObservations(
             options.ObservedAttemptCount,
-            options.FirstObservedAttemptUtc,
-            options.LastObservedAttemptUtc,
+            options.ParsedFirstObservedAttemptUtc,
+            options.ParsedLastObservedAttemptUtc,
             options.ObservedDeviceError ?? string.Empty);
+    }
+
+    private static DateTimeOffset? ParseUtcTimestamp(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) ||
+            !DateTimeOffset.TryParseExact(
+                value,
+                UtcTimestampFormats,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal,
+                out var timestamp) ||
+            timestamp.Offset != TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        return timestamp.ToUniversalTime();
+    }
+
+    private static void ValidateUtcTimestamp(
+        string optionName,
+        string? value,
+        DateTimeOffset? parsedValue,
+        ValidationResult validationResult)
+    {
+        if (string.IsNullOrWhiteSpace(value) || parsedValue.HasValue)
+        {
+            return;
+        }
+
+        var message =
+            $"{optionName} must be an ISO 8601 UTC timestamp with an explicit 'Z' or '+00:00' offset.";
+        validationResult.AddError(message, message);
     }
 
     private static string GetConfigurationReadiness(

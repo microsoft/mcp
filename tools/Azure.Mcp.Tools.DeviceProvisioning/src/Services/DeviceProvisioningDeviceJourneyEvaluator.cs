@@ -8,9 +8,9 @@ internal static class DeviceProvisioningDeviceJourneyEvaluator
     public static string GetEvidenceConfidence(
         string evidenceCompleteness,
         string diagnosis,
-        string status,
         bool? expectedHubMatch,
-        DeviceProvisioningDeviceDiagnosisContext context)
+        DeviceProvisioningDeviceDiagnosisContext context,
+        DeviceProvisioningDeviceJourneyAssessment journey)
     {
         if (!string.Equals(
                 evidenceCompleteness,
@@ -20,7 +20,9 @@ internal static class DeviceProvisioningDeviceJourneyEvaluator
                 context.ExpectedEnrollmentAssessment?.EvidenceCompleteness,
                 "partial",
                 StringComparison.OrdinalIgnoreCase) ||
-            !IsConsistent(context.ExpectedJourney, status) ||
+            journey.Consistency is
+                DeviceProvisioningDeviceJourneyConsistency.Conflict or
+                DeviceProvisioningDeviceJourneyConsistency.Unverified ||
             diagnosis is "indeterminate" or "unknown")
         {
             return "low";
@@ -29,7 +31,7 @@ internal static class DeviceProvisioningDeviceJourneyEvaluator
         if (string.Equals(
                 diagnosis,
                 "complete",
-                StringComparison.Ordinal) &&
+                StringComparison.OrdinalIgnoreCase) &&
             expectedHubMatch != false)
         {
             return "high";
@@ -40,10 +42,9 @@ internal static class DeviceProvisioningDeviceJourneyEvaluator
 
     public static void AddActions(
         List<string> actions,
-        string expectedJourney,
-        string status)
+        DeviceProvisioningDeviceJourneyAssessment journey)
     {
-        switch (expectedJourney)
+        switch (journey.ExpectedJourney)
         {
             case "firstProvisioning":
                 actions.Add("Treat this as a first-provisioning journey and validate enrollment and attestation readiness before changing assignment state.");
@@ -52,17 +53,20 @@ internal static class DeviceProvisioningDeviceJourneyEvaluator
                 actions.Add("Confirm the enrollment reprovisioning policy and intended migration behavior before initiating another provisioning attempt.");
                 break;
             case "reconnect":
-                if (string.Equals(
-                        status,
-                        "assigned",
-                        StringComparison.OrdinalIgnoreCase))
+                if (journey.Consistency ==
+                    DeviceProvisioningDeviceJourneyConsistency.Consistent)
                 {
                     actions.Add("Treat this as an IoT Hub reconnect journey first; inspect IoT Hub connectivity and device SDK reconnect behavior before sending the device back through DPS.");
                     actions.Add("Do not initiate DPS reprovisioning solely because an already assigned device is disconnected.");
                 }
+                else if (journey.Consistency ==
+                    DeviceProvisioningDeviceJourneyConsistency.Unverified)
+                {
+                    actions.Add("The expected reconnect journey could not be verified from the available stored state; resolve the evidence limitation before deciding whether provisioning or reprovisioning is needed.");
+                }
                 else
                 {
-                    actions.Add($"The expected reconnect journey conflicts with stored state '{status}', which does not show a current assignment; verify whether this is actually a provisioning or reprovisioning attempt.");
+                    actions.Add($"The expected reconnect journey conflicts with stored state '{journey.RegistrationStatus}', which does not show a current assignment; verify whether this is actually a provisioning or reprovisioning attempt.");
                 }
 
                 break;
@@ -72,15 +76,37 @@ internal static class DeviceProvisioningDeviceJourneyEvaluator
         }
     }
 
-    public static bool IsConsistent(
+    public static DeviceProvisioningDeviceJourneyAssessment Assess(
         string expectedJourney,
-        string status) =>
-        expectedJourney switch
+        string status)
+    {
+        var consistency = expectedJourney switch
         {
-            "reconnect" => string.Equals(
+            "unknown" =>
+                DeviceProvisioningDeviceJourneyConsistency.NotEvaluated,
+            "reconnect" when string.Equals(
                 status,
                 "assigned",
-                StringComparison.OrdinalIgnoreCase),
-            _ => true
+                StringComparison.OrdinalIgnoreCase) =>
+                DeviceProvisioningDeviceJourneyConsistency.Consistent,
+            "reconnect" when IsUnverifiedStatus(status) =>
+                DeviceProvisioningDeviceJourneyConsistency.Unverified,
+            "reconnect" =>
+                DeviceProvisioningDeviceJourneyConsistency.Conflict,
+            _ => DeviceProvisioningDeviceJourneyConsistency.Consistent
         };
+
+        return new(expectedJourney, status, consistency);
+    }
+
+    private static bool IsUnverifiedStatus(string status) =>
+        string.IsNullOrWhiteSpace(status) ||
+        string.Equals(
+            status,
+            "indeterminate",
+            StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(
+            status,
+            "unknown",
+            StringComparison.OrdinalIgnoreCase);
 }

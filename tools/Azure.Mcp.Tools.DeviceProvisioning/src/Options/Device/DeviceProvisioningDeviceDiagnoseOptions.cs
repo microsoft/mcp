@@ -32,11 +32,15 @@ public sealed class DeviceProvisioningDeviceDiagnoseOptions : ISubscriptionOptio
     [Option(Description = "Optional customer-observed provisioning attempt count. This is treated as customer-provided evidence, not a server-observed retry count.")]
     public int? ObservedAttemptCount { get; set; }
 
-    [Option(Description = "Optional UTC timestamp when the customer first observed the current provisioning attempts.")]
-    public DateTimeOffset? FirstObservedAttemptUtc { get; set; }
+    [Option(Description = "Optional ISO 8601 UTC timestamp when the customer first observed the current provisioning attempts. Include an explicit UTC designator, for example '2026-12-08T21:00:00Z'.")]
+    public string? FirstObservedAttemptUtc { get; set; }
 
-    [Option(Description = "Optional UTC timestamp when the customer most recently observed the current provisioning attempts.")]
-    public DateTimeOffset? LastObservedAttemptUtc { get; set; }
+    [Option(Description = "Optional ISO 8601 UTC timestamp when the customer most recently observed the current provisioning attempts. Include an explicit UTC designator, for example '2026-12-08T21:05:00Z'.")]
+    public string? LastObservedAttemptUtc { get; set; }
+
+    internal DateTimeOffset? ParsedFirstObservedAttemptUtc { get; set; }
+
+    internal DateTimeOffset? ParsedLastObservedAttemptUtc { get; set; }
 
     [Option(Description = "Optional customer-observed device or SDK error, limited to 2048 characters and treated as untrusted evidence.")]
     public string? ObservedDeviceError { get; set; }

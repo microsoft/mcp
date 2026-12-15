@@ -226,6 +226,47 @@ public sealed class DeviceProvisioningDeviceDiagnosisBuilderTests
                 StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory]
+    [InlineData("indeterminate")]
+    [InlineData("unknown")]
+    public void Build_TreatsUnavailableReconnectStateAsUnverified(
+        string status)
+    {
+        var context = new DeviceProvisioningDeviceDiagnosisContext(
+            "rg1",
+            "sub123",
+            "reconnect",
+            null,
+            null);
+        var result = DeviceProvisioningDeviceDiagnosisBuilder.Build(
+            CreateStatus(CreateDevice(status: status)),
+            "device1",
+            null,
+            context);
+
+        Assert.Equal("low", result.EvidenceConfidence);
+        Assert.Contains(
+            result.Findings,
+            finding => finding.CheckId == "journey.consistency" &&
+                finding.Status == "unverified");
+        Assert.DoesNotContain(
+            result.Findings,
+            finding => finding.CheckId == "journey.consistency" &&
+                finding.Message.Contains(
+                    "conflicts",
+                    StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(
+            result.RecommendedActions,
+            action => action.Contains(
+                "could not be verified",
+                StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(
+            result.RecommendedActions,
+            action => action.Contains(
+                "actually a provisioning or reprovisioning attempt",
+                StringComparison.OrdinalIgnoreCase));
+    }
+
     [Fact]
     public void Build_ExtractsObservedCorrelationIdentifiers()
     {
@@ -238,7 +279,7 @@ public sealed class DeviceProvisioningDeviceDiagnosisBuilderTests
                 DateTimeOffset.Parse("2026-12-08T21:00:00Z"),
                 DateTimeOffset.Parse("2026-12-08T21:05:00Z"),
                 """
-                {"requestId":"req-12345678","SharedAccessKey":"secret-\"retry-tail"}
+                {"requestId":"req-12345678","SharedAccessKey":"requestId=credential-12345678"}
                 """),
             null);
         var result = DeviceProvisioningDeviceDiagnosisBuilder.Build(
@@ -247,7 +288,7 @@ public sealed class DeviceProvisioningDeviceDiagnosisBuilderTests
                 errorCode: 504000,
                 errorMessage:
                 """
-                {"trackingId":"abc12345-G2","correlationId":"corr-12345678","sig":"secret-\"dps-tail"}
+                {"trackingId":"abc12345-G2","correlationId":"corr-12345678","sig":"correlationId=credential-87654321"}
                 """)),
             "device1",
             null,
@@ -255,6 +296,12 @@ public sealed class DeviceProvisioningDeviceDiagnosisBuilderTests
 
         Assert.Equal(
             ["abc12345-G2", "corr-12345678", "req-12345678"],
+            result.ObservedCorrelationIds);
+        Assert.DoesNotContain(
+            "credential-12345678",
+            result.ObservedCorrelationIds);
+        Assert.DoesNotContain(
+            "credential-87654321",
             result.ObservedCorrelationIds);
         Assert.Contains(
             result.Findings,
@@ -269,7 +316,7 @@ public sealed class DeviceProvisioningDeviceDiagnosisBuilderTests
             result.RetryObservations?.ObservedDeviceError,
             StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(
-            "retry-tail",
+            "credential-12345678",
             result.RetryObservations?.ObservedDeviceError,
             StringComparison.Ordinal);
         Assert.DoesNotContain(
@@ -277,7 +324,7 @@ public sealed class DeviceProvisioningDeviceDiagnosisBuilderTests
             result.ErrorMessage,
             StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(
-            "dps-tail",
+            "credential-87654321",
             result.ErrorMessage,
             StringComparison.Ordinal);
         Assert.DoesNotContain(

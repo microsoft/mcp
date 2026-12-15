@@ -21,13 +21,13 @@ internal static class DeviceProvisioningDeviceDiagnosisBuilder
             "unknown",
             null,
             null);
+        context =
+            DeviceProvisioningDeviceDiagnosisEvidence.SanitizeContext(context);
         var observedDeviceError =
             context.RetryObservations?.ObservedDeviceError;
         var observedCorrelationIdsFromCustomerEvidence =
             DeviceProvisioningDeviceDiagnosisEvidence.ExtractCorrelationIds(
                 observedDeviceError);
-        context =
-            DeviceProvisioningDeviceDiagnosisEvidence.SanitizeContext(context);
         var executionLimitations =
             DeviceProvisioningDeviceDiagnosisEvidence.BuildExecutionLimitations(
             status,
@@ -74,21 +74,25 @@ internal static class DeviceProvisioningDeviceDiagnosisBuilder
                 observedCorrelationIdsFromCustomerEvidence);
         }
 
-        var observedCorrelationIds =
-            DeviceProvisioningDeviceDiagnosisEvidence.ExtractCorrelationIds(
-                device.ErrorMessage,
-                observedDeviceError);
         device = device with
         {
             ErrorMessage =
                 DeviceProvisioningDeviceDiagnosisEvidence.SanitizeEvidence(
                     device.ErrorMessage)
         };
+        var observedCorrelationIds =
+            DeviceProvisioningDeviceDiagnosisEvidence.ExtractCorrelationIds(
+                device.ErrorMessage,
+                observedDeviceError);
         var diagnosis =
             DeviceProvisioningDeviceDiagnosisClassifier.GetDiagnosis(device);
         var category =
             DeviceProvisioningDeviceDiagnosisClassifier.GetDiagnosticCategory(
                 device);
+        var journey =
+            DeviceProvisioningDeviceJourneyEvaluator.Assess(
+                context.ExpectedJourney,
+                device.Status);
         var remainingUnknowns =
             DeviceProvisioningDeviceDiagnosisEvidence.BuildRemainingUnknowns(
                 context);
@@ -96,36 +100,39 @@ internal static class DeviceProvisioningDeviceDiagnosisBuilder
             DeviceProvisioningDeviceJourneyEvaluator.GetEvidenceConfidence(
             status.StatusCompleteness,
             diagnosis,
-            device.Status,
             device.ExpectedHubMatch,
-            context);
+            context,
+            journey);
         var findings = BuildFindings(
             status,
             device,
             expectedHub,
             category,
-            context);
+            context,
+            journey);
         var actions = BuildRecommendedActions(
             status,
             device,
             category,
-            context);
-        var customerSummary =
-            DeviceProvisioningDeviceDiagnosisSummaryBuilder.Build(
-            status.ServiceName,
-            status.ServiceState,
-            status.ProvisioningState,
+            context,
+            journey);
+        var facts = new DeviceProvisioningDeviceDiagnosisFacts(
+            status,
             device,
             expectedHub,
             diagnosis,
             category,
             context,
+            journey,
             evidenceConfidence,
             observedCorrelationIds,
             remainingUnknowns,
             actions,
             executionLimitations,
             limitations);
+        var customerSummary =
+            DeviceProvisioningDeviceDiagnosisSummaryBuilder.Build(
+                facts);
         var escalationPackage =
             DeviceProvisioningDeviceDiagnosisEvidence.BuildEscalationPackage(
             status,
@@ -364,7 +371,8 @@ internal static class DeviceProvisioningDeviceDiagnosisBuilder
         OnboardingDeviceStatusResult device,
         string? expectedHub,
         string category,
-        DeviceProvisioningDeviceDiagnosisContext context)
+        DeviceProvisioningDeviceDiagnosisContext context,
+        DeviceProvisioningDeviceJourneyAssessment journey)
     {
         var findings = new List<DeviceProvisioningDeviceDiagnosisFinding>
         {
@@ -448,21 +456,28 @@ internal static class DeviceProvisioningDeviceDiagnosisBuilder
                     : "The customer supplied retry or device-side observations without an attempt count."));
         }
 
-        if (!string.Equals(
-                context.ExpectedJourney,
-                "unknown",
-                StringComparison.Ordinal))
+        if (journey.Consistency !=
+            DeviceProvisioningDeviceJourneyConsistency.NotEvaluated)
         {
-            var journeyConsistent =
-                DeviceProvisioningDeviceJourneyEvaluator.IsConsistent(
-                context.ExpectedJourney,
-                device.Status);
             findings.Add(new(
                 "journey.consistency",
-                journeyConsistent ? "passed" : "warning",
-                journeyConsistent
-                    ? $"The expected journey '{context.ExpectedJourney}' is consistent with stored state '{device.Status}'."
-                    : $"The expected journey '{context.ExpectedJourney}' conflicts with stored state '{device.Status}'."));
+                journey.Consistency switch
+                {
+                    DeviceProvisioningDeviceJourneyConsistency.Consistent =>
+                        "passed",
+                    DeviceProvisioningDeviceJourneyConsistency.Unverified =>
+                        "unverified",
+                    _ => "warning"
+                },
+                journey.Consistency switch
+                {
+                    DeviceProvisioningDeviceJourneyConsistency.Consistent =>
+                        $"The expected journey '{journey.ExpectedJourney}' is consistent with stored state '{journey.RegistrationStatus}'.",
+                    DeviceProvisioningDeviceJourneyConsistency.Unverified =>
+                        $"The expected journey '{journey.ExpectedJourney}' could not be verified from stored state '{journey.RegistrationStatus}'.",
+                    _ =>
+                        $"The expected journey '{journey.ExpectedJourney}' conflicts with stored state '{journey.RegistrationStatus}'."
+                }));
         }
 
         return findings;
@@ -472,7 +487,8 @@ internal static class DeviceProvisioningDeviceDiagnosisBuilder
         OnboardingStatusResult status,
         OnboardingDeviceStatusResult device,
         string category,
-        DeviceProvisioningDeviceDiagnosisContext context)
+        DeviceProvisioningDeviceDiagnosisContext context,
+        DeviceProvisioningDeviceJourneyAssessment journey)
     {
         var actions = new List<string>();
         switch (category)
@@ -546,8 +562,7 @@ internal static class DeviceProvisioningDeviceDiagnosisBuilder
 
         DeviceProvisioningDeviceJourneyEvaluator.AddActions(
             actions,
-            context.ExpectedJourney,
-            device.Status);
+            journey);
 
         if (context.ExpectedEnrollmentAssessment is { } assessment)
         {
