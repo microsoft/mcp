@@ -645,6 +645,17 @@ Examples:
 
 After deploying test resources, you should have a `.testsettings.json` file with your deployment information in the deployed paths' `/tests` directory.
 
+#### PowerShell modules in test resource scripts
+
+CI pipelines run under network isolation (`CFSClean2`) that blocks the PowerShell Gallery. Test resource scripts such as `test-resources-post.ps1` must not call `Install-Module` against PSGallery. Prefer the `Az` modules already cached on agents, loaded by `eng/common/scripts/Import-AzModules.ps1`. If you need another module, install a pinned version from the `azure-sdk-tools` Azure Artifacts feed:
+
+```pwsh
+. "$PSScriptRoot/../../../eng/common/scripts/Helpers/PSModule-Helpers.ps1"
+$null = Install-ModuleIfNotInstalled "Az.StorageCache" "0.4.0"
+```
+
+`Install-ModuleIfNotInstalled` reads the feed anonymously, and anonymous reads only return versions already saved in the feed. Adding or bumping a pinned version fails with `401` until that version is saved. Before merging, have someone with feed access save it by installing it once with credentials, for example `Save-Module -Name <module> -RequiredVersion <version> -Repository <feed> -Credential <credential> -Path <temp>` against `https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-tools/nuget/v2`.
+
 Run live tests with:
 
 ```pwsh

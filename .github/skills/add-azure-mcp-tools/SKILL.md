@@ -379,7 +379,7 @@ Skip this phase for non-Azure commands (CLI wrappers, best practices, documentat
 ### 3a. Test Infrastructure
 
 1. Create `tools/Azure.Mcp.Tools.{Toolset}/tests/test-resources.bicep` with minimal SKUs, `baseName`, `testApplicationOid`, and RBAC role assignments (see [Test Infrastructure Templates](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#test-infrastructure-templates)).
-2. Create `tools/Azure.Mcp.Tools.{Toolset}/tests/test-resources-post.ps1` using the `New-TestSettings` template (required even if no extra setup is needed).
+2. Create `tools/Azure.Mcp.Tools.{Toolset}/tests/test-resources-post.ps1` using the `New-TestSettings` template (required even if no extra setup is needed). Don't install PowerShell modules from PSGallery; see [PowerShell modules in test resource scripts](https://github.com/microsoft/mcp/blob/main/CONTRIBUTING.md#powershell-modules-in-test-resource-scripts).
 3. Validate template syntax:
    ```powershell
    az bicep build --file tools/Azure.Mcp.Tools.{Toolset}/tests/test-resources.bicep
