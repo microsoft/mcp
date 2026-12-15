@@ -251,6 +251,12 @@ public class BaseToolLoaderTests
         return server;
     }
 
+    internal static bool IsUserSamplingRequest(JsonRpcRequest rpc) =>
+        rpc.Method == "sampling/createMessage"
+        && rpc.Params?["messages"] is JsonArray messages
+        && messages.Count > 0
+        && messages.All(message => message?["role"]?.GetValue<string>() == "user");
+
     internal static RequestContext<CallToolRequestParams> CreateCommandRequest(
         McpServer server,
         string? command = "invalid_command",

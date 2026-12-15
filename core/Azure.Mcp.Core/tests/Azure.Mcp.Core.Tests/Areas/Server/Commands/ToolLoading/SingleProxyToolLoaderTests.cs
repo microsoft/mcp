@@ -417,7 +417,43 @@ public class SingleProxyToolLoaderTests
         await discoveryStrategy.DidNotReceive().GetOrCreateClientAsync(
             Arg.Any<string>(), Arg.Any<McpClientOptions?>(), Arg.Any<CancellationToken>());
         await server.Received(supportsSampling ? 1 : 0).SendRequestAsync(
-            Arg.Is<JsonRpcRequest>(rpc => rpc.Method == "sampling/createMessage"), Arg.Any<CancellationToken>());
+            Arg.Is<JsonRpcRequest>(rpc => BaseToolLoaderTests.IsUserSamplingRequest(rpc)), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CallToolHandler_ToolLearnModeWithIntent_SendsUserRoleSamplingRequest()
+    {
+        var listTool = new Tool
+        {
+            Name = "account_list",
+            Description = "List storage accounts",
+            InputSchema = JsonDocument.Parse("""{"type": "object", "properties": {}}""").RootElement,
+            Annotations = new ToolAnnotations { ReadOnlyHint = true }
+        };
+        var clientBuilder = new MockMcpClientBuilder()
+            .AddTool(listTool, _ => new CallToolResult
+            {
+                Content = [new TextContentBlock { Text = "Listed accounts" }],
+                IsError = false
+            });
+        await using var toolLoader = CreateToolLoaderWithMockClient(
+            new ServerRuntimeConfiguration(), clientBuilder, "registry-server");
+        var server = BaseToolLoaderTests.CreateSamplingServer(
+            true, """{"command":"account_list","parameters":{}}""");
+        var request = McpTestUtilities.CreateToolCallRequest("azure", new Dictionary<string, object?>
+        {
+            ["tool"] = "registry-server",
+            ["learn"] = true,
+            ["intent"] = "List storage accounts"
+        });
+        request = McpTestUtilities.CreateToolCallRequest(request.Params!, server);
+
+        var result = await toolLoader.CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        Assert.NotEqual(true, result.IsError);
+        Assert.Equal("Listed accounts", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+        await server.Received(1).SendRequestAsync(
+            Arg.Is<JsonRpcRequest>(rpc => BaseToolLoaderTests.IsUserSamplingRequest(rpc)), Arg.Any<CancellationToken>());
     }
 
     [Fact]

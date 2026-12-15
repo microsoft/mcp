@@ -521,7 +521,7 @@ public sealed class ServerToolLoader(
             Messages = [
                 new SamplingMessage
                 {
-                    Role = Role.Assistant,
+                    Role = Role.User,
                     Content = [new TextContentBlock{
                         Text = $"""
                             Your task:

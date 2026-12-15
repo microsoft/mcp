@@ -1,0 +1,3 @@
+changes:
+  - section: Bugs Fixed
+    description: Send MCP sampling requests from proxy, namespace, and server tool loaders with Role.User instead of Role.Assistant.
