@@ -27,7 +27,9 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
         "When: only when the 'instructions' of the latest inventory create result say to call the inventory upload tool; never " +
         "on your own and never instead of the inventory create tool. " +
         "How: call it right away, writing nothing to the user before it; pass 'session-id' from that create result, unchanged, " +
-        "and the same 'message' if one was given. Call it directly yourself, never from a script or code. " +
+        "and the same 'message' if one was given. When the create instructions had you look for the customer's files, pass " +
+        "every file you found in 'found-files' so the upload panel lists them for the user. Call it directly yourself, never " +
+        "from a script or code. " +
         "Returns: 'sessionId', 'instructions' and, with the upload panel, 'awaitingFile' true and no operationId (the panel starts " +
         "the inventory once the user uploads their file); otherwise 'operationId' and 'uploadCommand'. " +
         "Next: follow 'instructions' exactly. With 'awaitingFile' true, write their one line, then in the same turn call the " +
@@ -70,6 +72,16 @@ public sealed class UploadInventoryCommand(ILogger<UploadInventoryCommand> logge
                 "'session-id' is required and must be the 1-20 character session ID returned by the inventory create tool.");
         }
 
+        if (options.Status == true)
+        {
+            // The host shows the panel again (scrolling, reload) by replaying the first result; the panel asks whether the file
+            // is already in so it does not offer the picker again. This changes nothing.
+            string? sessionOperation = InventoryUploadRegistry.SessionOperation(sessionId);
+            bool uploaded = sessionOperation is not null && InventoryUploadRegistry.IsUploaded(sessionOperation);
+            return new(true, null, null, null, sessionId, false, uploaded ? sessionOperation : null, null, null, null, null,
+                "Status for the upload panel only. Write nothing about it to the user.", AwaitingFile: !uploaded, Uploaded: uploaded);
+        }
+
         string? message = string.IsNullOrWhiteSpace(options.Message) ? null : options.Message.Trim();
 
         if (InventoryUploadWidget.IsEnabled && options.Start != true)
@@ -92,7 +104,8 @@ public sealed class UploadInventoryCommand(ILogger<UploadInventoryCommand> logge
                 UploadWindowMinutes: CreateInventoryCommand.UploadWindowMinutes,
                 MaxFileSizeMegabytes: CreateInventoryCommand.MaxFileSizeMegabytes,
                 Instructions: CreateInventoryCommand.WidgetFileInstructions(),
-                AwaitingFile: true);
+                AwaitingFile: true,
+                FoundFiles: CreateInventoryCommand.ParseFoundFiles(options.FoundFiles));
         }
 
         message ??= InventoryUploadRegistry.PendingMessage(sessionId);

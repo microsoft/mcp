@@ -29,4 +29,19 @@ public sealed class UploadInventoryOptions
     [Option(Description = "Optional. Set only by the upload panel when the user chooses their file, or by you only when the " +
         "user says the upload panel is missing or failed and needs the command-line upload. Otherwise omit it.")]
     public bool? Start { get; set; }
+
+    /// <summary>
+    /// Gets or sets the customer's discovery files the agent found in the user's Microsoft 365, one per line, shown in the panel.
+    /// </summary>
+    [Option(Description = "Optional. The customer's discovery files you found before this call, one file per line, each line " +
+        "'<file name> | <https link to the file> | <chat, channel, email or folder name>, shared by <person>', with ' | no access' added at the end for a file you can see was shared but cannot open. The upload " +
+        "panel lists them so the user can download one and choose it. Omit when you found none.")]
+    public string? FoundFiles { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether to only report whether the session's file is already uploaded, changing nothing.
+    /// The upload panel sets it when the host shows the panel again, so it does not offer the file picker a second time.
+    /// </summary>
+    [Option(Description = "Never set this yourself. Set only by the upload panel.")]
+    public bool? Status { get; set; }
 }

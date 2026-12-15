@@ -219,11 +219,58 @@ public class InventoryCommandTests
     }
 
     [Fact]
+    public void UploadNextInstructions_ListCustomerFilesBeforeTheUploadCall()
+    {
+        string instructions = CreateInventoryCommand.UploadNextInstructions("inv-1", null);
+
+        Assert.Contains("Before calling the upload tool, only if the user's request names a customer", instructions);
+        Assert.Contains("never guess or invent a file", instructions);
+        Assert.Contains("run at most two searches", instructions);
+        Assert.Contains("(1) a file search (OneDrive and SharePoint) for the customer name, for zip, CSV and XLSX files", instructions);
+        Assert.Contains("(2) a message search of Teams chats, channels and emails for the customer name", instructions);
+        Assert.Contains("take the files attached to or linked in the messages it returns", instructions);
+        Assert.Contains("do not search spelling variants", instructions);
+        Assert.Contains("Do not list chats or channels, do not page through chat messages", instructions);
+        Assert.Contains($"Pass at most {CreateInventoryCommand.MaxFoundFiles} files", instructions);
+        Assert.Contains("do not write the files in your reply; the upload panel lists them", instructions);
+        Assert.Contains("Pass them to the upload tool in 'found-files'", instructions);
+        Assert.Contains("'<file name> | <https link to the file> | <chat, channel, email or folder name>, shared by <person>'", instructions);
+        Assert.Contains("If no customer is named or nothing is found, omit 'found-files'", instructions);
+        Assert.Contains($"add ' | {CreateInventoryCommand.NoAccessMarker}' at the end of their line", instructions);
+        Assert.Contains("Do not open, download or read the files yourself", instructions);
+        Assert.True(
+            instructions.IndexOf("found-files", StringComparison.Ordinal) <
+            instructions.IndexOf("call the inventory upload tool with session-id 'inv-1'", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ParseFoundFiles_KeepsHttpsLinksOnlyAndCapsTheList()
+    {
+        string text = "- collector 1.zip | https://contoso.sharepoint.com/a/collector%201.zip | Coke chat, shared by Ann\n" +
+            "servers.csv | javascript:alert(1) | Email from Bob\n" +
+            "secret.zip | https://contoso.sharepoint.com/b/secret.zip | Ops chat, shared by Cy | No Access\n" +
+            "\n" +
+            "notes.zip\n" +
+            string.Join("\n", Enumerable.Range(0, 20).Select(i => $"extra{i}.zip | | x"));
+
+        IReadOnlyList<CreateInventoryCommand.FoundFile>? files = CreateInventoryCommand.ParseFoundFiles(text);
+
+        Assert.NotNull(files);
+        Assert.Equal(CreateInventoryCommand.MaxFoundZips, files.Count);
+        Assert.Equal(new("collector 1.zip", "https://contoso.sharepoint.com/a/collector%201.zip", "Coke chat, shared by Ann"), files[0]);
+        Assert.Equal(new("servers.csv", null, "Email from Bob"), files[1]);
+        Assert.Equal(new("secret.zip", "https://contoso.sharepoint.com/b/secret.zip", "Ops chat, shared by Cy", true), files[2]);
+        Assert.Equal(new("notes.zip", null, null), files[3]);
+        Assert.Null(CreateInventoryCommand.ParseFoundFiles("  \n "));
+    }
+
+    [Fact]
     public void WidgetFileInstructions_ChainSessionOnlyWaitAfterThePanelLine()
     {
         string instructions = CreateInventoryCommand.WidgetFileInstructions();
 
-        Assert.Contains($"'{CreateInventoryCommand.UploadInPanelLine}', and nothing else. Then, in the same turn", instructions);
+        Assert.Contains($"Write only the line '{CreateInventoryCommand.UploadInPanelLine}'", instructions);
+        Assert.Contains("Do not search for files again", instructions);
         Assert.Contains("inventory wait tool with only this sessionId (no operation-id)", instructions);
         Assert.Contains("Never call the inventory upload tool again", instructions);
         Assert.DoesNotContain("await-upload", instructions);
@@ -243,6 +290,17 @@ public class InventoryCommandTests
         Assert.Contains("Download the imported inventory", done);
         Assert.DoesNotContain("they are in the card", done);
         Assert.DoesNotContain(GetInventoryStatusCommand.ShowSummaryInstructions, done);
+    }
+
+    [Fact]
+    public void WaitTextOnlyInstructions_ImportGivesEachStillProcessingWaitANewLine()
+    {
+        string second = WaitInventoryCommand.TextOnlyInstructions("Running", isCompleted: false, errorCode: null, import: true, processingWait: 2);
+        string third = WaitInventoryCommand.TextOnlyInstructions("Running", isCompleted: false, errorCode: null, import: true, processingWait: 3);
+
+        Assert.Contains($"'{GetInventoryStatusCommand.StillProcessingLine(2)}'", second);
+        Assert.Contains($"'{GetInventoryStatusCommand.StillProcessingLine(3)}'", third);
+        Assert.NotEqual(GetInventoryStatusCommand.StillProcessingLine(2), GetInventoryStatusCommand.StillProcessingLine(3));
     }
 
     [Fact]
@@ -320,6 +378,32 @@ public class InventoryCommandTests
         {
             WaitInventoryCommand.UploadWaitOverride = null;
             WaitInventoryCommand.UploadCheckInterval = TimeSpan.FromSeconds(1);
+            InventoryUploadRegistry.SetSessionOperation(session, null);
+        }
+    }
+
+    [Fact]
+    public async Task UploadStatus_ReportsPanelUploadWithoutChangingTheSession()
+    {
+        const string session = "statuscheck";
+        InventoryUploadRegistry.SetSessionOperation(session, "op-status");
+        try
+        {
+            var command = new UploadInventoryCommand(null!, null!);
+            var options = new UploadInventoryOptions { SessionId = session, Status = true };
+
+            string before = JsonSerializer.Serialize((await command.ExecuteAsync(new CommandContext(), options, CancellationToken.None)).Results);
+            Assert.Contains("\"uploaded\":false", before);
+            Assert.Equal("op-status", InventoryUploadRegistry.SessionOperation(session));
+
+            InventoryUploadRegistry.MarkUploaded("op-status");
+            string after = JsonSerializer.Serialize((await command.ExecuteAsync(new CommandContext(), options, CancellationToken.None)).Results);
+            Assert.Contains("\"uploaded\":true", after);
+            Assert.Contains("op-status", after);
+            Assert.Equal("op-status", InventoryUploadRegistry.SessionOperation(session));
+        }
+        finally
+        {
             InventoryUploadRegistry.SetSessionOperation(session, null);
         }
     }

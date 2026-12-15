@@ -62,7 +62,7 @@ internal static class ReplyFormat
     internal const string RegionFromEmail =
         "Before calling, when the user has not given a target region in this conversation, search their recent email, Teams " +
         "chats and meetings, including sent mail, for the Azure region this customer wants. Run short separate searches, not " +
-        "one long query: first the customer or company name from this conversation on its own (for example 'Coca-Cola'), then " +
+        "one long query: first the customer or company name from this conversation on its own, then " +
         "'region', then 'Azure region'. Do not add workload words such as VMware, SQL, migration or assessment to the queries. " +
         "Open the most recent matches and read the text: the region can be written naturally (for example 'keep everything in " +
         "West US 2'), so map any Azure region name you see to the region. Ignore matches that are not about this customer. " +

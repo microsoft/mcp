@@ -86,24 +86,35 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
         Stopwatch elapsed = Stopwatch.StartNew();
         GetInventoryStatusCommand.GetInventoryStatusCommandResult result;
         bool waitingForFile = false;
-        int checks = 0;
-        do
+        using (CancellationTokenSource heartbeatStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
         {
-            await NotifyProgressAsync(
+            // Progress goes out on a fixed heartbeat rather than per check, so a host that resets its tool timeout on progress
+            // keeps one long wait call alive.
+            Task heartbeat = SendProgressHeartbeatAsync(
                 context,
-                ++checks,
-                InventoryUploadRegistry.IsUploaded(options.OperationId) || options.TextOnly == true
+                () => InventoryUploadRegistry.IsUploaded(options.OperationId) || options.TextOnly == true
                     ? GetInventoryStatusCommand.ProcessingLine
                     : CreateInventoryCommand.WaitingForFileLine,
-                cancellationToken);
-            result = await _statusCommand.RunAsync(
-                DiscoveryServiceApi.BaseUrl,
-                new GetInventoryStatusOptions { SessionId = options.SessionId, OperationId = options.OperationId, NoWait = false },
-                cancellationToken);
+                heartbeatStop.Token);
+            try
+            {
+                do
+                {
+                    result = await _statusCommand.RunAsync(
+                        DiscoveryServiceApi.BaseUrl,
+                        new GetInventoryStatusOptions { SessionId = options.SessionId, OperationId = options.OperationId, NoWait = false },
+                        cancellationToken);
+                }
+                while (result.Success && !result.IsCompleted
+                    && (uploadedAtStart || !InventoryUploadRegistry.IsUploaded(options.OperationId))
+                    && elapsed.Elapsed + TimeSpan.FromSeconds(GetInventoryStatusCommand.MaxWaitSeconds) <= WaitLimits.MaxWait);
+            }
+            finally
+            {
+                heartbeatStop.Cancel();
+                await heartbeat;
+            }
         }
-        while (result.Success && !result.IsCompleted
-            && (uploadedAtStart || !InventoryUploadRegistry.IsUploaded(options.OperationId))
-            && elapsed.Elapsed + TimeSpan.FromSeconds(GetInventoryStatusCommand.MaxWaitSeconds) <= WaitLimits.MaxWait);
 
         if (result.Success && !result.IsCompleted && options.TextOnly != true && InventoryUploadWidget.IsEnabled)
         {
@@ -147,7 +158,8 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
                 {
                     HasWarnings = HasImportWarnings(outputResult, result.HasWarnings),
                     Instructions = TextOnlyInstructions(
-                        result.Status, result.IsCompleted, result.ErrorCode, HasImportWarnings(outputResult, result.HasWarnings), import: import),
+                        result.Status, result.IsCompleted, result.ErrorCode, HasImportWarnings(outputResult, result.HasWarnings), import: import,
+                        processingWait: import && !result.IsCompleted ? InventoryUploadRegistry.NextProcessingWait(options.OperationId) : 0),
                 };
         }
         else if (result.Success && result.IsCompleted && InventorySummaryWidget.IsEnabled)
@@ -160,6 +172,26 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
         context.Response.Results = ResponseResult.Create(result, AzureMigrateJsonContext.Default.GetInventoryStatusCommandResult);
         context.Response.Message = waitingForFile ? CreateInventoryCommand.WaitingForFileLine : string.Empty;
         return context.Response;
+    }
+
+    /// <summary>
+    /// Sends an MCP progress message at the start of the wait and then every <see cref="WaitLimits.ProgressInterval"/> until
+    /// stopped; best effort.
+    /// </summary>
+    private static async Task SendProgressHeartbeatAsync(CommandContext context, Func<string> message, CancellationToken stop)
+    {
+        int progress = 0;
+        try
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                await NotifyProgressAsync(context, ++progress, message(), stop);
+                await Task.Delay(WaitLimits.ProgressInterval, stop);
+            }
+        }
+        catch (Exception) when (stop.IsCancellationRequested)
+        {
+        }
     }
 
     /// <summary>Sends an MCP progress message so the host can show what the wait is doing; best effort.</summary>
@@ -298,13 +330,21 @@ public sealed class WaitInventoryCommand(GetInventoryStatusCommand statusCommand
     /// <param name="errorCode">The operation error code, if any.</param>
     /// <param name="hasWarnings">Whether the inventory has data warnings.</param>
     /// <param name="import">True for a new import uploaded in the panel: the final reply is the text inventory summary.</param>
-    internal static string TextOnlyInstructions(string? status, bool isCompleted, string? errorCode, bool hasWarnings = false, bool import = false)
+    /// <param name="processingWait">For an import still processing, this wait's number (1 for the first), or 0 for none.</param>
+    internal static string TextOnlyInstructions(
+        string? status, bool isCompleted, string? errorCode, bool hasWarnings = false, bool import = false, int processingWait = 0)
     {
         if (!isCompleted)
         {
+            // Each still-processing import wait gives a new line, so the host shows every wait as its own step instead of
+            // grouping them into one "(N times)" block.
             return (import
-                    ? "Write once, only if you have not already, the exact line '" + GetInventoryStatusCommand.ProcessingLine +
-                        "', and nothing else. Call"
+                    ? (processingWait > 0
+                        ? "If you have not yet written the line '" + GetInventoryStatusCommand.ProcessingLine + "', write exactly that " +
+                            "line; otherwise write exactly this one line: '" + GetInventoryStatusCommand.StillProcessingLine(processingWait) +
+                            "'. Write nothing else. Call"
+                        : "Write once, only if you have not already, the exact line '" + GetInventoryStatusCommand.ProcessingLine +
+                            "', and nothing else. Call")
                     : "Write nothing to the user. Call") + " the inventory wait tool again with the same sessionId, operationId and " +
                 "text-only true until isCompleted is true. If you must stop before it completes, reply only: 'I'm still checking " +
                 "your inventory. Ask me again in a minute.'";

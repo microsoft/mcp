@@ -202,7 +202,7 @@ All three parts are needed:
    Bump the plugin version and re-publish it.
 
 Verify with the same token as in step 6: in `tools/list`, `azure_catalyst_inventory_upload` must have
-`_meta.ui.resourceUri` set to `ui://azuremigrate/inventory-upload-v12.html`, and `resources/read` for that URI must return
+`_meta.ui.resourceUri` set to `ui://azuremigrate/inventory-upload-v15.html`, and `resources/read` for that URI must return
 the panel HTML with the storage origins in its CSP connect domains.
 
 Start a new chat after publishing, because an existing chat may keep the old tool list.
