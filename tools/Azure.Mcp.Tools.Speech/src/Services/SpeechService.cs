@@ -70,7 +70,8 @@ public class SpeechService(
                 // Security validation failures are terminal; switching recognizers must not retry rejected input.
                 catch (Exception ex) when (ex is not SecurityException)
                 {
-                    _logger.LogWarning(ex, "Fast Transcription failed for language '{Language}', falling back to Realtime Transcription", language);
+                    _logger.LogWarning("Fast Transcription failed for language '{Language}', falling back to Realtime Transcription. ExceptionType: {ExceptionType}",
+                        language, ex.GetType().Name);
                     // Fall through to use Realtime Transcription
                 }
             }
@@ -85,7 +86,7 @@ public class SpeechService(
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error during speech recognition from file.");
+            _logger.LogError("Error during speech recognition from file. ExceptionType: {ExceptionType}", ex.GetType().Name);
             throw;
         }
     }

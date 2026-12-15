@@ -174,7 +174,7 @@ public class TtsSynthesizeCommandTests : CommandUnitTestsBase<TtsSynthesizeComma
             Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException("Synthesis failed"));
+            .ThrowsAsync(new InvalidOperationException($"Synthesis failed for {outputFile}"));
 
         try
         {
@@ -191,6 +191,7 @@ public class TtsSynthesizeCommandTests : CommandUnitTestsBase<TtsSynthesizeComma
                 call.GetMethodInfo().Name == nameof(ILogger.Log) &&
                 call.GetArguments()[0] is LogLevel.Error);
             Assert.DoesNotContain(outputFile, logCall.GetArguments()[2]?.ToString(), StringComparison.Ordinal);
+            Assert.Null(logCall.GetArguments()[3]);
         }
         finally
         {

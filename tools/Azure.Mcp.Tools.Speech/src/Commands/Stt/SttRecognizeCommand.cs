@@ -138,7 +138,7 @@ public sealed class SttRecognizeCommand(ILogger<SttRecognizeCommand> logger, ISp
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error recognizing speech from file.");
+            _logger.LogError("Error recognizing speech from file. ExceptionType: {ExceptionType}", ex.GetType().Name);
             HandleException(context, ex);
         }
 

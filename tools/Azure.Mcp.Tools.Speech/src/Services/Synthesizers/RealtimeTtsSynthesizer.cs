@@ -70,7 +70,7 @@ public class RealtimeTtsSynthesizer(IAzureService azureService, ILogger<Realtime
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error during speech synthesis.");
+            _logger.LogError("Error during speech synthesis. ExceptionType: {ExceptionType}", ex.GetType().Name);
 
             // Clean up only if the file didn't exist before and now does (partial write)
             if (!existedBefore && File.Exists(outputFilePath))
@@ -82,7 +82,7 @@ public class RealtimeTtsSynthesizer(IAzureService azureService, ILogger<Realtime
                 }
                 catch (Exception cleanupEx)
                 {
-                    _logger.LogWarning(cleanupEx, "Failed to clean up partial output file.");
+                    _logger.LogWarning("Failed to clean up partial output file. ExceptionType: {ExceptionType}", cleanupEx.GetType().Name);
                 }
             }
 

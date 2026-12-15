@@ -145,8 +145,8 @@ public class FastTranscriptionRecognizer(IAzureService azureService, ILogger<Fas
             catch (Exception ex) when (IsRetryableException(ex) && attempt < maxRetries)
             {
                 lastException = ex;
-                _logger.LogWarning(ex, "Retryable error occurred during Fast Transcription attempt {Attempt}/{MaxAttempts}",
-                    attempt + 1, maxRetries + 1);
+                _logger.LogWarning("Retryable error occurred during Fast Transcription attempt {Attempt}/{MaxAttempts}. ExceptionType: {ExceptionType}",
+                    attempt + 1, maxRetries + 1, ex.GetType().Name);
 
                 // Calculate delay for next attempt
                 if (attempt < maxRetries)
@@ -157,13 +157,14 @@ public class FastTranscriptionRecognizer(IAzureService azureService, ILogger<Fas
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Non-retryable error during Fast Transcription");
+                _logger.LogError("Non-retryable error during Fast Transcription. ExceptionType: {ExceptionType}", ex.GetType().Name);
                 throw;
             }
         }
 
         // If we've exhausted all retries, throw the last exception
-        _logger.LogError(lastException, "Fast Transcription failed after {MaxRetries} retry attempts", maxRetries);
+        _logger.LogError("Fast Transcription failed after {MaxRetries} retry attempts. ExceptionType: {ExceptionType}",
+            maxRetries, lastException?.GetType().Name ?? "Unknown");
         throw lastException ?? new InvalidOperationException("Fast Transcription failed after maximum retry attempts");
     }
 

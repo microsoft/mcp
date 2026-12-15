@@ -120,7 +120,7 @@ public sealed partial class TtsSynthesizeCommand(ILogger<TtsSynthesizeCommand> l
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error synthesizing speech to file.");
+            _logger.LogError("Error synthesizing speech to file. ExceptionType: {ExceptionType}", ex.GetType().Name);
             HandleException(context, ex);
         }
 
