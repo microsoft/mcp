@@ -2,17 +2,12 @@
 // Licensed under the MIT License.
 
 using System.Text;
-using System.Text.RegularExpressions;
 using Azure.Mcp.Tools.DeviceProvisioning.Models;
 
 namespace Azure.Mcp.Tools.DeviceProvisioning.Services;
 
-internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
+internal static class DeviceProvisioningDeviceDiagnosisBuilder
 {
-    private const int MaximumSummaryErrorLength = 256;
-    private const int MaximumReturnedErrorLength = 2048;
-    private const int MaximumCorrelationIdCount = 10;
-
     public static DeviceProvisioningDeviceDiagnosisResult Build(
         OnboardingStatusResult status,
         string registrationId,
@@ -29,9 +24,12 @@ internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
         var observedDeviceError =
             context.RetryObservations?.ObservedDeviceError;
         var observedCorrelationIdsFromCustomerEvidence =
-            ExtractCorrelationIds(observedDeviceError);
-        context = SanitizeContext(context);
-        var executionLimitations = BuildExecutionLimitations(
+            DeviceProvisioningDeviceDiagnosisEvidence.ExtractCorrelationIds(
+                observedDeviceError);
+        context =
+            DeviceProvisioningDeviceDiagnosisEvidence.SanitizeContext(context);
+        var executionLimitations =
+            DeviceProvisioningDeviceDiagnosisEvidence.BuildExecutionLimitations(
             status,
             context);
 
@@ -76,19 +74,26 @@ internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
                 observedCorrelationIdsFromCustomerEvidence);
         }
 
-        var observedCorrelationIds = ExtractCorrelationIds(
-            device.ErrorMessage,
-            observedDeviceError);
+        var observedCorrelationIds =
+            DeviceProvisioningDeviceDiagnosisEvidence.ExtractCorrelationIds(
+                device.ErrorMessage,
+                observedDeviceError);
         device = device with
         {
-            ErrorMessage = SanitizeEvidence(
-                device.ErrorMessage,
-                MaximumReturnedErrorLength)
+            ErrorMessage =
+                DeviceProvisioningDeviceDiagnosisEvidence.SanitizeEvidence(
+                    device.ErrorMessage)
         };
-        var diagnosis = GetDiagnosis(device);
-        var category = GetDiagnosticCategory(device);
-        var remainingUnknowns = BuildRemainingUnknowns(context);
-        var evidenceConfidence = GetEvidenceConfidence(
+        var diagnosis =
+            DeviceProvisioningDeviceDiagnosisClassifier.GetDiagnosis(device);
+        var category =
+            DeviceProvisioningDeviceDiagnosisClassifier.GetDiagnosticCategory(
+                device);
+        var remainingUnknowns =
+            DeviceProvisioningDeviceDiagnosisEvidence.BuildRemainingUnknowns(
+                context);
+        var evidenceConfidence =
+            DeviceProvisioningDeviceJourneyEvaluator.GetEvidenceConfidence(
             status.StatusCompleteness,
             diagnosis,
             device.Status,
@@ -105,7 +110,8 @@ internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
             device,
             category,
             context);
-        var customerSummary = BuildCustomerSummary(
+        var customerSummary =
+            DeviceProvisioningDeviceDiagnosisSummaryBuilder.Build(
             status.ServiceName,
             status.ServiceState,
             status.ProvisioningState,
@@ -120,7 +126,8 @@ internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
             actions,
             executionLimitations,
             limitations);
-        var escalationPackage = BuildEscalationPackage(
+        var escalationPackage =
+            DeviceProvisioningDeviceDiagnosisEvidence.BuildEscalationPackage(
             status,
             device,
             registrationId,
@@ -189,18 +196,22 @@ internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
             .AppendLine(registrationId)
             .AppendLine("DPS resource: not found")
             .AppendLine("Stored state: not read");
-        var remainingUnknowns = BuildRemainingUnknowns(context);
-        AppendSupplementalEvidence(
+        var remainingUnknowns =
+            DeviceProvisioningDeviceDiagnosisEvidence.BuildRemainingUnknowns(
+                context);
+        DeviceProvisioningDeviceDiagnosisSummaryBuilder
+            .AppendSupplementalEvidence(
             summary,
             context,
             observedCorrelationIds,
             remainingUnknowns);
-        AppendGuidance(
+        DeviceProvisioningDeviceDiagnosisSummaryBuilder.AppendGuidance(
             summary,
             actions,
             executionLimitations,
             limitations);
-        var escalationPackage = BuildEscalationPackage(
+        var escalationPackage =
+            DeviceProvisioningDeviceDiagnosisEvidence.BuildEscalationPackage(
             status,
             null,
             registrationId,
@@ -283,18 +294,22 @@ internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
                 ? "unavailable"
                 : status.ProvisioningState)
             .AppendLine("Stored state: unavailable");
-        var remainingUnknowns = BuildRemainingUnknowns(context);
-        AppendSupplementalEvidence(
+        var remainingUnknowns =
+            DeviceProvisioningDeviceDiagnosisEvidence.BuildRemainingUnknowns(
+                context);
+        DeviceProvisioningDeviceDiagnosisSummaryBuilder
+            .AppendSupplementalEvidence(
             summary,
             context,
             observedCorrelationIds,
             remainingUnknowns);
-        AppendGuidance(
+        DeviceProvisioningDeviceDiagnosisSummaryBuilder.AppendGuidance(
             summary,
             actions,
             executionLimitations,
             limitations);
-        var escalationPackage = BuildEscalationPackage(
+        var escalationPackage =
+            DeviceProvisioningDeviceDiagnosisEvidence.BuildEscalationPackage(
             status,
             null,
             registrationId,
@@ -355,7 +370,8 @@ internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
         {
             new(
                 "registrationState.status",
-                GetFindingStatus(device),
+                DeviceProvisioningDeviceDiagnosisClassifier.GetFindingStatus(
+                    device),
                 $"The latest stored registration state is '{device.Status}'."),
             new(
                 "diagnosis.category",
@@ -437,7 +453,8 @@ internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
                 "unknown",
                 StringComparison.Ordinal))
         {
-            var journeyConsistent = IsJourneyConsistent(
+            var journeyConsistent =
+                DeviceProvisioningDeviceJourneyEvaluator.IsConsistent(
                 context.ExpectedJourney,
                 device.Status);
             findings.Add(new(
@@ -527,7 +544,7 @@ internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
             actions.Add("Resolve the DPS resource state or provisioning-state issue before relying on subsequent device attempts.");
         }
 
-        AddJourneyActions(
+        DeviceProvisioningDeviceJourneyEvaluator.AddActions(
             actions,
             context.ExpectedJourney,
             device.Status);
@@ -568,565 +585,4 @@ internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
         return actions.Distinct(StringComparer.Ordinal).ToList();
     }
 
-    private static string BuildCustomerSummary(
-        string serviceName,
-        string serviceState,
-        string provisioningState,
-        OnboardingDeviceStatusResult device,
-        string? expectedHub,
-        string diagnosis,
-        string category,
-        DeviceProvisioningDeviceDiagnosisContext context,
-        string evidenceConfidence,
-        List<string> observedCorrelationIds,
-        List<string> remainingUnknowns,
-        List<string> actions,
-        List<OnboardingValidationExecutionLimitation> executionLimitations,
-        List<string> limitations)
-    {
-        var summary = new StringBuilder()
-            .Append("Device diagnosis: ")
-            .AppendLine(FormatDiagnosis(diagnosis))
-            .Append("Target: ")
-            .Append(serviceName)
-            .Append(" / ")
-            .AppendLine(device.RegistrationId)
-            .Append("Expected journey: ")
-            .AppendLine(context.ExpectedJourney)
-            .Append("Evidence confidence: ")
-            .AppendLine(evidenceConfidence)
-            .Append("DPS resource: ")
-            .Append(serviceState)
-            .Append(" / ")
-            .AppendLine(provisioningState)
-            .Append("Stored state: ")
-            .Append(device.Status);
-        if (!string.IsNullOrWhiteSpace(device.Substatus))
-        {
-            summary.Append(" (").Append(device.Substatus).Append(')');
-        }
-
-        summary.AppendLine();
-        if (!string.IsNullOrWhiteSpace(device.AssignedHub))
-        {
-            summary.Append("Assigned Hub: `")
-                .Append(device.AssignedHub)
-                .AppendLine("`");
-        }
-
-        if (!string.IsNullOrWhiteSpace(expectedHub))
-        {
-            summary.Append("Expected Hub: `")
-                .Append(expectedHub)
-                .Append("` (")
-                .Append(device.ExpectedHubMatch == true
-                    ? "match"
-                    : device.ExpectedHubMatch == false
-                        ? "mismatch"
-                        : "not comparable")
-                .AppendLine(")");
-        }
-
-        if (device.ErrorCode.HasValue ||
-            !string.IsNullOrWhiteSpace(device.ErrorMessage))
-        {
-            summary.Append("Stored error: ")
-                .Append(device.ErrorCode?.ToString() ?? "no code");
-            if (!string.IsNullOrWhiteSpace(device.ErrorMessage))
-            {
-                summary.Append(" - ")
-                    .Append(Truncate(device.ErrorMessage, MaximumSummaryErrorLength));
-            }
-
-            summary.AppendLine();
-        }
-
-        summary.Append("Likely category: ").AppendLine(category);
-        if (context.RetryObservations is { } observations)
-        {
-            summary.Append("Customer retry observations: ")
-                .Append(observations.ObservedAttemptCount?.ToString() ??
-                    "count not provided")
-                .AppendLine(" attempt(s)");
-        }
-
-        if (context.ExpectedEnrollmentAssessment is { } assessment)
-        {
-            summary.Append("Expected enrollment: ")
-                .Append(assessment.TargetType)
-                .Append(" `")
-                .Append(assessment.TargetId)
-                .Append("` (")
-                .Append(assessment.ConfigurationReadiness)
-                .AppendLine("; selection not proven)");
-        }
-
-        if (observedCorrelationIds.Count > 0)
-        {
-            summary.Append("Observed correlation identifiers: ")
-                .AppendLine(string.Join(", ", observedCorrelationIds));
-        }
-
-        if (remainingUnknowns.Count > 0)
-        {
-            summary.AppendLine()
-                .AppendLine("Remaining unknowns:");
-            foreach (var unknown in remainingUnknowns)
-            {
-                summary.Append("- ").AppendLine(unknown);
-            }
-        }
-
-        AppendGuidance(
-            summary,
-            actions,
-            executionLimitations,
-            limitations);
-        return summary.ToString().TrimEnd();
-    }
-
-    private static void AppendSupplementalEvidence(
-        StringBuilder summary,
-        DeviceProvisioningDeviceDiagnosisContext context,
-        IReadOnlyCollection<string> observedCorrelationIds,
-        IReadOnlyCollection<string> remainingUnknowns)
-    {
-        summary.Append("Expected journey: ")
-            .AppendLine(context.ExpectedJourney);
-        if (context.RetryObservations is { } observations)
-        {
-            summary.Append("Customer retry observations: ")
-                .Append(observations.ObservedAttemptCount?.ToString() ??
-                    "count not provided")
-                .AppendLine(" attempt(s)");
-        }
-
-        if (context.ExpectedEnrollmentAssessment is { } assessment)
-        {
-            summary.Append("Expected enrollment: ")
-                .Append(assessment.TargetType)
-                .Append(" `")
-                .Append(assessment.TargetId)
-                .Append("` (")
-                .Append(assessment.ConfigurationReadiness)
-                .AppendLine("; selection not proven)");
-        }
-
-        if (observedCorrelationIds.Count > 0)
-        {
-            summary.Append("Observed correlation identifiers: ")
-                .AppendLine(string.Join(", ", observedCorrelationIds));
-        }
-
-        if (remainingUnknowns.Count > 0)
-        {
-            summary.AppendLine()
-                .AppendLine("Remaining unknowns:");
-            foreach (var unknown in remainingUnknowns)
-            {
-                summary.Append("- ").AppendLine(unknown);
-            }
-        }
-    }
-
-    private static List<OnboardingValidationExecutionLimitation>
-        BuildExecutionLimitations(
-            OnboardingStatusResult status,
-            DeviceProvisioningDeviceDiagnosisContext context) =>
-        status.ExecutionLimitations
-            .Concat(
-                context.ExpectedEnrollmentAssessment?.ExecutionLimitations ??
-                [])
-            .DistinctBy(limitation => (
-                limitation.Operation,
-                limitation.Reason,
-                limitation.Message,
-                limitation.RequiredAction))
-            .ToList();
-
-    private static DeviceProvisioningDeviceDiagnosisContext SanitizeContext(
-        DeviceProvisioningDeviceDiagnosisContext context)
-    {
-        if (context.RetryObservations is not { } observations)
-        {
-            return context;
-        }
-
-        return context with
-        {
-            RetryObservations = observations with
-            {
-                ObservedDeviceError = SanitizeEvidence(
-                    observations.ObservedDeviceError,
-                    MaximumReturnedErrorLength)
-            }
-        };
-    }
-
-    private static string SanitizeEvidence(
-        string value,
-        int maximumLength)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return string.Empty;
-        }
-
-        if (PublicIdentityEvidenceValidator.ContainsPrivateKey(value))
-        {
-            return "[REDACTED: private-key material removed]";
-        }
-
-        var sanitized = SharedAccessSignatureRegex().Replace(
-            value,
-            "SharedAccessSignature [REDACTED]");
-        sanitized = SecretAssignmentRegex().Replace(
-            sanitized,
-            match =>
-            {
-                var value = match.Groups["value"].Value;
-                var redactedValue = value.Length > 0 &&
-                    value[0] is '"' or '\''
-                    ? $"{value[0]}[REDACTED]{value[0]}"
-                    : "[REDACTED]";
-                return $"{match.Groups["prefix"].Value}{redactedValue}";
-            });
-        return Truncate(sanitized, maximumLength);
-    }
-
-    private static DeviceProvisioningDeviceDiagnosisEscalationPackage
-        BuildEscalationPackage(
-            OnboardingStatusResult status,
-            OnboardingDeviceStatusResult? device,
-            string registrationId,
-            string? expectedHub,
-            DeviceProvisioningDeviceDiagnosisContext context,
-            List<string> observedCorrelationIds,
-            List<string> remainingUnknowns) =>
-        new(
-            status.ServiceName,
-            context.ResourceGroup,
-            context.Subscription,
-            registrationId,
-            context.ExpectedJourney,
-            status.StatusCompleteness,
-            device?.Status ?? "unavailable",
-            device?.Substatus ?? string.Empty,
-            device?.AssignedHub ?? string.Empty,
-            expectedHub,
-            device?.ErrorCode,
-            device?.ErrorMessage ?? string.Empty,
-            device?.CreatedDateTimeUtc,
-            device?.LastUpdatedDateTimeUtc,
-            observedCorrelationIds,
-            remainingUnknowns,
-            BuildAdditionalEvidenceToCollect(context));
-
-    private static List<string> BuildAdditionalEvidenceToCollect(
-        DeviceProvisioningDeviceDiagnosisContext context)
-    {
-        var evidence = new List<string>
-        {
-            "Customer-visible DPS diagnostics for the relevant time window, when configured.",
-            "Device SDK logs showing whether the operation was first provisioning, reprovisioning, or reconnect.",
-            "IoT Hub identity and connectivity evidence when assignment succeeded but connectivity remains in question."
-        };
-        if (context.ExpectedEnrollmentAssessment is null)
-        {
-            evidence.Add("The intended enrollment or enrollment group configuration and public attestation evidence.");
-        }
-
-        return evidence;
-    }
-
-    private static List<string> BuildRemainingUnknowns(
-        DeviceProvisioningDeviceDiagnosisContext context)
-    {
-        var unknowns = new List<string>
-        {
-            context.ExpectedEnrollmentAssessment is null
-                ? "Which enrollment DPS selected for this device."
-                : "Whether DPS selected the assessed expected enrollment for this device.",
-            "Historical DPS stage transitions and server-observed attempt count.",
-            "Whether the assigned IoT Hub identity exists and the device can connect.",
-            "The authoritative internal service or dependency fault boundary."
-        };
-        if (context.RetryObservations is null)
-        {
-            unknowns.Add("Device-side retry behavior and SDK observations.");
-        }
-        else
-        {
-            unknowns.Add("Whether the customer-reported retry observations match the complete server-observed history.");
-        }
-
-        return unknowns;
-    }
-
-    private static string GetEvidenceConfidence(
-        string evidenceCompleteness,
-        string diagnosis,
-        string status,
-        bool? expectedHubMatch,
-        DeviceProvisioningDeviceDiagnosisContext context)
-    {
-        if (!string.Equals(
-                evidenceCompleteness,
-                "complete",
-                StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(
-                context.ExpectedEnrollmentAssessment?.EvidenceCompleteness,
-                "partial",
-                StringComparison.OrdinalIgnoreCase) ||
-            !IsJourneyConsistent(context.ExpectedJourney, status) ||
-            diagnosis is "indeterminate" or "unknown")
-        {
-            return "low";
-        }
-
-        if (string.Equals(
-                diagnosis,
-                "complete",
-                StringComparison.Ordinal) &&
-            expectedHubMatch != false)
-        {
-            return "high";
-        }
-
-        return "medium";
-    }
-
-    private static void AddJourneyActions(
-        List<string> actions,
-        string expectedJourney,
-        string status)
-    {
-        switch (expectedJourney)
-        {
-            case "firstProvisioning":
-                actions.Add("Treat this as a first-provisioning journey and validate enrollment and attestation readiness before changing assignment state.");
-                break;
-            case "reprovisioning":
-                actions.Add("Confirm the enrollment reprovisioning policy and intended migration behavior before initiating another provisioning attempt.");
-                break;
-            case "reconnect":
-                if (string.Equals(
-                        status,
-                        "assigned",
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    actions.Add("Treat this as an IoT Hub reconnect journey first; inspect IoT Hub connectivity and device SDK reconnect behavior before sending the device back through DPS.");
-                    actions.Add("Do not initiate DPS reprovisioning solely because an already assigned device is disconnected.");
-                }
-                else
-                {
-                    actions.Add($"The expected reconnect journey conflicts with stored state '{status}', which does not show a current assignment; verify whether this is actually a provisioning or reprovisioning attempt.");
-                }
-
-                break;
-            default:
-                actions.Add("Confirm whether the intended journey is first provisioning, reprovisioning, or IoT Hub reconnect before taking state-changing action.");
-                break;
-        }
-    }
-
-    private static bool IsJourneyConsistent(
-        string expectedJourney,
-        string status) =>
-        expectedJourney switch
-        {
-            "reconnect" => string.Equals(
-                status,
-                "assigned",
-                StringComparison.OrdinalIgnoreCase),
-            _ => true
-        };
-
-    private static List<string> ExtractCorrelationIds(
-        params string?[] evidence)
-    {
-        var identifiers = new List<string>();
-        foreach (var value in evidence.Where(value =>
-                     !string.IsNullOrWhiteSpace(value)))
-        {
-            foreach (Match match in CorrelationIdRegex().Matches(value!))
-            {
-                var identifier = match.Groups["id"].Value;
-                if (!identifiers.Contains(
-                        identifier,
-                        StringComparer.OrdinalIgnoreCase))
-                {
-                    identifiers.Add(identifier);
-                }
-
-                if (identifiers.Count == MaximumCorrelationIdCount)
-                {
-                    return identifiers;
-                }
-            }
-        }
-
-        return identifiers;
-    }
-
-    [GeneratedRegex(
-        @"(?:tracking|correlation|request)[-_ ]?id['""]?\s*[:=]\s*['""]?(?<id>[A-Za-z0-9][A-Za-z0-9._-]{7,127})",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex CorrelationIdRegex();
-
-    [GeneratedRegex(
-        @"SharedAccessSignature\s+[^\s]+",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex SharedAccessSignatureRegex();
-
-    [GeneratedRegex(
-        @"(?<prefix>['""]?(?<name>SharedAccessKey|SharedAccessKeyName|sig|skn)['""]?\s*[:=]\s*)(?<value>""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'|[^,;}&\s]+)",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex SecretAssignmentRegex();
-
-    private static void AppendGuidance(
-        StringBuilder summary,
-        IReadOnlyCollection<string> actions,
-        IReadOnlyCollection<OnboardingValidationExecutionLimitation> executionLimitations,
-        IReadOnlyCollection<string> limitations)
-    {
-        if (actions.Count > 0)
-        {
-            summary.AppendLine()
-                .AppendLine("Recommended actions:");
-            foreach (var action in actions)
-            {
-                summary.Append("- ").AppendLine(action);
-            }
-        }
-
-        var summaryLimitations = limitations
-            .Concat(executionLimitations.Select(limitation =>
-                string.IsNullOrWhiteSpace(limitation.RequiredAction)
-                    ? limitation.Message
-                    : $"{limitation.Message} Required action: {limitation.RequiredAction}."))
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-        if (summaryLimitations.Count == 0)
-        {
-            return;
-        }
-
-        summary.AppendLine()
-            .AppendLine("Limitations:");
-        foreach (var limitation in summaryLimitations)
-        {
-            summary.Append("- ").AppendLine(limitation);
-        }
-    }
-
-    private static string GetDiagnosis(OnboardingDeviceStatusResult device) =>
-        device.Status.ToLowerInvariant() switch
-        {
-            "assigned" when device.ExpectedHubMatch == false => "assignmentMismatch",
-            "assigned" => "complete",
-            "assigning" => "inProgress",
-            "failed" => "failed",
-            "disabled" => "disabled",
-            "unassigned" => "unassigned",
-            "missing" => "noStoredState",
-            "indeterminate" => "indeterminate",
-            _ => "unknown"
-        };
-
-    private static string GetDiagnosticCategory(
-        OnboardingDeviceStatusResult device)
-    {
-        var normalizedStatus = device.Status.ToLowerInvariant();
-        if (normalizedStatus == "assigned")
-        {
-            return device.ExpectedHubMatch == false
-                ? "assignmentMismatch"
-                : "assigned";
-        }
-
-        return normalizedStatus switch
-        {
-            "assigning" => "provisioningInProgress",
-            "disabled" => "registrationDisabled",
-            "unassigned" => "assignmentIncomplete",
-            "missing" => "noStoredRegistrationState",
-            "indeterminate" => "evidenceUnavailable",
-            "unknown" => "unrecognizedState",
-            "failed" => CategorizeFailure(device.ErrorCode),
-            _ => "unrecognizedState"
-        };
-    }
-
-    private static string CategorizeFailure(int? errorCode)
-    {
-        if (!errorCode.HasValue)
-        {
-            return "reportedFailure";
-        }
-
-        if (errorCode.Value == 403001)
-        {
-            return "registrationDisabled";
-        }
-
-        if (errorCode.Value is 429000 or 429001)
-        {
-            return "throttlingOrQuota";
-        }
-
-        if (errorCode.Value == 504000)
-        {
-            return "downstreamTimeout";
-        }
-
-        return (errorCode.Value / 1000) switch
-        {
-            400 => "requestOrConfiguration",
-            401 or 403 => "authenticationOrAttestation",
-            404 => "missingEnrollmentOrDependency",
-            408 => "timeout",
-            409 or 412 => "conflictOrPrecondition",
-            429 => "throttlingOrQuota",
-            >= 500 and <= 599 => "serviceOrDependency",
-            _ => "reportedFailure"
-        };
-    }
-
-    private static string GetFindingStatus(
-        OnboardingDeviceStatusResult device) =>
-        device.Status.ToLowerInvariant() switch
-        {
-            "assigned" when device.ExpectedHubMatch != false => "passed",
-            "failed" or "disabled" => "blocker",
-            "indeterminate" or "unknown" => "unverified",
-            _ => "warning"
-        };
-
-    private static string FormatDiagnosis(string diagnosis) =>
-        diagnosis switch
-        {
-            "complete" => "COMPLETE",
-            "inProgress" => "IN PROGRESS",
-            "assignmentMismatch" => "ASSIGNMENT MISMATCH",
-            "failed" => "FAILED",
-            "disabled" => "DISABLED",
-            "unassigned" => "UNASSIGNED",
-            "noStoredState" => "NO STORED STATE",
-            "unknown" => "UNKNOWN",
-            _ => "INDETERMINATE"
-        };
-
-    private static string Truncate(string value, int maximumLength) =>
-        value.Length <= maximumLength
-            ? value
-            : string.Concat(value.AsSpan(0, maximumLength - 3), "...");
 }
-
-internal sealed record DeviceProvisioningDeviceDiagnosisContext(
-    string ResourceGroup,
-    string Subscription,
-    string ExpectedJourney,
-    DeviceProvisioningDeviceRetryObservations? RetryObservations,
-    DeviceProvisioningExpectedEnrollmentAssessment?
-        ExpectedEnrollmentAssessment);
