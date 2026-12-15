@@ -76,7 +76,9 @@ function scoreTrial(file, probe) {
         const keys = Object.keys(a.parameters ?? {});
         t.staleAccepted.push(...keys.filter(k => probe.stale?.includes(k)));
         t.unknownAccepted.push(...keys.filter(k => !options[command].includes(k) && !probe.stale?.includes(k)));
-        if (command === probe.command && probe.keys.every(k => keys.includes(k))) t.reachedTarget = true;
+        if ([probe, ...(probe.alternatives ?? [])].some(p => command === p.command && p.keys.every(k => keys.includes(k)))) {
+            t.reachedTarget = true;
+        }
     }
     t.firstCallReached ??= false;
     return t;

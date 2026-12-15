@@ -25,12 +25,20 @@ const noOtherKeys = allowed =>
     `(?!.*"(?!(?:${["command", "intent", "learn", "parameters", ...allowed].map(esc).join("|")})"\\s*:)[^"]+"\\s*:)`;
 
 function graders(s) {
-    const ns = s.command.split("_")[0];
-    const tool = `^azmcp-${ns}$`;
-    const allowed = options[s.command];
-    assert(allowed, `Unknown command ${s.command}`);
-    for (const k of s.keys) assert(allowed.includes(k), `${s.command} has no option ${k}`);
-    for (const k of s.stale ?? []) assert(!allowed.includes(k), `${s.command} stale option ${k} is a current option`);
+    const targets = [s, ...(s.alternatives ?? [])];
+    for (const t of targets) {
+        const allowed = options[t.command];
+        assert(allowed, `Unknown command ${t.command}`);
+        for (const k of t.keys) assert(allowed.includes(k), `${t.command} has no option ${k}`);
+        for (const k of s.stale ?? []) assert(!allowed.includes(k), `${t.command} stale option ${k} is a current option`);
+    }
+    const namespaces = [...new Set(targets.map(t => t.command.split("_")[0]))];
+    const tool = `^azmcp-${namespaces.length > 1 ? `(?:${namespaces.map(esc).join("|")})` : esc(namespaces[0])}$`;
+    // A target's required keys and allowed options. With alternatives, each branch also pins its own command,
+    // case-insensitively without inline flags, so one command can't pass with another's arguments.
+    const anyCase = re => re.replace(/[a-z]/g, c => `[${c}${c.toUpperCase()}]`);
+    const argsPattern = t => (targets.length > 1 ? `(?=.*"command"\\s*:\\s*"${anyCase(commandVariants([t.command])[0])}")` : "") +
+        t.keys.map(k => `(?=.*${key(k)})`).join("") + noOtherKeys(options[t.command]);
     const list = [
         { type: "completed" },
         // az/azd only: grep, view, and shell reads of a learn response saved to a file are fine.
@@ -42,8 +50,8 @@ function graders(s) {
         // and no option the command doesn't have.
         { type: "tool-calls", name: "reaches-current", config: { required: [{
             name: tool,
-            args: { command: `(?i)^(?:${commandVariants([s.command])[0]})$` },
-            pattern: NOT_LEARN + s.keys.map(k => `(?=.*${key(k)})`).join("") + noOtherKeys(allowed),
+            args: { command: `(?i)^(?:${commandVariants(targets.map(t => t.command)).join("|")})$` },
+            pattern: NOT_LEARN + (targets.length > 1 ? `(?:${targets.map(argsPattern).join("|")})` : argsPattern(s)),
         }] } },
         // One miss or learn call, then the working call: what a good error message or learn response should allow.
         { type: "tool-call-count", name: "bounded-retries", config: { max: 2, tools: [tool] } },
@@ -109,6 +117,6 @@ for (const e of evals) {
     write(path.join(outDir, group, `${e.name.endsWith("-dev") ? "dev" : "heldout"}.eval.yaml`),
         evalFile(e.name, descriptions[group], e.stimuli));
 }
-const namespaces = new Set(evals.flatMap(e => e.stimuli.map(s => s.command.split("_")[0])));
+const namespaces = new Set(evals.flatMap(e => e.stimuli.flatMap(s => [s, ...(s.alternatives ?? [])].map(t => t.command.split("_")[0]))));
 const catalog = Object.fromEntries(Object.entries(options).filter(([c]) => namespaces.has(c.split("_")[0])));
 write(path.join(path.dirname(fileURLToPath(import.meta.url)), "commands.json"), JSON.stringify(catalog, null, 2) + "\n");

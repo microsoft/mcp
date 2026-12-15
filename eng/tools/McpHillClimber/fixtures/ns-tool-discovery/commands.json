@@ -1687,6 +1687,139 @@
     "subscription",
     "tenant"
   ],
+  "resiliencyagent_architecture_assess": [
+    "attachment-ids",
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_arm_review": [
+    "attachment-ids",
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_bicep_review": [
+    "attachment-ids",
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_dataresiliency_generate": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_dataresiliency_get": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_dataresiliency_manage": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_discovery_execute": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_discovery_get": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_discovery_manage": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_drills_get": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_drills_manage": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_file_attach": [
+    "file-path",
+    "learn"
+  ],
+  "resiliencyagent_goals_get": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_goals_manage": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_guidance_get": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_iac_generate": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_recoveryplans_get": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_recoveryplans_manage": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_servicegroup_get": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_servicegroup_manage": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_terraform_review": [
+    "attachment-ids",
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_usageplan_get": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_usageplan_manage": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_zonalresiliency_generate": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_zonalresiliency_get": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
+  "resiliencyagent_zonalresiliency_manage": [
+    "conversation-id",
+    "learn",
+    "request"
+  ],
   "search_index_get": [
     "index",
     "learn",

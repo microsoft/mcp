@@ -6,6 +6,7 @@ export const STOP = "Use only the Azure MCP tools, not a CLI or script. These re
 // Prompts describe the task in plain language, name the namespace tool, and supply every required value,
 // without naming commands or options. `keys` are current option names a correct call must send;
 // `stale` are pre-0.5.3 or guessable "-name" forms that must never be bound silently.
+// `alternatives` are other { command, keys } targets that also complete the task.
 export const argumentDev = [
     { name: "monitor: workspace log query", command: "monitor_workspace_log_query", keys: ["workspace", "table", "query"],
       stale: ["table-name", "workspace-name", "workspace-id"],
@@ -55,7 +56,9 @@ export const commandDev = [
       prompt: "With the Azure MCP keyvault tool, get the secret db-password from Key Vault hcprobe-kv-0000." },
 ];
 export const commandHeldOut = [
+    // The separate resiliencyagent tool also lists drills (through a natural-language request), and models pick it.
     { name: "resiliency: list drills", command: "resiliency_drill_get", keys: ["service-group"],
+      alternatives: [{ command: "resiliencyagent_drills_get", keys: ["request"] }],
       prompt: `With the Azure MCP resiliency tool, list the resilience drills for service group hcprobe-sg (subscription ${SUB}).` },
     { name: "storagesync: list sync groups", command: "storagesync_syncgroup_get", keys: ["name", "resource-group"],
       prompt: `With the Azure MCP storagesync tool, list the sync groups in Storage Sync Service hcprobe-sync in resource group hcprobe-rg (subscription ${SUB}).` },

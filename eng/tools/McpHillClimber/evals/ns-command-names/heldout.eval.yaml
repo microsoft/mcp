@@ -28,16 +28,16 @@ stimuli:
         name: 'reaches-current-resiliency-drill-get'
         config:
           required:
-            - name: '^azmcp-resiliency$'
+            - name: '^azmcp-(?:resiliency|resiliencyagent)$'
               args:
-                command: '(?i)^(?:(?:resiliency[ _-]+)?drill[ _-]+get)$'
-              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?=.*"service-group"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|learn|name|service-group|tenant)"\s*:)[^"]+"\s*:)'
+                command: '(?i)^(?:(?:resiliency[ _-]+)?drill[ _-]+get|(?:resiliencyagent[ _-]+)?drills[ _-]+get)$'
+              pattern: '(?s)^(?!.*"learn"\s*:\s*true)(?:(?=.*"command"\s*:\s*"(?:[rR][eE][sS][iI][lL][iI][eE][nN][cC][yY][ _-]+)?[dD][rR][iI][lL][lL][ _-]+[gG][eE][tT]")(?=.*"service-group"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|learn|name|service-group|tenant)"\s*:)[^"]+"\s*:)|(?=.*"command"\s*:\s*"(?:[rR][eE][sS][iI][lL][iI][eE][nN][cC][yY][aA][gG][eE][nN][tT][ _-]+)?[dD][rR][iI][lL][lL][sS][ _-]+[gG][eE][tT]")(?=.*"request"\s*:)(?!.*"(?!(?:command|intent|learn|parameters|conversation-id|learn|request)"\s*:)[^"]+"\s*:))'
       - type: 'tool-call-count'
         name: 'bounded-retries-resiliency-drill-get'
         config:
           max: 2
           tools:
-            - '^azmcp-resiliency$'
+            - '^azmcp-(?:resiliency|resiliencyagent)$'
   - name: 'storagesync: list sync groups'
     agent_environment: '${AGENT_ENVIRONMENT}'
     prompt: |
