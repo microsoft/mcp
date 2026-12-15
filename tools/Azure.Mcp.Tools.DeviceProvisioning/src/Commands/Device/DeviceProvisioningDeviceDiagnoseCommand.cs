@@ -211,12 +211,19 @@ public sealed class DeviceProvisioningDeviceDiagnoseCommand(
             return null;
         }
 
-        var targetType = string.IsNullOrWhiteSpace(
-            options.ExpectedEnrollmentId)
+        var expectedEnrollmentId =
+            string.IsNullOrWhiteSpace(options.ExpectedEnrollmentId)
+                ? null
+                : options.ExpectedEnrollmentId;
+        var expectedEnrollmentGroupId =
+            string.IsNullOrWhiteSpace(options.ExpectedEnrollmentGroupId)
+                ? null
+                : options.ExpectedEnrollmentGroupId;
+        var targetType = expectedEnrollmentId is null
             ? "enrollmentGroup"
             : "individualEnrollment";
-        var targetId = options.ExpectedEnrollmentId ??
-            options.ExpectedEnrollmentGroupId!;
+        var targetId = expectedEnrollmentId ??
+            expectedEnrollmentGroupId!;
 
         try
         {
@@ -226,8 +233,8 @@ public sealed class DeviceProvisioningDeviceDiagnoseCommand(
                     options.ResourceGroup,
                     options.Subscription!,
                     options.Tenant,
-                    options.ExpectedEnrollmentId,
-                    options.ExpectedEnrollmentGroupId,
+                    expectedEnrollmentId,
+                    expectedEnrollmentGroupId,
                     null,
                     options.ExpectedHub,
                     null,

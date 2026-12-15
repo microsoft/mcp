@@ -130,6 +130,34 @@ public sealed class DeviceProvisioningDeviceDiagnoseCommandTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_NormalizesBlankExpectedEnrollmentId()
+    {
+        DeviceProvisioningOnboardingValidationRequest? validationRequest = null;
+        Service.GetOnboardingStatus(
+                Arg.Any<DeviceProvisioningOnboardingStatusRequest>(),
+                Arg.Any<CancellationToken>())
+            .Returns(CreateStatus(CreateDevice("device1", "missing")));
+        Service.ValidateOnboarding(
+                Arg.Do<DeviceProvisioningOnboardingValidationRequest>(
+                    request => validationRequest = request),
+                Arg.Any<CancellationToken>())
+            .Returns(CreateValidation());
+
+        var response = await ExecuteCommandAsync(
+            "--subscription", "sub123",
+            "--resource-group", "rg1",
+            "--service", "dps1",
+            "--registration-id", "device1",
+            "--expected-enrollment-id", " ",
+            "--expected-enrollment-group-id", "group1");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(validationRequest);
+        Assert.Null(validationRequest.EnrollmentId);
+        Assert.Equal("group1", validationRequest.EnrollmentGroupId);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_PreservesDiagnosisWhenExpectedEnrollmentReadFails()
     {
         Service.GetOnboardingStatus(

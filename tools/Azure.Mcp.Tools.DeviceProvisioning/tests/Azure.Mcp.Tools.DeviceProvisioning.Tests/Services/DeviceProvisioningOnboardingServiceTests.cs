@@ -260,6 +260,34 @@ public sealed class DeviceProvisioningOnboardingServiceTests
     }
 
     [Fact]
+    public async Task ValidateOnboarding_UsesGroupWhenEnrollmentIdIsBlank()
+    {
+        string? requestedPath = null;
+        var service = CreateService(request =>
+        {
+            requestedPath = request.RequestUri!.AbsolutePath;
+            return JsonResponse(HttpStatusCode.OK, CreateEnrollmentJson());
+        });
+        var request = CreateRequest(includeRegistrationState: false) with
+        {
+            EnrollmentId = " ",
+            EnrollmentGroupId = "group1",
+            RegistrationId = null
+        };
+
+        var result = await service.ValidateOnboarding(
+            request,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("enrollmentGroup", result.TargetType);
+        Assert.Equal("group1", result.TargetId);
+        Assert.Contains(
+            "/enrollmentGroups/group1",
+            requestedPath,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ValidateOnboarding_TreatsOmittedPublicNetworkAccessAsEnabledDefault()
     {
         var service = CreateService(

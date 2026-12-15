@@ -200,6 +200,33 @@ public sealed class DeviceProvisioningDeviceDiagnosisBuilderTests
     }
 
     [Fact]
+    public void Build_TreatsSuccessfulFirstAssignmentAsJourneyConsistent()
+    {
+        var context = new DeviceProvisioningDeviceDiagnosisContext(
+            "rg1",
+            "sub123",
+            "firstProvisioning",
+            null,
+            null);
+        var result = DeviceProvisioningDeviceDiagnosisBuilder.Build(
+            CreateStatus(CreateDevice(status: "assigned")),
+            "device1",
+            null,
+            context);
+
+        Assert.Equal("high", result.EvidenceConfidence);
+        Assert.DoesNotContain(
+            result.Findings,
+            finding => finding.CheckId == "journey.consistency" &&
+                finding.Status == "warning");
+        Assert.DoesNotContain(
+            result.RecommendedActions,
+            action => action.Contains(
+                "conflict",
+                StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void Build_ExtractsObservedCorrelationIdentifiers()
     {
         var context = new DeviceProvisioningDeviceDiagnosisContext(
@@ -211,7 +238,7 @@ public sealed class DeviceProvisioningDeviceDiagnosisBuilderTests
                 DateTimeOffset.Parse("2026-12-08T21:00:00Z"),
                 DateTimeOffset.Parse("2026-12-08T21:05:00Z"),
                 """
-                {"requestId":"req-12345678","connection":"SharedAccessKey=secret-value"}
+                {"requestId":"req-12345678","SharedAccessKey":"secret-\"retry-tail"}
                 """),
             null);
         var result = DeviceProvisioningDeviceDiagnosisBuilder.Build(
@@ -220,7 +247,7 @@ public sealed class DeviceProvisioningDeviceDiagnosisBuilderTests
                 errorCode: 504000,
                 errorMessage:
                 """
-                {"trackingId":"abc12345-G2","correlationId":"corr-12345678","token":"SharedAccessSignature sr=test&sig=secret"}
+                {"trackingId":"abc12345-G2","correlationId":"corr-12345678","sig":"secret-\"dps-tail"}
                 """)),
             "device1",
             null,
@@ -242,9 +269,17 @@ public sealed class DeviceProvisioningDeviceDiagnosisBuilderTests
             result.RetryObservations?.ObservedDeviceError,
             StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(
+            "retry-tail",
+            result.RetryObservations?.ObservedDeviceError,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
             "secret",
             result.ErrorMessage,
             StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(
+            "dps-tail",
+            result.ErrorMessage,
+            StringComparison.Ordinal);
         Assert.DoesNotContain(
             "secret",
             result.EscalationPackage.ErrorMessage,

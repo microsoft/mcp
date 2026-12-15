@@ -782,7 +782,15 @@ internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
             "SharedAccessSignature [REDACTED]");
         sanitized = SecretAssignmentRegex().Replace(
             sanitized,
-            match => $"{match.Groups["name"].Value}=[REDACTED]");
+            match =>
+            {
+                var value = match.Groups["value"].Value;
+                var redactedValue = value.Length > 0 &&
+                    value[0] is '"' or '\''
+                    ? $"{value[0]}[REDACTED]{value[0]}"
+                    : "[REDACTED]";
+                return $"{match.Groups["prefix"].Value}{redactedValue}";
+            });
         return Truncate(sanitized, maximumLength);
     }
 
@@ -896,18 +904,7 @@ internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
         switch (expectedJourney)
         {
             case "firstProvisioning":
-                if (string.Equals(
-                        status,
-                        "assigned",
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    actions.Add("The expected first-provisioning journey conflicts with an assigned stored state; confirm whether the device was previously provisioned before changing DPS state.");
-                }
-                else
-                {
-                    actions.Add("Treat this as a first-provisioning journey and validate enrollment and attestation readiness before changing assignment state.");
-                }
-
+                actions.Add("Treat this as a first-provisioning journey and validate enrollment and attestation readiness before changing assignment state.");
                 break;
             case "reprovisioning":
                 actions.Add("Confirm the enrollment reprovisioning policy and intended migration behavior before initiating another provisioning attempt.");
@@ -939,10 +936,6 @@ internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
         expectedJourney switch
         {
             "reconnect" => string.Equals(
-                status,
-                "assigned",
-                StringComparison.OrdinalIgnoreCase),
-            "firstProvisioning" => !string.Equals(
                 status,
                 "assigned",
                 StringComparison.OrdinalIgnoreCase),
@@ -987,7 +980,7 @@ internal static partial class DeviceProvisioningDeviceDiagnosisBuilder
     private static partial Regex SharedAccessSignatureRegex();
 
     [GeneratedRegex(
-        @"(?<name>SharedAccessKey|SharedAccessKeyName|sig|skn)\s*=\s*[^;&\s]+",
+        @"(?<prefix>['""]?(?<name>SharedAccessKey|SharedAccessKeyName|sig|skn)['""]?\s*[:=]\s*)(?<value>""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'|[^,;}&\s]+)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SecretAssignmentRegex();
 
