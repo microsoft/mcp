@@ -303,6 +303,9 @@ public class SttRecognizeCommandTests : IDisposable
         Assert.Equal(expectedText, result.Result.RealtimeContinuousResult.FullText);
         Assert.Equal(expectedText, result.Result.Text);
         Assert.Equal(RecognizerType.Realtime, result.Result.RecognizerType);
+        var logCall = Assert.Single(_logger.ReceivedCalls(), call =>
+            call.GetMethodInfo().Name == nameof(ILogger.Log));
+        Assert.DoesNotContain(testFile, logCall.GetArguments()[2]?.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -310,6 +313,7 @@ public class SttRecognizeCommandTests : IDisposable
     {
         // Arrange
         var testFile = await CreateTestFileAsync("test-audio.wav");
+        var exception = new IOException($"Could not process {testFile}");
 
         // Mock fast transcription to throw error (since no language is specified, it should use fast transcription)
         _fastTranscriptionRecognizer.RecognizeAsync(
@@ -319,7 +323,7 @@ public class SttRecognizeCommandTests : IDisposable
             Arg.Any<string[]>(),
             Arg.Any<string>(),
             Arg.Any<CancellationToken>())
-            .ThrowsAsync(new UnauthorizedAccessException("Access denied"));
+            .ThrowsAsync(exception);
 
         // Mock realtime transcription to return valid result. When fast fails, it should fallback to realtime.
         SetupRealtimeTranscriptionMock("Hello world");
@@ -352,6 +356,11 @@ public class SttRecognizeCommandTests : IDisposable
            Arg.Any<CancellationToken>());
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
+        var warningLog = Assert.Single(_speechServiceLogger.ReceivedCalls(), call =>
+            call.GetMethodInfo().Name == nameof(ILogger.Log) &&
+            call.GetArguments()[0] is LogLevel.Warning);
+        Assert.DoesNotContain(testFile, warningLog.GetArguments()[2]?.ToString(), StringComparison.Ordinal);
+        Assert.Null(warningLog.GetArguments()[3]);
     }
 
 
@@ -569,6 +578,39 @@ public class SttRecognizeCommandTests : IDisposable
             Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task ExecuteAsync_WithPathBearingException_DoesNotLogFilePath()
+    {
+        var testFile = await CreateTestFileAsync("speech-path-bearing-error.wav");
+        var exception = new IOException($"Failed to read {testFile}");
+        _realtimeTranscriptionRecognizer.RecognizeAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<string[]>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>())
+            .ThrowsAsync(exception);
+
+        var response = await ExecuteCommandAsync(
+            $"--endpoint {_knownEndpoint} --file {testFile} --language en-US --format simple");
+
+        Assert.NotEqual(HttpStatusCode.OK, response.Status);
+        AssertLogOmitsPathAndException(_speechServiceLogger, testFile);
+        AssertLogOmitsPathAndException(_logger, testFile);
+    }
+
+    private static void AssertLogOmitsPathAndException(ILogger logger, string filePath)
+    {
+        var logCall = Assert.Single(logger.ReceivedCalls(), call =>
+            call.GetMethodInfo().Name == nameof(ILogger.Log) &&
+            call.GetArguments()[0] is LogLevel.Error);
+
+        Assert.DoesNotContain(filePath, logCall.GetArguments()[2]?.ToString(), StringComparison.Ordinal);
+        Assert.Null(logCall.GetArguments()[3]);
+    }
+
     [Theory]
     [InlineData("HttpRequestException", HttpStatusCode.ServiceUnavailable, "Http request failed")]
     [InlineData("TimeoutException", HttpStatusCode.GatewayTimeout, "Speech recognition timed out")]
@@ -607,6 +649,11 @@ public class SttRecognizeCommandTests : IDisposable
             // Assert
             Assert.Equal(expectedStatus, response.Status);
             Assert.Contains(expectedMessage, response.Message);
+            var logCall = Assert.Single(_logger.ReceivedCalls(), call =>
+                call.GetMethodInfo().Name == nameof(ILogger.Log) &&
+                call.GetArguments()[0] is LogLevel.Error);
+            Assert.Null(logCall.GetArguments()[3]);
+            Assert.DoesNotContain(testFile, logCall.GetArguments()[2]?.ToString(), StringComparison.Ordinal);
         }
         finally
         {

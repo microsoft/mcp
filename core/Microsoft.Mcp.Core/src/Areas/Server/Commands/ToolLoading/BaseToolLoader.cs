@@ -378,7 +378,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Error during elicitation for tool '{Tool}': {Error}", toolName, ex.Message);
+            logger.LogError(ex, "Error during elicitation for tool '{Tool}'", toolName);
             RecordToolFailure(Activity.Current, ToolFailureReason.ElicitationFailed);
             return McpHelper.InjectToolIdMetadata(new CallToolResult
             {

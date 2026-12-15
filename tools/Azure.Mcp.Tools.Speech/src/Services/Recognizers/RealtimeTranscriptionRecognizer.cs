@@ -194,7 +194,7 @@ public class RealtimeTranscriptionRecognizer(IAzureService azureService, ILogger
             }
             catch (ApplicationException ex) when (ex.Message.Contains("SPXERR_UNEXPECTED_EOF", StringComparison.OrdinalIgnoreCase))
             {
-                _logger.LogError(ex, "The audio file appears to be empty or corrupted.");
+                _logger.LogError("The audio file appears to be empty or corrupted. ExceptionType: {ExceptionType}", ex.GetType().Name);
                 throw new InvalidOperationException("The audio file appears to be empty or corrupted. Please provide a valid audio file.", ex);
             }
             catch (Exception ex) when (IsGStreamerMissingError(ex))
@@ -216,8 +216,8 @@ public class RealtimeTranscriptionRecognizer(IAzureService azureService, ILogger
             catch (Exception ex) when (IsRetryableException(ex) && attempt < maxRetries)
             {
                 lastException = ex;
-                _logger.LogWarning(ex, "Retryable error occurred during speech recognition attempt {Attempt}/{MaxAttempts}: {ErrorMessage}",
-                    attempt + 1, maxRetries + 1, ex.Message);
+                _logger.LogWarning("Retryable error occurred during speech recognition attempt {Attempt}/{MaxAttempts}. ExceptionType: {ExceptionType}",
+                    attempt + 1, maxRetries + 1, ex.GetType().Name);
 
                 // Calculate delay for next attempt
                 if (attempt < maxRetries)
@@ -228,13 +228,14 @@ public class RealtimeTranscriptionRecognizer(IAzureService azureService, ILogger
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Non-retryable error during speech recognition from file.");
+                _logger.LogError("Non-retryable error during speech recognition from file. ExceptionType: {ExceptionType}", ex.GetType().Name);
                 throw;
             }
         }
 
         // If we've exhausted all retries, throw the last exception
-        _logger.LogError(lastException, "Speech recognition failed after {MaxRetries} retry attempts", maxRetries);
+        _logger.LogError("Speech recognition failed after {MaxRetries} retry attempts. ExceptionType: {ExceptionType}",
+            maxRetries, lastException?.GetType().Name ?? "Unknown");
         throw lastException ?? new InvalidOperationException("Speech recognition failed after maximum retry attempts");
     }
 

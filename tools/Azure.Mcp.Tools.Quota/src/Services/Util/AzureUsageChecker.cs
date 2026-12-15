@@ -135,7 +135,7 @@ public abstract class AzureUsageChecker : IUsageChecker
         }
         catch (Exception error)
         {
-            Logger.LogWarning("Error fetching quotas directly: {Error}", error.Message);
+            Logger.LogWarning(error, "Error fetching quotas directly");
             return null;
         }
     }

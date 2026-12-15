@@ -100,6 +100,7 @@ public class ResourceDiagnoseCommandTests : CommandUnitTestsBase<ResourceDiagnos
     [Fact]
     public async Task ExecuteAsync_ReturnsDiagnosticResult_WhenOnlyRequiredParametersProvided()
     {
+        const string question = "Why is private-customer-data missing?";
         // Arrange - only question and resource are required now
         var expectedResult = new DiagnosticResult(
             ["Insight 1"],
@@ -108,7 +109,7 @@ public class ResourceDiagnoseCommandTests : CommandUnitTestsBase<ResourceDiagnos
             "Microsoft.Web/sites");
 
         Service.DiagnoseResourceAsync(
-            "Why is my app slow?",
+            question,
             "myapp",
             Arg.Any<string?>(),
             Arg.Any<string?>(),
@@ -119,12 +120,19 @@ public class ResourceDiagnoseCommandTests : CommandUnitTestsBase<ResourceDiagnos
 
         // Act
         var response = await ExecuteCommandAsync(
-            "--question", "Why is my app slow?",
+            "--question", question,
             "--resource", "myapp");
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.Status);
         Assert.NotNull(response.Results);
+        var logCall = Assert.Single(Logger.ReceivedCalls(), call =>
+            call.GetMethodInfo().Name == nameof(ILogger.Log));
+        var message = logCall.GetArguments()[2]?.ToString();
+        Assert.NotNull(message);
+        Assert.Contains("myapp", message, StringComparison.Ordinal);
+        Assert.DoesNotContain(question, message, StringComparison.Ordinal);
+        Assert.DoesNotContain("private-customer-data", message, StringComparison.Ordinal);
     }
 
     [Fact]

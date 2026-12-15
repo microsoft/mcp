@@ -5,6 +5,7 @@ using System.Net;
 using Azure.Mcp.Tools.AzureTerraform.Commands;
 using Azure.Mcp.Tools.AzureTerraform.Models;
 using Azure.Mcp.Tools.AzureTerraform.Services;
+using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Tests.Client;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -66,12 +67,25 @@ public class AztfexportQueryCommandTests : CommandUnitTestsBase<AztfexportQueryC
     [Fact]
     public async Task ExecuteAsync_ServiceThrows_HandlesException()
     {
+        const string query = "type =~ 'Microsoft.Storage/storageAccounts' and name == 'private-customer'";
         Service.IsAztfexportAvailableAsync(Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException("Test error"));
+            .ThrowsAsync(new InvalidOperationException($"Failed to process query: {query}"));
 
-        var response = await ExecuteCommandAsync("--query", "type =~ 'Microsoft.Storage/storageAccounts'");
+        var response = await ExecuteCommandAsync("--query", query);
 
         Assert.NotEqual(HttpStatusCode.OK, response.Status);
+
+        var logCall = Assert.Single(Logger.ReceivedCalls(), call =>
+            call.GetMethodInfo().Name == nameof(ILogger.Log) &&
+            call.GetArguments()[0] is LogLevel.Error);
+        var logArguments = logCall.GetArguments();
+        var logMessage = logArguments[2]?.ToString();
+
+        Assert.NotNull(logMessage);
+        Assert.Contains(nameof(InvalidOperationException), logMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain(query, logMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("private-customer", logMessage, StringComparison.Ordinal);
+        Assert.Null(logArguments[3]);
     }
 
     [Theory]

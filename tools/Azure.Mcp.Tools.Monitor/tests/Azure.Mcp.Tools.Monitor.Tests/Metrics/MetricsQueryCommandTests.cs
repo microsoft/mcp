@@ -735,6 +735,13 @@ public class MetricsQueryCommandTests : SubscriptionCommandUnitTestsBase<Metrics
             Arg.Is<object>(o => o.ToString()!.Contains("Error querying metrics")),
             expectedException,
             Arg.Any<Func<object, Exception?, string>>());
+
+        var logCall = Assert.Single(Logger.ReceivedCalls(), call =>
+            call.GetMethodInfo().Name == nameof(ILogger.Log) &&
+            call.GetArguments()[0] is LogLevel.Error);
+        var state = Assert.IsAssignableFrom<IEnumerable<KeyValuePair<string, object?>>>(logCall.GetArguments()[2]);
+        Assert.Contains(state, entry => entry.Key == "MetricNames");
+        Assert.DoesNotContain(state, entry => entry.Key == "@MetricNames");
     }
 
     #endregion

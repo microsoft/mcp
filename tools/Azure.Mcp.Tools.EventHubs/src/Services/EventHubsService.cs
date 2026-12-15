@@ -586,7 +586,7 @@ public sealed class EventHubsService(IAzureService azureService, ILogger<EventHu
         }
         catch (InvalidOperationException ex) when (ex.Message.Contains("404"))
         {
-            _logger.LogInformation("Resource not found during event hub delete operation - considering successful. Event hub: '{EventHubName}', Error: {ErrorMessage}", eventHubName, ex.Message);
+            _logger.LogInformation(ex, "Resource not found during event hub delete operation - considering successful. Event hub: '{EventHubName}'", eventHubName);
             return false;
         }
     }
@@ -736,7 +736,7 @@ public sealed class EventHubsService(IAzureService azureService, ILogger<EventHu
         }
         catch (InvalidOperationException ex) when (ex.Message.Contains("404"))
         {
-            _logger.LogInformation("Resource not found during consumer group delete operation - considering successful. Consumer group: '{ConsumerGroupName}', Error: {ErrorMessage}", consumerGroupName, ex.Message);
+            _logger.LogInformation(ex, "Resource not found during consumer group delete operation - considering successful. Consumer group: '{ConsumerGroupName}'", consumerGroupName);
             return false;
         }
     }

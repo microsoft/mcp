@@ -273,7 +273,7 @@ public sealed partial class EndpointValidator(
             catch (Exception ex)
             {
                 // DNS resolution failure - treat as invalid for security
-                _logger.LogWarning(ex, "DNS resolution failed for '{Host}': {Message}", uri.Host, ex.Message);
+                _logger.LogWarning(ex, "DNS resolution failed for '{Host}'", uri.Host);
                 throw new SecurityException(
                     $"Unable to resolve hostname '{uri.Host}' for security validation. " +
                     "Ensure the hostname is publicly resolvable.");

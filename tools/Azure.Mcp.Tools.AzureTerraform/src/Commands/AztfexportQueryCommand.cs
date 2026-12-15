@@ -71,7 +71,7 @@ public sealed class AztfexportQueryCommand(
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error generating aztfexport query command for query: {Query}", options.Query);
+            _logger.LogError("Error generating aztfexport query command. ExceptionType: {ExceptionType}", ex.GetType().Name);
             HandleException(context, ex);
         }
 

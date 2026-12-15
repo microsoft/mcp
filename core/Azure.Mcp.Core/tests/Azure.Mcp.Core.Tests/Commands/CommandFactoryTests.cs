@@ -18,6 +18,7 @@ using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Core.Services.Telemetry;
 using Microsoft.Mcp.Tests;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Xunit;
 
 namespace Azure.Mcp.Core.Tests.Commands;
@@ -108,6 +109,47 @@ public class CommandFactoryTests
         Assert.Equal((int)HttpStatusCode.OK, exitCode);
         _telemetryService.Received(1).StartActivity(ActivityName.ToolExecuted, null, null);
         Assert.Equal("cli", activity.GetTagItem(TagName.ServerMode));
+    }
+
+    [Fact]
+    public async Task RootCommand_CommandThrows_LogsExceptionOutsideStructuredState()
+    {
+        var exception = new InvalidOperationException("private-customer-data");
+        var command = Substitute.For<IBaseCommand>();
+        command.Id.Returns("00000000-0000-0000-0000-000000000001");
+        command.Name.Returns("directCommand");
+        command.GetCommand().Returns(new Command("directCommand"));
+        command.Validate(Arg.Any<CommandResult>(), Arg.Any<CommandResponse?>()).Returns(new ValidationResult());
+        command.ExecuteAsync(
+            Arg.Any<CommandContext>(), Arg.Any<ParseResult>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(exception);
+
+        var area = Substitute.For<IAreaSetup>();
+        area.Name.Returns("name1");
+        area.RegisterCommands(Arg.Any<IServiceProvider>()).Returns(_ =>
+        {
+            var group = new CommandGroup("name1", "Test root");
+            group.AddCommand("directCommand", command);
+            return group;
+        });
+        var factory = new CommandFactory(
+            _serviceProvider, [area], _telemetryService, _configurationOptions, _logger);
+
+        var exitCode = await factory.RootCommand.Parse(["name1", "directCommand"])
+            .InvokeAsync(null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, exitCode);
+        var logCall = Assert.Single(_logger.ReceivedCalls(), call =>
+            call.GetMethodInfo().Name == nameof(ILogger.Log) &&
+            call.GetArguments()[0] is LogLevel.Error);
+        var arguments = logCall.GetArguments();
+        Assert.Same(exception, arguments[3]);
+        var message = arguments[2]?.ToString();
+        Assert.NotNull(message);
+        Assert.Contains("directCommand", message, StringComparison.Ordinal);
+        Assert.DoesNotContain(exception.Message, message, StringComparison.Ordinal);
+        var state = Assert.IsAssignableFrom<IEnumerable<KeyValuePair<string, object?>>>(arguments[2]);
+        Assert.DoesNotContain(state, entry => entry.Value is Exception);
     }
 
     [Fact]

@@ -340,6 +340,7 @@ protected override string GetErrorMessage(Exception ex) => ex switch
 - **Sanitizing sensitive exceptions:** Overriding `GetErrorMessage` changes only `response.Message`; `BaseCommand.HandleException` still serializes `ex.Message` into `response.Results` (`ExceptionResult.Message`), and `_logger.LogError(ex, ...)` logs the full exception chain (including any inner exception). When a downstream exception may carry tokens, keys, or secret backend bodies in `ex.Message`, replace it with a safe exception (without attaching the sensitive raw inner exception) that preserves the intended status mapping *before* logging and calling `HandleException`, and assert on both captured logs and the full serialized response in tests.
 - Do **not** remap `OnBehalfOfUserTokenRequiredException` away from `403 Forbidden` (it derives from `Exception`, not `InvalidOperationException`, specifically so commands do not mask it as a retryable 5xx error).
 - Never log raw option objects (`{@Options}`) — log only individually named, known-safe fields (`Name`, `options.Subscription`, `options.ResourceGroup`).
+- Do not log free-text user input (such as queries or questions), local file paths, or raw request and response bodies. Pass an exception through the logger's exception argument only if its details are safe for the configured sinks; never put `ex.Message` or `ex.ToString()` in a log template value. If only the exception type or status code is safe to log, log that metadata instead of the exception.
 
 ## Azure Service Integration and Sovereign Clouds
 

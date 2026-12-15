@@ -294,12 +294,12 @@ public sealed class RegistryToolLoader(
                     }
                     catch (InvalidOperationException ex)
                     {
-                        _logger.LogWarning("Failed to create client for provider {ProviderName}: {Error}", serverMetadata.Name, ex.Message);
+                        _logger.LogWarning(ex, "Failed to create client for provider {ProviderName}", serverMetadata.Name);
                         return (serverMetadata.Name, serverMetadata.ToolPrefix, null, (IEnumerable<Tool>?)null);
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogWarning("Failed to start client for provider {ProviderName}: {Error}", serverMetadata.Name, ex.Message);
+                        _logger.LogWarning(ex, "Failed to start client for provider {ProviderName}", serverMetadata.Name);
                         return (serverMetadata.Name, serverMetadata.ToolPrefix, null, (IEnumerable<Tool>?)null);
                     }
 
@@ -317,7 +317,7 @@ public sealed class RegistryToolLoader(
                     }
                     catch (Exception ex) when (ex is not ToolListPaginationException)
                     {
-                        _logger.LogWarning("Failed to list tools for provider {ProviderName}: {Error}", serverMetadata.Name, ex.Message);
+                        _logger.LogWarning(ex, "Failed to list tools for provider {ProviderName}", serverMetadata.Name);
                         return (serverMetadata.Name, serverMetadata.ToolPrefix, (McpClient?)null, (IEnumerable<Tool>?)null);
                     }
                 }
