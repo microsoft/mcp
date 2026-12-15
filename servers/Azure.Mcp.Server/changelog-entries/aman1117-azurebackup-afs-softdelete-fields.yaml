@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed Azure Backup `protecteditem get` dropping soft-delete state for Azure Files (`AzureFileShare`) protected items. `isScheduledForDeferredDelete`, `deferredDeletedOn`, `deferredDeleteTimeRemaining`, `isDeferredDeleteScheduleUpcoming`, and `isRehydrate` are now returned, so a soft-deleted file share is distinguishable from one with protection stopped and data retained."
