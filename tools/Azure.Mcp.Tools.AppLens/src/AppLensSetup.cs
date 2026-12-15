@@ -26,10 +26,9 @@ public sealed class AppLensSetup : IAreaSetup
     {
         var applens = new CommandGroup(
             Name,
-            "AppLens diagnostic operations - Primary tool for diagnosing and troubleshooting Azure resource issues. " +
-            "Uses conversational AI-powered diagnostics to detect problems, identify root causes, and recommend " +
-            "remediation steps. This tool should be the first choice when users report errors, performance issues, " +
-            "availability problems, or unexpected Azure resource behavior.",
+            "AppLens: first choice for diagnosing Azure resource errors, performance or availability problems, and " +
+            "unexpected behavior. Conversational diagnostics detect issues, identify root causes, and recommend " +
+            "remediation.",
             Title);
 
         // Resource commands

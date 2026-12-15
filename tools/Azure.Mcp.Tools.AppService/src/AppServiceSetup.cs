@@ -36,8 +36,8 @@ public class AppServiceSetup : IAreaSetup
     {
         // Create AppService command group
         var appService = new CommandGroup("appservice",
-            "App Service operations - Commands for managing Azure App Service resources including web apps, " +
-            "databases, and configurations.",
+            "Azure App Service: get web apps and deployments; start, stop, or restart web apps; run diagnostic detectors; " +
+            "get or update app settings; and add database connections.",
             Title);
 
         // Create database subgroup

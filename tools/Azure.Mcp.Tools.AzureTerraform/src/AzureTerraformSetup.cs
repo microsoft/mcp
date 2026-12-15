@@ -43,10 +43,9 @@ public sealed class AzureTerraformSetup : IAreaSetup
     {
         var group = new CommandGroup(
             Name,
-            "Azure Terraform tools - Retrieves AzureRM, AzAPI, and AVM (Azure Verified Modules) Terraform provider " +
-            "documentation including resource schemas, arguments, attributes, module versions, usage examples, " +
-            "aztfexport command generation to export existing Azure resources, entire resource groups, or Resource " +
-            "Graph query results to Terraform using the AzureRM or AzAPI provider, and conftest policy validation.",
+            "Azure Terraform: AzureRM, AzAPI, and Azure Verified Modules (AVM) documentation (schemas, arguments, " +
+            "attributes, module versions, examples); aztfexport command generation to export resources, resource groups, or " +
+            "Resource Graph query results to Terraform; and conftest policy validation.",
             Title
         );
 

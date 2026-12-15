@@ -26,9 +26,8 @@ public class RedisSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var redis = new CommandGroup(Name,
-            "Redis operations - Commands for managing Azure Redis resources. Includes operations for listing " +
-            "Redis resources, databases, and data access policies, in both the Azure Managed Redis and legacy " +
-            "Azure Cache for Redis services, as well as for creating Azure Managed Redis resources.",
+            "Azure Redis: list resources, databases, and data access policies for Azure Managed Redis and legacy Azure " +
+            "Cache for Redis, and create Azure Managed Redis resources.",
             Title);
 
         redis.AddCommand<ResourceListCommand>(serviceProvider);

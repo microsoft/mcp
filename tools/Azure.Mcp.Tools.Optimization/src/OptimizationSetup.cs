@@ -27,9 +27,8 @@ public class OptimizationSetup : IAreaSetup
     {
         var optimization = new CommandGroup(
             Name,
-            "Azure optimization operations - Discover cost optimization recommendations for a subscription, " +
-            "compare alternative compute resize/SKU options, and explain a recommendation with current-versus-target " +
-            "utilization projections. Requires Azure subscription context.",
+            "Azure cost optimization: list a subscription's cost recommendations, compare alternative compute resize/SKU " +
+            "options, and explain a recommendation with current-versus-target utilization projections.",
             Title);
 
         var recommendation = new CommandGroup(

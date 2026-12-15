@@ -26,9 +26,9 @@ public class InsightsSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var insights = new CommandGroup(Name,
-            "Insights operations - Commands for deriving insights from existing Azure infrastructure. Aggregates " +
-            "Azure Resource Graph data and uses MCP sampling to surface dominant patterns (region, sku, security " +
-            "posture, tagging conventions, resource pairing).",
+            "Derive insights about existing Azure infrastructure: aggregates Azure Resource Graph data and uses MCP " +
+            "sampling to surface dominant patterns (regions, SKUs, security posture, tagging conventions, resource " +
+            "pairings).",
             Title);
 
         var getCommand = serviceProvider.GetRequiredService<InsightsGetCommand>();

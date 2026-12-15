@@ -25,7 +25,7 @@ public class FunctionAppSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var functionApp = new CommandGroup(Name,
-            "Function App operations - Commands for managing and accessing Azure Function App resources.",
+            "Get Azure Function App (deployed function app resource) details. For generating Functions code, use functions.",
             Title);
 
         functionApp.AddCommand<FunctionAppGetCommand>(serviceProvider);

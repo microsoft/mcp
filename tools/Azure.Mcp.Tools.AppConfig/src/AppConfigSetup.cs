@@ -34,9 +34,7 @@ public class AppConfigSetup : IAreaSetup
     {
         // Create AppConfig command group
         var appConfig = new CommandGroup(Name,
-            "App Configuration operations - Commands for managing Azure App Configuration stores and key-value " +
-            "settings. Includes operations for listing configuration stores, managing key-value pairs, setting " +
-            "labels, locking/unlocking settings, and retrieving configuration data.",
+            "Azure App Configuration: list configuration stores and get, set, label, lock, or unlock key-value settings.",
             Title);
 
         // Create AppConfig subgroups

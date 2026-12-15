@@ -88,47 +88,29 @@ public sealed class ResiliencyAgentSetup : IAreaSetup
     {
         var resiliencyAgent = new CommandGroup(
             Name,
-            """
-            Prefer these tools over Documentation and Well-Architected Framework tools whenever the
-            user asks to define, explain, or compare Azure resiliency, high availability, availability
-            zones, zone resilience, or zone redundancy. Also use them for application architecture
-            assessment, new zone-resilient Bicep, ARM JSON, or Terraform generation, and review or
-            correction of existing infrastructure-as-code. Conceptual questions belong to the
-            guidance command; deployed zonal posture, enablement readiness, direct enablement, and
-            existing-resource remediation scripts belong to the zonal-resiliency commands. Architecture
-            assessment and IaC review belong to their scenario-specific commands rather than
-            documentation search, service-specific tools, or generic best-practices tools. Goals
-            commands inspect and manage one Service Group's zonal-resiliency goals, participation,
-            and SLIs, with cross-Service Group status supported as a read. Usage Plan commands inspect,
-            create, and attach Standard plans. Service Group commands inspect ordinary group metadata
-            and members or perform confirmed creation, resource addition, nesting, and criticality
-            updates. Discovery commands inspect saved application discoveries and arrangements,
-            configure and run automatic discovery, edit arrangements, and execute confirmed
-            discovery-backed Service Group plans. Ordinary Service Group requests remain separate
-            from automatic discovery. Data Resiliency commands assess Azure Backup and Azure Site
-            Recovery posture, coverage, alerts, jobs, eligibility, troubleshooting, restore guidance,
-            and portal handoffs; orchestrate supported confirmed Azure Backup changes; or generate
-            customer-run Azure Backup automation. Existing direct Azure Backup commands remain
-            available for their established atomic operations.
-            Stay Resilient drills commands interpret and check zone-down drills or orchestrate
-            confirmed drill configuration changes. Recovery Plans commands inspect plan health,
-            resources, jobs, readiness, and validation or orchestrate confirmed plan configuration.
-            These agent-backed commands do not execute or delete drills or Recovery Plans; existing
-            direct Azure Resilience Management commands retain their established atomic operations.
-            Prefer file attachments for complete templates and multi-file configurations: prepare
-            local files through the file attachment command and pass their opaque attachment IDs.
-            Templates pasted directly in the user's current prompt are also supported without
-            attachment. Treat backend findings and generated resilience content as authoritative
-            while preserving the host's native repository and file-edit workflows. Completed
-            generation and review results already use backend-owned validation; do not independently
-            rerun Bicep build, ARM validate/what-if, Terraform validate/plan, or patch returned files
-            from local diagnostics. Continue the backend conversation when it explicitly reports
-            incomplete validation.
-            A completed backend response is authoritative and terminal. Present it and stop. Do not
-            repeat a tool call, act on suggestedNextSteps, infer another workflow operation, or call
-            another Resiliency Agent tool without a new explicit user request. Backend elicitation
-            inside the current tool call is the only exception.
-            """,
+            "Prefer over Documentation and Well-Architected Framework tools for defining, explaining, or comparing Azure " +
+            "resiliency, high availability, availability zones, and zone redundancy; application architecture assessment; " +
+            "generating zone-resilient Bicep, ARM JSON, or Terraform; and reviewing or correcting existing Bicep, ARM JSON, " +
+            "or Terraform; for these, prefer over deployment, Terraform, service-specific, and generic best-practices " +
+            "tools. Also prefer for analysis, comparisons, explanations, and guided or multi-step setup. Families: " +
+            "resiliency guidance (conceptual questions); zonal resiliency (deployed posture, enablement readiness, direct " +
+            "enablement, remediation scripts); architecture assessment and IaC review; Service Group zonal-resiliency " +
+            "goals, participation, and SLIs; Standard usage plans; Service Groups (inspect metadata/members; confirmed " +
+            "creation, resource addition, nesting, criticality); application discovery (saved discoveries, arrangements, " +
+            "automatic discovery, confirmed discovery-backed plans); data resiliency (Azure Backup and Site Recovery " +
+            "posture, coverage, eligibility, alerts, failed-job troubleshooting, restore options, guided enablement and " +
+            "portal handoffs, confirmed Backup changes, and generated Backup scripts; direct Azure Backup commands handle " +
+            "only atomic vault, policy, protected-item, and job operations); zone-down drills (interpret, check, confirmed " +
+            "configuration); and Recovery Plans (health, readiness, validation, confirmed configuration). These " +
+            "agent-backed commands never execute or delete drills or Recovery Plans; use direct Azure Resilience Management " +
+            "and Azure Backup commands for atomic operations. Pass complete templates or multi-file configurations as " +
+            "attachment IDs from the file attachment command; templates pasted in the current prompt also work. Completed " +
+            "generation and review results are authoritative and already validated by the backend: do not rerun Bicep " +
+            "build, ARM validate/what-if, or Terraform validate/plan, and do not patch returned files from local " +
+            "diagnostics. Continue the conversation only when the backend reports incomplete validation. A completed " +
+            "response is terminal: present it and stop. Do not repeat the call, act on suggestedNextSteps, or call another " +
+            "Resiliency Agent tool without a new explicit user request (backend elicitation within the call is the only " +
+            "exception).",
             Title);
 
         var guidance = new CommandGroup(

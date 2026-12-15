@@ -37,9 +37,8 @@ public class LoadTestingSetup : IAreaSetup
         // Create Load Testing command group
         var service = new CommandGroup(
             Name,
-            "Load Testing operations - Commands for managing Azure Load Testing resources, test configurations, " +
-            "and test runs. Includes operations for creating and managing load test resources, configuring test " +
-            "scripts, executing performance tests, and monitoring test results.",
+            "Azure Load Testing: create and list load test resources, create and get test configurations, and create, " +
+            "update, and get test runs and their results.",
             Title);
 
         // Create Load Test subgroups

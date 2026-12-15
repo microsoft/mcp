@@ -32,7 +32,7 @@ public class NetAppFilesSetup : IAreaSetup
     {
         var root = new CommandGroup(
             Name,
-            "Azure NetApp Files operations for managing enterprise file storage resources.",
+            "Azure NetApp Files: create, get, and update NetApp accounts and capacity pools.",
             Title);
 
         var account = new CommandGroup("account", "Azure NetApp Files account operations.");

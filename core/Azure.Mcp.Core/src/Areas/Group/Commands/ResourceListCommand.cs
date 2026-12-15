@@ -16,12 +16,8 @@ namespace Azure.Mcp.Core.Areas.Group.Commands;
     Id = "b1c2d3e4-f5a6-7890-abcd-ef1234567890",
     Name = "list",
     Title = "List Resources in Resource Group",
-    Description = """
-        List all resources in a resource group. This command retrieves all resources available
-        in the specified resource group within the given subscription. Results include resource
-        names, IDs, types, and locations. The command returns a JSON object with a `resources`
-        array containing these entries.
-        """,
+    Description = "List resources in a resource group. Returns a JSON object with a `resources` array of names, IDs, types, and " +
+        "locations.",
     OperationPlane = ToolOperationPlane.Control,
     Destructive = false,
     Idempotent = true,

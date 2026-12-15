@@ -36,8 +36,7 @@ public class CosmosSetup : IAreaSetup
     {
         // Create Cosmos command group
         var cosmos = new CommandGroup(Name,
-            "Cosmos DB operations - Commands for managing and querying Azure Cosmos DB resources. Includes " +
-            "operations for accounts, databases, containers, and document queries.",
+            "Azure Cosmos DB: manage and query accounts, databases, containers, and documents.",
             Title);
 
         // Consolidated hierarchical list command

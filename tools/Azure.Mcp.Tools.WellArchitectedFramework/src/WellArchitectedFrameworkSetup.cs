@@ -24,9 +24,8 @@ public class WellArchitectedFrameworkSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var wellArchitectedCommandGroup = new CommandGroup(Name,
-            "Azure Well-Architected Framework operations - Commands for accessing guidance, best practices, and " +
-            "recommendations based on the Azure Well-Architected Framework pillars (reliability, security, cost " +
-            "optimization, operational excellence, and performance efficiency).",
+            "Azure Well-Architected Framework guidance for the reliability, security, cost optimization, operational " +
+            "excellence, and performance efficiency pillars.",
             Title);
 
         // Register serviceguide command group

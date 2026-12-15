@@ -36,9 +36,8 @@ public class PostgresSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var pg = new CommandGroup(Name,
-            "PostgreSQL operations - Commands for managing Azure Database for PostgreSQL Flexible Server " +
-            "resources. Includes operations for listing servers and databases, executing SQL queries, managing " +
-            "table schemas, and configuring server parameters.",
+            "Azure Database for PostgreSQL Flexible Server: list servers, databases, and tables; run SQL queries; get table " +
+            "schemas and server configuration; get or set server parameters. Security-sensitive parameters are blocked.",
             Title);
 
         // Consolidated hierarchical list command

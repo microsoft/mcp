@@ -30,9 +30,8 @@ public class PricingSetup : IAreaSetup
     {
         var pricing = new CommandGroup(
             Name,
-            "Azure Retail Pricing operations - Get Azure retail pricing for SKUs, services, regions and " +
-            "compare pricing across different options. For Bicep/ARM template cost estimation, read the " +
-            "template file, extract resource SKUs, then call 'pricing get' for each resource to build a cost estimate.",
+            "Get Azure retail prices for SKUs, services, and regions and compare pricing options. To estimate Bicep/ARM " +
+            "template costs, read the template, extract each resource SKU, and call pricing get per resource.",
             Title);
 
         pricing.AddCommand<PricingGetCommand>(serviceProvider);

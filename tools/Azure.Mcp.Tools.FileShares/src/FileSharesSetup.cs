@@ -44,7 +44,8 @@ public class FileSharesSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var fileShares = new CommandGroup(Name,
-            "File Shares operations - Commands for managing Azure File Shares.",
+            "Azure File Shares: create, get, update, and delete file shares and snapshots; check name availability; get " +
+            "limits, usage, and provisioning recommendations; manage private endpoint connections.",
             Title);
 
         var fileShare = new CommandGroup("fileshare", "File share operations - Commands for managing file shares.");

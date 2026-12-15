@@ -27,8 +27,7 @@ public class MarketplaceSetup : IAreaSetup
     {
         // Create Marketplace command group
         var marketplace = new CommandGroup(Name,
-            "Marketplace operations - Commands for managing and accessing Azure Marketplace " +
-            "products and offers.",
+            "Azure Marketplace: list and get Marketplace products and offers.",
             Title);
 
         // Create Product subgroup
