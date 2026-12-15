@@ -806,8 +806,7 @@ public class ServerToolLoaderTests
         Assert.Equal(2, executedParameters.Count);
         Assert.Equal("sampled-subscription", executedParameters["subscription"]);
         Assert.Equal(3, executedParameters["limit"]);
-        await server.Received(1).SendRequestAsync(
-            Arg.Is<JsonRpcRequest>(rpc => BaseToolLoaderTests.IsUserSamplingRequest(rpc)), Arg.Any<CancellationToken>());
+        await BaseToolLoaderTests.AssertSamplingRequestsAsync(server, 1);
     }
 
     [Theory]
@@ -846,8 +845,7 @@ public class ServerToolLoaderTests
         activity.AssertTagEquals(TagName.ToolName, TagConstants.Unknown);
         activity.AssertTagEquals(TagName.ToolArea, "storage");
         Assert.Equal(0, executions);
-        await server.Received(1).SendRequestAsync(
-            Arg.Is<JsonRpcRequest>(rpc => BaseToolLoaderTests.IsUserSamplingRequest(rpc)), Arg.Any<CancellationToken>());
+        await BaseToolLoaderTests.AssertSamplingRequestsAsync(server, 1);
     }
 
     [Theory]
@@ -882,8 +880,7 @@ public class ServerToolLoaderTests
 
         BaseToolLoaderTests.AssertUnknownCommandResult(result, "storage", "invalid_command", "storage_alpha");
         Assert.Equal(0, executions);
-        await server.Received(1).SendRequestAsync(
-            Arg.Is<JsonRpcRequest>(rpc => BaseToolLoaderTests.IsUserSamplingRequest(rpc)), Arg.Any<CancellationToken>());
+        await BaseToolLoaderTests.AssertSamplingRequestsAsync(server, 1);
     }
 
     [Theory]
@@ -920,8 +917,8 @@ public class ServerToolLoaderTests
         Assert.Contains("Catalog detail.", text);
         Assert.Contains("\"inputSchema\"", text);
         Assert.Equal(0, executions);
-        await server.Received(supportsSampling && !string.IsNullOrWhiteSpace(intent) ? 1 : 0).SendRequestAsync(
-            Arg.Is<JsonRpcRequest>(rpc => BaseToolLoaderTests.IsUserSamplingRequest(rpc)), Arg.Any<CancellationToken>());
+        await BaseToolLoaderTests.AssertSamplingRequestsAsync(
+            server, supportsSampling && !string.IsNullOrWhiteSpace(intent) ? 1 : 0);
     }
 
     private static Tool CreateRoutingTool(string name, bool readOnly = true, bool localRequired = false)

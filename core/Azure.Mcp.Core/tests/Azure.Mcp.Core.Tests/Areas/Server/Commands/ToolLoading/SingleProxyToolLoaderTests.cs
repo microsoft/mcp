@@ -416,8 +416,7 @@ public class SingleProxyToolLoaderTests
             Arg.Any<CommandContext>(), Arg.Any<ParseResult>(), Arg.Any<CancellationToken>());
         await discoveryStrategy.DidNotReceive().GetOrCreateClientAsync(
             Arg.Any<string>(), Arg.Any<McpClientOptions?>(), Arg.Any<CancellationToken>());
-        await server.Received(supportsSampling ? 1 : 0).SendRequestAsync(
-            Arg.Is<JsonRpcRequest>(rpc => BaseToolLoaderTests.IsUserSamplingRequest(rpc)), Arg.Any<CancellationToken>());
+        await BaseToolLoaderTests.AssertSamplingRequestsAsync(server, supportsSampling ? 1 : 0);
     }
 
     [Fact]
@@ -452,8 +451,7 @@ public class SingleProxyToolLoaderTests
 
         Assert.NotEqual(true, result.IsError);
         Assert.Equal("Listed accounts", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
-        await server.Received(1).SendRequestAsync(
-            Arg.Is<JsonRpcRequest>(rpc => BaseToolLoaderTests.IsUserSamplingRequest(rpc)), Arg.Any<CancellationToken>());
+        await BaseToolLoaderTests.AssertSamplingRequestsAsync(server, 1);
     }
 
     [Fact]

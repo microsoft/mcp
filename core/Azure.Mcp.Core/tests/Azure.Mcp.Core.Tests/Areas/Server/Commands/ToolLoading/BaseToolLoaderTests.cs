@@ -251,11 +251,21 @@ public class BaseToolLoaderTests
         return server;
     }
 
-    internal static bool IsUserSamplingRequest(JsonRpcRequest rpc) =>
-        rpc.Method == "sampling/createMessage"
-        && rpc.Params?["messages"] is JsonArray messages
-        && messages.Count > 0
-        && messages.All(message => message?["role"]?.GetValue<string>() == "user");
+    internal static async Task AssertSamplingRequestsAsync(McpServer server, int expectedCount)
+    {
+        await server.Received(expectedCount).SendRequestAsync(
+            Arg.Is<JsonRpcRequest>(rpc => rpc.Method == RequestMethods.SamplingCreateMessage),
+            Arg.Any<CancellationToken>());
+        if (expectedCount > 0)
+        {
+            await server.Received(expectedCount).SendRequestAsync(
+                Arg.Is<JsonRpcRequest>(rpc => rpc.Method == RequestMethods.SamplingCreateMessage
+                    && rpc.Params?["messages"] is JsonArray messages
+                    && messages.Count > 0
+                    && messages.All(message => message?["role"]?.GetValue<string>() == "user")),
+                Arg.Any<CancellationToken>());
+        }
+    }
 
     internal static RequestContext<CallToolRequestParams> CreateCommandRequest(
         McpServer server,
