@@ -44,6 +44,17 @@ public sealed class AzqrCommand(
     private readonly IExternalProcessService _processService = processService;
     private readonly int _processTimeoutSeconds = processTimeoutSeconds;
 
+    public override void ValidateOptions(AzqrOptions options, ValidationResult validationResult)
+    {
+        base.ValidateOptions(options, validationResult);
+
+        if (options.ResourceGroup is not null && !IsValidResourceGroupName(options.ResourceGroup))
+        {
+            const string message = "--resource-group must be a valid Azure resource group name (1-90 characters; letters, digits, _, (, ), -, and ., not ending in .).";
+            validationResult.AddError(message, message);
+        }
+    }
+
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, AzqrOptions options, CancellationToken cancellationToken)
     {
         var response = context.Response;
@@ -53,17 +64,18 @@ public sealed class AzqrCommand(
             var azqrPath = _azqrCliService.GetSupportedExecutablePath() ?? throw new FileNotFoundException("Azure Quick Review CLI (azqr) version 3.0.0 or later was not found in PATH. Please ensure a supported version of azqr is installed. Go to https://aka.ms/azqr to learn more about how to install Azure Quick Review CLI.");
 
             var subscription = await _azureService.GetSubscription(options.Subscription!, options.Tenant, cancellationToken: cancellationToken);
+            var subscriptionId = subscription.Data.SubscriptionId;
 
             // Compose azqr command
-            var command = $"scan --subscription-id {subscription.Id}";
+            var command = $"scan --subscription-id {subscriptionId}";
             if (!string.IsNullOrWhiteSpace(options.ResourceGroup))
             {
-                command += $" --resource-group {options.ResourceGroup}";
+                command += $" --resource-group \"{options.ResourceGroup}\"";
             }
 
             var tempDir = Path.GetTempPath();
             var dateString = _dateTimeProvider.UtcNow.ToString("yyyyMMdd-HHmmss");
-            var reportFileName = Path.Combine(tempDir, $"azqr-report-{options.Subscription}-{dateString}");
+            var reportFileName = Path.Combine(tempDir, $"azqr-report-{subscriptionId}-{dateString}");
 
             // Azure Quick Review always appends the file extension to the report file's name, we need to create a new path with the file extension to check for the existence of the report file.
             var xlsxReportFilePath = $"{reportFileName}.xlsx";
@@ -103,4 +115,8 @@ public sealed class AzqrCommand(
         }
     }
 
+    private static bool IsValidResourceGroupName(string value) =>
+        value.Length is >= 1 and <= 90 &&
+        value[^1] != '.' &&
+        value.All(static character => char.IsLetterOrDigit(character) || character is '_' or '(' or ')' or '-' or '.');
 }

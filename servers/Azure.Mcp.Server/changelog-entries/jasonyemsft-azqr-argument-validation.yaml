@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed `extension azqr` to reject `--resource-group` values that aren't valid Azure resource group names and to quote the value passed to `azqr`, so values containing spaces can no longer add extra `azqr` arguments. The scan and report file names now use the resolved subscription ID instead of the full ARM resource ID or the raw `--subscription` value."
