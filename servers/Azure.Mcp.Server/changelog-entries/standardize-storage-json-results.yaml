@@ -1,4 +1,0 @@
-pr: 4298
-changes:
-  - section: "Bugs Fixed"
-    description: "Preserve non-null default values, including false and zero, in Storage tool JSON results while continuing to omit null properties."

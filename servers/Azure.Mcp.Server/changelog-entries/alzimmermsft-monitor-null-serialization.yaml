@@ -1,4 +1,0 @@
-pr: 4300
-changes:
-  - section: "Breaking Changes"
-    description: "Monitor-owned non-nullable result properties are omitted when their runtime values are null."
