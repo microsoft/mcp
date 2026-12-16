@@ -57,16 +57,17 @@ public sealed class DeviceProvisioningOnboardingStatusCommand(
 
         if (options.RegistrationIds is not { Length: >= 1 })
         {
-            validationResult.Errors.Add(
-                $"--registration-ids must contain between 1 and {MaximumDeviceCount} registration IDs.");
+            var message = $"--registration-ids must contain between 1 and {MaximumDeviceCount} registration IDs.";
+            validationResult.AddError(message, message);
             return;
         }
 
         if (options.RegistrationIds.Length > MaximumDeviceCount)
         {
-            validationResult.Errors.Add(
+            validationResult.AddError(
                 $"Received {options.RegistrationIds.Length} registration IDs; this request supports at most {MaximumDeviceCount}. " +
-                "No devices were assessed. Submit the cohort in batches of 10 or fewer.");
+                "No devices were assessed. Submit the cohort in batches of 10 or fewer.",
+                "--registration-ids exceeds the maximum number of registration IDs.");
             return;
         }
 
@@ -80,8 +81,9 @@ public sealed class DeviceProvisioningOnboardingStatusCommand(
             if (!string.IsNullOrWhiteSpace(registrationId) &&
                 !registrationIds.Add(registrationId))
             {
-                validationResult.Errors.Add(
-                    $"--registration-ids contains duplicate registration ID '{registrationId}'.");
+                validationResult.AddError(
+                    $"--registration-ids contains duplicate registration ID '{registrationId}'.",
+                    "--registration-ids contains a duplicate registration ID.");
             }
         }
 
@@ -89,8 +91,8 @@ public sealed class DeviceProvisioningOnboardingStatusCommand(
             (options.ExpectedHub.Length > 253 ||
              Uri.CheckHostName(options.ExpectedHub) != UriHostNameType.Dns))
         {
-            validationResult.Errors.Add(
-                "--expected-hub must be a valid DNS hostname without a scheme, port, path, or line breaks.");
+            const string message = "--expected-hub must be a valid DNS hostname without a scheme, port, path, or line breaks.";
+            validationResult.AddError(message, message);
         }
     }
 

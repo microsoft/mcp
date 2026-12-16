@@ -48,8 +48,8 @@ public sealed class DrillRunMarkCompleteCommand(ILogger<DrillRunMarkCompleteComm
 
         if (!TryResolveStage(options.Stage, out _))
         {
-            validationResult.Errors.Add(
-                $"--stage must be one of: {string.Join(", ", AllowedStages)}.");
+            var message = $"--stage must be one of: {string.Join(", ", AllowedStages)}.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -105,7 +105,8 @@ public sealed class DrillRunMarkCompleteCommand(ILogger<DrillRunMarkCompleteComm
     {
         if (string.IsNullOrWhiteSpace(value) || value.Contains('/'))
         {
-            validationResult.Errors.Add($"{optionName} must be a single non-empty path segment.");
+            var message = $"{optionName} must be a single non-empty path segment.";
+            validationResult.AddError(message, message);
         }
     }
 

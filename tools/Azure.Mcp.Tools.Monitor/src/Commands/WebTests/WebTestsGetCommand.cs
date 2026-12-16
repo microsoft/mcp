@@ -41,7 +41,8 @@ public sealed class WebTestsGetCommand(ILogger<WebTestsGetCommand> logger, IMoni
 
         if (!string.IsNullOrEmpty(options.WebtestResource) && string.IsNullOrEmpty(options.ResourceGroup))
         {
-            validationResult.Errors.Add("The --resource-group option is required when --webtest-resource is specified.");
+            const string message = "The --resource-group option is required when --webtest-resource is specified.";
+            validationResult.AddError(message, message);
         }
     }
 

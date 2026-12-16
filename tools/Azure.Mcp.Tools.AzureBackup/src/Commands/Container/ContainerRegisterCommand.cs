@@ -64,14 +64,16 @@ public sealed class ContainerRegisterCommand(ILogger<ContainerRegisterCommand> l
 
         if (options.StorageAccount is { Length: > 2048 })
         {
-            validationResult.Errors.Add("The --storage-account value must not exceed 2048 characters.");
+            const string message = "The --storage-account value must not exceed 2048 characters.";
+            validationResult.AddError(message, message);
         }
 
         var hasStorageAccount = !string.IsNullOrWhiteSpace(options.StorageAccount);
         var hasVm = !string.IsNullOrWhiteSpace(options.Vm);
         if (hasStorageAccount == hasVm)
         {
-            validationResult.Errors.Add("Provide exactly one of --storage-account (Azure File shares) or --vm (in-guest workloads such as SQL Server in an Azure VM).");
+            const string message = "Provide exactly one of --storage-account (Azure File shares) or --vm (in-guest workloads such as SQL Server in an Azure VM).";
+            validationResult.AddError(message, message);
             return;
         }
 
@@ -79,7 +81,8 @@ public sealed class ContainerRegisterCommand(ILogger<ContainerRegisterCommand> l
         {
             if (!string.IsNullOrWhiteSpace(options.WorkloadType))
             {
-                validationResult.Errors.Add("The --workload-type option is only valid with --vm.");
+                const string message = "The --workload-type option is only valid with --vm.";
+                validationResult.AddError(message, message);
             }
 
             return;
@@ -87,26 +90,33 @@ public sealed class ContainerRegisterCommand(ILogger<ContainerRegisterCommand> l
 
         if (options.AcquireLock is not null)
         {
-            validationResult.Errors.Add("The --acquire-lock option only applies to --storage-account registrations.");
+            const string message = "The --acquire-lock option only applies to --storage-account registrations.";
+            validationResult.AddError(message, message);
         }
 
+        // Supported type names come from the static registry, so they are telemetry-safe.
         var supportedTypes = string.Join(", ", RsvDatasourceRegistry.ContainerRegistrationTypeNames);
         if (string.IsNullOrWhiteSpace(options.WorkloadType))
         {
-            validationResult.Errors.Add($"The --workload-type option is required with --vm. Supported values: {supportedTypes}.");
+            var message = $"The --workload-type option is required with --vm. Supported values: {supportedTypes}.";
+            validationResult.AddError(message, message);
         }
         else if (RsvDatasourceRegistry.ResolveForContainerRegistration(options.WorkloadType) is null)
         {
-            validationResult.Errors.Add($"Workload type '{options.WorkloadType}' does not support VM container registration. Supported values: {supportedTypes}.");
+            validationResult.AddError(
+                $"Workload type '{options.WorkloadType}' does not support VM container registration. Supported values: {supportedTypes}.",
+                $"The --workload-type value does not support VM container registration. Supported values: {supportedTypes}.");
         }
 
         if (options.Vm!.Length > 2048)
         {
-            validationResult.Errors.Add("The --vm value must not exceed 2048 characters.");
+            const string message = "The --vm value must not exceed 2048 characters.";
+            validationResult.AddError(message, message);
         }
         else if (options.Vm.StartsWith('/') && !IsVirtualMachineResourceId(options.Vm))
         {
-            validationResult.Errors.Add("The --vm value must be a VM name or a fully qualified ARM resource ID of type 'Microsoft.Compute/virtualMachines'.");
+            const string message = "The --vm value must be a VM name or a fully qualified ARM resource ID of type 'Microsoft.Compute/virtualMachines'.";
+            validationResult.AddError(message, message);
         }
     }
 

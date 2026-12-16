@@ -45,18 +45,21 @@ public sealed class SecurityConfigureEncryptionCommand(ILogger<SecurityConfigure
             !options.IdentityType.Equals("SystemAssigned", StringComparison.OrdinalIgnoreCase) &&
             !options.IdentityType.Equals("UserAssigned", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--identity-type must be 'SystemAssigned' or 'UserAssigned' for CMK encryption.");
+            const string message = "--identity-type must be 'SystemAssigned' or 'UserAssigned' for CMK encryption.";
+            validationResult.AddError(message, message);
         }
 
         if (string.Equals(options.IdentityType, "UserAssigned", StringComparison.OrdinalIgnoreCase))
         {
             if (string.IsNullOrEmpty(options.UserAssignedIdentityId))
             {
-                validationResult.Errors.Add("--user-assigned-identity-id is required when --identity-type is 'UserAssigned'.");
+                const string message = "--user-assigned-identity-id is required when --identity-type is 'UserAssigned'.";
+                validationResult.AddError(message, message);
             }
             else if (!options.UserAssignedIdentityId.StartsWith("/subscriptions/", StringComparison.OrdinalIgnoreCase))
             {
-                validationResult.Errors.Add("--user-assigned-identity-id must be a valid ARM resource ID starting with '/subscriptions/'.");
+                const string message = "--user-assigned-identity-id must be a valid ARM resource ID starting with '/subscriptions/'.";
+                validationResult.AddError(message, message);
             }
         }
 
@@ -64,18 +67,21 @@ public sealed class SecurityConfigureEncryptionCommand(ILogger<SecurityConfigure
         {
             if (!Uri.TryCreate(options.KeyVaultUri, UriKind.Absolute, out var uri))
             {
-                validationResult.Errors.Add("--key-vault-uri must be a valid URI (e.g., 'https://kv-name.vault.azure.net/').");
+                const string message = "--key-vault-uri must be a valid URI (e.g., 'https://kv-name.vault.azure.net/').";
+                validationResult.AddError(message, message);
             }
             else
             {
                 if (!string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase))
                 {
-                    validationResult.Errors.Add("--key-vault-uri must use HTTPS (e.g., 'https://kv-name.vault.azure.net/').");
+                    const string message = "--key-vault-uri must use HTTPS (e.g., 'https://kv-name.vault.azure.net/').";
+                    validationResult.AddError(message, message);
                 }
 
                 if (uri.AbsolutePath != "/" && !string.IsNullOrEmpty(uri.AbsolutePath.TrimEnd('/')))
                 {
-                    validationResult.Errors.Add("--key-vault-uri must be the Key Vault base URI without path segments (e.g., 'https://kv-name.vault.azure.net/'). Do not include '/keys/...' in the URI.");
+                    const string message = "--key-vault-uri must be the Key Vault base URI without path segments (e.g., 'https://kv-name.vault.azure.net/'). Do not include '/keys/...' in the URI.";
+                    validationResult.AddError(message, message);
                 }
             }
         }
