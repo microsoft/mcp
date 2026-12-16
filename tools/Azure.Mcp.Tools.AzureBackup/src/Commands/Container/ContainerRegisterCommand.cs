@@ -26,8 +26,12 @@ namespace Azure.Mcp.Tools.AzureBackup.Commands.Container;
         prevent accidental deletion (pass --acquire-lock false to skip it). For SQL Server
         databases running in an Azure VM, pass --vm (VM name or full ARM resource ID) and
         --workload-type SQL; the tool discovers the VM and registers it as a workload
-        container. Provide exactly one of --storage-account or --vm. Registration is idempotent:
-        an already registered container is returned without re-registering. Next, run
+        container. For SQL Server Always On availability groups, register each node VM separately
+        with --vm (see https://learn.microsoft.com/azure/backup/backup-sql-server-on-availability-groups);
+        availability-group-level configuration is not handled by this tool. Provide exactly one
+        of --storage-account or --vm. Registration is idempotent: an already registered container
+        is returned without re-registering; re-registering an existing container is not supported
+        yet. Next, run
         'azurebackup protectableitem inquire' to discover file shares or databases, then
         'azurebackup protectableitem list' and 'azurebackup protecteditem protect'. Only supported
         for Recovery Services vaults (RSV); Backup vaults (DPP) are not supported. Run
