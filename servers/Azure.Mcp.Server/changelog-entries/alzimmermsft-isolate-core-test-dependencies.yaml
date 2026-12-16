@@ -1,3 +1,0 @@
-changes:
-  - section: "Other Changes"
-    description: "Isolated Azure Core unit tests from server and tool dependencies while preserving server integration coverage."
