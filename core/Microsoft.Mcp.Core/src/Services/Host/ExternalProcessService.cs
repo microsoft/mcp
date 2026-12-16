@@ -5,14 +5,15 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using static Microsoft.Mcp.Core.Services.ProcessExecution.ProcessExtensions;
+using Microsoft.Mcp.Core.Services.ProcessExecution;
+using static Microsoft.Mcp.Core.Services.Host.ProcessExtensions;
 
-namespace Microsoft.Mcp.Core.Services.ProcessExecution;
+namespace Microsoft.Mcp.Core.Services.Host;
 
 /// <summary>
 /// Executes external processes and captures their output in a timeout and cancellation aware way.
 /// </summary>
-public class ExternalProcessService(ILogger<ExternalProcessService> logger) : IExternalProcessService
+public class ExternalProcessService(ILogger<ExternalProcessService> logger, IProcessService processService) : IExternalProcessService
 {
     /// <summary>
     /// Executes an external process and captures its stdout and stderr.
@@ -43,6 +44,9 @@ public class ExternalProcessService(ILogger<ExternalProcessService> logger) : IE
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the process fails to start.
+    /// </exception>
+    /// <exception cref="HostAccessDeniedException">
+    /// Thrown when the server's host-access policy denies process creation.
     /// </exception>
     /// <exception cref="TimeoutException">
     /// Thrown when the operation (process execution and stream draining) exceeds <paramref name="operationTimeoutSeconds"/>.
@@ -135,13 +139,14 @@ public class ExternalProcessService(ILogger<ExternalProcessService> logger) : IE
         int operationTimeoutSeconds = 300,
         CancellationToken cancellationToken = default)
     {
+        processService.ThrowIfAccessNotAllowed();
         var operationTimeout = ValidateTimeout(operationTimeoutSeconds);
 
         using Process process = CreateProcess(fileName, arguments, environmentVariables);
         using ProcessStreamReader stdoutReader = new(process, isErrorStream: false, logger);
         using ProcessStreamReader stderrReader = new(process, isErrorStream: true, logger);
 
-        if (!process.Start())
+        if (!processService.Start(process))
         {
             throw new InvalidOperationException($"Failed to start process: {fileName}");
         }
