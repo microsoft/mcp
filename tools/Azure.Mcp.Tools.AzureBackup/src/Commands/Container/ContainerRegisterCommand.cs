@@ -23,9 +23,9 @@ namespace Azure.Mcp.Tools.AzureBackup.Commands.Container;
         protect Azure File shares or in-guest workloads such as SQL Server in an Azure VM.
         For Azure Files, pass --storage-account (bare name in the vault resource group, or a full
         ARM resource ID); by default a management lock is acquired on the storage account to
-        prevent accidental deletion (pass --acquire-lock false to skip it). For SQL Server or SAP
+        prevent accidental deletion (pass --acquire-lock false to skip it). For SQL Server
         databases running in an Azure VM, pass --vm (VM name or full ARM resource ID) and
-        --workload-type (for example SQL); the tool discovers the VM and registers it as a workload
+        --workload-type SQL; the tool discovers the VM and registers it as a workload
         container. Provide exactly one of --storage-account or --vm. Registration is idempotent:
         an already registered container is returned without re-registering. Next, run
         'azurebackup protectableitem inquire' to discover file shares or databases, then

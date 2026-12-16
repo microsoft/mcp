@@ -29,11 +29,11 @@ public class RsvBackupOperationsContainerRegisterTests
     public void ContainerRegistrationTypeNames_ComeFromRegistryFlag()
     {
         var expected = RsvDatasourceRegistry.AllProfiles
-            .Where(p => p.RequiresContainerRegistration)
+            .Where(p => p.SupportsVmContainerRegistration)
             .Select(p => p.FriendlyName);
 
         Assert.Equal(expected, RsvDatasourceRegistry.ContainerRegistrationTypeNames);
-        Assert.Contains("SQL", RsvDatasourceRegistry.ContainerRegistrationTypeNames);
+        Assert.Equal(["SQL"], RsvDatasourceRegistry.ContainerRegistrationTypeNames);
         Assert.DoesNotContain(RsvDatasourceRegistry.IaasVm.FriendlyName, RsvDatasourceRegistry.ContainerRegistrationTypeNames);
         Assert.DoesNotContain(RsvDatasourceRegistry.AzureFileShare.FriendlyName, RsvDatasourceRegistry.ContainerRegistrationTypeNames);
     }
@@ -53,6 +53,8 @@ public class RsvBackupOperationsContainerRegisterTests
     [Theory]
     [InlineData("VM")]
     [InlineData("AzureFileShare")]
+    [InlineData("SAPHANA")]
+    [InlineData("SAPASE")]
     [InlineData("unknown")]
     [InlineData(null)]
     public void ResolveForContainerRegistration_RejectsTypesWithoutContainerRegistration(string? workloadType)
