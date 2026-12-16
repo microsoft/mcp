@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed `azurebackup protecteditem protect` for Azure Files to return the vault's protected item name for use with `protecteditem get`. If the name cannot be confirmed, the result explains how to look it up instead of returning a guessed name."
