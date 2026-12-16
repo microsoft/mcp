@@ -26,9 +26,12 @@ namespace Azure.Mcp.Tools.AzureBackup.Commands.Container;
         prevent accidental deletion (pass --acquire-lock false to skip it). For SQL Server
         databases running in an Azure VM, pass --vm (VM name or full ARM resource ID) and
         --workload-type SQL; the tool discovers the VM and registers it as a workload
-        container. For SQL Server Always On availability groups, register each node VM separately
-        with --vm (see https://learn.microsoft.com/azure/backup/backup-sql-server-on-availability-groups);
-        availability-group-level configuration is not handled by this tool. Provide exactly one
+        container. The VM must be in the same subscription and region as the vault. For SQL
+        Server Always On availability groups, register each node VM separately with --vm (see
+        https://learn.microsoft.com/azure/backup/backup-sql-server-on-availability-groups); on
+        SQL Server 2022 and earlier, register the primary replica (and a secondary when the
+        backup preference is Secondary Only). Availability-group-level configuration is not
+        handled by this tool. Provide exactly one
         of --storage-account or --vm. Registration is idempotent: an already registered container
         is returned without re-registering; re-registering an existing container is not supported
         yet. Next, run
