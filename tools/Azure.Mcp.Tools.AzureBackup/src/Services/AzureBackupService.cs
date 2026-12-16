@@ -556,9 +556,14 @@ public sealed partial class AzureBackupService(IRsvBackupOperations rsvOps, IDpp
 
     public async Task<InquireResult> InquireContainerAsync(
         string vaultName, string resourceGroup, string subscription,
-        string? container, string? storageAccount, string? tenant,
+        string? container, string? storageAccount, string? workloadType, string? tenant,
         CancellationToken cancellationToken)
     {
+        if (!string.IsNullOrWhiteSpace(workloadType) && !string.IsNullOrWhiteSpace(storageAccount))
+        {
+            throw new ArgumentException("The --workload-type option is not valid with --storage-account. Use --container with a VM workload container.");
+        }
+
         subscription = await ResolveSubscriptionIdAsync(subscription, tenant, cancellationToken);
         var resolved = await ResolveVaultTypeAsync(vaultName, resourceGroup, subscription, null, tenant, cancellationToken);
         if (VaultTypeResolver.IsDpp(resolved))
@@ -582,7 +587,7 @@ public sealed partial class AzureBackupService(IRsvBackupOperations rsvOps, IDpp
             throw new ArgumentException("Specify either --container or --storage-account to identify the container to inquire.");
         }
 
-        return await rsvOps.InquireContainerAsync(vaultName, resourceGroup, subscription, containerName, tenant, cancellationToken);
+        return await rsvOps.InquireContainerAsync(vaultName, resourceGroup, subscription, containerName, workloadType, tenant, cancellationToken);
     }
 
     private static string ResolveStorageAccountId(string storageAccount, string subscription, string resourceGroup)

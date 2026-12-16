@@ -2929,6 +2929,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         string resourceGroup,
         string subscription,
         string containerName,
+        string? workloadType,
         string? tenant,
         CancellationToken cancellationToken)
     {
@@ -2938,6 +2939,17 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             (nameof(subscription), subscription),
             (nameof(containerName), containerName));
 
+        var profile = string.IsNullOrWhiteSpace(workloadType)
+            ? null
+            : RsvDatasourceRegistry.ResolveForWorkloadInquiry(workloadType)
+                ?? throw new ArgumentException(
+                    $"Workload type '{workloadType}' is not supported for inquiry. " +
+                    $"Supported values: {string.Join(", ", RsvDatasourceRegistry.WorkloadInquiryTypeNames)}.",
+                    nameof(workloadType));
+
+        // The filter value comes from the registry, never from user input.
+        var filter = profile is null ? null : $"workloadType eq '{profile.ApiWorkloadType}'";
+
         var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
         var containerId = BackupProtectionContainerResource.CreateResourceIdentifier(
             subscription, resourceGroup, vaultName, FabricName, containerName);
@@ -2945,26 +2957,42 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
 
         try
         {
-            await containerResource.InquireAsync(filter: null, cancellationToken);
+            await containerResource.InquireAsync(filter, cancellationToken);
         }
         catch (RequestFailedException ex) when (ex.Status == (int)HttpStatusCode.NotFound)
         {
             throw new KeyNotFoundException(
                 $"Protection container '{containerName}' was not found in vault '{vaultName}'. " +
-                "Register the storage account first with 'azurebackup container register'.");
+                "Register it first with 'azurebackup container register'.");
         }
         catch (RequestFailedException ex) when (ex.Status == (int)HttpStatusCode.Conflict)
         {
             return new InquireResult(
                 Status: "Accepted",
                 Container: containerName,
-                Message: "An inquiry is already in progress for this container. Poll 'azurebackup protectableitem list' to see discovered file shares.");
+                Message: "An inquiry is already running for this container. Poll 'azurebackup protectableitem list' to see discovered items.");
         }
 
         return new InquireResult(
             Status: "Accepted",
             Container: containerName,
-            Message: "Container inquiry accepted. The vault will asynchronously enumerate backup-able file shares. Poll 'azurebackup protectableitem list' to see discovered items.");
+            Message: GetInquiryAcceptedMessage(containerName, profile));
+    }
+
+    private static string GetInquiryAcceptedMessage(string containerName, RsvDatasourceProfile? profile)
+    {
+        if (profile is not null)
+        {
+            return $"Container inquiry accepted. The vault will asynchronously discover {profile.FriendlyName} databases in the container. " +
+                $"Poll 'azurebackup protectableitem list --workload-type {profile.FriendlyName}' to see discovered items.";
+        }
+
+        if (containerName.StartsWith($"{RsvDatasourceRegistry.AzureFileShare.ContainerNamePrefix};", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Container inquiry accepted. The vault will asynchronously enumerate backup-able file shares. Poll 'azurebackup protectableitem list' to see discovered items.";
+        }
+
+        return "Container inquiry accepted. The vault will asynchronously discover backup-able items in the container. Poll 'azurebackup protectableitem list' to see discovered items.";
     }
 
     private static RegisteredContainerInfo MapRegisteredContainer(string name, BackupGenericProtectionContainer? properties) =>

@@ -48,6 +48,7 @@ public static class RsvDatasourceRegistry
         ContainerNamePrefix = "VMAppContainer;Compute",
         RequiresContainerRegistration = true,
         RequiresContainerInquiry = true,
+        SupportsWorkloadInquiry = true,
         SupportsAutoProtect = true,
         SupportsPolicyUpdate = true,
     };
@@ -125,6 +126,19 @@ public static class RsvDatasourceRegistry
     public static IReadOnlyList<string> KnownTypeNames { get; } = AllProfiles
         .SelectMany(p => new[] { p.FriendlyName }.Concat(p.Aliases))
         .ToArray();
+
+    /// <summary>Friendly names of workloads that 'protectableitem inquire --workload-type' supports.</summary>
+    public static IReadOnlyList<string> WorkloadInquiryTypeNames { get; } = AllProfiles
+        .Where(p => p.SupportsWorkloadInquiry)
+        .Select(p => p.FriendlyName)
+        .ToArray();
+
+    /// <summary>
+    /// Resolves a workload type to a profile enabled for workload inquiry, or null when the type is
+    /// unknown or not enabled for 'protectableitem inquire --workload-type'.
+    /// </summary>
+    public static RsvDatasourceProfile? ResolveForWorkloadInquiry(string? workloadType) =>
+        Resolve(workloadType) is { SupportsWorkloadInquiry: true, ApiWorkloadType: not null } profile ? profile : null;
 
     /// <summary>
     /// Resolves a user-supplied datasource type to the matching RSV profile.

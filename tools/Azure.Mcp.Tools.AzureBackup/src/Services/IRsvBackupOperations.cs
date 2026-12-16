@@ -158,6 +158,7 @@ public interface IRsvBackupOperations
         string resourceGroup,
         string subscription,
         string containerName,
+        string? workloadType,
         string? tenant,
         CancellationToken cancellationToken);
 

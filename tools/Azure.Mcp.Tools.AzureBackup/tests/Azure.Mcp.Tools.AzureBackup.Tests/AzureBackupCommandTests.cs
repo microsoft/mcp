@@ -2162,6 +2162,36 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
         Assert.False(string.IsNullOrEmpty(inquiry.AssertProperty("container").GetString()));
     }
 
+    /// <summary>
+    /// Validates SQL database discovery in the registered workload container for the SQL Server VM
+    /// created by test-resources.bicep. Requires that VM to be registered with the vault
+    /// ('azurebackup container register --vm ... --workload-type SQL').
+    /// </summary>
+    [Fact]
+    public async Task ProtectableItemInquire_RsvVault_InquiresSqlVmContainer_Successfully()
+    {
+        var vaultName = $"{Settings.ResourceBaseName}-rsv";
+        var container = $"VMAppContainer;Compute;{Settings.ResourceGroupName};{Settings.ResourceBaseName}-sqlvm";
+
+        var result = await CallToolAsync(
+            "azurebackup_protectableitem_inquire",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "container", container },
+                { "workload-type", "SQL" }
+            });
+
+        var inquiry = result.AssertProperty("inquiry");
+        Assert.Equal("Accepted", inquiry.AssertProperty("status").GetString());
+        Assert.Equal(container, inquiry.AssertProperty("container").GetString(), ignoreCase: true);
+        var message = inquiry.AssertProperty("message").GetString();
+        Assert.Contains("--workload-type SQL", message);
+        Assert.DoesNotContain("file share", message, StringComparison.OrdinalIgnoreCase);
+    }
+
     // Bug 3.3 fix validation: DPP vault routed to protectable items returns a clear error.
     // This is tested at the unit test level (ListProtectableItemsAsync_NoVaultType_DppVault_ThrowsArgumentException)
     // because the live test would need to handle the error response format differently from a success response.
