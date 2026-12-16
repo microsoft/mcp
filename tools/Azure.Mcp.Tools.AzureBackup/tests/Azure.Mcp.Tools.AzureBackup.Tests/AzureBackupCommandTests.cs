@@ -2235,13 +2235,19 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
     }
 
     /// <summary>
-    /// Validates registering the SQL Server VM created by test-resources.bicep as a workload
-    /// container. Registration is idempotent, so re-recording against an already registered VM
-    /// returns the existing container.
+    /// Validates a fresh registration of the SQL Server VM created by test-resources.bicep as a
+    /// workload container. Record against an unregistered VM; the test asserts alreadyRegistered is false.
     /// </summary>
     [Fact]
     public async Task ContainerRegister_RsvVault_RegistersSqlVm_Successfully()
     {
+        if (TestMode == Microsoft.Mcp.Tests.Helpers.TestMode.Live)
+        {
+            // Fresh workload registration takes ~20 minutes per transport and the pipeline VM cannot
+            // complete it (UserErrorWorkloadExtensionIdentityInvalid); coverage comes from playback.
+            Assert.Skip("SQL VM workload registration runs in Record/Playback only; it exceeds the live pipeline budget and fails on the pipeline VM network.");
+        }
+
         var vaultName = $"{Settings.ResourceBaseName}-rsv";
         var vmName = $"{Settings.ResourceBaseName}-sqlvm";
 
