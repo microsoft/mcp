@@ -1,0 +1,3 @@
+changes:
+  - section: Bugs Fixed
+    description: Validate and quote the `--resource-group` value passed to `azqr`, and build the report file name from the resolved subscription ID instead of the raw `--subscription` value.
