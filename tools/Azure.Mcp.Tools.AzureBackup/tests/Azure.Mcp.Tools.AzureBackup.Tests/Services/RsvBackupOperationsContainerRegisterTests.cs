@@ -72,8 +72,22 @@ public class RsvBackupOperationsContainerRegisterTests
         Assert.True(result.AlreadyRegistered);
         Assert.Equal(ContainerName, result.Container.Name);
         Assert.Equal(VmId, result.Container.SourceResourceId);
-        Assert.Contains("protectableitem inquire", result.Message);
+        Assert.Contains($"protectableitem inquire --container \"{ContainerName}\"", result.Message);
         Assert.Contains("protectableitem list --workload-type SQL", result.Message);
+        Assert.Equal([HttpMethod.Get, HttpMethod.Get], requests.Select(r => r.Method));
+    }
+
+    [Fact]
+    public async Task RegisterContainerAsync_ContainerBoundToDifferentVm_ThrowsWithoutRefreshOrPut()
+    {
+        var requests = new List<(HttpMethod Method, string Path)>();
+        const string otherVmId = "/subscriptions/44444444-4444-4444-4444-444444444444/resourceGroups/vm-rg/providers/Microsoft.Compute/virtualMachines/sqlvm";
+        using var handler = CreateHandler(requests, containerStatus: 200, putBody: null, existingSourceId: otherVmId);
+        using var client = new HttpClient(handler);
+
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => RegisterVmAsync(CreateAzureService(client), "SQL"));
+
+        Assert.Contains("different VM", ex.Message);
         Assert.Equal([HttpMethod.Get, HttpMethod.Get], requests.Select(r => r.Method));
     }
 
@@ -109,9 +123,77 @@ public class RsvBackupOperationsContainerRegisterTests
         Assert.Equal("sqlvm", properties.GetProperty("friendlyName").GetString());
     }
 
+    [Fact]
+    public async Task RegisterContainerAsync_DiscoveryPending_PollsUntilCompleteThenRegisters()
+    {
+        var requests = new List<(HttpMethod Method, string Path)>();
+        var putBody = new List<string>();
+        using var handler = CreateHandler(requests, containerStatus: 404, putBody,
+            pollResponse: attempt => attempt < 2 ? Accepted() : new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var client = new HttpClient(handler);
+
+        var result = await RegisterVmAsync(CreateAzureService(client), "SQL");
+
+        Assert.False(result.AlreadyRegistered);
+        Assert.Equal(3, requests.Count(r => r.Path.EndsWith("/operationResults/op-1", StringComparison.Ordinal)));
+        Assert.Single(putBody);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Conflict)]
+    [InlineData(HttpStatusCode.BadRequest)]
+    public async Task RegisterContainerAsync_DiscoveryPollFails_ThrowsWithoutPut(HttpStatusCode pollStatus)
+    {
+        var requests = new List<(HttpMethod Method, string Path)>();
+        var putBody = new List<string>();
+        using var handler = CreateHandler(requests, containerStatus: 404, putBody,
+            pollResponse: _ => Json(pollStatus, """{"error":{"code":"Failed","message":"Discovery failed."}}"""));
+        using var client = new HttpClient(handler);
+
+        var ex = await Assert.ThrowsAsync<RequestFailedException>(() => RegisterVmAsync(CreateAzureService(client), "SQL"));
+
+        Assert.Equal((int)pollStatus, ex.Status);
+        Assert.Empty(putBody);
+    }
+
+    [Fact]
+    public async Task RegisterContainerAsync_DiscoveryNeverCompletes_TimesOutWithoutPut()
+    {
+        var requests = new List<(HttpMethod Method, string Path)>();
+        var putBody = new List<string>();
+        using var handler = CreateHandler(requests, containerStatus: 404, putBody, pollResponse: _ => Accepted());
+        using var client = new HttpClient(handler);
+
+        var ex = await Assert.ThrowsAsync<TimeoutException>(() => RegisterVmAsync(CreateAzureService(client), "SQL"));
+
+        Assert.Contains("container refresh --backup-management-type AzureWorkload", ex.Message);
+        Assert.Equal(RsvBackupOperations.RefreshPollMaxAttempts, requests.Count(r => r.Path.EndsWith("/operationResults/op-1", StringComparison.Ordinal)));
+        Assert.Empty(putBody);
+    }
+
+    [Theory]
+    [InlineData("https://example.com/operationResults/op-1", typeof(System.Security.SecurityException))]
+    [InlineData("https://management.azure.com.evil.example/operationResults/op-1", typeof(System.Security.SecurityException))]
+    [InlineData("https://management.usgovcloudapi.net/operationResults/op-1", typeof(System.Security.SecurityException))]
+    [InlineData("http://management.azure.com/operationResults/op-1", typeof(InvalidDataException))]
+    public async Task RegisterContainerAsync_UntrustedDiscoveryLocation_RejectedWithoutPollOrPut(string location, Type expectedException)
+    {
+        var requests = new List<(HttpMethod Method, string Path)>();
+        var putBody = new List<string>();
+        using var handler = CreateHandler(requests, containerStatus: 404, putBody, location: location);
+        using var client = new HttpClient(handler);
+
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => RegisterVmAsync(CreateAzureService(client), "SQL"));
+
+        Assert.IsType(expectedException, ex);
+        Assert.DoesNotContain(requests, r => r.Path.EndsWith("/operationResults/op-1", StringComparison.Ordinal));
+        Assert.Empty(putBody);
+    }
+
     [Theory]
     [InlineData("VM", VmId)]
     [InlineData("SQL", $"/subscriptions/{Subscription}/resourceGroups/rg/providers/Microsoft.Storage/storageAccounts/sa")]
+    [InlineData("SQL", "/subscriptions/33333333-3333-3333-3333-333333333333/resourceGroups/vm-rg/providers/Microsoft.Compute/virtualMachines/sqlvm")]
     public async Task RegisterContainerAsync_InvalidVmRequest_ThrowsBeforeAnyRequest(string workloadType, string vmId)
     {
         var requests = new List<(HttpMethod Method, string Path)>();
@@ -133,15 +215,29 @@ public class RsvBackupOperationsContainerRegisterTests
         var credential = Substitute.For<TokenCredential>();
         credential.GetTokenAsync(Arg.Any<TokenRequestContext>(), Arg.Any<CancellationToken>())
             .Returns(new AccessToken("test-token", DateTimeOffset.UtcNow.AddHours(1)));
-        var service = Substitute.For<IAzureService>();
+        // Real endpoint validation, so untrusted Location URLs are actually rejected.
+        var service = AzureServiceTestHelpers.CreateAzureService();
         service.GetClient().Returns(client);
         service.GetTokenCredentialAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(credential);
-        service.CloudConfiguration.ArmEnvironment.Returns(ArmEnvironment.AzurePublicCloud);
         AzureServiceTestHelpers.ConfigureArmClientOptions(service, client, ArmEnvironment.AzurePublicCloud);
         return service;
     }
 
-    private static HttpMessageHandler CreateHandler(List<(HttpMethod Method, string Path)> requests, int containerStatus, List<string>? putBody)
+    // Retry-After: 0 keeps polling tests from waiting on the default delay.
+    private static HttpResponseMessage Accepted()
+    {
+        var accepted = new HttpResponseMessage(HttpStatusCode.Accepted) { Content = new StringContent(string.Empty) };
+        accepted.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.Zero);
+        return accepted;
+    }
+
+    private static HttpMessageHandler CreateHandler(
+        List<(HttpMethod Method, string Path)> requests,
+        int containerStatus,
+        List<string>? putBody,
+        string existingSourceId = VmId,
+        string location = RefreshOperationUrl,
+        Func<int, HttpResponseMessage>? pollResponse = null)
     {
         const string vaultBody = $$"""
             {
@@ -153,7 +249,7 @@ public class RsvBackupOperationsContainerRegisterTests
               "properties": { "provisioningState": "Succeeded" }
             }
             """;
-        const string containerBody = $$"""
+        var containerBody = $$"""
             {
               "id": "/subscriptions/{{Subscription}}/resourceGroups/rg/providers/Microsoft.RecoveryServices/vaults/vault/backupFabrics/Azure/protectionContainers/{{ContainerName}}",
               "name": "{{ContainerName}}",
@@ -164,12 +260,13 @@ public class RsvBackupOperationsContainerRegisterTests
                 "backupManagementType": "AzureWorkload",
                 "registrationStatus": "Registered",
                 "healthStatus": "Healthy",
-                "sourceResourceId": "{{VmId}}",
+                "sourceResourceId": "{{existingSourceId}}",
                 "workloadType": "SQLDataBase"
               }
             }
             """;
 
+        var pollCount = 0;
         var handler = Substitute.For<HttpMessageHandler>();
         handler.ReturnsForAll(async callInfo =>
         {
@@ -185,14 +282,14 @@ public class RsvBackupOperationsContainerRegisterTests
 
             if (request.Method == HttpMethod.Post && path.EndsWith("/refreshContainers", StringComparison.Ordinal))
             {
-                var accepted = new HttpResponseMessage(HttpStatusCode.Accepted) { Content = new StringContent(string.Empty) };
-                accepted.Headers.Location = new Uri(RefreshOperationUrl);
+                var accepted = Accepted();
+                accepted.Headers.Location = new Uri(location);
                 return accepted;
             }
 
             if (path.EndsWith("/operationResults/op-1", StringComparison.Ordinal))
             {
-                return new HttpResponseMessage(HttpStatusCode.NoContent) { Content = new StringContent(string.Empty) };
+                return pollResponse?.Invoke(pollCount++) ?? new HttpResponseMessage(HttpStatusCode.NoContent) { Content = new StringContent(string.Empty) };
             }
 
             if (path.EndsWith($"/protectionContainers/{ContainerName}", StringComparison.Ordinal))

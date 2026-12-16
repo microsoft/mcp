@@ -181,7 +181,8 @@ public class ContainerRegisterCommandTests : SubscriptionCommandUnitTestsBase<Co
     [InlineData("--subscription sub --vault v --resource-group rg --vm sqlvm --workload-type SQL", true)]
     [InlineData("--subscription sub --vault v --resource-group rg --vm sqlvm --workload-type mssql", true)] // registry alias
     [InlineData("--subscription sub --vault v --resource-group rg --vm sqlvm --workload-type SAPHANA", true)]
-    [InlineData("--subscription sub --vault v --resource-group rg --vm /subscriptions/22222222-2222-2222-2222-222222222222/resourceGroups/vm-rg/providers/Microsoft.Compute/virtualMachines/sqlvm --workload-type SQL", true)]
+    [InlineData("--subscription 22222222-2222-2222-2222-222222222222 --vault v --resource-group rg --vm /subscriptions/22222222-2222-2222-2222-222222222222/resourceGroups/vm-rg/providers/Microsoft.Compute/virtualMachines/sqlvm --workload-type SQL", true)]
+    [InlineData("--subscription 33333333-3333-3333-3333-333333333333 --vault v --resource-group rg --vm /subscriptions/22222222-2222-2222-2222-222222222222/resourceGroups/vm-rg/providers/Microsoft.Compute/virtualMachines/sqlvm --workload-type SQL", false)] // VM in another subscription
     [InlineData("--subscription sub --vault v --resource-group rg --storage-account storage --vm sqlvm --workload-type SQL", false)] // both sources
     [InlineData("--subscription sub --vault v --resource-group rg --vm sqlvm", false)] // missing workload-type
     [InlineData("--subscription sub --vault v --resource-group rg --vm sqlvm --workload-type VM", false)] // no container registration

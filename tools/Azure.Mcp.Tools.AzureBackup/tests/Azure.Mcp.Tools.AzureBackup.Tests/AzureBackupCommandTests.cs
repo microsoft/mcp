@@ -2259,11 +2259,18 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
         var registration = result.AssertProperty("registration");
         Assert.False(string.IsNullOrEmpty(registration.AssertProperty("status").GetString()));
         Assert.Contains("protectableitem inquire", registration.AssertProperty("message").GetString());
+        // Fails if re-recorded against an already registered VM, which would replay a different path.
+        Assert.False(registration.AssertProperty("alreadyRegistered").GetBoolean());
 
         var container = registration.AssertProperty("container");
         Assert.Equal($"VMAppContainer;Compute;{Settings.ResourceGroupName};{vmName}", container.AssertProperty("name").GetString(), ignoreCase: true);
         Assert.Equal("AzureWorkload", container.AssertProperty("backupManagementType").GetString());
         Assert.Equal("Registered", container.AssertProperty("registrationStatus").GetString());
+
+        // The VM name in the response body is sanitized in recordings, so match on the resource type and the "-sqlvm" suffix.
+        var sourceResourceId = container.AssertProperty("sourceResourceId").GetString();
+        Assert.Contains("/providers/Microsoft.Compute/virtualMachines/", sourceResourceId, StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith("-sqlvm", sourceResourceId, StringComparison.OrdinalIgnoreCase);
     }
 
     #endregion

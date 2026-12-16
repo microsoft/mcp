@@ -2852,12 +2852,32 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         return response;
     }
 
-    private const int RefreshPollMaxAttempts = 60;
-    private static readonly TimeSpan s_refreshPollDelay = TimeSpan.FromSeconds(5);
+    internal const int RefreshPollMaxAttempts = 60;
+    private static readonly TimeSpan s_refreshPollDefaultDelay = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan s_refreshPollMaxDelay = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan s_refreshPollTimeout = TimeSpan.FromMinutes(10);
+
+    private static TimeSpan GetRefreshPollDelay(Response response)
+    {
+        if (EnvironmentHelpers.IsPlaybackTesting())
+        {
+            return TimeSpan.Zero;
+        }
+
+        if (response.Headers.TryGetValue("Retry-After", out var retryAfter)
+            && int.TryParse(retryAfter, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var seconds))
+        {
+            var delay = TimeSpan.FromSeconds(seconds);
+            return delay > s_refreshPollMaxDelay ? s_refreshPollMaxDelay : delay;
+        }
+
+        return s_refreshPollDefaultDelay;
+    }
 
     /// <summary>
     /// Polls the refreshContainers operation result (Location header) until discovery finishes so
-    /// that a subsequent container registration can see newly discovered VMs.
+    /// that a subsequent container registration can see newly discovered VMs. Honors Retry-After
+    /// within a bounded total wait.
     /// </summary>
     private async Task WaitForRefreshContainersAsync(Response refreshResponse, string? tenant, CancellationToken cancellationToken)
     {
@@ -2875,10 +2895,14 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         AzureService.ValidateAzureServiceEndpoint(operationUri.AbsoluteUri, "arm");
 
         var pipeline = await CreateArmPipelineAsync(tenant, cancellationToken);
-        var pollDelay = EnvironmentHelpers.IsPlaybackTesting() ? TimeSpan.Zero : s_refreshPollDelay;
+        var pollDelay = GetRefreshPollDelay(refreshResponse);
+        var waited = TimeSpan.Zero;
 
-        for (var attempt = 0; attempt < RefreshPollMaxAttempts; attempt++)
+        for (var attempt = 0; attempt < RefreshPollMaxAttempts && waited + pollDelay <= s_refreshPollTimeout; attempt++)
         {
+            await Task.Delay(pollDelay, cancellationToken);
+            waited += pollDelay;
+
             using var request = pipeline.CreateRequest();
             request.Method = RequestMethod.Get;
             request.Uri.Reset(operationUri);
@@ -2894,7 +2918,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
                 throw new RequestFailedException(response);
             }
 
-            await Task.Delay(pollDelay, cancellationToken);
+            pollDelay = GetRefreshPollDelay(response);
         }
 
         throw new TimeoutException(
@@ -2959,10 +2983,17 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
                 $"Invalid VM ID '{vmId}'. Expected a resource of type 'Microsoft.Compute/virtualMachines'.", nameof(vmId));
         }
 
+        if (!string.Equals(vmResourceId.SubscriptionId, subscription, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException(
+                $"VM '{vmResourceId.Name}' is in subscription '{vmResourceId.SubscriptionId}', but vault '{vaultName}' is in subscription '{subscription}'. " +
+                "The VM and the Recovery Services vault must be in the same subscription.", nameof(vmId));
+        }
+
         var vmName = vmResourceId.Name;
         var containerName = RsvNamingHelper.DeriveContainerName(vmResourceId.ToString(), profile.FriendlyName);
         var nextSteps =
-            $"Run 'azurebackup protectableitem inquire --container {containerName}' to discover databases, " +
+            $"Run 'azurebackup protectableitem inquire --container \"{containerName}\"' to discover databases, " +
             $"then 'azurebackup protectableitem list --workload-type {profile.FriendlyName}' to list them.";
 
         var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
@@ -2981,6 +3012,15 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             var existingProperties = existing.Value.Data.Properties;
             if (string.Equals(existingProperties?.RegistrationStatus, "Registered", StringComparison.OrdinalIgnoreCase))
             {
+                // The container name has no subscription segment, so confirm it is bound to this exact VM.
+                var existingSourceId = (existingProperties as WorkloadContainer)?.SourceResourceId?.ToString();
+                if (!string.Equals(existingSourceId, vmResourceId.ToString(), StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException(
+                        $"Vault '{vaultName}' already has container '{containerName}' registered for a different VM ('{existingSourceId ?? "unknown"}'). " +
+                        "Verify --vm and --subscription.", nameof(vmId));
+                }
+
                 return new ContainerRegisterResult(
                     Status: "Succeeded",
                     Container: MapRegisteredContainer(containerName, existingProperties),

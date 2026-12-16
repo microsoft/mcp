@@ -113,23 +113,33 @@ public sealed class ContainerRegisterCommand(ILogger<ContainerRegisterCommand> l
             const string message = "The --vm value must not exceed 2048 characters.";
             validationResult.AddError(message, message);
         }
-        else if (options.Vm.StartsWith('/') && !IsVirtualMachineResourceId(options.Vm))
+        else if (options.Vm.StartsWith('/'))
         {
-            const string message = "The --vm value must be a VM name or a fully qualified ARM resource ID of type 'Microsoft.Compute/virtualMachines'.";
-            validationResult.AddError(message, message);
+            var vmResourceId = TryParseVirtualMachineResourceId(options.Vm);
+            if (vmResourceId is null)
+            {
+                const string message = "The --vm value must be a VM name or a fully qualified ARM resource ID of type 'Microsoft.Compute/virtualMachines'.";
+                validationResult.AddError(message, message);
+            }
+            else if (Guid.TryParse(options.Subscription, out _)
+                && !string.Equals(vmResourceId.SubscriptionId, options.Subscription, StringComparison.OrdinalIgnoreCase))
+            {
+                const string message = "The --vm resource ID must be in the same subscription as the Recovery Services vault (--subscription).";
+                validationResult.AddError(message, message);
+            }
         }
     }
 
-    private static bool IsVirtualMachineResourceId(string value)
+    private static ResourceIdentifier? TryParseVirtualMachineResourceId(string value)
     {
         try
         {
             var id = new ResourceIdentifier(value);
-            return string.Equals(id.ResourceType.ToString(), "Microsoft.Compute/virtualMachines", StringComparison.OrdinalIgnoreCase);
+            return string.Equals(id.ResourceType.ToString(), "Microsoft.Compute/virtualMachines", StringComparison.OrdinalIgnoreCase) ? id : null;
         }
         catch (Exception ex) when (ex is FormatException or ArgumentException)
         {
-            return false;
+            return null;
         }
     }
 
