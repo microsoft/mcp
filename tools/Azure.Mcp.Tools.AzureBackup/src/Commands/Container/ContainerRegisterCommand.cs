@@ -60,7 +60,8 @@ public sealed class ContainerRegisterCommand(ILogger<ContainerRegisterCommand> l
 
         if (options.StorageAccount is { Length: > 2048 })
         {
-            validationResult.Errors.Add("The --storage-account value must not exceed 2048 characters.");
+            const string message = "The --storage-account value must not exceed 2048 characters.";
+            validationResult.AddError(message, message);
         }
     }
 

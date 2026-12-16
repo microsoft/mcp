@@ -66,10 +66,10 @@ public sealed class ContainerGetCommand(ILogger<ContainerGetCommand> logger, IAz
 
         if (hasContainer == hasStorageAccount)
         {
-            validationResult.Errors.Add(
-                hasContainer
+            var message = hasContainer
                     ? "Specify exactly one of --container or --storage-account (they are mutually exclusive)."
-                    : "Specify exactly one of --container or --storage-account.");
+                    : "Specify exactly one of --container or --storage-account.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -46,13 +46,15 @@ public sealed class RecordFetchCommand(IEndpointValidator endpointValidator, ISt
         if (options.Attributes is not null
             && (options.Attributes.Length == 0 || options.Attributes.Any(string.IsNullOrWhiteSpace)))
         {
-            validationResult.Errors.Add("--attributes cannot be empty or contain blank fields when specified.");
+            const string message = "--attributes cannot be empty or contain blank fields when specified.";
+            validationResult.AddError(message, message);
         }
 
         var projecting = options.Attributes is { Length: > 0 };
         if (options.Ids is not { Length: > 0 })
         {
-            validationResult.Errors.Add("--ids must contain at least one record id.");
+            const string message = "--ids must contain at least one record id.";
+            validationResult.AddError(message, message);
         }
         else
         {
@@ -63,15 +65,17 @@ public sealed class RecordFetchCommand(IEndpointValidator endpointValidator, ISt
 
             if (options.Ids.Length > (projecting ? MaxProjectionIds : MaxBatchIds))
             {
-                validationResult.Errors.Add(projecting
+                var message = projecting
                     ? $"--ids must contain at most {MaxProjectionIds} ids when --attributes is used."
-                    : $"--ids must contain at most {MaxBatchIds} ids.");
+                    : $"--ids must contain at most {MaxBatchIds} ids.";
+                validationResult.AddError(message, message);
             }
         }
 
         if (projecting && options.FrameOfReference)
         {
-            validationResult.Errors.Add("--frame-of-reference cannot be combined with --attributes.");
+            const string message = "--frame-of-reference cannot be combined with --attributes.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -145,7 +145,7 @@ public sealed class GoalAssignmentValidationTests
 
         GoalAssignmentValidation.ValidateResourceIds([id!], validation);
 
-        Assert.NotEmpty(validation.Errors);
+        Assert.False(validation.IsValid);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class GoalAssignmentValidationTests
 
         GoalAssignmentValidation.ValidateResourceIds([ResourceId, ResourceId.ToUpperInvariant()], validation);
 
-        Assert.NotEmpty(validation.Errors);
+        Assert.False(validation.IsValid);
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public sealed class GoalAssignmentValidationTests
         {
             var validation = new ValidationResult();
             GoalAssignmentValidation.ValidateResourceIds(ids, validation);
-            Assert.Empty(validation.Errors);
+            Assert.True(validation.IsValid);
         }
     }
 
@@ -189,7 +189,7 @@ public sealed class GoalAssignmentValidationTests
 
         GoalAssignmentValidation.ValidateServiceLevelResourceIds([id!], "sg1", validation);
 
-        Assert.NotEmpty(validation.Errors);
+        Assert.False(validation.IsValid);
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public sealed class GoalAssignmentValidationTests
         GoalAssignmentValidation.ValidateServiceLevelResourceIds(
             [ServiceLevelResourceId, ServiceLevelResourceId.ToUpperInvariant()], "sg1", validation);
 
-        Assert.NotEmpty(validation.Errors);
+        Assert.False(validation.IsValid);
     }
 
     [Fact]
@@ -219,7 +219,7 @@ public sealed class GoalAssignmentValidationTests
 
             GoalAssignmentValidation.ValidateServiceLevelResourceIds(ids, "sg1", validation);
 
-            Assert.Empty(validation.Errors);
+            Assert.True(validation.IsValid);
         }
     }
 

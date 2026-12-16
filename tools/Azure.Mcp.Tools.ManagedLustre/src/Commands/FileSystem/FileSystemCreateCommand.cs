@@ -41,7 +41,8 @@ public sealed class FileSystemCreateCommand(IManagedLustreService service, ILogg
         if (options.CustomEncryption == true &&
             (string.IsNullOrWhiteSpace(options.KeyUrl) || string.IsNullOrWhiteSpace(options.SourceVault) || string.IsNullOrWhiteSpace(options.UserAssignedIdentityId)))
         {
-            validationResult.Errors.Add("Missing Required options: key-url, source-vault, user-assigned-identity when custom-encryption is set");
+            const string message = "Missing Required options: key-url, source-vault, user-assigned-identity when custom-encryption is set";
+            validationResult.AddError(message, message);
         }
 
         var hsmEnabled = !string.IsNullOrWhiteSpace(options.HsmContainer) || !string.IsNullOrWhiteSpace(options.HsmLogContainer);
@@ -49,7 +50,8 @@ public sealed class FileSystemCreateCommand(IManagedLustreService service, ILogg
         // Always require both values if one is specified.
         if (hsmEnabled && (string.IsNullOrWhiteSpace(options.HsmContainer) || string.IsNullOrWhiteSpace(options.HsmLogContainer)))
         {
-            validationResult.Errors.Add("When enabling Azure Blob Integration both data container and log container must be specified.");
+            const string message = "When enabling Azure Blob Integration both data container and log container must be specified.";
+            validationResult.AddError(message, message);
         }
     }
 

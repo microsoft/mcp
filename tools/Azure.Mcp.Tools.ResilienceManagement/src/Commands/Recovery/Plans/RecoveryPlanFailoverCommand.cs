@@ -41,19 +41,22 @@ public sealed class RecoveryPlanFailoverCommand(
         bool hasSelectedResourceIds = options.SelectedResourceIds is { Length: > 0 };
         if (!hasSourceLocations && !hasSelectedResourceIds)
         {
-            validationResult.Errors.Add("Provide at least one --source-locations or --selected-resource-ids value.");
+            const string message = "Provide at least one --source-locations or --selected-resource-ids value.";
+            validationResult.AddError(message, message);
         }
 
         if (hasSourceLocations && options.SourceLocations!.Any(string.IsNullOrWhiteSpace))
         {
-            validationResult.Errors.Add("Each --source-locations value must be a non-empty Azure location.");
+            const string message = "Each --source-locations value must be a non-empty Azure location.";
+            validationResult.AddError(message, message);
         }
 
         if (options.UserConsent is not null &&
             !string.Equals(options.UserConsent, "Unspecified", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(options.UserConsent, "Allowed", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--user-consent must be Unspecified or Allowed when specified.");
+            const string message = "--user-consent must be Unspecified or Allowed when specified.";
+            validationResult.AddError(message, message);
         }
 
         RecoveryPlanValidation.ValidateSelectedResourceIds(options.SelectedResourceIds, options.ServiceGroup, options.RecoveryPlan, validationResult);

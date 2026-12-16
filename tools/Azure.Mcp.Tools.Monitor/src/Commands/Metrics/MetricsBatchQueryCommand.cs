@@ -51,7 +51,8 @@ public sealed class MetricsBatchQueryCommand(ILogger<MetricsBatchQueryCommand> l
         string[] resources = options.Resources.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (resources.Length == 0)
         {
-            validationResult.Errors.Add($"Invalid format for '--resources'. Provide a comma-separated list of resource names or resource IDs to query (e.g. resource1,resource2).");
+            var message = $"Invalid format for '--resources'. Provide a comma-separated list of resource names or resource IDs to query (e.g. resource1,resource2).";
+            validationResult.AddError(message, message);
         }
         else if (resources.Length > MaxBatchResources)
         {
@@ -61,7 +62,8 @@ public sealed class MetricsBatchQueryCommand(ILogger<MetricsBatchQueryCommand> l
 
         if (options.MetricNames.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length == 0)
         {
-            validationResult.Errors.Add($"Invalid format for '--metric-names'. Provide a comma-separated list of metric names to query (e.g. CPU,memory).");
+            var message = $"Invalid format for '--metric-names'. Provide a comma-separated list of metric names to query (e.g. CPU,memory).";
+            validationResult.AddError(message, message);
         }
 
         // Validate the start/end time formats up front instead of letting the service throw once the request

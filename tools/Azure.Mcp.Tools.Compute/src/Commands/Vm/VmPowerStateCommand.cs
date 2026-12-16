@@ -60,7 +60,8 @@ public sealed class VmPowerStateCommand(ILogger<VmPowerStateCommand> logger, ICo
 
         if (options.SkipShutdown && !string.Equals(options.PowerAction, "stop", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--skip-shutdown is only compatible with --power-action stop.");
+            const string message = "--skip-shutdown is only compatible with --power-action stop.";
+            validationResult.AddError(message, message);
         }
     }
 

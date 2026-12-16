@@ -62,17 +62,19 @@ public sealed class RecommendationExplainCommand(
 
         if (string.IsNullOrWhiteSpace(options.ResourceId))
         {
-            validationResult.Errors.Add("--resource-id is required.");
+            const string message = "--resource-id is required.";
+            validationResult.AddError(message, message);
         }
         else if (!ArmResourceId.IsValid(ArmResourceId.StripAdvisorRecommendationSuffix(options.ResourceId)))
         {
-            validationResult.Errors.Add(OptimizationStrings.ErrorInvalidResourceId);
+            validationResult.AddError(OptimizationStrings.ErrorInvalidResourceId, OptimizationStrings.ErrorInvalidResourceId);
         }
 
         if (!string.IsNullOrWhiteSpace(options.View) &&
             !Enum.TryParse<UtilizationView>(options.View, ignoreCase: true, out _))
         {
-            validationResult.Errors.Add("--view must be one of 'Detail', 'Trend', or 'Both'.");
+            const string message = "--view must be one of 'Detail', 'Trend', or 'Both'.";
+            validationResult.AddError(message, message);
         }
     }
 

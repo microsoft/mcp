@@ -35,40 +35,47 @@ public sealed class DrillUpdateCommand(ILogger<DrillUpdateCommand> logger, IResi
 
         if (string.IsNullOrWhiteSpace(options.Drill) || options.Drill.Contains('/'))
         {
-            validationResult.Errors.Add("The drill name must be a non-empty single path segment.");
+            const string message = "The drill name must be a non-empty single path segment.";
+            validationResult.AddError(message, message);
         }
 
         if (string.IsNullOrWhiteSpace(options.ServiceGroup) || options.ServiceGroup.Contains('/'))
         {
-            validationResult.Errors.Add("The service group name must be a non-empty single path segment.");
+            const string message = "The service group name must be a non-empty single path segment.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Subscription is not null && string.IsNullOrWhiteSpace(options.Subscription))
         {
-            validationResult.Errors.Add("The subscription must not be empty.");
+            const string message = "The subscription must not be empty.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Region is not null && string.IsNullOrWhiteSpace(options.Region))
         {
-            validationResult.Errors.Add("The region must not be empty.");
+            const string message = "The region must not be empty.";
+            validationResult.AddError(message, message);
         }
 
         if (string.IsNullOrWhiteSpace(options.Subscription) != string.IsNullOrWhiteSpace(options.Region))
         {
-            validationResult.Errors.Add("Subscription and region must be specified together.");
+            const string message = "Subscription and region must be specified together.";
+            validationResult.AddError(message, message);
         }
 
         if (options.ResourceGroup is not null &&
             (string.IsNullOrWhiteSpace(options.ResourceGroup) || options.ResourceGroup.Contains('/') || string.IsNullOrWhiteSpace(options.Subscription)))
         {
-            validationResult.Errors.Add("The resource group must be a single non-empty path segment specified together with subscription and region.");
+            const string message = "The resource group must be a single non-empty path segment specified together with subscription and region.";
+            validationResult.AddError(message, message);
         }
 
         if (string.IsNullOrWhiteSpace(options.Subscription) && options.RbacSetupMode is null &&
             options.GoalAssignmentProperties is null && options.HealthModelMonitoringProperties is null && options.SliMonitoringProperties is null &&
             options.Identity is null && options.ChaosResourceProperties is null && options.RecoveryPlanProperties is null && options.MonitoringProperties is null)
         {
-            validationResult.Errors.Add("Specify at least one property to update: subscription and region, RBAC setup mode, identity, Chaos resource, recovery-plan, or monitoring identities, goal-assignment properties, Health Model monitoring, or SLI monitoring.");
+            const string message = "Specify at least one property to update: subscription and region, RBAC setup mode, identity, Chaos resource, recovery-plan, or monitoring identities, goal-assignment properties, Health Model monitoring, or SLI monitoring.";
+            validationResult.AddError(message, message);
         }
         try
         {
@@ -78,7 +85,7 @@ public sealed class DrillUpdateCommand(ILogger<DrillUpdateCommand> logger, IResi
         }
         catch (ArgumentException ex)
         {
-            validationResult.Errors.Add(ex.Message);
+            validationResult.AddError(ex.Message, "Invalid drill options.");
         }
     }
 

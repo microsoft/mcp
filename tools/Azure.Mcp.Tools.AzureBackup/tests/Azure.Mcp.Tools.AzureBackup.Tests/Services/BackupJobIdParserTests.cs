@@ -76,7 +76,7 @@ public class BackupJobIdParserTests
         var reference = BackupJobIdParser.Parse(RsvJobId, subscription, vault, resourceGroup, vaultType, result);
 
         Assert.Null(reference);
-        var error = Assert.Single(result.Errors);
+        var error = result.GetErrorMessage('\n');
         Assert.Contains(option, error);
         Assert.Equal(telemetryMessage, result.TelemetrySafeMessage);
     }
@@ -89,11 +89,12 @@ public class BackupJobIdParserTests
         var reference = BackupJobIdParser.Parse(RsvJobId, OtherSub, "otherVault", "otherRg", "dpp", result);
 
         Assert.Null(reference);
-        Assert.Equal(4, result.Errors.Count);
-        Assert.Contains(result.Errors, e => e.Contains("--subscription", StringComparison.Ordinal));
-        Assert.Contains(result.Errors, e => e.Contains("--resource-group", StringComparison.Ordinal));
-        Assert.Contains(result.Errors, e => e.Contains("--vault '", StringComparison.Ordinal));
-        Assert.Contains(result.Errors, e => e.Contains("--vault-type", StringComparison.Ordinal));
+        var callerMessage = result.GetErrorMessage('\n');
+        Assert.Equal(4, callerMessage.Split('\n').Length);
+        Assert.Contains("--subscription", callerMessage);
+        Assert.Contains("--resource-group", callerMessage);
+        Assert.Contains("--vault '", callerMessage);
+        Assert.Contains("--vault-type", callerMessage);
 
         // Telemetry gets only the static messages, never the user-supplied names.
         Assert.Equal(
@@ -120,6 +121,18 @@ public class BackupJobIdParserTests
         Assert.Equal(Sub, reference!.SubscriptionId);
     }
 
+    [Fact]
+    public void Parse_ExistingValidationError_DoesNotPreventValidReference()
+    {
+        var result = new ValidationResult();
+        result.AddError("Earlier error.", "Earlier error.");
+
+        var reference = BackupJobIdParser.Parse(RsvJobId, Sub, "vault1", "rg1", null, result);
+
+        Assert.NotNull(reference);
+        Assert.Equal("Earlier error.", result.GetErrorMessage('\n'));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -136,7 +149,7 @@ public class BackupJobIdParserTests
         var reference = BackupJobIdParser.Parse(job, Sub, "vault1", "rg1", null, result);
 
         Assert.Null(reference);
-        Assert.Equal(BackupJobIdParser.InvalidFormatMessage, Assert.Single(result.Errors));
+        Assert.Equal(BackupJobIdParser.InvalidFormatMessage, result.GetErrorMessage('\n'));
         Assert.Equal(BackupJobIdParser.InvalidFormatMessage, result.TelemetrySafeMessage);
     }
 

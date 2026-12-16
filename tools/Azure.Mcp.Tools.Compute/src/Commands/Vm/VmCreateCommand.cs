@@ -54,13 +54,14 @@ public sealed class VmCreateCommand(ILogger<VmCreateCommand> logger, IComputeSer
         if (effectiveOsType.Equals("windows", StringComparison.OrdinalIgnoreCase) &&
             string.IsNullOrEmpty(options.AdminPassword))
         {
-            validationResult.Errors.Add("The --admin-password option is required for Windows VMs.");
+            const string message = "The --admin-password option is required for Windows VMs.";
+            validationResult.AddError(message, message);
         }
 
         // Custom validation: For Windows VMs, computer name cannot exceed 15 characters
         if (effectiveOsType.Equals("windows", StringComparison.OrdinalIgnoreCase) && options.VmName?.Length > 15)
         {
-            validationResult.Errors.Add(VmRequirements.WindowsComputerName);
+            validationResult.AddError(VmRequirements.WindowsComputerName, VmRequirements.WindowsComputerName);
         }
 
         // Custom validation: For Linux VMs, either SSH key or password must be provided
@@ -68,10 +69,10 @@ public sealed class VmCreateCommand(ILogger<VmCreateCommand> logger, IComputeSer
             string.IsNullOrEmpty(options.SshPublicKey) &&
             string.IsNullOrEmpty(options.AdminPassword))
         {
-            validationResult.Errors.Add(
-                "Linux VMs require authentication. Please provide either --ssh-public-key or --admin-password. " +
+            const string message = "Linux VMs require authentication. Please provide either --ssh-public-key or --admin-password. " +
                 "To use SSH, first read the user's public key file (e.g., ~/.ssh/id_rsa.pub or ~/.ssh/id_ed25519.pub) " +
-                "and pass the full key content to --ssh-public-key.");
+                "and pass the full key content to --ssh-public-key.";
+            validationResult.AddError(message, message);
         }
     }
 
