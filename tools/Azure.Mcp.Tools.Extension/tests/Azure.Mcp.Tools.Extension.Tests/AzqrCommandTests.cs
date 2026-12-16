@@ -88,7 +88,7 @@ public sealed class AzqrCommandTests : SubscriptionCommandUnitTestsBase<AzqrComm
     }
 
     [Fact]
-    public async Task ExecuteAsync_UsesDistinctReportPaths_WhenScansStartInSameSecond()
+    public async Task ExecuteAsync_UsesDistinctReportPaths_ForIdenticalScansInSameSecond()
     {
         _dateTimeProvider.UtcNow.Returns(new DateTime(2024, 1, 15, 10, 30, 45, DateTimeKind.Utc));
         SetUpSubscription(SubscriptionId);
@@ -97,13 +97,14 @@ public sealed class AzqrCommandTests : SubscriptionCommandUnitTestsBase<AzqrComm
         try
         {
             var first = ValidateAndDeserializeResponse(
-                await ExecuteCommandAsync("--subscription", SubscriptionId, "--resource-group", "rg1"),
+                await ExecuteCommandAsync("--subscription", SubscriptionId),
                 ExtensionJsonContext.Default.AzqrReportResult);
             var second = ValidateAndDeserializeResponse(
-                await ExecuteCommandAsync("--subscription", SubscriptionId, "--resource-group", "rg2"),
+                await ExecuteCommandAsync("--subscription", SubscriptionId),
                 ExtensionJsonContext.Default.AzqrReportResult);
 
             Assert.Equal(2, arguments.Count);
+            Assert.All(arguments, commandArguments => Assert.DoesNotContain("--resource-group", commandArguments));
             Assert.NotEqual(first.JsonReportPath, second.JsonReportPath);
             Assert.NotEqual(first.XlsxReportPath, second.XlsxReportPath);
         }
@@ -233,8 +234,8 @@ public sealed class AzqrCommandTests : SubscriptionCommandUnitTestsBase<AzqrComm
             .Returns(call =>
             {
                 var commandArguments = call.ArgAt<string>(1);
-                arguments.Add(commandArguments);
                 var outputName = GetOutputName(commandArguments);
+                arguments.Add(commandArguments);
                 File.WriteAllText($"{outputName}.xlsx", "");
                 File.WriteAllText($"{outputName}.json", "");
                 return new ProcessResult(0, "Scan completed successfully", string.Empty, commandArguments);
@@ -242,8 +243,17 @@ public sealed class AzqrCommandTests : SubscriptionCommandUnitTestsBase<AzqrComm
         return arguments;
     }
 
-    private static string GetOutputName(string commandArguments) =>
-        Regex.Match(commandArguments, "--output-name \"([^\"]+)\"").Groups[1].Value;
+    // Throws rather than returning a relative or empty path so a format change can't write or delete files elsewhere.
+    private static string GetOutputName(string commandArguments)
+    {
+        var match = Regex.Match(commandArguments, "--output-name \"([^\"]+)\"");
+        if (!match.Success || !Path.IsPathFullyQualified(match.Groups[1].Value))
+        {
+            throw new InvalidOperationException("Expected a quoted, absolute --output-name argument.");
+        }
+
+        return match.Groups[1].Value;
+    }
 
     private static void DeleteReports(IEnumerable<string> arguments)
     {
