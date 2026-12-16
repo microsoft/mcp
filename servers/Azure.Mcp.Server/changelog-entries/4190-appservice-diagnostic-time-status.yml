@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Corrected App Service diagnostic time formatting to use UTC 24-hour time and preserved upstream HTTP status codes."

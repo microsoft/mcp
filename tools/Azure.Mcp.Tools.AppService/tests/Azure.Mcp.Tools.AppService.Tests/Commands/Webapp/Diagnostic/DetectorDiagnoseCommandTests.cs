@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Text.Json;
+using Azure;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.AppService.Commands;
 using Azure.Mcp.Tools.AppService.Commands.Webapp.Diagnostic;
@@ -120,6 +121,32 @@ public class DetectorDiagnoseCommandTests : SubscriptionCommandUnitTestsBase<Det
             Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_UpstreamBadRequest_ReturnsBadRequestWithoutConnectivityMessage()
+    {
+        Service.DiagnoseDetectorAsync(
+            "sub123",
+            "rg1",
+            "test-app",
+            "LinuxMemoryDrillDown",
+            Arg.Any<DateTimeOffset?>(),
+            Arg.Any<DateTimeOffset?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .ThrowsAsync(new RequestFailedException((int)HttpStatusCode.BadRequest, "Invalid diagnostic time range."));
+
+        var response = await ExecuteCommandAsync(
+            "--subscription", "sub123",
+            "--resource-group", "rg1",
+            "--app", "test-app",
+            "--detector-id", "LinuxMemoryDrillDown");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("Invalid diagnostic time range.", response.Message);
+        Assert.DoesNotContain("Service unavailable or network connectivity issues", response.Message);
     }
 
     [Theory]
