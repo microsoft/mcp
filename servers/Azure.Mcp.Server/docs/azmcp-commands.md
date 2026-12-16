@@ -4781,6 +4781,8 @@ azmcp datadog monitoredresources list --subscription <subscription> \
 
 These local-only commands are available when Azure Quick Review CLI (`azqr`) version 3.0.0 or later is installed and available on `PATH`.
 
+`--resource-group` must be a valid Azure resource group name: 1-90 characters consisting of letters, digits, underscores (`_`), hyphens (`-`), periods (`.`), and parentheses (`(`, `)`), not ending with a period. Invalid values are rejected before the scan starts. Each scan writes its XLSX and JSON reports to a uniquely named file in the system temp directory, named with the resolved subscription ID.
+
 ```bash
 # Scan a subscription for recommendations
 azmcp extension azqr --subscription <subscription>

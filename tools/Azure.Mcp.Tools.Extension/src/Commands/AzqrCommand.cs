@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Core.Services.Azure.Subscription;
@@ -75,7 +76,8 @@ public sealed class AzqrCommand(
 
             var tempDir = Path.GetTempPath();
             var dateString = _dateTimeProvider.UtcNow.ToString("yyyyMMdd-HHmmss");
-            var reportFileName = Path.Combine(tempDir, $"azqr-report-{subscriptionId}-{dateString}");
+            // azqr overwrites existing report files, so the suffix keeps concurrent scans of the same subscription apart.
+            var reportFileName = Path.Combine(tempDir, $"azqr-report-{subscriptionId}-{dateString}-{Guid.NewGuid():N}");
 
             // Azure Quick Review always appends the file extension to the report file's name, we need to create a new path with the file extension to check for the existence of the report file.
             var xlsxReportFilePath = $"{reportFileName}.xlsx";
@@ -115,8 +117,25 @@ public sealed class AzqrCommand(
         }
     }
 
-    private static bool IsValidResourceGroupName(string value) =>
-        value.Length is >= 1 and <= 90 &&
-        value[^1] != '.' &&
-        value.All(static character => char.IsLetterOrDigit(character) || character is '_' or '(' or ')' or '-' or '.');
+    // Azure resource group names are 1-90 underscores, hyphens, periods, parentheses, and letters or digits as defined by
+    // Char.IsLetterOrDigit, and can't end with a period. Runes keep letters outside the Basic Multilingual Plane valid.
+    private static bool IsValidResourceGroupName(string value)
+    {
+        if (value.Length == 0 || value[^1] == '.')
+        {
+            return false;
+        }
+
+        var length = 0;
+        foreach (var rune in value.EnumerateRunes())
+        {
+            if (++length > 90 ||
+                !(Rune.IsLetterOrDigit(rune) || rune.Value is '_' or '-' or '.' or '(' or ')'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }
