@@ -20,7 +20,7 @@ internal static class IoTHubValidation
     {
         if (!IsValidIoTHubName(hubName))
         {
-            validationResult.Errors.Add(InvalidHubNameError);
+            validationResult.AddError(InvalidHubNameError, InvalidHubNameError);
         }
     }
 

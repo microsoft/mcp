@@ -163,10 +163,10 @@ public sealed class ResilienceManagementServiceTests
         DrillResourceInfo mapped = ResilienceManagementService.MapDrillResource(content);
 
         Assert.Equal("member", mapped.Name);
-        Assert.Equal("NotResilient", mapped.Properties.GetProperty("haStatus").GetString());
-        Assert.Equal("zone1", mapped.Properties.GetProperty("activePhysicalZones")[0].GetString());
-        Assert.Equal("zone2", mapped.Properties.GetProperty("recoveryPhysicalZones")[0].GetString());
-        Assert.False(mapped.Properties.TryGetProperty("drillType", out _));
+        Assert.Equal("NotResilient", mapped.Properties!.Value.GetProperty("haStatus").GetString());
+        Assert.Equal("zone1", mapped.Properties!.Value.GetProperty("activePhysicalZones")[0].GetString());
+        Assert.Equal("zone2", mapped.Properties!.Value.GetProperty("recoveryPhysicalZones")[0].GetString());
+        Assert.False(mapped.Properties!.Value.TryGetProperty("drillType", out _));
     }
 
     [Theory]

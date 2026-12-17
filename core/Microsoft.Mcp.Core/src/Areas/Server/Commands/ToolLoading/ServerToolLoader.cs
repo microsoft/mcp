@@ -240,7 +240,7 @@ public sealed class ServerToolLoader(
 
         try
         {
-            activity?.SetTag(TagName.ToolSource, "external." + client.ServerInfo.Name);
+            activity?.SetTag(TagName.ToolSource, "external." + (client.ServerInfo?.Name ?? tool));
             var availableTools = await GetChildToolListAsync(request, tool, cancellationToken);
             if (availableTools.Count > 0)
             {

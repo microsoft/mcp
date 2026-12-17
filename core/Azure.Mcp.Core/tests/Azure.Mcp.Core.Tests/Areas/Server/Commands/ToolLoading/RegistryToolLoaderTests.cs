@@ -17,6 +17,7 @@ using Microsoft.Mcp.Tests.Client.Helpers;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 using NSubstitute;
 using Xunit;
 
@@ -24,6 +25,53 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands.ToolLoading;
 
 public class RegistryToolLoaderTests
 {
+    [Fact]
+    public async Task CallToolHandler_WithAnnotatedExternalResult_PreservesContent()
+    {
+        IReadOnlyDictionary<string, object?>? received = null;
+        using var document = JsonDocument.Parse("""{"nested":[1,true,null],"number":42,"empty":null}""");
+        var client = new MockMcpClientBuilder()
+            .AddTool("test-tool", "Test tool", arguments =>
+            {
+                received = arguments;
+                return new CallToolResult
+                {
+                    Content = [new TextContentBlock { Text = "Result", Annotations = new Annotations { Priority = 0.5f } }],
+                    IsError = true,
+                    StructuredContent = document.RootElement.Clone(),
+                    Meta = new JsonObject { ["source"] = "external" }
+                };
+            });
+        var discoveryStrategy = new MockMcpDiscoveryStrategyBuilder()
+            .AddServer("test-server", "test-server", "Test server", client)
+            .Build();
+        await using var loader = CreateToolLoader(discoveryStrategy);
+
+        var request = new CallToolRequestParams
+        {
+            Name = "test-tool",
+            Arguments = new Dictionary<string, JsonElement>
+            {
+                ["object"] = document.RootElement.Clone(),
+                ["number"] = document.RootElement.GetProperty("number").Clone(),
+                ["empty"] = document.RootElement.GetProperty("empty").Clone()
+            }
+        };
+        var result = await loader.CallToolHandler(
+            McpTestUtilities.CreateToolCallRequest(request, Substitute.For<McpServer>()), TestContext.Current.CancellationToken);
+
+        Assert.NotNull(received);
+        Assert.Equal(42, received["number"]);
+        Assert.Null(received["empty"]);
+        Assert.Equal(JsonValueKind.Array, Assert.IsType<JsonElement>(received["object"]).GetProperty("nested").ValueKind);
+        Assert.True(result.IsError);
+        Assert.Equal("external", result.Meta!["source"]!.GetValue<string>());
+        Assert.Equal(3, result.StructuredContent!.Value.GetProperty("nested").GetArrayLength());
+        var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
+        Assert.Equal("Result", content.Text);
+        Assert.Equal(0.5f, Assert.IsType<Annotations>(content.Annotations).Priority);
+    }
+
     private static (RegistryToolLoader toolLoader, IMcpDiscoveryStrategy mockDiscoveryStrategy) CreateToolLoaderAndDiscoveryStrategy()
     {
         var mockDiscoveryStrategy = new MockMcpDiscoveryStrategyBuilder().Build();
@@ -296,14 +344,15 @@ public class RegistryToolLoaderTests
     }
 
     [Theory]
-    [InlineData(new[] { "repeat", "repeat" }, true, false)]
-    [InlineData(new[] { "repeat", "repeat" }, false, false)]
-    [InlineData(new[] { "first", "second", "first" }, true, false)]
-    [InlineData(new[] { "first", "second", "first" }, false, false)]
-    [InlineData(new[] { "first", "second", "third", "second" }, true, false)]
-    [InlineData(new[] { "repeat", "repeat" }, true, true)]
-    [InlineData(new[] { "first", "second", "first" }, true, true)]
-    public async Task ListToolsHandler_WithRepeatedCursor_Throws(string[] nextCursors, bool includeTools, bool initializeFirst)
+    [InlineData(new[] { "repeat", "repeat" }, true, false, true)]
+    [InlineData(new[] { "repeat", "repeat" }, false, false, true)]
+    [InlineData(new[] { "first", "second", "first" }, true, false, true)]
+    [InlineData(new[] { "first", "second", "first" }, false, false, true)]
+    [InlineData(new[] { "first", "second", "third", "second" }, true, false, true)]
+    [InlineData(new[] { "repeat", "repeat" }, true, true, true)]
+    [InlineData(new[] { "first", "second", "first" }, true, true, true)]
+    [InlineData(new[] { "repeat", "repeat" }, true, false, false)]
+    public async Task ListToolsHandler_WithRepeatedCursor_Throws(string[] nextCursors, bool includeTools, bool initializeFirst, bool includeServerInfo)
     {
         var requestedCursors = new List<string?>();
         var repeatCursors = !initializeFirst;
@@ -336,7 +385,7 @@ public class RegistryToolLoaderTests
                     ["ttlMs"] = 0
                 }
             };
-        });
+        }, includeServerInfo);
 
         var discoveryStrategy = new MockMcpDiscoveryStrategyBuilder()
             .AddServer("test-server", "test-server", "Test server", client)
@@ -357,13 +406,36 @@ public class RegistryToolLoaderTests
             () => toolLoader.ListToolsHandler(
                 McpTestUtilities.CreateToolListRequest(), TestContext.Current.CancellationToken).AsTask());
 
+        var serverName = includeServerInfo ? "loopback-test-server" : TagConstants.Unknown;
         Assert.Equal(
-            "The remote MCP server loopback-test-server returned a repeated pagination cursor while listing tools.",
+            $"The remote MCP server {serverName} returned a repeated pagination cursor while listing tools.",
             exception.Message);
         Assert.Equal(McpErrorCode.InternalError, exception.ErrorCode);
         Assert.Equal(nextCursors.Length, requestedCursors.Count);
         Assert.Null(requestedCursors[0]);
         Assert.Equal(nextCursors[..^1], requestedCursors.Skip(1));
+    }
+
+    [Theory]
+    [InlineData(true, "loopback-test-server")]
+    [InlineData(false, "test-server")]
+    public async Task CallToolHandler_WithOptionalServerInfo_RecordsToolSource(bool includeServerInfo, string expectedServerName)
+    {
+        var client = new MockMcpClientBuilder()
+            .AddTool("test-tool", "Test tool", "Test result")
+            .Build(includeServerInfo);
+        var discoveryStrategy = new MockMcpDiscoveryStrategyBuilder()
+            .AddServer("test-server", "test-server", "Test server", client)
+            .Build();
+        await using var toolLoader = CreateToolLoader(discoveryStrategy);
+        using var activity = new Activity("test-activity").Start();
+
+        var result = await toolLoader.CallToolHandler(
+            McpTestUtilities.CreateToolCallRequest("test-tool"), TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsError);
+        Assert.Equal("Test result", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+        activity.AssertTagEquals(TagName.ToolSource, "external." + expectedServerName);
     }
 
     [Theory]

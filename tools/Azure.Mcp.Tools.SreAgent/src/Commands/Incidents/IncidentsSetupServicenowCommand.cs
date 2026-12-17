@@ -39,14 +39,16 @@ public sealed class IncidentsSetupServicenowCommand(ILogger<IncidentsSetupServic
             !(uri.Host.EndsWith(".service-now.com", StringComparison.OrdinalIgnoreCase) ||
             uri.Host.EndsWith(".servicenowservices.com", StringComparison.OrdinalIgnoreCase)))
         {
-            validationResult.Errors.Add("ServiceNow instance URL must be an https URL on *.service-now.com or *.servicenowservices.com.");
+            const string message = "ServiceNow instance URL must be an https URL on *.service-now.com or *.servicenowservices.com.";
+            validationResult.AddError(message, message);
         }
 
         if (string.Equals(options.AuthType, "BearerToken", StringComparison.OrdinalIgnoreCase))
         {
             if (string.IsNullOrWhiteSpace(options.TokenEnv))
             {
-                validationResult.Errors.Add("tokenEnv is required for BearerToken auth");
+                const string message = "tokenEnv is required for BearerToken auth";
+                validationResult.AddError(message, message);
             }
             else
             {
@@ -61,14 +63,16 @@ public sealed class IncidentsSetupServicenowCommand(ILogger<IncidentsSetupServic
         {
             if (string.IsNullOrWhiteSpace(options.UsernameEnv) || string.IsNullOrWhiteSpace(options.PasswordEnv))
             {
-                validationResult.Errors.Add("usernameEnv and passwordEnv are required for BasicAuth");
+                const string message = "usernameEnv and passwordEnv are required for BasicAuth";
+                validationResult.AddError(message, message);
             }
             else
             {
                 if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(options.UsernameEnv)) ||
                     string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(options.PasswordEnv)))
                 {
-                    validationResult.Errors.Add("ServiceNow username/password environment variables are not set.");
+                    const string message = "ServiceNow username/password environment variables are not set.";
+                    validationResult.AddError(message, message);
                 }
             }
         }

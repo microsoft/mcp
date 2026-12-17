@@ -263,6 +263,24 @@ public sealed class StorageServiceTests
     }
 
     [Fact]
+    public async Task UpsertRecordsAsync_PreservesNullWirePropertiesAndCaseInsensitiveResponse()
+    {
+        var handler = JsonHandler(HttpStatusCode.OK, """{"recordIds":[],"recordCount":0}""".ToUpperInvariant());
+        var service = CreateService(handler);
+
+        var response = await service.UpsertRecordsAsync(
+            TestConstants.Endpoint, TestConstants.DataPartition,
+            [new StorageRecord { Version = 0, Legal = new RecordLegal { LegalTags = [] } }],
+            null, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            """[{"id":null,"kind":null,"version":0,"acl":null,"legal":{"legaltags":[],"otherRelevantDataCountries":null,"status":null},"ancestry":null,"tags":null,"createUser":null,"createTime":null,"modifyUser":null,"modifyTime":null,"data":null,"meta":null}]""",
+            handler.LastRequestBody);
+        Assert.Empty(response.Result.RecordIds!);
+        Assert.Equal(0, response.Result.RecordCount);
+    }
+
+    [Fact]
     public async Task UpsertRecordsAsync_RejectsEmptyRecords()
     {
         var handler = JsonHandler(HttpStatusCode.OK, "{}");

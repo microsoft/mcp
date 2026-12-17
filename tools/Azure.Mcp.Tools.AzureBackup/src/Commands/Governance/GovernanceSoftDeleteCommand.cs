@@ -43,7 +43,8 @@ public sealed class GovernanceSoftDeleteCommand(ILogger<GovernanceSoftDeleteComm
         // surfaced in the command description; the caller may still choose it.
         if (options.SoftDeleteRetentionDays < 14 || options.SoftDeleteRetentionDays > 180)
         {
-            validationResult.Errors.Add("--soft-delete-retention-days must be between 14 and 180.");
+            const string message = "--soft-delete-retention-days must be between 14 and 180.";
+            validationResult.AddError(message, message);
         }
     }
 

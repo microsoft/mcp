@@ -15,8 +15,6 @@ namespace Azure.Mcp.Tools.Storage.Commands;
 
 [JsonSerializable(typeof(AccountCreateCommand.AccountCreateCommandResult))]
 [JsonSerializable(typeof(AccountGetCommand.AccountGetCommandResult))]
-[JsonSerializable(typeof(StorageAccountInfo))]
-[JsonSerializable(typeof(StorageAccountResult))]
 [JsonSerializable(typeof(BlobGetCommand.BlobGetCommandResult))]
 [JsonSerializable(typeof(BlobInfo))]
 [JsonSerializable(typeof(BlobUploadResult))]
@@ -25,11 +23,14 @@ namespace Azure.Mcp.Tools.Storage.Commands;
 [JsonSerializable(typeof(ContainerInfo))]
 [JsonSerializable(typeof(DiskAnalysisRequest))]
 [JsonSerializable(typeof(DiskDiagnoseCommand.DiskDiagnoseCommandResult))]
-[JsonSerializable(typeof(StorageAccountData))]
-[JsonSerializable(typeof(StorageAccountCreateOrUpdateContent))]
+[JsonSerializable(typeof(IDictionary<string, object>))]
 [JsonSerializable(typeof(JsonElement))]
+[JsonSerializable(typeof(StorageAccountCreateOrUpdateContent))]
+[JsonSerializable(typeof(StorageAccountData))]
+[JsonSerializable(typeof(StorageAccountInfo))]
+[JsonSerializable(typeof(StorageAccountResult))]
 [JsonSerializable(typeof(TableListCommand.TableListCommandResult))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal sealed partial class StorageJsonContext : JsonSerializerContext
 {
 }

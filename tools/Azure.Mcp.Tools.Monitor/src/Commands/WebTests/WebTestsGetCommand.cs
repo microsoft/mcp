@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Monitor.Models.WebTests;
@@ -42,7 +41,8 @@ public sealed class WebTestsGetCommand(ILogger<WebTestsGetCommand> logger, IMoni
 
         if (!string.IsNullOrEmpty(options.WebtestResource) && string.IsNullOrEmpty(options.ResourceGroup))
         {
-            validationResult.Errors.Add("The --resource-group option is required when --webtest-resource is specified.");
+            const string message = "The --resource-group option is required when --webtest-resource is specified.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -93,6 +93,6 @@ public sealed class WebTestsGetCommand(ILogger<WebTestsGetCommand> logger, IMoni
     }
 
     public sealed record WebTestsGetCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WebTestDetailedInfo? WebTest,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<WebTestSummaryInfo>? WebTests);
+        WebTestDetailedInfo? WebTest,
+        List<WebTestSummaryInfo>? WebTests);
 }

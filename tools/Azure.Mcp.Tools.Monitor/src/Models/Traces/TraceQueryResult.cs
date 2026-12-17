@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.Monitor.Models.Traces;
 
@@ -14,6 +15,7 @@ public sealed class TraceQueryResult
 
     public required string Status { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public JsonElement? Payload { get; init; }
 
     public bool OutputLimitReached { get; init; }

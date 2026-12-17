@@ -1,19 +1,17 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.Sql.Models;
 
 public record SqlServer(
-    [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("fullyQualifiedDomainName")] string? FullyQualifiedDomainName,
-    [property: JsonPropertyName("location")] string Location,
-    [property: JsonPropertyName("resourceGroup")] string ResourceGroup,
-    [property: JsonPropertyName("subscription")] string Subscription,
-    [property: JsonPropertyName("administratorLogin")] string? AdministratorLogin,
-    [property: JsonPropertyName("version")] string? Version,
-    [property: JsonPropertyName("state")] string? State,
-    [property: JsonPropertyName("publicNetworkAccess")] string? PublicNetworkAccess,
-    [property: JsonPropertyName("tags")] Dictionary<string, string>? Tags
+    string Name,
+    string? FullyQualifiedDomainName,
+    string Location,
+    string ResourceGroup,
+    string Subscription,
+    string? AdministratorLogin,
+    string? Version,
+    string? State,
+    string? PublicNetworkAccess,
+    Dictionary<string, string>? Tags
 );

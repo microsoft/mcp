@@ -1,6 +1,11 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
+
 namespace Azure.Mcp.Tools.Search.Models;
 
-public sealed record KnowledgeSourceInfo(string Name, string? Type, string? Description);
+public sealed record KnowledgeSourceInfo(
+    string Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Description);

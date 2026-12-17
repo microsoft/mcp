@@ -7,8 +7,11 @@ using Azure.Mcp.Tools.ConfidentialLedger.Options;
 
 namespace Azure.Mcp.Tools.ConfidentialLedger;
 
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(AppendEntryOptions))]
-[JsonSerializable(typeof(GetEntryOptions))]
 [JsonSerializable(typeof(AppendEntryResult))]
+[JsonSerializable(typeof(GetEntryOptions))]
 [JsonSerializable(typeof(LedgerEntryGetResult))]
 public partial class ConfidentialLedgerJsonContext : JsonSerializerContext;

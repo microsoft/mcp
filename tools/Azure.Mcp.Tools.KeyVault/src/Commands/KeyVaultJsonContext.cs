@@ -15,8 +15,8 @@ namespace Azure.Mcp.Tools.KeyVault.Commands;
 [JsonSerializable(typeof(CertificateGetCommand.CertificateGetCommandResult))]
 [JsonSerializable(typeof(KeyDetails))]
 [JsonSerializable(typeof(KeyGetCommand.KeyGetCommandResult))]
-[JsonSerializable(typeof(SecretGetCommand.SecretGetCommandResult))]
 [JsonSerializable(typeof(SecretDetails))]
+[JsonSerializable(typeof(SecretGetCommand.SecretGetCommandResult))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

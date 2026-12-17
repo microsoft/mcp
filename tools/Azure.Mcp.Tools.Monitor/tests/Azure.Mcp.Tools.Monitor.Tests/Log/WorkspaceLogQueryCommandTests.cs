@@ -2,11 +2,13 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Reflection;
 using System.Text.Json.Nodes;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.Monitor.Commands;
 using Azure.Mcp.Tools.Monitor.Commands.Log;
 using Azure.Mcp.Tools.Monitor.Services;
+using Microsoft.Mcp.Core.Commands;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
@@ -15,6 +17,21 @@ namespace Azure.Mcp.Tools.Monitor.Tests.Log;
 
 public sealed class WorkspaceLogQueryCommandTests : SubscriptionCommandUnitTestsBase<WorkspaceLogQueryCommand, IMonitorService>
 {
+    [Fact]
+    public void CommandDescriptions_ExplainKqlSafetyRestrictions()
+    {
+        var commandTypes = new[] { typeof(WorkspaceLogQueryCommand), typeof(ResourceLogQueryCommand) };
+
+        foreach (var commandType in commandTypes)
+        {
+            var description = commandType.GetCustomAttribute<CommandMetadataAttribute>()!.Description;
+
+            Assert.Contains("10,000 characters", description);
+            Assert.Contains("tautology", description);
+            Assert.Contains(".drop", description);
+        }
+    }
+
     private const string _knownSubscription = "knownSubscription";
     private const string _knownWorkspace = "knownWorkspace";
     private const string _knownResourceGroup = "knownResourceGroup";

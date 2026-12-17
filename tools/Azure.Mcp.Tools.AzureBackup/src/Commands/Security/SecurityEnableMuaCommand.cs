@@ -41,13 +41,15 @@ public sealed class SecurityEnableMuaCommand(ILogger<SecurityEnableMuaCommand> l
 
         if (string.IsNullOrWhiteSpace(options.ResourceGuardId))
         {
-            validationResult.Errors.Add("--resource-guard-id is required to enable Multi-User Authorization. To disable MUA on a vault, use the 'security disable-mua' command.");
+            const string message = "--resource-guard-id is required to enable Multi-User Authorization. To disable MUA on a vault, use the 'security disable-mua' command.";
+            validationResult.AddError(message, message);
             return;
         }
 
         if (!options.ResourceGuardId.StartsWith("/subscriptions/", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--resource-guard-id must be a valid ARM resource ID starting with '/subscriptions/'.");
+            const string message = "--resource-guard-id must be a valid ARM resource ID starting with '/subscriptions/'.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -9,6 +9,43 @@ namespace Azure.Mcp.Tools.ResourceHealth.Tests.AvailabilityStatus;
 
 public class AvailabilityStatusDeserializationTests
 {
+    [Theory]
+    [InlineData("null", null)]
+    [InlineData("\"https://management.azure.com/next\"", "https://management.azure.com/next")]
+    public void Deserialize_AzureResponse_PreservesNamesNullsAndPagination(string nextLinkJson, string? nextLink)
+    {
+        var json = $$"""
+        {
+            "value": [{
+                "id": "resource1",
+                "location": "eastus",
+                "properties": {
+                    "availabilityState": "Available",
+                    "summary": null,
+                    "occuredTime": "2025-03-01T10:00:00Z",
+                    "reasonChronicity": "Persistent",
+                    "healthEventCategory": "Planned"
+                }
+            }],
+            "nextLink": {{nextLinkJson}}
+        }
+        """;
+
+        var response = JsonSerializer.Deserialize(json, ResourceHealthJsonContext.Default.AvailabilityStatusListResponse);
+
+        Assert.NotNull(response);
+        Assert.Equal(nextLink, response.NextLink);
+        var status = Assert.Single(Assert.IsType<List<AvailabilityStatusResponse>>(response.Value)).ToAvailabilityStatus();
+        Assert.Equal("resource1", status.ResourceId);
+        Assert.Equal("eastus", status.Location);
+        Assert.Equal("Available", status.AvailabilityState);
+        Assert.Null(status.Summary);
+        Assert.Null(status.ReportedTime);
+        Assert.Equal(new DateTimeOffset(2025, 3, 1, 10, 0, 0, TimeSpan.Zero), status.OccurredTime);
+        Assert.Equal("Persistent", status.CauseType);
+        Assert.Equal("Planned", status.Category);
+    }
+
     [Fact]
     public void Deserialize_OccurredTimeWithoutTimezone_DoesNotThrow()
     {

@@ -1,8 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.Monitor.Models.ActivityLog;
 
 /// <summary>
@@ -11,9 +9,7 @@ namespace Azure.Mcp.Tools.Monitor.Models.ActivityLog;
 /// </summary>
 public sealed class ActivityLogListResponse
 {
-    [JsonPropertyName("nextLink")]
     public string? NextLink { get; set; }
 
-    [JsonPropertyName("value")]
     public ActivityLogEventData[] Value { get; set; } = [];
 }

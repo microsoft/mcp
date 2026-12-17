@@ -68,7 +68,7 @@ public class DrillRunResourceGetCommandTests : CommandUnitTestsBase<DrillRunReso
 
         var result = ValidateAndDeserializeResponse(response, ResilienceManagementJsonContext.Default.DrillRunResourceGetCommandResult);
         Assert.Null(result.DrillRunResources);
-        Assert.Equal("target1", result.DrillRunResource.GetProperty("name").GetString());
+        Assert.Equal("target1", result.DrillRunResource!.Value.GetProperty("name").GetString());
     }
 
     [Fact]

@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.ServiceFabric.Options.ManagedCluster;
@@ -69,5 +70,6 @@ public sealed class ManagedClusterNodeTypeRestartCommand(ILogger<ManagedClusterN
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record ManagedClusterNodeTypeRestartCommandResult(Models.RestartNodeResponse Response);
+    public sealed record ManagedClusterNodeTypeRestartCommandResult(
+        [property: JsonPropertyName("Response")] Models.RestartNodeResponse Response);
 }

@@ -182,6 +182,29 @@ public class ContainerGetCommandTests : CommandUnitTestsBase<ContainerGetCommand
     }
 
     [Fact]
+    public async Task ExecuteAsync_DefaultValues_AreRetainedAndNullsAreOmitted()
+    {
+        Service.GetContainerDetails(
+            "account", "container", Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns(([new ContainerInfo("container", default, null, new Dictionary<string, string>(),
+                null, null, null, null, false, null, null, 0, false)], null));
+
+        var response = await ExecuteCommandAsync("--account", "account", "--container", "container");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        var container = Assert.Single(payload.GetProperty("containers").EnumerateArray());
+        Assert.Equal(default, container.GetProperty("lastModified").GetDateTimeOffset());
+        Assert.False(container.GetProperty("hasImmutableStorageWithVersioning").GetBoolean());
+        Assert.False(container.GetProperty("hasImmutabilityPolicy").GetBoolean());
+        Assert.Equal(0, container.GetProperty("remainingRetentionDays").GetInt32());
+        Assert.False(container.TryGetProperty("eTag", out _));
+        Assert.False(payload.TryGetProperty("nextCursor", out _));
+    }
+
+    [Fact]
     public async Task ExecuteAsync_HandlesServiceErrors()
     {
         // Arrange

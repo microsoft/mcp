@@ -22,6 +22,7 @@ public class DeviceProvisioningSetup : IAreaSetup
         services.AddSingleton<IDeviceProvisioningService, DeviceProvisioningService>();
         services.AddSingleton<IDeviceProvisioningOnboardingService, DeviceProvisioningOnboardingService>();
         services.AddSingleton<DeviceProvisioningServiceGetCommand>();
+        services.AddSingleton<DeviceProvisioningOnboardingStatusCommand>();
         services.AddSingleton<DeviceProvisioningOnboardingValidateCommand>();
     }
 
@@ -40,8 +41,9 @@ public class DeviceProvisioningSetup : IAreaSetup
 
         var onboarding = new CommandGroup(
             "onboarding",
-            "Validate Azure Device Provisioning Service onboarding configuration.");
+            "Validate onboarding configuration and verify provisioning status.");
         deviceProvisioning.AddSubGroup(onboarding);
+        onboarding.AddCommand<DeviceProvisioningOnboardingStatusCommand>(serviceProvider);
         onboarding.AddCommand<DeviceProvisioningOnboardingValidateCommand>(serviceProvider);
 
         return deviceProvisioning;

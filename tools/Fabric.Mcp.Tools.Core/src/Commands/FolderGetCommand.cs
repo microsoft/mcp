@@ -46,11 +46,13 @@ public sealed class FolderGetCommand(
         base.ValidateOptions(options, validationResult);
         if (!Guid.TryParse(options.WorkspaceId, out var workspaceId) || workspaceId == Guid.Empty)
         {
-            validationResult.Errors.Add("--workspace-id must be a nonempty UUID.");
+            const string message = "--workspace-id must be a nonempty UUID.";
+            validationResult.AddError(message, message);
         }
         if (!Guid.TryParse(options.FolderId, out var folderId) || folderId == Guid.Empty)
         {
-            validationResult.Errors.Add("--folder-id must be a nonempty UUID.");
+            const string message = "--folder-id must be a nonempty UUID.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -40,6 +40,11 @@ public class ConnectorsCreateKustoCommandTests : SubscriptionCommandUnitTestsBas
     [InlineData("--subscription sub --agent agent1 --name connector1 --cluster-url https://cluster.kusto.windows.net", true)]
     [InlineData("--subscription sub --agent agent1 --name connector1 --cluster-url https://cluster.kusto.windows.net --database db1", true)]
     [InlineData("--subscription sub --agent agent1 --name connector1", false)]
+    [InlineData("--subscription sub --agent agent1 --name connector1 --cluster-url http://cluster.kusto.windows.net", false)]
+    [InlineData("--subscription sub --agent agent1 --name connector1 --cluster-url cluster.kusto.windows.net", false)]
+    [InlineData("--subscription sub --agent agent1 --name connector1 --cluster-url https://user:pass@cluster.kusto.windows.net", false)]
+    [InlineData("--subscription sub --agent agent1 --name connector1 --cluster-url https://cluster.kusto.windows.net/?x=1 --database db1", false)]
+    [InlineData("--subscription sub --agent agent1 --name connector1 --cluster-url https://cluster.kusto.windows.net/# --database db1", false)]
     public async Task ExecuteAsync_ValidatesInputCorrectly(string args, bool shouldSucceed)
     {
         if (shouldSucceed)

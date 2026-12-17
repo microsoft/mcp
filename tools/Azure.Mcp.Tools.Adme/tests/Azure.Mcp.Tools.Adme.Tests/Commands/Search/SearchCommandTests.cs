@@ -7,6 +7,7 @@ using Azure.Mcp.Tools.Adme.Commands.Search;
 using Azure.Mcp.Tools.Adme.Models;
 using Azure.Mcp.Tools.Adme.Models.Search;
 using Azure.Mcp.Tools.Adme.Services;
+using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Models;
 using Microsoft.Mcp.Core.Options;
 using Microsoft.Mcp.Tests.Client;
@@ -146,13 +147,17 @@ public sealed class SearchCommandTests : CommandUnitTestsBase<SearchCommand, ISe
         var first = ValidateAndDeserializeResponse(firstResponse, AdmeJsonContext.Default.AdmeResponseSearchResponse);
         Assert.NotNull(first.NextCursor);
         Assert.NotEqual(firstCursor, first.NextCursor);
+        var oldCursor = new PaginationCursor(
+            Command.Id, TestConstants.Endpoint, TestConstants.DataPartition, null, AdmeServiceHelper.AuthScope, "snapshot",
+            $$"""{"kind":["{{TestConstants.WellKind}}"],"query":"id:*","limit":1,"returnedFields":["id"]}""");
+        Assert.Equal(oldCursor.Encode(firstCursor), first.NextCursor);
         Assert.Equal("first-correlation", first.CorrelationId);
         Assert.Equal("record-1", Assert.Single(first.Result.Results).GetProperty("id").GetString());
         var firstPayload = JsonSerializer.SerializeToElement(firstResponse, ModelsJsonContext.Default.CommandResponse).GetProperty("results");
         Assert.Equal(first.NextCursor, firstPayload.GetProperty("nextCursor").GetString());
         Assert.False(firstPayload.GetProperty("result").TryGetProperty("cursor", out _));
 
-        var secondResponse = await ExecuteCommandAsync([.. criteria, "--cursor", first.NextCursor]);
+        var secondResponse = await ExecuteCommandAsync([.. criteria, "--cursor", oldCursor.Encode(firstCursor)!]);
         var second = ValidateAndDeserializeResponse(secondResponse, AdmeJsonContext.Default.AdmeResponseSearchResponse);
         Assert.NotNull(second.NextCursor);
         Assert.Equal("record-2", Assert.Single(second.Result.Results).GetProperty("id").GetString());

@@ -43,11 +43,13 @@ public sealed class KeyValueGetCommand(ILogger<KeyValueGetCommand> logger, IAppC
         base.ValidateOptions(options, validationResult);
         if (!string.IsNullOrEmpty(options.Key) && !string.IsNullOrEmpty(options.KeyFilter))
         {
-            validationResult.Errors.Add("Cannot specify both --key and --key-filter options together. Use only one to get a specific key-value or to filter the list of key-values.");
+            const string message = "Cannot specify both --key and --key-filter options together. Use only one to get a specific key-value or to filter the list of key-values.";
+            validationResult.AddError(message, message);
         }
         if (!string.IsNullOrEmpty(options.Label) && !string.IsNullOrEmpty(options.LabelFilter))
         {
-            validationResult.Errors.Add("Cannot specify both --label and --label-filter options together. Use only one to get a specific key-value or to filter the list of key-values.");
+            const string message = "Cannot specify both --label and --label-filter options together. Use only one to get a specific key-value or to filter the list of key-values.";
+            validationResult.AddError(message, message);
         }
     }
 

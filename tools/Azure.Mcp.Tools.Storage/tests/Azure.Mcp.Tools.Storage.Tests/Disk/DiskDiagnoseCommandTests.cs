@@ -76,6 +76,28 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
         _subscriptionResolver.DidNotReceive().ResolveSubscription(Arg.Any<string?>());
     }
 
+    [Theory]
+    [InlineData("false", JsonValueKind.False)]
+    [InlineData("0", JsonValueKind.Number)]
+    [InlineData("null", JsonValueKind.Null)]
+    public async Task ExecuteAsync_AnalysisValue_IsPreserved(string analysisJson, JsonValueKind expectedKind)
+    {
+        Service.DiagnoseDiskAsync(
+                Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(),
+                Arg.Any<string[]?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(CreateJsonElement(analysisJson));
+
+        var response = await ExecuteCommandAsync("--resource-id", DiskResourceId);
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        var analysis = payload.GetProperty("analysis");
+        Assert.Equal(expectedKind, analysis.ValueKind);
+        Assert.Equal(analysisJson, analysis.GetRawText());
+    }
+
     [Fact]
     public async Task ExecuteAsync_WithOptionalInputs_ForwardsValues()
     {

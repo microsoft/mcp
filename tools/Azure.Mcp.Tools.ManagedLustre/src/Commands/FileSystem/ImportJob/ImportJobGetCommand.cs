@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.ManagedLustre.Options.FileSystem.ImportJob;
@@ -78,6 +77,6 @@ public sealed class ImportJobGetCommand(IManagedLustreService service, ILogger<I
     }
 
     public sealed record ImportJobGetResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Models.ImportJob? Job,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<Models.ImportJob>? Jobs);
+        Models.ImportJob? Job,
+        List<Models.ImportJob>? Jobs);
 }
