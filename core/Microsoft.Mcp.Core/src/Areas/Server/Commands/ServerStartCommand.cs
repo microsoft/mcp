@@ -453,7 +453,7 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
                 options.DefaultChallengeScheme = McpAuthenticationDefaults.AuthenticationScheme;
             })
             .AddMicrosoftIdentityWebApiAot(
-                options => azureAdSection.Bind(options),
+                options => MicrosoftIdentityApplicationOptionsBinder.Bind(azureAdSection, options),
                 JwtBearerDefaults.AuthenticationScheme,
                 jwtOptions =>
                 {
