@@ -2374,7 +2374,7 @@ Request telemetry can include these optional session ID tags, in addition to the
 | `ClaudeCodeSessionId` | `CLAUDE_CODE_SESSION_ID` environment variable | stdio only |
 | `SessionId` | Top-level `sessionId` in request `_meta`, regardless of client identity | stdio and HTTP |
 
-The environment values are read once when telemetry is enabled for a stdio server. They describe **process launch context**, regardless of the current client's identity; both tags may appear if variables are inherited. Explicit host overrides can replace the Copilot value. Claude Code's value remains the launch ID and may not follow session switches or implicit resume. HTTP servers never read or record these environment IDs.
+The environment values are read once, after the stdio transport is configured and only if telemetry is enabled. They describe **process launch context**, regardless of the current client's identity; both tags may appear if variables are inherited. Explicit host overrides can replace the Copilot value. Claude Code's value remains the launch ID and may not follow session switches or implicit resume. HTTP servers never read or record these environment IDs.
 
 `SessionId` is captured per request and does not identify which client supplied it. For Codex, it groups the root conversation and its subagents rather than identifying an individual thread. Turn, tool-call, thread, and nested turn-metadata IDs are not collected as session IDs. New IDs must be strings containing 1 to 512 UTF-16 code units, cannot consist entirely of whitespace, and cannot contain control characters; invalid values are omitted, not truncated. Existing VS Code capture is unchanged.
 

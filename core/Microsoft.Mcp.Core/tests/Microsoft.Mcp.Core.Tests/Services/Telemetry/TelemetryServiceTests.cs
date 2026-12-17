@@ -5,9 +5,11 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Mcp.Core.Areas.Server;
+using Microsoft.Mcp.Core.Areas.Server.Commands;
 using Microsoft.Mcp.Core.Areas.Server.Options;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Configuration;
@@ -122,7 +124,7 @@ public class TelemetryServiceTests
     }
 
     [Fact]
-    public async Task StartActivity_LaunchSessionIds_AreScopedToStdioRequests()
+    public async Task StartActivity_LaunchSessionIds_AreScopedToConfiguredStdioRequests()
     {
         const string childMarker = "MCP_SESSION_TELEMETRY_TEST_CHILD";
         if (Environment.GetEnvironmentVariable(childMarker) != "1")
@@ -136,7 +138,7 @@ public class TelemetryServiceTests
             };
             startInfo.ArgumentList.Add(typeof(TelemetryServiceTests).Assembly.Location);
             startInfo.ArgumentList.Add("--filter-method");
-            startInfo.ArgumentList.Add($"{typeof(TelemetryServiceTests).FullName}.{nameof(StartActivity_LaunchSessionIds_AreScopedToStdioRequests)}");
+            startInfo.ArgumentList.Add($"{typeof(TelemetryServiceTests).FullName}.{nameof(StartActivity_LaunchSessionIds_AreScopedToConfiguredStdioRequests)}");
             startInfo.Environment[childMarker] = "1";
             startInfo.Environment["COPILOT_AGENT_SESSION_ID"] = "synthetic-copilot-session";
             startInfo.Environment["CLAUDE_CODE_SESSION_ID"] = "synthetic-claude-session";
@@ -161,10 +163,22 @@ public class TelemetryServiceTests
         }
 
         using var listener = CreateActivityListener();
-        foreach (var transport in new[] { TransportTypes.StdIo, TransportTypes.Http })
+        foreach (var transport in new[] { null, TransportTypes.StdIo, TransportTypes.Http })
         {
-            _mockConfiguration.Value.Returns(new ServerRuntimeConfiguration { Transport = transport });
-            using var service = new TelemetryService(_mockInformationProvider, _mockOptions, _mockConfiguration, _logger);
+            var services = new ServiceCollection();
+            services.AddOptions();
+            services.AddSingleton(_mockOptions);
+            services.AddSingleton(_mockInformationProvider);
+            services.AddSingleton(_logger);
+            services.AddSingleton<ITelemetryService, TelemetryService>();
+            // The bootstrap provider initializes telemetry without registering a server transport.
+            if (transport is not null)
+            {
+                services.AddAzureMcpServer(new ServerStartOptions { Transport = transport, DisableProxyTools = true });
+            }
+
+            using var provider = services.BuildServiceProvider();
+            var service = Assert.IsType<TelemetryService>(provider.GetRequiredService<ITelemetryService>());
             await service.InitializeAsync();
             using var startup = service.StartActivity(ActivityName.ServerStarted);
             using var call = service.StartActivity(ActivityName.ToolExecuted,
@@ -177,6 +191,7 @@ public class TelemetryServiceTests
             foreach (var activity in new[] { call, list })
             {
                 Assert.NotNull(activity);
+                Assert.Equal(transport ?? TransportTypes.StdIo, activity.GetTagItem(TagName.Transport));
                 Assert.Equal(transport == TransportTypes.StdIo ? "synthetic-copilot-session" : null,
                     activity.GetTagItem(TagName.CopilotSessionId));
                 Assert.Equal(transport == TransportTypes.StdIo ? "synthetic-claude-session" : null,

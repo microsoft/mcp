@@ -46,15 +46,16 @@ internal class TelemetryService : ITelemetryService
         IAzureCloudConfiguration? cloudConfiguration = null)
     {
         _isEnabled = options.Value.IsTelemetryEnabled;
+        var runtimeConfiguration = configuration.Value;
         _launchSessionIds = _isEnabled
-            ? ClientSessionIdTelemetry.ReadLaunchSessionIds(configuration.Value.Transport)
+            ? ClientSessionIdTelemetry.ReadLaunchSessionIds(runtimeConfiguration.ConfiguredTransport)
             : default;
         _tagsList =
         [
             new(TagName.McpServerVersion, options.Value.Version),
             new(TagName.McpServerName, options.Value.Name),
-            new(TagName.ServerMode, configuration.Value.Mode),
-            new(TagName.Transport, configuration.Value.Transport),
+            new(TagName.ServerMode, runtimeConfiguration.Mode),
+            new(TagName.Transport, runtimeConfiguration.Transport),
             new(TagName.Host, RuntimeInformation.OSDescription),
             new(TagName.ProcessorArchitecture, RuntimeInformation.ProcessArchitecture.ToString())
         ];

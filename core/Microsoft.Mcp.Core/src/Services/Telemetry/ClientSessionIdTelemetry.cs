@@ -35,13 +35,13 @@ internal static class ClientSessionIdTelemetry
     }
 
     /// <summary>
-    /// Reads the Copilot and Claude Code launch IDs from the process environment only for stdio.
+    /// Reads the Copilot and Claude Code launch IDs from the process environment only once stdio is configured.
     /// </summary>
-    /// <param name="transport">The configured MCP server transport.</param>
+    /// <param name="configuredTransport">The configured MCP server transport, or <see langword="null"/> before it is configured.</param>
     /// <returns>The validated launch IDs, with a <see langword="null"/> value for each unavailable or invalid ID.</returns>
-    internal static (string? CopilotSessionId, string? ClaudeCodeSessionId) ReadLaunchSessionIds(string transport)
+    internal static (string? CopilotSessionId, string? ClaudeCodeSessionId) ReadLaunchSessionIds(string? configuredTransport)
     {
-        if (transport != TransportTypes.StdIo)
+        if (configuredTransport != TransportTypes.StdIo)
         {
             return default;
         }
