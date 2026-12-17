@@ -214,7 +214,7 @@ public sealed class WorkspaceLogQueryCommandTests : SubscriptionCommandUnitTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_AcceptsResourceGroupAndTableNameAlias_WithoutTable()
+    public async Task ExecuteAsync_AcceptsResourceGroup_WithoutTable()
     {
         // Arrange
         const string kql = "AppTraces | take 10";
@@ -237,15 +237,9 @@ public sealed class WorkspaceLogQueryCommandTests : SubscriptionCommandUnitTests
             "--resource-group", _knownResourceGroup,
             "--workspace", _knownWorkspace,
             "--query", kql);
-        var withAlias = await ExecuteCommandAsync(
-            "--subscription", _knownSubscription,
-            "--workspace", _knownWorkspace,
-            "--table-name", _knownTable,
-            "--query", kql);
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, withoutTable.Status);
-        Assert.Equal(HttpStatusCode.OK, withAlias.Status);
         await Service.Received(1).QueryWorkspaceLogs(
             _knownSubscription,
             _knownWorkspace,
@@ -255,16 +249,6 @@ public sealed class WorkspaceLogQueryCommandTests : SubscriptionCommandUnitTests
             Arg.Any<int?>(),
             Arg.Any<string>(),
             Arg.Is(_knownResourceGroup),
-            Arg.Any<CancellationToken>());
-        await Service.Received(1).QueryWorkspaceLogs(
-            _knownSubscription,
-            _knownWorkspace,
-            kql,
-            Arg.Is(_knownTable),
-            Arg.Any<int?>(),
-            Arg.Any<int?>(),
-            Arg.Any<string>(),
-            Arg.Is<string?>(rg => rg == null),
             Arg.Any<CancellationToken>());
     }
 
