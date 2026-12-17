@@ -232,7 +232,7 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
         query = BuildQuery(query, table, limit);
         ValidateRequiredParameters((nameof(query), query));
         KqlQueryValidator.ValidateQuerySafety(query);
-        var resolvedWorkspace = await ResolveWorkspace(workspace, subscription, tenant, cancellationToken, resourceGroup);
+        var resolvedWorkspace = await ResolveWorkspace(workspace, subscription, tenant, cancellationToken, resourceGroup, rejectAmbiguousName: true);
 
         try
         {
@@ -557,21 +557,39 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
         string subscription,
         string? tenant = null,
         CancellationToken cancellationToken = default,
-        string? resourceGroup = null)
+        string? resourceGroup = null,
+        bool rejectAmbiguousName = false)
     {
-        // If we're given an ID and need an ID, or given a name and need a name, return as is
-        bool isId = IsWorkspaceId(workspace);
         var workspaces = await ListWorkspaces(subscription, resourceGroup: resourceGroup, tenant: tenant, cancellationToken: cancellationToken);
+        return SelectWorkspace(workspaces, workspace, resourceGroup, rejectAmbiguousName);
+    }
 
-        // Find the workspace
-        var matchingWorkspace = workspaces.FirstOrDefault(w =>
+    internal static WorkspaceInfo SelectWorkspace(
+        IEnumerable<WorkspaceInfo> workspaces,
+        string workspace,
+        string? resourceGroup,
+        bool rejectAmbiguousName)
+    {
+        bool isId = IsWorkspaceId(workspace);
+        var matches = workspaces.Where(w =>
             isId ? w.CustomerId.Equals(workspace, StringComparison.OrdinalIgnoreCase)
                 : w.Name.Equals(workspace, StringComparisons.ResourceName));
+        using var enumerator = matches.GetEnumerator();
 
-        if (matchingWorkspace == null)
+        if (!enumerator.MoveNext())
         {
             var scope = string.IsNullOrEmpty(resourceGroup) ? string.Empty : $" in resource group {resourceGroup}";
             throw new KeyNotFoundException($"Could not find workspace with {(isId ? "ID" : "name")} {workspace}{scope}");
+        }
+
+        var matchingWorkspace = enumerator.Current;
+        if (rejectAmbiguousName && !isId && string.IsNullOrEmpty(resourceGroup) && enumerator.MoveNext())
+        {
+            const string guidance = "Specify --resource-group to select the intended workspace, or pass its workspace ID (GUID) in --workspace.";
+            throw new CommandValidationException($"More than one Log Analytics workspace named '{workspace}' was found in the selected subscription. {guidance}")
+            {
+                TelemetrySafeMessage = $"More than one Log Analytics workspace matched the requested name. {guidance}"
+            };
         }
 
         return matchingWorkspace;

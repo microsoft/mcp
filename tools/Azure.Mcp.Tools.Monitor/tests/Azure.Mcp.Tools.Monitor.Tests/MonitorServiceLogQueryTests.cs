@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using Azure.Mcp.Core.Services.Azure;
+using Azure.Mcp.Tools.Monitor.Models;
 using Azure.Mcp.Tools.Monitor.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Mcp.Core.Commands;
@@ -35,6 +36,41 @@ public class MonitorServiceLogQueryTests
             cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("--table is required", ex.Message);
+    }
+
+    [Fact]
+    public void SelectWorkspace_DuplicateNameWithoutResourceGroup_ThrowsActionableValidationError()
+    {
+        WorkspaceInfo[] workspaces =
+        [
+            new() { Name = "shared-workspace", CustomerId = "11111111-1111-1111-1111-111111111111" },
+            new() { Name = "SHARED-WORKSPACE", CustomerId = "22222222-2222-2222-2222-222222222222" }
+        ];
+
+        var ex = Assert.Throws<CommandValidationException>(() =>
+            MonitorService.SelectWorkspace(workspaces, "shared-workspace", resourceGroup: null, rejectAmbiguousName: true));
+
+        Assert.Contains("shared-workspace", ex.Message);
+        Assert.Contains("--resource-group", ex.Message);
+        Assert.Contains("workspace ID (GUID)", ex.Message);
+        Assert.DoesNotContain("shared-workspace", ex.TelemetrySafeMessage);
+    }
+
+    [Theory]
+    [InlineData("unique-workspace", "33333333-3333-3333-3333-333333333333")]
+    [InlineData("22222222-2222-2222-2222-222222222222", "22222222-2222-2222-2222-222222222222")]
+    public void SelectWorkspace_UniqueNameOrId_ResolvesWorkspace(string workspace, string expectedId)
+    {
+        WorkspaceInfo[] workspaces =
+        [
+            new() { Name = "shared-workspace", CustomerId = "11111111-1111-1111-1111-111111111111" },
+            new() { Name = "shared-workspace", CustomerId = "22222222-2222-2222-2222-222222222222" },
+            new() { Name = "unique-workspace", CustomerId = "33333333-3333-3333-3333-333333333333" }
+        ];
+
+        var result = MonitorService.SelectWorkspace(workspaces, workspace, resourceGroup: null, rejectAmbiguousName: true);
+
+        Assert.Equal(expectedId, result.CustomerId);
     }
 
     [Theory]

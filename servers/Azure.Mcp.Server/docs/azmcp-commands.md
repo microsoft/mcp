@@ -4094,6 +4094,7 @@ azmcp monitor resource log query --subscription <subscription> \
 # are rejected.
 # --table is required only when --query is a predefined query name ('recent' or 'errors').
 # --resource-group optionally narrows the workspace lookup.
+# If more than one workspace has the same name, specify --resource-group or pass the workspace ID (GUID) in --workspace.
 # Queries that use classic Application Insights table names (e.g., traces, exceptions) fail with an error that names
 # the equivalent App* table (e.g., traces -> AppTraces) and lists the Application Insights resources linked to the workspace.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
