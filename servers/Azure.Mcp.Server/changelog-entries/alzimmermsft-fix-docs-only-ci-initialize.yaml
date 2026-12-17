@@ -1,0 +1,3 @@
+changes:
+  - section: "Other Changes"
+    description: "Fixed CI initialization failing for pull requests without testable changes and skipped the Build stage for those pull requests."
