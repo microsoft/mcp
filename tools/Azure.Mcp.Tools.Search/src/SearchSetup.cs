@@ -39,12 +39,12 @@ public class SearchSetup : IAreaSetup
             "sub-commands.",
             Title);
 
-        var service = new CommandGroup("service", "Foundry IQ (formerly known as \"Azure AI Search\" and \"Azure Cognitive Search\") service operations - Commands for listing and managing search services in your Azure subscription.");
+        var service = new CommandGroup("service", "Foundry IQ (formerly known as \"Azure AI Search\") service operations - Commands for listing and managing search services in your Azure subscription.");
         search.AddSubGroup(service);
 
         service.AddCommand<ServiceListCommand>(serviceProvider);
 
-        var index = new CommandGroup("index", "Foundry IQ (formerly known as \"Azure AI Search\" and \"Azure Cognitive Search\") index operations - Commands for listing, managing, and querying search indexes in a specific search service.");
+        var index = new CommandGroup("index", "Foundry IQ (formerly known as \"Azure AI Search\") index operations - Commands for listing, managing, and querying search indexes in a specific search service.");
         search.AddSubGroup(index);
 
         index.AddCommand<IndexGetCommand>(serviceProvider);

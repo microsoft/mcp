@@ -14,7 +14,7 @@ namespace Azure.Mcp.Tools.Search.Commands.Service;
 [CommandMetadata(
     Id = "b0684f8c-20de-4bc0-bbc3-982575c8441f",
     Name = "list",
-    Title = "List Foundry IQ (formerly known as \"Azure AI Search\" and \"Azure Cognitive Search\") Services",
+    Title = "List Foundry IQ (formerly known as \"Azure AI Search\") Services",
     Description = "List/show Foundry IQ (Azure AI Search) services in a subscription, returning details about each service.",
     OperationPlane = ToolOperationPlane.Control,
     Destructive = false,
