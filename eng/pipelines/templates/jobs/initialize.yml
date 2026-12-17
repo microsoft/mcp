@@ -58,16 +58,6 @@ jobs:
       Get-Content '$(Build.ArtifactStagingDirectory)/build_info.json' | Out-Host
     displayName: Display Build Info
 
-  # The Analyze job in the Build stage normally validates package README files, but the Build stage is skipped
-  # when a pull request has no testable changes, which includes README-only changes.
-  - pwsh: |
-      $hasFailures = & "$(Build.SourcesDirectory)/eng/scripts/Process-PackageReadMe.ps1" -Command "validate-all"
-      if ($hasFailures) {
-        exit 1
-      }
-    displayName: 'Validate Package README.md files'
-    condition: and(succeeded(), eq(variables['CreateBuildInfo.HasPathsToTest'], 'false'))
-
   - ${{ if ne(parameters.PublishTarget, 'none') }}:
       # We only create server.json if we're going to publish
     - task: Powershell@2

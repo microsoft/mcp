@@ -78,8 +78,6 @@ extends:
     - stage: Build
       dependsOn:
       - Initialize
-      # Pull requests with only non-testable changes (e.g. docs) skip the Build stage entirely.
-      condition: and(succeeded(), ne(dependencies.Initialize.outputs['Initialize.CreateBuildInfo.HasPathsToTest'], 'false'))
       pool:
         name: $(LINUXPOOL)
         image: $(LINUXVMIMAGE)
