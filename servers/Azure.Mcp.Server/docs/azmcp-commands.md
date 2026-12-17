@@ -4078,11 +4078,12 @@ azmcp monitor workspace list --subscription <subscription> \
 # (e.g., 'or 1==1', 'or true') and management commands (.drop, .alter, .create,
 # .delete, .set, .append, .set-or-append, .set-or-replace, .ingest, .purge, .execute)
 # are rejected.
+# --table is required only when --query is a predefined query name ('recent' or 'errors').
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor resource log query --subscription <subscription> \
                                  --resource-id <resource-id> \
-                                 --table <table> \
                                  --query <kql-query> \
+                                 [--table <table>] \
                                  [--hours <hours>] \
                                  [--limit <limit>]
 
@@ -4091,11 +4092,17 @@ azmcp monitor resource log query --subscription <subscription> \
 # (e.g., 'or 1==1', 'or true') and management commands (.drop, .alter, .create,
 # .delete, .set, .append, .set-or-append, .set-or-replace, .ingest, .purge, .execute)
 # are rejected.
+# --table is required only when --query is a predefined query name ('recent' or 'errors').
+# --resource-group optionally narrows the workspace lookup.
+# If more than one workspace has the same name, specify --resource-group or pass the workspace ID (GUID) in --workspace.
+# Queries that use classic Application Insights table names (e.g., traces, exceptions) fail with an error that names
+# the equivalent App* table (e.g., traces -> AppTraces) and lists the Application Insights resources linked to the workspace.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor workspace log query --subscription <subscription> \
                                   --workspace <workspace> \
-                                  --table <table> \
                                   --query <kql-query> \
+                                  [--resource-group <resource-group>] \
+                                  [--table <table>] \
                                   [--hours <hours>] \
                                   [--limit <limit>]
 
