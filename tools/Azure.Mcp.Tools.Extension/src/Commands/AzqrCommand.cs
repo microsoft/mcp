@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Core.Services.Azure.Subscription;
@@ -117,25 +116,9 @@ public sealed class AzqrCommand(
         }
     }
 
-    // Azure resource group names are 1-90 underscores, hyphens, periods, parentheses, and letters or digits as defined by
-    // Char.IsLetterOrDigit, and can't end with a period. Runes keep letters outside the Basic Multilingual Plane valid.
-    private static bool IsValidResourceGroupName(string value)
-    {
-        if (value.Length == 0 || value[^1] == '.')
-        {
-            return false;
-        }
-
-        var length = 0;
-        foreach (var rune in value.EnumerateRunes())
-        {
-            if (++length > 90 ||
-                !(Rune.IsLetterOrDigit(rune) || rune.Value is '_' or '-' or '.' or '(' or ')'))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    private static bool IsValidResourceGroupName(string? value) =>
+        !string.IsNullOrWhiteSpace(value) &&
+        value.Length <= 90 &&
+        value[^1] != '.' &&
+        value.All(character => char.IsLetterOrDigit(character) || character is '_' or '-' or '.' or '(' or ')');
 }

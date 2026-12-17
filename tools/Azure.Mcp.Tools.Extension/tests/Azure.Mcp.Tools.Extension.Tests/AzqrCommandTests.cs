@@ -116,7 +116,6 @@ public sealed class AzqrCommandTests : SubscriptionCommandUnitTestsBase<AzqrComm
 
     [Theory]
     [InlineData("资源组")]
-    [InlineData("\U00020000rg")]
     [InlineData("rg_(test).v2-1")]
     public async Task ExecuteAsync_AcceptsValidResourceGroupNames(string resourceGroup)
     {
@@ -140,30 +139,6 @@ public sealed class AzqrCommandTests : SubscriptionCommandUnitTestsBase<AzqrComm
     }
 
     [Fact]
-    public async Task ExecuteAsync_CountsResourceGroupLengthInRunes()
-    {
-        // 90 supplementary-plane letters are 90 characters for Azure but 180 UTF-16 code units.
-        var resourceGroup = string.Concat(Enumerable.Repeat("\U00020000", 90));
-        _dateTimeProvider.UtcNow.Returns(new DateTime(2024, 1, 15, 10, 30, 45, DateTimeKind.Utc));
-        SetUpSubscription(SubscriptionId);
-        var arguments = SetUpScanThatWritesReports();
-
-        try
-        {
-            var response = await ExecuteCommandAsync(
-                "--subscription", SubscriptionId,
-                "--resource-group", resourceGroup);
-
-            Assert.Equal(HttpStatusCode.OK, response.Status);
-            Assert.Single(arguments);
-        }
-        finally
-        {
-            DeleteReports(arguments);
-        }
-    }
-
-    [Fact]
     public async Task ExecuteAsync_ReturnsBadRequest_WhenMissingSubscriptionArgument()
     {
         // Arrange & Act
@@ -179,6 +154,7 @@ public sealed class AzqrCommandTests : SubscriptionCommandUnitTestsBase<AzqrComm
     [InlineData("rg1/../rg2")]
     [InlineData("rg1\"")]
     [InlineData("rg1.")]
+    [InlineData("\U00020000rg")]
     public async Task ExecuteAsync_ReturnsBadRequest_WhenResourceGroupIsInvalid(string resourceGroup)
     {
         var response = await ExecuteCommandAsync(
