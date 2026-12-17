@@ -1,8 +1,11 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json;
 using Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 using Azure.Mcp.Tools.AzureMigrate.Helpers;
+using Azure.Mcp.Tools.AzureMigrate.Options.Inventory;
+using Microsoft.Mcp.Core.Models.Command;
 using Xunit;
 using Azure.Mcp.Tools.AzureMigrate.Services;
 
@@ -216,21 +219,178 @@ public class InventoryCommandTests
     }
 
     [Fact]
-    public void WidgetFileInstructions_KeepWaitingInSameTurn()
+    public void WidgetFileInstructions_ChainSessionOnlyWaitAfterThePanelLine()
     {
         string instructions = CreateInventoryCommand.WidgetFileInstructions();
 
-        Assert.Contains($"'{CreateInventoryCommand.WaitingForFileLine}', and nothing else, then right away, in the same turn", instructions);
+        Assert.Contains($"Write only the line '{CreateInventoryCommand.UploadInPanelLine}'", instructions);
+        Assert.Contains("inventory wait tool with only this sessionId (no operation-id)", instructions);
+        Assert.Contains("Never call the inventory upload tool again", instructions);
+        Assert.DoesNotContain("await-upload", instructions);
+        Assert.Contains("'start' true", instructions);
         Assert.DoesNotContain("end your turn", instructions, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public void UploadWidget_DoesNotPostChatMessage()
+    public void WaitTextOnlyInstructions_ImportRepliesWithTextSummaryNotCard()
+    {
+        string running = WaitInventoryCommand.TextOnlyInstructions("Running", isCompleted: false, errorCode: null, import: true);
+        Assert.Contains($"'{GetInventoryStatusCommand.ProcessingLine}'", running);
+
+        string done = WaitInventoryCommand.TextOnlyInstructions("Succeeded", isCompleted: true, errorCode: null, import: true);
+        Assert.Contains("plain chat with no card", done);
+        Assert.Contains("Inventory ready", done);
+        Assert.Contains("Download the imported inventory", done);
+        Assert.DoesNotContain("they are in the card", done);
+        Assert.DoesNotContain(GetInventoryStatusCommand.ShowSummaryInstructions, done);
+    }
+
+    [Fact]
+    public void WaitTextOnlyInstructions_ImportGivesEachStillProcessingWaitANewLine()
+    {
+        string second = WaitInventoryCommand.TextOnlyInstructions("Running", isCompleted: false, errorCode: null, import: true, processingWait: 2);
+        string third = WaitInventoryCommand.TextOnlyInstructions("Running", isCompleted: false, errorCode: null, import: true, processingWait: 3);
+
+        Assert.Contains($"'{GetInventoryStatusCommand.StillProcessingLine(2)}'", second);
+        Assert.Contains($"'{GetInventoryStatusCommand.StillProcessingLine(3)}'", third);
+        Assert.NotEqual(GetInventoryStatusCommand.StillProcessingLine(2), GetInventoryStatusCommand.StillProcessingLine(3));
+    }
+
+    [Fact]
+    public void UploadWidget_StartsImportOnFilePickAndLeavesTrackingToChat()
     {
         string html = InventoryUploadWidget.Html;
 
+        Assert.Contains("'start': true", html);
         Assert.Contains("'uploaded': true", html);
+        Assert.DoesNotContain("azure_catalyst_inventory_status", html);
+        Assert.DoesNotContain("'no-wait': true", html);
+        Assert.Contains("ui/update-model-context", html);
         Assert.DoesNotContain("ui/message", html);
+    }
+
+    [Fact]
+    public async Task Wait_WithoutSessionOrOperation_AsksForSessionId()
+    {
+        var command = new WaitInventoryCommand(null!);
+
+        CommandResponse response = await command.ExecuteAsync(new CommandContext(), new WaitInventoryOptions(), CancellationToken.None);
+
+        string json = JsonSerializer.Serialize(response.Results);
+        Assert.Contains("operation-id", json);
+        Assert.DoesNotContain("await-upload", json);
+    }
+
+    [Fact]
+    public async Task SessionOnlyWait_BeforePanelUpload_CallsAgainSilently()
+    {
+        WaitInventoryCommand.UploadWaitOverride = TimeSpan.FromMilliseconds(300);
+        WaitInventoryCommand.UploadCheckInterval = TimeSpan.FromMilliseconds(50);
+        try
+        {
+            CommandResponse response = await new WaitInventoryCommand(null!).ExecuteAsync(new CommandContext(), new WaitInventoryOptions { SessionId = "awaitnone" }, CancellationToken.None);
+
+            string json = JsonSerializer.Serialize(response.Results);
+            Assert.Contains("Write nothing to the user", json);
+            Assert.Contains("inventory wait tool again right away with only the same sessionId", json);
+            Assert.DoesNotContain("end your turn", json);
+        }
+        finally
+        {
+            WaitInventoryCommand.UploadWaitOverride = null;
+            WaitInventoryCommand.UploadCheckInterval = TimeSpan.FromSeconds(1);
+            InventoryUploadRegistry.ClearUploadWait("awaitnone");
+        }
+    }
+
+    [Fact]
+    public async Task SessionOnlyWait_ReturnsOperationAndHandsOffOnceThePanelUploads()
+    {
+        const string session = "awaitupload";
+        InventoryUploadRegistry.SetSessionOperation(session, null);
+        WaitInventoryCommand.UploadWaitOverride = TimeSpan.FromSeconds(10);
+        WaitInventoryCommand.UploadCheckInterval = TimeSpan.FromMilliseconds(50);
+        try
+        {
+            Task<CommandResponse> wait = new WaitInventoryCommand(null!).ExecuteAsync(new CommandContext(), new WaitInventoryOptions { SessionId = session }, CancellationToken.None);
+
+            await Task.Delay(200, TestContext.Current.CancellationToken);
+            Assert.False(wait.IsCompleted);
+            InventoryUploadRegistry.SetSessionOperation(session, "op-await");
+            await Task.Delay(200, TestContext.Current.CancellationToken);
+            Assert.False(wait.IsCompleted);
+            InventoryUploadRegistry.MarkUploaded("op-await");
+
+            string json = JsonSerializer.Serialize((await wait).Results);
+            Assert.Contains("op-await", json);
+            Assert.Contains("Processing inventory", json);
+            Assert.Contains("inventory wait tool with this sessionId and operationId and text-only true", json);
+            Assert.Contains("Never call the inventory upload or status tool", json);
+        }
+        finally
+        {
+            WaitInventoryCommand.UploadWaitOverride = null;
+            WaitInventoryCommand.UploadCheckInterval = TimeSpan.FromSeconds(1);
+            InventoryUploadRegistry.SetSessionOperation(session, null);
+        }
+    }
+
+    [Fact]
+    public async Task UploadStatus_ReportsPanelUploadWithoutChangingTheSession()
+    {
+        const string session = "statuscheck";
+        InventoryUploadRegistry.SetSessionOperation(session, "op-status");
+        try
+        {
+            var command = new UploadInventoryCommand(null!, null!);
+            var options = new UploadInventoryOptions { SessionId = session, Status = true };
+
+            string before = JsonSerializer.Serialize((await command.ExecuteAsync(new CommandContext(), options, CancellationToken.None)).Results);
+            Assert.Contains("\"uploaded\":false", before);
+            Assert.Equal("op-status", InventoryUploadRegistry.SessionOperation(session));
+
+            InventoryUploadRegistry.MarkUploaded("op-status");
+            string after = JsonSerializer.Serialize((await command.ExecuteAsync(new CommandContext(), options, CancellationToken.None)).Results);
+            Assert.Contains("\"uploaded\":true", after);
+            Assert.Contains("op-status", after);
+            Assert.Equal("op-status", InventoryUploadRegistry.SessionOperation(session));
+        }
+        finally
+        {
+            InventoryUploadRegistry.SetSessionOperation(session, null);
+        }
+    }
+
+    [Fact]
+    public void SessionSummaryInstructions_SummariseBackendSummaryInFewLines()
+    {
+        string unknown = WaitInventoryCommand.SessionSummaryInstructions(outputResult: null, hasWarnings: false);
+        Assert.Contains("summarise the text in 'summary' in 3 to 4 short lines", unknown);
+        Assert.Contains("at most 2 lines", unknown);
+        Assert.Contains("no card", unknown);
+        Assert.Contains("'**Next step:** '", unknown);
+        Assert.Contains("create an assessment", unknown);
+        Assert.Contains("output 'refined'", unknown);
+        Assert.Contains("[Download the refined inventory](<downloadUrl>)", unknown);
+        Assert.Contains("if the summary reports any issue with the import or upload", unknown);
+        Assert.Contains("review and refine", unknown);
+
+        string completed = WaitInventoryCommand.SessionSummaryInstructions(outputResult: "Completed", hasWarnings: false);
+        Assert.Contains("[Download the refined inventory](<downloadUrl>)", completed);
+        Assert.Contains("create an assessment", completed);
+        Assert.DoesNotContain("review and refine", completed);
+
+        string backendWarnings = WaitInventoryCommand.SessionSummaryInstructions(outputResult: "CompletedWithWarnings", hasWarnings: false);
+        Assert.Contains("[Download the refined inventory](<downloadUrl>)", backendWarnings);
+        Assert.Contains("missing or invalid data", backendWarnings);
+        Assert.DoesNotContain("create an assessment", backendWarnings);
+
+        string textWarnings = WaitInventoryCommand.SessionSummaryInstructions(outputResult: "Completed", hasWarnings: true);
+        Assert.Contains("missing or invalid data", textWarnings);
+        Assert.DoesNotContain("create an assessment", textWarnings);
+
+        Assert.True(WaitInventoryCommand.HasImportWarnings("completedwithwarnings", false));
+        Assert.False(WaitInventoryCommand.HasImportWarnings("Completed", false));
     }
 
     [Theory]

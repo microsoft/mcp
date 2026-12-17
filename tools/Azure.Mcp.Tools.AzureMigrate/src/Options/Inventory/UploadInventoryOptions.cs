@@ -21,4 +21,19 @@ public sealed class UploadInventoryOptions
     /// </summary>
     [Option(Description = "Optional. The same 'message' passed to the inventory create tool, if any. Omit when there was none.")]
     public string? Message { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether to start the file import now and return the upload URL. Without it, when the upload
+    /// panel is enabled, the tool only shows the panel, and the panel starts the import once the user chooses their file.
+    /// </summary>
+    [Option(Description = "Optional. Set only by the upload panel when the user chooses their file, or by you only when the " +
+        "user says the upload panel is missing or failed and needs the command-line upload. Otherwise omit it.")]
+    public bool? Start { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether to only report whether the session's file is already uploaded, changing nothing.
+    /// The upload panel sets it when the host shows the panel again, so it does not offer the file picker a second time.
+    /// </summary>
+    [Option(Description = "Never set this yourself. Set only by the upload panel.")]
+    public bool? Status { get; set; }
 }

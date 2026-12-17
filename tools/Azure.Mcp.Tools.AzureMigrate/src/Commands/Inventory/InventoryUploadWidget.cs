@@ -6,15 +6,17 @@ using Microsoft.Mcp.Core.Areas.Server.McpApps;
 namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 
 /// <summary>
-/// POC: MCP Apps upload widget for the inventory create tool (not the text-only update tool). The host renders it with the tool result; it reads
-/// the write-only SAS URL from 'uploadCommand', lets the user pick the file, PUTs it straight to blob storage from the browser
-/// (needs storage CORS for the host's widget origin). It does not track the inventory: the agent waits for it and then calls the
-/// status tool once, whose card shows the summary together with the agent's reply, so the panel never shows a stale state.
+/// POC: MCP Apps upload widget for the inventory upload tool. Card first: the agent's upload call returns 'awaitingFile' without
+/// starting anything, so the panel shows the file picker and the agent ends its turn. When the user chooses a file, the panel calls
+/// the upload tool with 'start' true, which starts the Discovery Service import and returns the write-only SAS URL in
+/// 'uploadCommand'; the panel PUTs the file straight to blob storage from the browser (needs storage CORS for the host's widget
+/// origin), registers the upload with the wait tool, and tracks the inventory in the card with single status checks. It never posts
+/// to the chat: when the inventory finishes it passes the result to the agent with 'ui/update-model-context'.
 /// Enabled only when <see cref="DomainsSetting"/> lists the storage origins the widget may connect to.
 /// </summary>
 internal static class InventoryUploadWidget
 {
-    internal const string ResourceUri = "ui://azuremigrate/inventory-upload-v6.html";
+    internal const string ResourceUri = "ui://azuremigrate/inventory-upload-v16.html";
 
     /// <summary>Comma-separated origins (e.g. https://acct.blob.core.windows.net) the widget may connect to.</summary>
     internal const string DomainsSetting = "AZMIGRATE_INVENTORY_WIDGET_DOMAINS";
@@ -40,27 +42,29 @@ internal static class InventoryUploadWidget
         <head><meta charset="utf-8"><title>Azure Catalyst · Upload inventory</title>
         <style>
         *{box-sizing:border-box}
-        :root{color-scheme:light;--fg:#242424;--fg2:#616161;--fg3:#424242;--card:#fff;--line:#e0e0e0;--dash:#c7c7c7;--well:#fafafa;--hot:#ebf3fc;--chip:#f0f0f0;--brand:#0f6cbd;--brand-hover:#115ea3;--brand-fg:#0f6cbd;--off-bg:#e0e0e0;--off-fg:#a0a0a0;--ok:#0e700e;--err:#b10e1c;--shadow:rgba(0,0,0,.06)}
-        :root[data-theme=dark]{color-scheme:dark;--fg:#fff;--fg2:#adadad;--fg3:#d6d6d6;--card:#292929;--line:#3d3d3d;--dash:#666;--well:#1f1f1f;--hot:#082338;--chip:#3d3d3d;--brand:#115ea3;--brand-hover:#0f6cbd;--brand-fg:#479ef5;--off-bg:#3d3d3d;--off-fg:#707070;--ok:#54b054;--err:#dc626d;--shadow:rgba(0,0,0,.3)}
-        @media (prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--fg:#fff;--fg2:#adadad;--fg3:#d6d6d6;--card:#292929;--line:#3d3d3d;--dash:#666;--well:#1f1f1f;--hot:#082338;--chip:#3d3d3d;--brand:#115ea3;--brand-hover:#0f6cbd;--brand-fg:#479ef5;--off-bg:#3d3d3d;--off-fg:#707070;--ok:#54b054;--err:#dc626d;--shadow:rgba(0,0,0,.3)}}
+        :root{color-scheme:light;--fg:#242424;--fg2:#616161;--fg3:#424242;--card:#fff;--line:#e0e0e0;--line2:#f0f0f0;--dash:#c7c7c7;--well:#fafafa;--hover:#f5f5f5;--hot:#ebf3fc;--chip:#f0f0f0;--brand:#0f6cbd;--brand-hover:#115ea3;--brand-fg:#0f6cbd;--on-brand:#fff;--off-bg:#e0e0e0;--off-fg:#a0a0a0;--ok:#0e700e;--err:#b10e1c;--err-bg:#fdf3f4;--err-line:#eeacb2;--sheet:#107c41;--zip:#c19c00;--doc:#616161;--shadow:0 2px 4px rgba(0,0,0,.04),0 0 2px rgba(0,0,0,.08)}
+        :root[data-theme=dark]{color-scheme:dark;--fg:#fff;--fg2:#adadad;--fg3:#d6d6d6;--card:#292929;--line:#3d3d3d;--line2:#333;--dash:#5c5c5c;--well:#242424;--hover:#333;--hot:#082338;--chip:#3d3d3d;--brand:#115ea3;--brand-hover:#0f6cbd;--brand-fg:#479ef5;--on-brand:#fff;--off-bg:#3d3d3d;--off-fg:#707070;--ok:#54b054;--err:#dc626d;--err-bg:#2c1214;--err-line:#6e0811;--sheet:#54b054;--zip:#fde300;--doc:#adadad;--shadow:0 2px 4px rgba(0,0,0,.28),0 0 2px rgba(0,0,0,.24)}
+        @media (prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--fg:#fff;--fg2:#adadad;--fg3:#d6d6d6;--card:#292929;--line:#3d3d3d;--line2:#333;--dash:#5c5c5c;--well:#242424;--hover:#333;--hot:#082338;--chip:#3d3d3d;--brand:#115ea3;--brand-hover:#0f6cbd;--brand-fg:#479ef5;--on-brand:#fff;--off-bg:#3d3d3d;--off-fg:#707070;--ok:#54b054;--err:#dc626d;--err-bg:#2c1214;--err-line:#6e0811;--sheet:#54b054;--zip:#fde300;--doc:#adadad;--shadow:0 2px 4px rgba(0,0,0,.28),0 0 2px rgba(0,0,0,.24)}}
         body{font:13px/1.4 'Segoe UI',-apple-system,sans-serif;margin:4px;color:var(--fg);background:transparent}
-        .card{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:14px 16px;box-shadow:0 1px 2px var(--shadow)}
+        .card{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:16px;box-shadow:var(--shadow)}
         .head{display:flex;gap:12px;align-items:flex-start}
-        .logo{flex:none;width:32px;height:32px;border-radius:6px;background:linear-gradient(135deg,#0078d4,#5c2d91);display:flex;align-items:center;justify-content:center}
-        .title{font-weight:600;font-size:14px}
+        .logo{flex:none;width:36px;height:36px;border-radius:8px;background:linear-gradient(135deg,#0078d4,#5c2d91);display:flex;align-items:center;justify-content:center}
+        .title{font-weight:600;font-size:15px;line-height:20px}
         .muted{color:var(--fg2)}
         .ok{color:var(--ok)}.err{color:var(--err)}
         .brand{color:var(--brand-fg)}
-        #hint{margin-top:2px}
-        .drop{margin-top:12px;border:1.5px dashed var(--dash);border-radius:8px;padding:18px 12px;text-align:center;background:var(--well);cursor:pointer;transition:border-color .15s,background .15s}
+        #hint{margin-top:4px;font-size:12px;line-height:16px}
+        .drop{margin-top:12px;border:1.5px dashed var(--dash);border-radius:8px;padding:20px 12px;text-align:center;background:var(--well);cursor:pointer;transition:border-color .15s,background .15s}
         .drop:hover,.drop:focus{border-color:var(--brand-fg);outline:none}
         .drop.over{border-color:var(--brand-fg);border-style:solid;background:var(--hot)}
         .drop.busy{cursor:default;opacity:.55;pointer-events:none}
-        .drop .lead{font-weight:600;margin-top:6px}
-        .drop button{font:inherit;font-weight:600;padding:5px 14px;margin-top:8px;border:1px solid var(--brand);border-radius:4px;background:var(--brand);color:#fff;cursor:pointer}
+        .drop .cloud{width:40px;height:40px;border-radius:50%;background:var(--hot);color:var(--brand-fg);display:inline-grid;place-items:center}
+        .drop .lead{font-weight:600;margin-top:8px}
+        .drop button{font:inherit;font-weight:600;padding:6px 16px;margin-top:10px;border:1px solid var(--brand);border-radius:4px;background:var(--brand);color:var(--on-brand);cursor:pointer}
+        .drop button:focus-visible,.act:focus-visible,a.name:focus-visible{outline:2px solid var(--brand-fg);outline-offset:2px}
         .drop button:hover{background:var(--brand-hover);border-color:var(--brand-hover)}
         .drop button:disabled{background:var(--off-bg);border-color:var(--off-bg);color:var(--off-fg);cursor:default}
-        .chips{margin-top:10px;display:flex;gap:4px;justify-content:center;flex-wrap:wrap;align-items:center}
+        .chips{margin-top:12px;display:flex;gap:4px;justify-content:center;flex-wrap:wrap;align-items:center}
         .chip{font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--chip);color:var(--fg3)}
         .file{display:none;margin-top:12px;border:1px solid var(--line);border-radius:6px;padding:10px 12px}
         .frow{display:flex;gap:10px;align-items:center}
@@ -75,17 +79,24 @@ internal static class InventoryUploadWidget
         .wait{display:flex;align-items:center;gap:8px;color:var(--brand-fg);font-weight:600}
         .wait::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--brand-fg);animation:pulse 1.2s ease-in-out infinite}
         @keyframes pulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
-        .foot{margin-top:10px;font-size:12px;display:flex;gap:6px;align-items:center}
+        .foot{margin-top:12px;font-size:12px;display:flex;gap:6px;align-items:center}
+        @media (forced-colors:active){
+          .card,.drop{border-color:CanvasText}
+          .logo,.drop .cloud{forced-color-adjust:none;background:Canvas;color:CanvasText;border:1px solid CanvasText}
+          .logo svg{stroke:CanvasText}
+                    .drop button{border-color:ButtonText}
+          .bar>div{forced-color-adjust:none;background:Highlight}
+        }
         </style>
         </head>
         <body>
         <div class="card">
         <div class="head">
-          <div class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div>
+          <div class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div>
           <div><div class="title" id="title">Azure Catalyst inventory</div><div class="muted" id="hint">Starting...</div></div>
         </div>
         <div class="drop" id="drop" style="display:none" tabindex="0" role="button" aria-label="Choose or drop your inventory file">
-          <svg class="brand" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>
+          <span class="cloud"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5"/><path d="M12 12v8M9 15l3-3 3 3"/></svg></span>
           <div class="lead">Drag and drop your file here</div>
           <button type="button" id="pick" disabled>Choose file</button>
           <div class="chips"><span class="chip">CSV</span><span class="chip">XLSX</span><span class="chip">JSON</span><span class="chip">TXT</span><span class="chip">ZIP</span><span class="muted">&nbsp;up to 500 MB</span></div>
@@ -157,7 +168,7 @@ internal static class InventoryUploadWidget
           }
           function onToolResult(params) {
             var r = findResult(params, 0);
-            if (!r || ctx.uploadUrl) { show('status', ''); return; }
+            if (!r || ctx.sessionId) { show('status', ''); return; }
             if (!r.success) {
               if (r.failedStep === 'chooseSession') {
                 // The chat already asks whether to continue or start new, so the panel collapses instead of repeating it.
@@ -171,20 +182,47 @@ internal static class InventoryUploadWidget
               show('hint', reason || 'The inventory could not be started. See the chat for details.', 'err');
               return;
             }
-            ctx.sessionId = r.sessionId; ctx.operationId = r.operationId;
+            ctx.sessionId = r.sessionId; ctx.operationId = r.operationId || null;
             var m = /"(https:\/\/[^"]+)"\s+--from-to/.exec(r.uploadCommand || '');
-            if (!m) {
+            if (!m && r.awaitingFile !== true) {
               // The host renders the panel on every call of the tool, including text-only updates. Show progress, not a file picker.
               el('title').textContent = 'Updating your inventory';
               show('hint', 'Applying your change; nothing needs to be uploaded. Copilot posts the result in the chat when it is done.', 'muted');
               return;
             }
-            ctx.uploadUrl = m[1];
+            // Card first: the upload URL normally arrives only after the user chooses the file (see startImport).
+            ctx.uploadUrl = m ? m[1] : null;
             el('title').textContent = 'Upload your inventory file';
+            if (ctx.uploadUrl) { showPicker(); return; }
+            // The host shows the panel again (scrolling back, reloading the chat) by replaying the first result. Ask the server
+            // whether this session's file is already in, so the panel does not offer the picker a second time.
+            if (wasUploaded()) { showUploaded(); return; }
+            show('status', 'Checking your upload...', 'muted');
+            send('tools/call', { name: 'azure_catalyst_inventory_upload', arguments: { 'session-id': ctx.sessionId, 'status': true } }, 8000)
+              .then(function (res) { var s = findResult(res, 0); if (s && s.uploaded === true) { showUploaded(); } else { showPicker(); } },
+                    function () { showPicker(); });
+          }
+          var INTRO = 'Azure Catalyst uses AI-powered discovery to transform inventory exports from tools such as ServiceNow, Ansible, Dynatrace, RVTools, and similar tools into a migration-ready inventory for modernization insights and recommendations.';
+          var UPLOADED_KEY = 'azcat-uploaded:';
+          function rememberUploaded() { try { window.sessionStorage.setItem(UPLOADED_KEY + ctx.sessionId, el('fname').textContent || '1'); } catch (e) { } }
+          function uploadedName() { try { return window.sessionStorage.getItem(UPLOADED_KEY + ctx.sessionId); } catch (e) { return null; } }
+          function wasUploaded() { return !!uploadedName(); }
+          function showUploaded() {
+            // Same look as right after the upload: the file row marked uploaded, no drop area and no picker.
+            var name = uploadedName();
+            el('fname').textContent = name && name !== '1' ? name : 'Inventory file';
+            rowEl.className = 'file done'; rowEl.style.display = 'block';
+            setProgress(100); el('fmeta').textContent = '✓ Uploaded'; el('fmeta').className = 'fmeta ok';
+            dropEl.style.display = 'none'; el('foot').style.display = 'none';
+            setReady(false);
+            show('hint', INTRO, 'muted');
+            show('status', 'Uploaded. Copilot shows the inventory progress in the chat.', 'ok');
+          }
+          function showPicker() {
             dropEl.style.display = ''; el('foot').style.display = '';
             setReady(true);
-            show('hint', 'Azure Catalyst uses AI-powered discovery to transform inventory exports from tools such as ServiceNow, Ansible, Dynatrace, RVTools, and similar tools into a migration-ready inventory for modernization insights and recommendations.', 'muted');
-            show('status', 'Waiting for your file to be uploaded...', 'wait');
+            show('hint', INTRO, 'muted');
+            show('status', '');
           }
           // Dropping a file outside the area must not make the browser open it in place of the panel.
           ['dragover', 'drop'].forEach(function (n) { window.addEventListener(n, function (ev) { ev.preventDefault(); }); });
@@ -201,7 +239,7 @@ internal static class InventoryUploadWidget
             }
           });
 
-          function canPick() { return !!ctx.uploadUrl && !busy; }
+          function canPick() { return !!ctx.sessionId && !busy; }
           pickEl.addEventListener('click', function (ev) { ev.stopPropagation(); if (canPick()) { fileEl.click(); } });
           dropEl.addEventListener('click', function () { if (canPick()) { fileEl.click(); } });
           dropEl.addEventListener('keydown', function (ev) {
@@ -233,6 +271,32 @@ internal static class InventoryUploadWidget
             rowEl.className = 'file'; rowEl.style.display = 'block';
             setProgress(0);
             setReady(false);
+            show('status', 'Starting your inventory...', 'wait');
+            // Card first: the Discovery Service import starts only now that the user has chosen a file. A retry after a failed
+            // upload reuses the URL instead of starting another import.
+            (ctx.uploadUrl ? Promise.resolve() : startImport()).then(function () { put(f); }, function (err) {
+              setReady(true); rowEl.className = 'file failed';
+              show('status', (err && err.userText) || 'The inventory could not be started. Try again, or ask Copilot for the command-line upload.', 'err');
+            });
+          }
+          function startImport() {
+            return send('tools/call', { name: 'azure_catalyst_inventory_upload', arguments: { 'session-id': ctx.sessionId, 'start': true } }, 25000)
+              .then(function (res) {
+                var r = findResult(res, 0);
+                var m = r && r.success ? /"(https:\/\/[^"]+)"\s+--from-to/.exec(r.uploadCommand || '') : null;
+                if (!m) {
+                  var e = new Error('no upload url');
+                  if (r && typeof r.error === 'string' && r.error.length < 300 && !/^\s*[{\[]/.test(r.error)) { e.userText = r.error; }
+                  throw e;
+                }
+                ctx.uploadUrl = m[1]; ctx.operationId = r.operationId;
+              });
+          }
+          // Silent hand-off: the host gives this text to the agent on the user's next message. Nothing is posted to the chat.
+          function tellModel(textValue) {
+            return send('ui/update-model-context', { content: [{ type: 'text', text: textValue }] }, 10000).catch(function () { });
+          }
+          function put(f) {
             // A single Put Blob straight to the write-only SAS URL, like the portal's CSV import. The file never passes through
             // the MCP server or the chat. This needs a CORS rule on the storage account for the host's widget origin.
             var xhr = new XMLHttpRequest();
@@ -244,10 +308,17 @@ internal static class InventoryUploadWidget
               if (xhr.status === 201) {
                 setProgress(100); el('fmeta').textContent = '✓ Uploaded'; el('fmeta').className = 'fmeta ok';
                 rowEl.className = 'file done'; dropEl.style.display = 'none';
-                show('status', 'Building your inventory. Copilot posts the result in the chat when it is ready.', 'wait');
-                // Register the upload with the server, so the agent's running wait returns and it starts reporting processing.
+                rememberUploaded();
+                show('status', 'Uploaded. Copilot shows the inventory progress in the chat.', 'ok');
+                // The agent is already tracking (chained wait); this silent note is a fallback if its turn ended (no chat message).
+                tellModel('The user has uploaded their inventory file in the upload panel (sessionId ' + ctx.sessionId +
+                  ', operationId ' + ctx.operationId + '). Tracking starts now: call the inventory wait tool with this sessionId and ' +
+                  'operationId and text-only true, unless you are already tracking it, and follow its instructions until ' +
+                  'the inventory completes; reply in plain text only.');
+                // Register the upload with the server: the agent's session-only wait call is waiting for it and then tracks the
+                // import in the chat as text. The panel shows no progress of its own.
                 send('tools/call', { name: 'azure_catalyst_inventory_wait', arguments: { 'session-id': ctx.sessionId, 'operation-id': ctx.operationId, 'uploaded': true } }, 20000)
-                  .then(function () { }, function () { });
+                  .catch(function () { });
               } else {
                 setReady(true); rowEl.className = 'file failed';
                 show('status', 'Upload failed (HTTP ' + xhr.status + '). Try again, or ask for the command-line upload instead.', 'err');

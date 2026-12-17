@@ -1,0 +1,194 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.4/schema.json",
+  "schema_version": "v2.4",
+  "name_for_human": "__APP_NAME__",
+  "namespace": "AzureMigrate",
+  "description_for_human": "Create, check and export Azure Migrate server inventories, and create assessments and business cases.",
+  "description_for_model": "Creates an Azure Migrate inventory session for the signed-in user and returns an upload panel or azcopy command for their file, updates it from text, tracks and exports it, creates assessments (with a settings card) and business cases, and gets their status.",
+  "functions": [
+    {
+      "name": "azure_catalyst_assessment_create",
+      "description": "Estimating Azure costs.",
+      "capabilities": {
+        "security_info": {
+          "data_handling": [
+            "DataTransform"
+          ]
+        }
+      }
+    },
+    {
+      "name": "azure_catalyst_assessment_settings",
+      "description": "Opening estimate settings.",
+      "capabilities": {
+        "security_info": {
+          "data_handling": [
+            "DataTransform"
+          ]
+        }
+      }
+    },
+    {
+      "name": "azure_catalyst_assessment_status",
+      "description": "Preparing your cost estimate.",
+      "capabilities": {
+        "security_info": {
+          "data_handling": [
+            "DataTransform"
+          ]
+        }
+      }
+    },
+    {
+      "name": "azure_catalyst_assessment_wait",
+      "description": "Calculating Azure costs.",
+      "capabilities": {
+        "security_info": {
+          "data_handling": [
+            "DataTransform"
+          ]
+        }
+      }
+    },
+    {
+      "name": "azure_catalyst_businesscase_create",
+      "description": "Building your business case.",
+      "capabilities": {
+        "security_info": {
+          "data_handling": [
+            "DataTransform"
+          ]
+        }
+      }
+    },
+    {
+      "name": "azure_catalyst_businesscase_status",
+      "description": "Preparing your business case.",
+      "capabilities": {
+        "security_info": {
+          "data_handling": [
+            "DataTransform"
+          ]
+        }
+      }
+    },
+    {
+      "name": "azure_catalyst_businesscase_wait",
+      "description": "Calculating your business case.",
+      "capabilities": {
+        "security_info": {
+          "data_handling": [
+            "DataTransform"
+          ]
+        }
+      }
+    },
+    {
+      "name": "azure_catalyst_inventory_create",
+      "description": "Setting up your inventory.",
+      "capabilities": {
+        "security_info": {
+          "data_handling": [
+            "DataTransform"
+          ]
+        }
+      }
+    },
+    {
+      "name": "azure_catalyst_inventory_export",
+      "description": "Exporting your inventory.",
+      "capabilities": {
+        "security_info": {
+          "data_handling": [
+            "DataTransform"
+          ]
+        }
+      }
+    },
+    {
+      "name": "azure_catalyst_inventory_status",
+      "description": "Summarizing your inventory.",
+      "capabilities": {
+        "security_info": {
+          "data_handling": [
+            "DataTransform"
+          ]
+        }
+      }
+    },
+    {
+      "name": "azure_catalyst_inventory_update",
+      "description": "Updating your inventory.",
+      "capabilities": {
+        "security_info": {
+          "data_handling": [
+            "DataTransform"
+          ]
+        }
+      }
+    },
+    {
+      "name": "azure_catalyst_inventory_upload",
+      "description": "Receiving your server list.",
+      "capabilities": {
+        "security_info": {
+          "data_handling": [
+            "DataTransform"
+          ]
+        }
+      }
+    },
+    {
+      "name": "azure_catalyst_inventory_wait",
+      "description": "Processing your inventory.",
+      "capabilities": {
+        "security_info": {
+          "data_handling": [
+            "DataTransform"
+          ]
+        }
+      }
+    },
+    {
+      "name": "azure_catalyst_session_archive",
+      "description": "Starting fresh.",
+      "capabilities": {
+        "security_info": {
+          "data_handling": [
+            "DataTransform"
+          ]
+        }
+      }
+    }
+  ],
+  "runtimes": [
+    {
+      "type": "RemoteMCPServer",
+      "auth": {
+        "type": "None"
+      },
+      "spec": {
+        "url": "__MCP_URL__",
+        "mcp_tool_description": {
+          "file": "mcp-tools.json"
+        }
+      },
+      "run_for_functions": [
+        "azure_catalyst_assessment_create",
+        "azure_catalyst_assessment_settings",
+        "azure_catalyst_assessment_status",
+        "azure_catalyst_assessment_wait",
+        "azure_catalyst_businesscase_create",
+        "azure_catalyst_businesscase_status",
+        "azure_catalyst_businesscase_wait",
+        "azure_catalyst_inventory_create",
+        "azure_catalyst_inventory_export",
+        "azure_catalyst_inventory_status",
+        "azure_catalyst_inventory_update",
+        "azure_catalyst_inventory_upload",
+        "azure_catalyst_inventory_wait",
+        "azure_catalyst_session_archive"
+      ]
+    }
+  ]
+}

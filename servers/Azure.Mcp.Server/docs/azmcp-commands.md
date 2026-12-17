@@ -443,8 +443,13 @@ azmcp adme search --endpoint <endpoint> \
                   [--auth-app-id <application-id-or-app-id-uri>]
 
 Use cursor pagination for point-in-time snapshots, bulk processing, or more than 10000 results.
-Supplying `--cursor` or `--search-after` also selects it; resend the original criteria on continuation requests.
+Supplying `--cursor` or `--search-after` also selects it.
 Cursor pagination cannot use `--offset` or `--aggregate-by`. Query pagination is the default and limits `--offset` plus `--limit` to 10000.
+Cursor searches return `results.nextCursor`.
+Pass `nextCursor` unchanged as `--cursor`. Keep the same endpoint, data partition, tenant, auth app ID, kinds, sort,
+and `--search-after` setting. For snapshot paging, resend all original criteria. With `--search-after`, the service
+may support per-page overrides such as `--limit` and `--returned-fields`.
+`nextCursor` is omitted when the cursor-search result is empty or the service returns no continuation.
 For ADME instances registered with a customer-specific resource application, use `--auth-app-id` to set the token audience. A GUID is interpreted as `<guid>/.default`; an `api://` or `https://` App ID URI is also accepted and has `/.default` appended when needed. This is independent of `--tenant`, which selects the tenant that issues the token.
 
 # Fetch multiple records by fully-qualified OSDU record id
@@ -476,6 +481,11 @@ azmcp adme storage record list --endpoint <endpoint> \
                                  [--cursor <cursor>] \
                                  [--tenant <tenant>] \
                                  [--auth-app-id <application-id-or-app-id-uri>]
+
+# The record listing returns results.nextCursor.
+# Pass nextCursor unchanged as --cursor with the same endpoint, data partition, kind, tenant, and auth app ID.
+# You may change --limit between pages. Omit --cursor for the first page and stop when nextCursor is absent.
+# An empty record-ID page can still have a nextCursor.
 
 # List all numeric versions of an OSDU record
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
@@ -1288,6 +1298,14 @@ azmcp appservice webapp diagnostic diagnose --subscription "my-subscription" \
 ```
 
 ### Azure Backup Operations
+
+`--vault` accepts a vault name or a full vault resource ID
+(`/subscriptions/{subscription}/resourceGroups/{resourceGroup}/providers/Microsoft.RecoveryServices/vaults/{vault}` or
+`.../providers/Microsoft.DataProtection/backupVaults/{vault}`), and `--resource-group` accepts a resource group name or
+resource group resource ID. A vault resource ID supplies the vault type and, when `--subscription` is omitted, the
+subscription. `vault get` also takes the resource group from the ID; other commands still require `--resource-group`.
+Values that conflict with the resource ID are rejected, and `--subscription` must be omitted or be a subscription ID (not
+a name) when a resource ID is used. Recovery Services-only commands reject Backup vault IDs.
 
 #### Operation Status (RSV only)
 
@@ -2991,6 +3009,75 @@ when caching is enabled; HTTP mode does not retain clients across calls.
 Tokens remain scoped to the client's credential and cloud; they are not shared
 across tenants.
 
+### Azure NetApp Files Operations
+
+```bash
+# Gets an Azure NetApp Files account by name from a specified resource group.
+# Returns the account name, resource ID, location, and provisioning state.
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp netappfiles account get --account <account> \
+                              --resource-group <resource-group> \
+                              --subscription <subscription> \
+                              [--tenant <tenant>]
+
+# Creates an Azure NetApp Files account in a specified resource group and region.
+# Returns the account name, resource ID, location, and provisioning state.
+# ✅ Destructive | ❌ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp netappfiles account create --account <account> \
+                                 --location <location> \
+                                 --resource-group <resource-group> \
+                                 --subscription <subscription> \
+                                 [--tenant <tenant>]
+
+# Updates the tags or NFSv4 user ID mapping domain of an Azure NetApp Files account.
+# Providing an empty JSON object for --tags removes all tags.
+# Returns the updated account name, resource ID, location, and provisioning state.
+# ✅ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp netappfiles account update --account <account> \
+                                 --resource-group <resource-group> \
+                                 --subscription <subscription> \
+                                 [--tags <json-key-value-object>] \
+                                 [--nfs-v4-id-domain <nfs-v4-id-domain>] \
+                                 [--tenant <tenant>]
+
+# Creates a capacity pool in an Azure NetApp Files account.
+# Size is specified in TiB and must be a positive multiple of 4.
+# Returns the pool configuration and provisioning state.
+# ✅ Destructive | ❌ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp netappfiles pool create --account <account> \
+                              --pool <pool> \
+                              --size <size-in-tib> \
+                              --service-level <Flexible|Premium|Standard|StandardZRS|Ultra> \
+                              --resource-group <resource-group> \
+                              --subscription <subscription> \
+                              [--location <location>] \
+                              [--qos-type <Auto|Manual>] \
+                              [--cool-access <true|false>] \
+                              [--encryption-type <Single|Double>] \
+                              [--custom-throughput-mibps <throughput>] \
+                              [--tags <json-key-value-object>] \
+                              [--tenant <tenant>]
+
+# Gets a capacity pool by name from an Azure NetApp Files account.
+# Returns the pool configuration, resource ID, location, and provisioning state.
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp netappfiles pool get --account <account> \
+                                    --pool <pool> \
+                                    --resource-group <resource-group> \
+                                    --subscription <subscription> \
+                                    [--tenant <tenant>]
+
+# Updates mutable properties of an Azure NetApp Files capacity pool.
+# Providing an empty JSON object for --tags removes all tags.
+# Returns the updated pool configuration and provisioning state.
+# ✅ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp netappfiles pool update --account <account> \
+                              --pool <pool> \
+                              --resource-group <resource-group> \
+                              --subscription <subscription> \
+                              [--size <size-in-tib>] \
+                              [--qos-type <Auto|Manual>]
+
 ### Azure Database for MySQL Operations
 
 ```bash
@@ -3846,7 +3933,10 @@ azmcp marketplace product list --subscription <subscription> \
                                [--orderby <odata-orderby>] \
                                [--select <odata-select>] \
                                [--expand <odata-expand>] \
-                               [--next-cursor <pagination-cursor>]
+                               [--cursor <pagination-cursor>]
+
+# Returns one page and nextCursor when more results can be requested.
+# Pass nextCursor unchanged as --cursor with the same subscription, tenant, language, search, filter, orderby, select, and expand.
 
 # Get details about an Azure Marketplace product
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
@@ -4061,6 +4151,21 @@ azmcp monitor healthmodels list --subscription <subscription> \
 azmcp monitor healthmodels get --subscription <subscription> \
                                --resource-group <resource-group> \
                                --health-model <health-model-name>
+
+# Inspect the entities of a health model: state, signals, what drives a state, dependencies, history, annotations
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp monitor healthmodels inspect --subscription <subscription> \
+                                   --resource-group <resource-group> \
+                                   --health-model <health-model-name> \
+                                   [--entity <entity>] \
+                                   [--where-health <Healthy|Degraded|Unhealthy|Unknown|NotHealthy>] \
+                                   [--walk <Causes|Dependencies|Dependents>] \
+                                   [--include <Signals|History|SignalHistory|Annotations>] \
+                                   [--start-at <start-at>] \
+                                   [--end-at <end-at>] \
+                                   [--timestamp <timestamp>] \
+                                   [--top <top>] \
+                                   [--cursor <cursor>]
 ```
 
 #### Metrics
@@ -5572,8 +5677,8 @@ azmcp sreagent connectors create kusto --subscription <subscription> \
                                        --name <connector-name> \
                                        --cluster-url <kusto-cluster-url>
 
-# Create or update an MCP connector
-# ✅ Destructive | ✅ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ✅ Secret | ❌ LocalRequired
+# Create or update an MCP connector (local-only)
+# ✅ Destructive | ✅ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ✅ Secret | ✅ LocalRequired
 azmcp sreagent connectors create mcp --subscription <subscription> \
                                      --resource-group <resource-group> \
                                      --agent <agent-name> \
@@ -5762,9 +5867,11 @@ azmcp sreagent incidents plans create --subscription <subscription> \
                                       --severity <severity> \
                                       --trigger-condition <condition>
 
-# Configure PagerDuty / ServiceNow connectors
-azmcp sreagent incidents setup-pagerduty   --subscription <s> --resource-group <rg> --agent <a> --api-key-env <env>
-azmcp sreagent incidents setup-servicenow  --subscription <s> --resource-group <rg> --agent <a> --instance-url <url> --auth-type <type>
+# Configure PagerDuty / ServiceNow connectors (local-only)
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ✅ Secret | ✅ LocalRequired
+azmcp sreagent incidents setup pagerduty   --subscription <s> --resource-group <rg> --agent <a> --name <n> --api-key-env <env>
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ✅ Secret | ✅ LocalRequired
+azmcp sreagent incidents setup servicenow  --subscription <s> --resource-group <rg> --agent <a> --name <n> --instance-url <url> --auth-type BearerToken --token-env <env>
 ```
 
 #### Workflows
@@ -5871,18 +5978,22 @@ azmcp storage account get --subscription <subscription> \
 azmcp storage blob container create --account <account> \
                                     --container <container>
 
-# Get detailed properties of Storage containers
+# Get detailed properties of a Storage container, or one page of up to 100 containers (fixed page size).
+# Pass nextCursor unchanged as --cursor with the same account, prefix, and tenant. Do not combine --cursor with --container.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp storage blob container get --account <account> \
                                  [--container <container>] \
-                                 [--prefix <prefix>]
+                                 [--prefix <prefix>] \
+                                 [--cursor <nextCursor>]
 
-# Get detailed properties of Storage blobs
+# Get detailed properties of a Storage blob, or one page of up to 100 blobs (fixed page size).
+# Pass nextCursor unchanged as --cursor with the same account, container, prefix, and tenant. Do not combine --cursor with --blob.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp storage blob get --account <account> \
                            --container <container> \
                            [--blob <blob>] \
-                           [--prefix <prefix>]
+                           [--prefix <prefix>] \
+                           [--cursor <nextCursor>]
 
 # Upload a file to a Storage blob
 # ❌ Destructive | ❌ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
@@ -5948,9 +6059,11 @@ azmcp storage disk diagnose --subscription <subscription> \
 #### Table Storage
 
 ```bash
-# List tables in an Azure Storage account
+# List one page of up to 100 table names in an Azure Storage account (fixed page size).
+# Pass nextCursor unchanged as --cursor with the same account and tenant to continue.
+# For all Storage listings, continue after empty pages with nextCursor; an omitted/null nextCursor means completion.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp storage table list --account <account>
+azmcp storage table list --account <account> [--cursor <nextCursor>]
 ```
 
 ### Azure Storage Sync Operations
