@@ -67,29 +67,4 @@ public class MonitorServiceLogQueryTests
         Assert.Contains("monitor_resource_log_query", message);
         Assert.Contains(componentId, message);
     }
-
-    [Theory]
-    [InlineData(
-        "traces | where TimeGenerated > ago(24h) | summarize count() by SeverityLevel",
-        "AppTraces | where TimeGenerated > ago(24h) | summarize count() by SeverityLevel")]
-    [InlineData(
-        "union traces, exceptions | where Message has 'traces' // exceptions\n| take 5",
-        "union AppTraces, AppExceptions | where Message has 'traces' // exceptions\n| take 5")]
-    [InlineData(
-        "app('x').requests | summarize Traces = count()",
-        "app('x').requests | summarize Traces = count()")]
-    public void RewriteClassicAppInsightsTables_MapsTablesOutsideLiteralsAndMemberAccess(string query, string expected)
-    {
-        Assert.Equal(expected, MonitorService.RewriteClassicAppInsightsTables(query));
-    }
-
-    [Theory]
-    [InlineData("'where' operator: Failed to resolve column or scalar expression named 'TimeGenerated'", true)]
-    [InlineData("Failed to resolve table or column expression named 'AppTraces'", true)]
-    [InlineData("Syntax error: Query could not be parsed", false)]
-    [InlineData(null, false)]
-    public void IsUnresolvedNameError_DetectsResolutionFailures(string? message, bool expected)
-    {
-        Assert.Equal(expected, MonitorService.IsUnresolvedNameError(message));
-    }
 }

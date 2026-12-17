@@ -4094,10 +4094,8 @@ azmcp monitor resource log query --subscription <subscription> \
 # are rejected.
 # --table is required only when --query is a predefined query name ('recent' or 'errors').
 # --resource-group optionally narrows the workspace lookup.
-# Queries that use classic Application Insights table names (e.g., traces, exceptions) run against the
-# single Application Insights resource linked to the workspace; if that classic-schema query cannot resolve a column
-# (e.g., TimeGenerated) or no single linked resource exists, the query is retried against the workspace with the
-# classic table names mapped to their App* tables (e.g., traces -> AppTraces); otherwise the error names the App* table to use.
+# Queries that use classic Application Insights table names (e.g., traces, exceptions) fail with an error that names
+# the equivalent App* table (e.g., traces -> AppTraces) and lists the Application Insights resources linked to the workspace.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor workspace log query --subscription <subscription> \
                                   --workspace <workspace> \

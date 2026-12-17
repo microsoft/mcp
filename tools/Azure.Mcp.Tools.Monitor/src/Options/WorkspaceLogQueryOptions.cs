@@ -23,7 +23,7 @@ public sealed class WorkspaceLogQueryOptions : ISubscriptionOption
     [Option(Description = MonitorOptionDescriptions.Table)]
     public string? Table { get; set; }
 
-    [Option(Description = "The resource group containing the Log Analytics workspace. Optional; narrows the workspace lookup when provided.")]
+    [Option(Description = OptionDescriptions.ResourceGroup)]
     public string? ResourceGroup { get; set; }
 
     [Option(Description = OptionDescriptions.Tenant)]

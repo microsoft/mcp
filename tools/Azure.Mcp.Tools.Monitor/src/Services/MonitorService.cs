@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -261,47 +260,11 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
                 // Workspace-based Application Insights stores telemetry in App* tables; the classic
                 // schema (traces, exceptions, ...) is only queryable through the Application Insights resource.
                 var components = await ListLinkedApplicationInsightsComponents(resolvedWorkspace.ResourceId, subscription, tenant, cancellationToken);
-                // Queries often combine classic table names with workspace column names (for example
-                // traces | where TimeGenerated ...); those succeed once the tables are mapped to their App* equivalents.
-                var workspaceQuery = RewriteClassicAppInsightsTables(query);
-                if (components.Count != 1)
+                var message = BuildClassicAppInsightsTableMessage(classicTable, resolvedWorkspace.Name, components);
+                throw new CommandValidationException(message)
                 {
-                    var rewrittenResults = await TryQueryWorkspaceAsync(client, resolvedWorkspace.CustomerId, workspaceQuery, timeRange, cancellationToken);
-                    if (rewrittenResults != null)
-                    {
-                        return rewrittenResults;
-                    }
-
-                    var message = BuildClassicAppInsightsTableMessage(classicTable, resolvedWorkspace.Name, components);
-                    throw new CommandValidationException(message)
-                    {
-                        TelemetrySafeMessage = "Query referenced a classic Application Insights table that does not exist in the Log Analytics workspace."
-                    };
-                }
-
-                _logger.LogInformation("Query references classic Application Insights table {Table}; running it against linked component {Component}.", classicTable, components[0]);
-                try
-                {
-                    var response = await client.QueryResourceAsync(
-                        new ResourceIdentifier(components[0]),
-                        query,
-                        timeRange,
-                        options: null,
-                        cancellationToken);
-
-                    return ParseQueryResults(response.Value.Table);
-                }
-                catch (RequestFailedException componentEx) when (IsUnresolvedNameError(componentEx.Message))
-                {
-                    _logger.LogInformation("Classic-schema query failed on {Component}; retrying against workspace App* tables.", components[0]);
-                    var rewrittenResults = await TryQueryWorkspaceAsync(client, resolvedWorkspace.CustomerId, workspaceQuery, timeRange, cancellationToken);
-                    if (rewrittenResults != null)
-                    {
-                        return rewrittenResults;
-                    }
-
-                    throw;
-                }
+                    TelemetrySafeMessage = "Query referenced a classic Application Insights table that does not exist in the Log Analytics workspace."
+                };
             }
         }
         catch (Exception ex)
@@ -356,9 +319,6 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
         ["performanceCounters"] = "AppPerformanceCounters",
     };
 
-    // KQL table names are case-sensitive, so query rewriting only matches the exact classic names.
-    private static readonly Dictionary<string, string> s_classicAppInsightsTablesExact = new(s_classicAppInsightsTables, StringComparer.Ordinal);
-
     [GeneratedRegex("Failed to resolve table or column expression named '([^']+)'")]
     private static partial Regex UnresolvedTableRegex();
 
@@ -378,86 +338,6 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
         }
 
         return false;
-    }
-
-    internal static bool IsUnresolvedNameError(string? errorMessage) =>
-        !string.IsNullOrEmpty(errorMessage) && errorMessage.Contains("Failed to resolve", StringComparison.OrdinalIgnoreCase);
-
-    // Replaces classic Application Insights table references (outside string literals and comments)
-    // with their Log Analytics workspace equivalents, e.g. "traces | ..." becomes "AppTraces | ...".
-    internal static string RewriteClassicAppInsightsTables(string query)
-    {
-        var builder = new StringBuilder(query.Length + 16);
-        int i = 0;
-        while (i < query.Length)
-        {
-            char c = query[i];
-            if (c is '\'' or '"')
-            {
-                int end = i + 1;
-                while (end < query.Length && query[end] != c)
-                {
-                    end += query[end] == '\\' ? 2 : 1;
-                }
-
-                end = Math.Min(end + 1, query.Length);
-                builder.Append(query, i, end - i);
-                i = end;
-            }
-            else if (c == '/' && i + 1 < query.Length && query[i + 1] == '/')
-            {
-                int end = query.IndexOf('\n', i);
-                end = end < 0 ? query.Length : end;
-                builder.Append(query, i, end - i);
-                i = end;
-            }
-            else if (char.IsLetter(c) || c == '_')
-            {
-                int end = i;
-                while (end < query.Length && (char.IsLetterOrDigit(query[end]) || query[end] == '_'))
-                {
-                    end++;
-                }
-
-                var word = query[i..end];
-                bool isMemberAccess = i > 0 && query[i - 1] == '.';
-                if (!isMemberAccess && s_classicAppInsightsTablesExact.TryGetValue(word, out var workspaceTable))
-                {
-                    builder.Append(workspaceTable);
-                }
-                else
-                {
-                    builder.Append(word);
-                }
-
-                i = end;
-            }
-            else
-            {
-                builder.Append(c);
-                i++;
-            }
-        }
-
-        return builder.ToString();
-    }
-
-    private static async Task<List<JsonNode>?> TryQueryWorkspaceAsync(
-        LogsQueryClient client,
-        string workspaceId,
-        string query,
-        LogsQueryTimeRange timeRange,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            var response = await client.QueryWorkspaceAsync(workspaceId, query, timeRange, options: null, cancellationToken);
-            return ParseQueryResults(response.Value.Table);
-        }
-        catch (RequestFailedException)
-        {
-            return null;
-        }
     }
 
     internal static string BuildClassicAppInsightsTableMessage(string classicTable, string workspace, IReadOnlyList<string> linkedComponents)
