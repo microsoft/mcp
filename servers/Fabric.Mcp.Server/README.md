@@ -2364,22 +2364,6 @@ The software may collect information about you and your use of the software and 
 <!-- remove-section: end remove_data_collection_section_content -->
 <!-- insert-section: vsix {{The software may collect information about you and your use of the software and send it to Microsoft. Microsoft may use this information to provide services and improve our products and services. You may turn off the telemetry by following the instructions [here](https://code.visualstudio.com/docs/configure/telemetry#_disable-telemetry-reporting).}} -->
 
-### Client Session Correlation
-
-Request telemetry can include these optional session ID tags, in addition to the existing `VSCodeConversationId` and `VSCodeRequestId`:
-
-| Tag | Source | Transport |
-|---|---|---|
-| `CopilotSessionId` | `COPILOT_AGENT_SESSION_ID` environment variable | stdio only |
-| `ClaudeCodeSessionId` | `CLAUDE_CODE_SESSION_ID` environment variable | stdio only |
-| `SessionId` | Top-level `sessionId` in request `_meta`, regardless of client identity | stdio and HTTP |
-
-The environment values are read once, after the stdio transport is configured and only if telemetry is enabled. They describe **process launch context**, regardless of the current client's identity; both tags may appear if variables are inherited. Explicit host overrides can replace the Copilot value. Claude Code's value remains the launch ID and may not follow session switches or implicit resume. HTTP servers never read or record these environment IDs.
-
-`SessionId` is captured per request and does not identify which client supplied it. For Codex, it groups the root conversation and its subagents rather than identifying an individual thread. Turn, tool-call, thread, and nested turn-metadata IDs are not collected as session IDs. New IDs must be strings containing 1 to 512 UTF-16 code units, cannot consist entirely of whitespace, and cannot contain control characters; invalid values are omitted, not truncated. Existing VS Code capture is unchanged.
-
-These are opaque, user-controlled correlation values, not authenticated identities or authorization signals. They are not added to startup telemetry or metric dimensions. Existing telemetry opt-out controls also apply to this collection.
-
 ## Contributing
 
 We welcome contributions to the Fabric MCP Server! Whether you're fixing bugs, adding new features, or improving documentation, your contributions are welcome.
