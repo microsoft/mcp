@@ -6187,6 +6187,8 @@ azmcp storage disk diagnose --resource-id <vm-or-managed-disk-resource-id> \
                             [--end-time <iso-8601-timestamp>]
 
 # Diagnose a VM by friendly name, optionally selecting attached disks by name
+# --resource-group accepts supplementary Unicode letters and digits.
+# Each counts as one character toward the 90-character limit.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp storage disk diagnose --subscription <subscription> \
                             --resource-group <resource-group> \
