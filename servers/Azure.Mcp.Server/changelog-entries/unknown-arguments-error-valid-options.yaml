@@ -1,0 +1,3 @@
+changes:
+  - section: Other Changes
+    description: Improved the error returned for unknown tool arguments to list the command's valid arguments (required ones first) and suggest the closest matching argument, without binding the suggestion automatically.
