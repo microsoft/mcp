@@ -1,8 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Diagnostics.CodeAnalysis;
-using System.Text;
+using Azure.Mcp.Core.Services.Azure.Helpers;
 using Microsoft.Mcp.Core.Commands;
 
 namespace Azure.Mcp.Tools.IoTHub.Commands;
@@ -28,7 +27,7 @@ internal static class IoTHubValidation
     // add path segments, such as "rg1/../rg2", that URI normalization resolves to a different resource group.
     public static void ThrowIfInvalidResourceNames(string hubName, string resourceGroup)
     {
-        if (!IsValidResourceGroupName(resourceGroup))
+        if (!AzureResourceNameValidation.IsValidResourceGroupName(resourceGroup))
         {
             throw new ArgumentException(InvalidResourceGroupError, nameof(resourceGroup));
         }
@@ -37,28 +36,6 @@ internal static class IoTHubValidation
         {
             throw new ArgumentException(InvalidHubNameError, nameof(hubName));
         }
-    }
-
-    // Azure resource group names are 1-90 underscores, hyphens, periods, parentheses, and letters or digits as defined by
-    // Char.IsLetterOrDigit, and can't end with a period. Runes keep letters outside the Basic Multilingual Plane valid.
-    public static bool IsValidResourceGroupName([NotNullWhen(true)] string? value)
-    {
-        if (string.IsNullOrEmpty(value) || value[^1] == '.')
-        {
-            return false;
-        }
-
-        var length = 0;
-        foreach (var rune in value.EnumerateRunes())
-        {
-            if (++length > 90 ||
-                !(Rune.IsLetterOrDigit(rune) || rune.Value is '_' or '-' or '.' or '(' or ')'))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     public static bool IsValidIoTHubName(string value)

@@ -227,6 +227,41 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
         Assert.Equal(HttpStatusCode.OK, response.Status);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_FriendlySelectorAcceptsSupplementaryPlaneResourceGroupName()
+    {
+        // A letter outside the Basic Multilingual Plane is one character but two UTF-16 code units.
+        const string ResourceGroup = "\U00020000rg";
+        Service.DiagnoseDiskAsync(
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string[]?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(CreateJsonElement("""{"status":"Healthy"}"""));
+
+        var response = await ExecuteCommandAsync(
+            "--subscription", Subscription,
+            "--resource-group", ResourceGroup,
+            "--vm", "test-vm");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        await Service.Received(1).DiagnoseDiskAsync(
+            null,
+            Subscription,
+            ResourceGroup,
+            "test-vm",
+            null,
+            null,
+            null,
+            null,
+            Arg.Any<CancellationToken>());
+    }
+
     [Theory]
     [InlineData("2026-02-20T00:00:00Z", "2026-02-20T01:00:00Z")]
     [InlineData("2026-02-20T00:00:00.1Z", "2026-02-20T01:00:00.1Z")]

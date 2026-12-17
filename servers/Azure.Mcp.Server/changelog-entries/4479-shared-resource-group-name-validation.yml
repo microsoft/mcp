@@ -1,0 +1,3 @@
+changes:
+  - section: "Bug Fixes"
+    description: 'Fixed the Storage `disk diagnose` command rejecting valid resource group names that contain letters outside the Basic Multilingual Plane, such as `\U00020000rg`, and counting such letters twice toward the 90-character limit. Resource group name validation is now shared from `Azure.Mcp.Core` by the IoT Hub and Storage toolsets.'
