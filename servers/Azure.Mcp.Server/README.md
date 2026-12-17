@@ -993,11 +993,6 @@ get operations and recommendation-update inputs are unchanged.
 * "Get Advisor metadata for a recommendation type id"
 * "How do I fix an Advisor recommendation type id? Get the ARM, Bicep, CLI, PowerShell and terraform artifacts to remediate it"
 
-### 🔎 Foundry IQ (Azure AI Search)
-
-* "What indexes do I have in my Azure AI Search service 'mysvc'?"
-* "Let's search this index for 'my search query'"
-
 ### 🎤 Azure AI Services Speech
 
 * "Convert this audio file to text using Azure Speech Services"
@@ -1225,6 +1220,11 @@ For customer-hosted ADME instances, pass the resource application ID or App ID U
 * "Get file share limits and quotas for a region"
 * "Get provisioning recommendations for my file share workload"
 * "Get usage data and metrics for my file share"
+
+### 🔎 Foundry IQ (Azure AI Search)
+
+* "What indexes do I have in my Azure AI Search service 'mysvc'?"
+* "Let's search this index for 'my search query'"
 
 ### 💡 Azure Insights
 
@@ -1557,7 +1557,6 @@ The Azure MCP Server provides tools for interacting with **45+ Azure service are
 
 - 🧮 **Microsoft Foundry** - AI model management, AI model deployment, and knowledge index management
 - 📊 **Azure Advisor** - Advisor recommendation records, aggregate summaries, lifecycle state management, and recommendation metadata
-- 🔎 **Foundry IQ (Azure AI Search)** - Search engine/vector database operations
 - 🎤 **Azure AI Services Speech** - Speech-to-text recognition and text-to-speech synthesis
 - ⚙️ **Azure App Configuration** - Configuration management
 - 🕸️ **Azure App Service** - Web app hosting
@@ -1579,6 +1578,7 @@ The Azure MCP Server provides tools for interacting with **45+ Azure service are
 - 📊 **Azure Event Grid** - Event routing and management
 - ⚡ **Azure Event Hubs** - Namespace, event hub, and consumer group management
 - 📁 **Azure File Shares** - Azure managed file share operations
+- 🔎 **Foundry IQ (Azure AI Search)** - Search engine/vector database operations
 - ⚡ **Azure Functions** - Function App management and functions project files, language support, and templates source code
 - 💡 **Azure Insights** - Derive infrastructure insights from Azure Resource Graph patterns
 - 🌐 **Azure IoT Hub** - IoT Hub resource discovery, details, routing endpoint health, and routing diagnostics
