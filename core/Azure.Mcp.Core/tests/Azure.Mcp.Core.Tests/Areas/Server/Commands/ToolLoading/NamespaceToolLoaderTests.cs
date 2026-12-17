@@ -340,6 +340,62 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task CallToolHandler_LearnWithCommand_ReturnsOnlyThatCommandsSchema()
+    {
+        var options = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration
+        {
+            Mode = ModeTypes.NamespaceProxy,
+            StructuredOutputMode = StructuredOutputMode.Duplicated
+        });
+        var loader = new NamespaceToolLoader(new CommandContextAccessor(), _commandFactory, options, _logger);
+        var namespaceName = GetFirstAvailableNamespace();
+        var commandName = loader.GetChildToolList(McpTestUtilities.CreateToolCallRequest(namespaceName, new Dictionary<string, object?>()), namespaceName)[0].Name;
+        var request = McpTestUtilities.CreateToolCallRequest(namespaceName, new Dictionary<string, object?>
+        {
+            ["learn"] = true,
+            ["command"] = commandName,
+            ["intent"] = "list resources"
+        });
+
+        var result = await loader.CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsError);
+        var tool = Assert.Single(result.StructuredContent!.Value.GetProperty("tools").EnumerateArray());
+        Assert.Equal(commandName, tool.GetProperty("command").GetString());
+        Assert.True(tool.TryGetProperty("inputSchema", out _));
+        var text = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+        Assert.StartsWith($"Here is the full description and input schema for the '{commandName}' command of the '{namespaceName}' tool.", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CallToolHandler_LearnOverSizeLimit_ReturnsCompactCatalog()
+    {
+        var options = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration
+        {
+            Mode = ModeTypes.NamespaceProxy,
+            StructuredOutputMode = StructuredOutputMode.Duplicated,
+            MaxFullLearnResponseLength = 0
+        });
+        var loader = new NamespaceToolLoader(new CommandContextAccessor(), _commandFactory, options, _logger);
+        var namespaceName = GetFirstAvailableNamespace();
+        var request = McpTestUtilities.CreateToolCallRequest(namespaceName, new Dictionary<string, object?> { ["learn"] = true });
+
+        var result = await loader.CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsError);
+        var tools = result.StructuredContent!.Value.GetProperty("tools").EnumerateArray().ToList();
+        Assert.NotEmpty(tools);
+        Assert.All(tools, t =>
+        {
+            Assert.True(t.TryGetProperty("arguments", out _));
+            Assert.False(t.TryGetProperty("inputSchema", out _));
+        });
+        var text = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+        Assert.StartsWith($"Here are the available commands for the '{namespaceName}' tool, each with a short description", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"inputSchema\"", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task CallToolHandler_WithLearnTrue_CachesCommandList()
     {
         // Arrange

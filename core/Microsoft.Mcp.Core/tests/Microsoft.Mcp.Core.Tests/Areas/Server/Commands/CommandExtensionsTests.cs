@@ -515,4 +515,62 @@ public sealed class CommandExtensionsTests
         Assert.Contains("invalidOption", parseError);
         Assert.Contains("anotherInvalid", parseError);
     }
+
+    [Theory]
+    [InlineData("account-name", "account")]        // stale "-name" suffix
+    [InlineData("table-name", "table")]
+    [InlineData("workspace-id", "workspace")]      // stale "-id" suffix
+    [InlineData("file-share", "file-share-name")]  // missing "-name" suffix
+    [InlineData("storage-account", "account")]     // extra qualifier
+    [InlineData("acount", "account")]              // typo
+    public void TryParseFromDictionary_UnknownArgument_SuggestsClosestOptionWithoutBinding(string key, string expected)
+    {
+        var command = new Command("test-command");
+        command.Options.Add(new Option<string>("--account") { Required = true });
+        command.Options.Add(new Option<string>("--table"));
+        command.Options.Add(new Option<string>("--workspace"));
+        command.Options.Add(new Option<string>("--file-share-name"));
+        var args = new Dictionary<string, JsonElement> { [key] = JsonDocument.Parse("\"value\"").RootElement };
+
+        Assert.False(command.TryParseFromDictionary(args, out var parseResult, out var parseError));
+        Assert.Null(parseResult);
+        Assert.StartsWith($"Request rejected due to unknown arguments: {key} (did you mean '{expected}'?).", parseError);
+    }
+
+    [Fact]
+    public void TryParseFromDictionary_UnknownArgument_ListsValidArgumentsRequiredFirst()
+    {
+        var command = new Command("test-command");
+        command.Options.Add(new Option<string>("--tenant"));
+        command.Options.Add(new Option<string>("--workspace") { Required = true });
+        command.Options.Add(new Option<string>("--table") { Required = true });
+        command.Options.Add(new Option<int>("--limit") { Required = true, DefaultValueFactory = _ => 10 });
+        command.Options.Add(new Option<bool>(ICommandFactory.LearnOptionName));
+        var args = new Dictionary<string, JsonElement>
+        {
+            ["workspace"] = JsonDocument.Parse("\"ws\"").RootElement,
+            ["resource-group"] = JsonDocument.Parse("\"rg\"").RootElement,
+        };
+
+        Assert.False(command.TryParseFromDictionary(args, out _, out var parseError));
+        Assert.Equal(
+            "Request rejected due to unknown arguments: resource-group. " +
+            "Valid arguments for this command: workspace (required), table (required), tenant, limit.",
+            parseError);
+    }
+
+    [Theory]
+    [InlineData("time-span")]  // unrelated to every option
+    [InlineData("name")]       // "account-name" and "table-name" would both fit: no single best match
+    public void TryParseFromDictionary_UnknownArgument_NoSingleClosestOption_HasNoSuggestion(string key)
+    {
+        var command = new Command("test-command");
+        command.Options.Add(new Option<string>("--account-name"));
+        command.Options.Add(new Option<string>("--table-name"));
+        var args = new Dictionary<string, JsonElement> { [key] = JsonDocument.Parse("\"value\"").RootElement };
+
+        Assert.False(command.TryParseFromDictionary(args, out _, out var parseError));
+        Assert.StartsWith($"Request rejected due to unknown arguments: {key}. Valid arguments", parseError);
+        Assert.DoesNotContain("did you mean", parseError);
+    }
 }
