@@ -2418,7 +2418,7 @@
     },
     {
       "name": "get_azure_ai_resources_details",
-      "description": "Get details about Foundry IQ (also known as Azure AI Search or Azure Cognitive Search) services, indexes, knowledge sources, and knowledge bases. List all Foundry IQ (Cognitive Search) services in a subscription; list or get details of indexes in a search service; list or get details of knowledge sources in a search service; list or get details of knowledge bases in a search service; or query a Foundry IQ index for specific content.",
+      "description": "Get details about Foundry IQ (also known as Azure AI Search or Azure Cognitive Search) services, indexes, knowledge sources, and knowledge bases. List all Foundry IQ services in a subscription; list or get details of indexes in a search service; list or get details of knowledge sources in a search service; list or get details of knowledge bases in a search service; or query a Foundry IQ index for specific content.",
       "toolMetadata": {
         "destructive": {
           "value": false,
