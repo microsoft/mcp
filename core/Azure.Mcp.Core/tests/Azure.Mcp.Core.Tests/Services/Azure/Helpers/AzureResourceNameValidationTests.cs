@@ -8,9 +8,6 @@ namespace Azure.Mcp.Core.Tests.Services.Azure.Helpers;
 
 public class AzureResourceNameValidationTests
 {
-    // A letter outside the Basic Multilingual Plane. It is one rune but two UTF-16 code units.
-    private const string SupplementaryPlaneLetter = "\U00020000";
-
     [Theory]
     [InlineData("rg1")]
     [InlineData("a")]
@@ -18,7 +15,9 @@ public class AzureResourceNameValidationTests
     [InlineData("my-rg_(test).v2")]
     [InlineData("rg.with.periods")]
     [InlineData("资源组")]
-    [InlineData("\U00020000rg")]
+    [InlineData("rgǅ")] // Title case letter (Unicode category Lt)
+    [InlineData("rgʰ")] // Modifier letter
+    [InlineData("rg٣")] // Decimal digit outside ASCII
     public void IsValidResourceGroupName_AcceptsArmResourceGroupNames(string resourceGroup)
     {
         Assert.True(AzureResourceNameValidation.IsValidResourceGroupName(resourceGroup));
@@ -31,7 +30,6 @@ public class AzureResourceNameValidationTests
     [InlineData(".")]
     [InlineData("..")]
     [InlineData("rg.")]
-    [InlineData("\U00020000.")]
     public void IsValidResourceGroupName_RejectsEmptyOrTrailingPeriod(string? resourceGroup)
     {
         Assert.False(AzureResourceNameValidation.IsValidResourceGroupName(resourceGroup));
@@ -45,13 +43,23 @@ public class AzureResourceNameValidationTests
     [InlineData("rg#x")]
     [InlineData("rg x")]
     [InlineData("rg1\n")]
-    [InlineData("rǵ")]
-    [InlineData("rg‿")]
-    [InlineData("rg\uD840")]
-    [InlineData("\uDC00rg")]
+    [InlineData("rg\u0301")] // Combining mark, not a letter
+    [InlineData("rg‿")] // Connector punctuation other than underscore
+    [InlineData("rg²")] // OtherNumber, not DecimalDigitNumber
+    [InlineData("rg\uD840")] // Lone high surrogate
+    [InlineData("\uDC00rg")] // Lone low surrogate
     public void IsValidResourceGroupName_RejectsInvalidCharacters(string resourceGroup)
     {
         Assert.False(AzureResourceNameValidation.IsValidResourceGroupName(resourceGroup));
+    }
+
+    [Fact]
+    public void IsValidResourceGroupName_RejectsSupplementaryPlaneLetters()
+    {
+        // Azure defines valid letters with char.IsLetterOrDigit, which operates on UTF-16 code units. A letter outside
+        // the Basic Multilingual Plane is a surrogate pair, and neither half is a letter or digit.
+        Assert.False(AzureResourceNameValidation.IsValidResourceGroupName("\U00020000rg"));
+        Assert.False(AzureResourceNameValidation.IsValidResourceGroupName("\U00020000"));
     }
 
     [Fact]
@@ -62,13 +70,13 @@ public class AzureResourceNameValidationTests
     }
 
     [Fact]
-    public void IsValidResourceGroupName_CountsLengthInRunes()
+    public void IsValidResourceGroupName_CountsLengthInUtf16CodeUnits()
     {
-        var ninetyRunes = string.Concat(Enumerable.Repeat(SupplementaryPlaneLetter, 90));
-        var ninetyOneRunes = ninetyRunes + SupplementaryPlaneLetter;
+        var ninetyLetters = string.Concat(Enumerable.Repeat("资", 90));
+        var ninetyOneLetters = ninetyLetters + "资";
 
-        Assert.Equal(180, ninetyRunes.Length);
-        Assert.True(AzureResourceNameValidation.IsValidResourceGroupName(ninetyRunes));
-        Assert.False(AzureResourceNameValidation.IsValidResourceGroupName(ninetyOneRunes));
+        Assert.Equal(90, ninetyLetters.Length);
+        Assert.True(AzureResourceNameValidation.IsValidResourceGroupName(ninetyLetters));
+        Assert.False(AzureResourceNameValidation.IsValidResourceGroupName(ninetyOneLetters));
     }
 }

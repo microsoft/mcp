@@ -228,38 +228,19 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
     }
 
     [Fact]
-    public async Task ExecuteAsync_FriendlySelectorAcceptsSupplementaryPlaneResourceGroupName()
+    public async Task ExecuteAsync_FriendlySelectorRejectsSupplementaryPlaneResourceGroupName()
     {
-        // A letter outside the Basic Multilingual Plane is one character but two UTF-16 code units.
-        const string ResourceGroup = "\U00020000rg";
-        Service.DiagnoseDiskAsync(
-                Arg.Any<string?>(),
-                Arg.Any<string?>(),
-                Arg.Any<string?>(),
-                Arg.Any<string?>(),
-                Arg.Any<string[]?>(),
-                Arg.Any<string?>(),
-                Arg.Any<string?>(),
-                Arg.Any<string?>(),
-                Arg.Any<CancellationToken>())
-            .Returns(CreateJsonElement("""{"status":"Healthy"}"""));
-
+        // Azure defines valid resource group letters with char.IsLetterOrDigit, which operates on UTF-16 code units,
+        // so a letter outside the Basic Multilingual Plane (a surrogate pair) is not a valid character.
         var response = await ExecuteCommandAsync(
             "--subscription", Subscription,
-            "--resource-group", ResourceGroup,
+            "--resource-group", "\U00020000rg",
             "--vm", "test-vm");
 
-        Assert.Equal(HttpStatusCode.OK, response.Status);
-        await Service.Received(1).DiagnoseDiskAsync(
-            null,
-            Subscription,
-            ResourceGroup,
-            "test-vm",
-            null,
-            null,
-            null,
-            null,
-            Arg.Any<CancellationToken>());
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("resource group", response.Message, StringComparison.OrdinalIgnoreCase);
+        await Service.DidNotReceiveWithAnyArgs().DiagnoseDiskAsync(
+            default, default, default, default, default, default, default, default, TestContext.Current.CancellationToken);
     }
 
     [Theory]
