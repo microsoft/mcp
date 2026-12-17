@@ -33,12 +33,14 @@ public sealed class GoalAssignmentUpdateCommand(
         base.ValidateOptions(options, validationResult);
         if ((options.ServiceLevelResourceIds is not null) == options.ClearServiceLevelResources)
         {
-            validationResult.Errors.Add("Specify service-level-resource-ids or clear-service-level-resources, but not both.");
+            const string message = "Specify service-level-resource-ids or clear-service-level-resources, but not both.";
+            validationResult.AddError(message, message);
         }
 
         if (options.ServiceLevelResourceIds is { Length: 0 })
         {
-            validationResult.Errors.Add("Use clear-service-level-resources to explicitly clear the indicator associations.");
+            const string message = "Use clear-service-level-resources to explicitly clear the indicator associations.";
+            validationResult.AddError(message, message);
         }
 
         GoalAssignmentValidation.ValidateServiceLevelResourceIds(options.ServiceLevelResourceIds, options.ServiceGroup, validationResult);

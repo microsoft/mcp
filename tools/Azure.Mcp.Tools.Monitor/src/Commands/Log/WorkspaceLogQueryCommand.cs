@@ -24,7 +24,7 @@ namespace Azure.Mcp.Tools.Monitor.Commands.Log;
         When to use: User asks for workspace-wide logs, all resources, or doesn't mention a specific resource.
         When NOT to use: User mentions a specific resource name or Resource ID - use resource log query instead.
 
-        query accepts KQL syntax.
+        query accepts KQL syntax. Queries are limited to 10,000 characters; tautology patterns such as `or 1==1` and management commands such as `.drop` are rejected.
         """,
     OperationPlane = ToolOperationPlane.Data,
     Destructive = false,

@@ -10,8 +10,8 @@ namespace Azure.Mcp.Tools.AppLens.Models;
 [JsonSerializable(typeof(ChatMessageRequestBody))]
 [JsonSerializable(typeof(ChatMessageResponseBody))]
 [JsonSerializable(typeof(DiagnosticResult))]
-[JsonSerializable(typeof(ResourceDiagnoseCommandResult))]
 [JsonSerializable(typeof(JsonElement[]))]
+[JsonSerializable(typeof(ResourceDiagnoseCommandResult))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

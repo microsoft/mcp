@@ -38,23 +38,27 @@ public sealed class ConnectorsCreateMcpCommand(ILogger<ConnectorsCreateMcpComman
         if (!string.Equals(options.Type, "stdio", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(options.Type, "http", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("The --type option must be 'stdio' or 'http'.");
+            const string message = "The --type option must be 'stdio' or 'http'.";
+            validationResult.AddError(message, message);
         }
 
         if (string.Equals(options.Type, "stdio", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(options.Command))
         {
-            validationResult.Errors.Add("The --command option is required for stdio MCP connectors.");
+            const string message = "The --command option is required for stdio MCP connectors.";
+            validationResult.AddError(message, message);
         }
 
         if (string.Equals(options.Type, "http", StringComparison.OrdinalIgnoreCase))
         {
             if (string.IsNullOrWhiteSpace(options.Endpoint))
             {
-                validationResult.Errors.Add("The --endpoint option is required for http MCP connectors.");
+                const string message = "The --endpoint option is required for http MCP connectors.";
+                validationResult.AddError(message, message);
             }
             else if (!SreAgentCommandHelpers.IsValidHttpsUri(options.Endpoint, allowQueryAndFragment: true))
             {
-                validationResult.Errors.Add("The --endpoint option must be an absolute https:// URL without embedded credentials.");
+                const string message = "The --endpoint option must be an absolute https:// URL without embedded credentials.";
+                validationResult.AddError(message, message);
             }
         }
     }

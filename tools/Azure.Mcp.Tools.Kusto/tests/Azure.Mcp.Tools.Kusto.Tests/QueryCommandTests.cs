@@ -2,11 +2,13 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.Kusto.Commands;
 using Azure.Mcp.Tools.Kusto.Services;
 using Microsoft.Extensions.Logging;
+using Microsoft.Mcp.Core.Commands;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
@@ -15,6 +17,18 @@ namespace Azure.Mcp.Tools.Kusto.Tests;
 
 public sealed class QueryCommandTests : SubscriptionCommandUnitTestsBase<QueryCommand, IKustoService>
 {
+    [Fact]
+    public void CommandDescription_ExplainsKqlSafetyRestrictions()
+    {
+        var description = typeof(QueryCommand).GetCustomAttribute<CommandMetadataAttribute>()!.Description;
+
+        Assert.Contains("read-only", description);
+        Assert.Contains("10,000 characters", description);
+        Assert.Contains("tautology", description);
+        Assert.Contains(".drop", description);
+        Assert.DoesNotContain("perform management operations", description);
+    }
+
     public static IEnumerable<object[]> QueryArgumentMatrix()
     {
         yield return new object[] { "--subscription sub1 --cluster mycluster --database db1 --query \"StormEvents | take 1\"", false };

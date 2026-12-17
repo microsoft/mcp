@@ -40,12 +40,14 @@ public sealed class OneLakeItemDataListCommand(ILogger<OneLakeItemDataListComman
         base.ValidateOptions(options, validationResult);
         if (string.IsNullOrWhiteSpace(options.WorkspaceId) && string.IsNullOrWhiteSpace(options.Workspace))
         {
-            validationResult.Errors.Add("Workspace identifier is required. Provide --workspace or --workspace-id.");
+            const string message = "Workspace identifier is required. Provide --workspace or --workspace-id.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Cursor is not null && options.ContinuationToken is not null)
         {
-            validationResult.Errors.Add("Provide either --cursor or --continuation-token, not both.");
+            const string message = "Provide either --cursor or --continuation-token, not both.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -90,10 +92,8 @@ public sealed class OneLakeItemDataListCommand(ILogger<OneLakeItemDataListComman
     protected override HttpStatusCode GetStatusCode(Exception ex) =>
         OneLakeCommandValidators.GetStatusCode(ex, base.GetStatusCode);
 
-    public sealed record OneLakeItemDataListCommandResult(string? JsonResponse)
+    public sealed record OneLakeItemDataListCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? JsonResponse)
     {
-        [JsonPropertyName("nextCursor")]
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? NextCursor { get; init; }
     }
 }

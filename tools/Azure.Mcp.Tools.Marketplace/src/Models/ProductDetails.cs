@@ -1,8 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.Marketplace.Models;
 // ===============================
 // MAIN PRODUCT CLASSES
@@ -82,7 +80,6 @@ public class ProductSummary
     public string? LicenseManagementType { get; set; }
     public string? OfferingType { get; set; }
     public LeadGenerationInfo? LeadGeneration { get; set; }
-    [JsonPropertyName("hasRiPlans")]
     public bool? HasRiPlans { get; set; }
 }
 
@@ -144,7 +141,6 @@ public class PlanSummary
     public bool? IsPrivate { get; set; }
     public IReadOnlyList<string>? PlanLabels { get; set; }
     public LeadGenerationInfo? LeadGeneration { get; set; }
-    [JsonPropertyName("hasRi")]
     public bool? HasRi { get; set; }
 }
 

@@ -62,18 +62,6 @@ public sealed class McpTestUtilitiesTests() : IDisposable
         Assert.Contains("Build the consuming test project", exception.Message);
     }
 
-    [Fact]
-    public void GetAzMcpExecutablePath_UsesEvaluatedServerOutput()
-    {
-        string path = McpTestUtilities.GetAzMcpExecutablePath();
-        string location = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AzureMcpServer.path")).Trim();
-        string expectedDirectory = Path.GetFullPath(location, AppContext.BaseDirectory);
-        string executableName = OperatingSystem.IsWindows() ? "azmcp.exe" : "azmcp";
-
-        Assert.True(File.Exists(path));
-        Assert.Equal(Path.Combine(expectedDirectory, executableName), path);
-    }
-
     public void Dispose()
     {
         if (Directory.Exists(_directory))

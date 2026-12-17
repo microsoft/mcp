@@ -10,4 +10,6 @@ namespace Azure.Mcp.Core.Areas.Group.Commands;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+#pragma warning disable MSMCPJSON002 // Core areas maintain separate serialization contexts.
 internal partial class GroupJsonContext : JsonSerializerContext;
+#pragma warning restore MSMCPJSON002

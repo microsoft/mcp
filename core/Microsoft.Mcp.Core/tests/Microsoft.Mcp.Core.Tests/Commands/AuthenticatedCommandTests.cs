@@ -6,6 +6,7 @@ using Azure.Identity;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Core.Services.Azure.Authentication;
+using Microsoft.Mcp.Core.Services.Host;
 using Xunit;
 
 namespace Microsoft.Mcp.Core.Tests.Commands;
@@ -81,5 +82,15 @@ public sealed class AuthenticatedCommandTests
 
         Assert.Equal(HttpStatusCode.Forbidden, command.InvokeGetStatusCode(ex));
         Assert.Contains("UseHostingEnvironmentIdentity", command.InvokeGetErrorMessage(ex));
+    }
+
+    [Fact]
+    public void ErrorHandling_HostAccessDenied_ReturnsForbiddenWithOriginalMessage()
+    {
+        var command = new AuthTestCommand();
+        var ex = new HostAccessDeniedException("Use stdio for host process access.");
+
+        Assert.Equal(HttpStatusCode.Forbidden, command.InvokeGetStatusCode(ex));
+        Assert.Equal(ex.Message, command.InvokeGetErrorMessage(ex));
     }
 }

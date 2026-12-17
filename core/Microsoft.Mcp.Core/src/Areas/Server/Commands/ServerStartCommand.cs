@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Text.Json;
 using Azure.Monitor.OpenTelemetry.Exporter;
@@ -15,7 +16,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.Primitives;
 using Microsoft.Identity.Abstractions;
 using Microsoft.Identity.Web;
 using Microsoft.Mcp.Core.Areas.Server.Models;
@@ -29,6 +29,7 @@ using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Core.Services.Azure.Authentication;
 using Microsoft.Mcp.Core.Services.Caching;
 using Microsoft.Mcp.Core.Services.Telemetry;
+using ModelContextProtocol.AspNetCore.Authentication;
 using ModelContextProtocol.Protocol;
 using OpenTelemetry;
 using OpenTelemetry.Logs;
@@ -54,6 +55,7 @@ namespace Microsoft.Mcp.Core.Areas.Server.Commands;
     ReadOnly = true,
     Secret = false,
     LocalRequired = false)]
+[SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "Server lifecycle and host configuration execute during process startup, not MCP tool requests.")]
 public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
 {
     private static readonly string[] s_stdioHostBuilderArgs =
@@ -110,7 +112,8 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         // Validate the folder path is not empty or whitespace
         if (string.IsNullOrWhiteSpace(options.DangerouslyWriteSupportLogsToDir))
         {
-            validationResult.Errors.Add("The --dangerously-write-support-logs-to-dir option requires a valid folder path.");
+            const string message = "The --dangerously-write-support-logs-to-dir option requires a valid folder path.";
+            validationResult.AddError(message, message);
             return;
         }
 
@@ -257,7 +260,8 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         {
             if (options.DangerouslyDisableHttpIncomingAuth)
             {
-                validationResult.Errors.Add($"The --dangerously-disable-http-incoming-auth option cannot be used with the {TransportTypes.StdIo} transport. To use this option, specify {TransportTypes.Http} transport with --transport http.");
+                const string message = $"The --dangerously-disable-http-incoming-auth option cannot be used with the {TransportTypes.StdIo} transport. To use this option, specify {TransportTypes.Http} transport with --transport http.";
+                validationResult.AddError(message, message);
             }
             return;
         }
@@ -283,7 +287,8 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
 
         if (hasNamespace && hasTool)
         {
-            validationResult.Errors.Add("The --namespace and --tool options cannot be used together. Please specify either --namespace to filter by service namespace or --tool to filter by specific tool names, but not both.");
+            const string message = "The --namespace and --tool options cannot be used together. Please specify either --namespace to filter by service namespace or --tool to filter by specific tool names, but not both.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -298,7 +303,8 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         {
             if (options.Transport != TransportTypes.Http || options.DangerouslyDisableHttpIncomingAuth)
             {
-                validationResult.Errors.Add($"The {OutgoingAuthStrategy.UseOnBehalfOf} outgoing authentication strategy requires the server to run in authenticated HTTP mode (--transport http without --dangerously-disable-http-incoming-auth).");
+                const string message = $"The {nameof(OutgoingAuthStrategy.UseOnBehalfOf)} outgoing authentication strategy requires the server to run in authenticated HTTP mode (--transport http without --dangerously-disable-http-incoming-auth).";
+                validationResult.AddError(message, message);
             }
             return;
         }
@@ -427,13 +433,25 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         ConfigureSupportLogging(builder.Logging, serverOptions);
 
         IServiceCollection services = builder.Services;
+        ConfigureMcpHttpEndpointOptions(services);
 
         // Configure outgoing and incoming authentication and authorization.
         //
         // Configure incoming authentication and authorization.
         var azureAdSection = builder.Configuration.GetSection(Constants.AzureAd);
-        AuthenticationBuilder authBuilder = services
-            .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+
+        // Incoming requests are authenticated by the JWT bearer handler (Microsoft.Identity.Web),
+        // which validates Entra access tokens. Challenges are routed to the MCP SDK's handler,
+        // so an unauthenticated request gets a 401 with a WWW-Authenticate header that points
+        // clients to the OAuth protected resource metadata document (RFC 9728). The MCP handler
+        // also serves that metadata document; its contents are configured further below.
+        services
+            .AddAuthentication(options =>
+            {
+                options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultChallengeScheme = McpAuthenticationDefaults.AuthenticationScheme;
+            })
             .AddMicrosoftIdentityWebApiAot(
                 options => azureAdSection.Bind(options),
                 JwtBearerDefaults.AuthenticationScheme,
@@ -443,34 +461,24 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
                     // Production environments should enforce HTTPS for metadata endpoints.
                     // Note: Azure AD (login.microsoftonline.com) always uses HTTPS regardless of this setting.
                     jwtOptions.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+                })
+            .AddMcp();
 
-                    // Configure JWT Bearer events for OAuth protected resource metadata
-                    jwtOptions.Events = new JwtBearerEvents
-                    {
-                        OnChallenge = context =>
-                        {
-                            // Add resource_metadata parameter to WWW-Authenticate header
-                            if (!context.Response.HasStarted)
-                            {
-                                HttpRequest request = context.Request;
-                                string scheme = GetSchemeForOAuthProtectedResourceMetadata(request, enableForwardedHeaders);
-                                string resourceMetadataUrl = $"{scheme}://{request.Host}/.well-known/oauth-protected-resource";
-
-                                context.Response.StatusCode = 401;
-
-                                var header = $"Bearer realm=\"{request.Host}\", resource_metadata=\"{resourceMetadataUrl}\"";
-                                if (!string.IsNullOrEmpty(context.Error))
-                                    header += $", error=\"{context.Error}\"";
-                                if (!string.IsNullOrEmpty(context.ErrorDescription))
-                                    header += $", error_description=\"{context.ErrorDescription}\"";
-
-                                // Modify the WWW-Authenticate header to include resource_metadata
-                                context.Response.Headers.WWWAuthenticate = header;
-                            }
-                            context.HandleResponse();
-                            return Task.CompletedTask;
-                        }
-                    };
+        // Configure the MCP SDK's authentication handler. This delegate runs lazily, the first time the
+        // handler's options are resolved, after AzureAd and McpServer configuration are bound. It sets
+        // the protected resource metadata that clients use to discover the authorization server, the
+        // resource identifier, and the scopes. It also sets the metadata URL advertised in 401 challenges.
+        services.AddOptions<McpAuthenticationOptions>(McpAuthenticationDefaults.AuthenticationScheme)
+            .Configure<IOptions<McpHttpEndpointOptions>, IOptionsMonitor<MicrosoftIdentityApplicationOptions>>(
+                (options, httpEndpointOptions, azureAdOptionsMonitor) =>
+                {
+                    MicrosoftIdentityApplicationOptions azureAdOptions =
+                        azureAdOptionsMonitor.Get(JwtBearerDefaults.AuthenticationScheme);
+                    OAuthProtectedResourceMetadataHelper.ConfigureAuthenticationOptions(
+                        options,
+                        httpEndpointOptions.Value,
+                        azureAdOptions,
+                        enableForwardedHeaders);
                 });
 
         // Configure authorization policy for MCP access.
@@ -525,58 +533,42 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         app.UseCors("McpCorsPolicy");
         app.UseRouting();
 
-        // Add OAuth protected resource metadata middleware
-        //
-        app.Use(async (context, next) =>
+        McpHttpEndpointOptions endpointOptions = app.Services.GetRequiredService<IOptions<McpHttpEndpointOptions>>().Value;
+        if (OAuthProtectedResourceMetadataHelper.ShouldWarnAboutRootEndpoint(endpointOptions))
         {
-            if (context.Request.Path == "/.well-known/oauth-protected-resource" &&
-                context.Request.Method == "GET")
+            app.Logger.LogWarning(
+                "{ConfigurationSection}:AuthorizationServers is configured, but the MCP endpoint is at the root. " +
+                "Some clients or authorization servers may treat trailing slashes in resource identifiers differently. " +
+                "Consider setting {ConfigurationSection}:Resource to a URL with an explicit path, such as '/mcp'.",
+                McpHttpEndpointOptions.SectionName,
+                McpHttpEndpointOptions.SectionName);
+        }
+
+        if (enableForwardedHeaders)
+        {
+            // Behind a TLS-terminating proxy, the SDK builds the challenge URL from the internal http
+            // request. Point it at the configured public metadata URL, or, without a configured resource,
+            // at the URL derived from X-Forwarded-Proto. The request itself is unchanged.
+            app.Use(async (context, next) =>
             {
-                IOptionsMonitor<MicrosoftIdentityApplicationOptions> azureAdOptionsMonitor = context
-                    .RequestServices
-                    .GetRequiredService<IOptionsMonitor<MicrosoftIdentityApplicationOptions>>();
-                MicrosoftIdentityApplicationOptions azureAdOptions = azureAdOptionsMonitor.Get(JwtBearerDefaults.AuthenticationScheme);
-                HttpRequest request = context.Request;
-                string scheme = GetSchemeForOAuthProtectedResourceMetadata(request, enableForwardedHeaders);
-                string baseUrl = $"{scheme}://{request.Host}";
-                string? clientId = azureAdOptions.ClientId;
-                string? tenantId = azureAdOptions.TenantId;
-                string instance = azureAdOptions.Instance?.TrimEnd('/') ?? "https://login.microsoftonline.com";
-
-                var metadata = new OAuthProtectedResourceMetadata
+                context.Response.OnStarting(() =>
                 {
-                    Resource = baseUrl,
-                    AuthorizationServers = [$"{instance}/{tenantId}/v2.0"],
+                    if (context.Response.StatusCode == StatusCodes.Status401Unauthorized)
+                    {
+                        context.Response.Headers.WWWAuthenticate =
+                            OAuthProtectedResourceMetadataHelper.UpdateResourceMetadataChallenge(
+                            context.Response.Headers.WWWAuthenticate,
+                            OAuthProtectedResourceMetadataHelper.GetChallengeMetadataUrl(
+                                context.Request,
+                                endpointOptions.Resource));
+                    }
 
-                    // Only delegated permissions for user principal authorization is listed here.
-                    // Client with users send these scopes to the identity platform to acquire an
-                    // access token.
-                    // However, special to Entra, service principals are expected to always
-                    // request the special `app-id/.default` scope because service principals use
-                    // app roles/app permissions instead of scopes. At time of writing (Oct 2025),
-                    // we don't solve this problem here. Instead we expect any service principal
-                    // clients to be hardcoded to use the `app-id/.default` scope when requesting
-                    // access tokens for our endpoint and for the owners of the client and MCP
-                    // server's service principals to ensure the necessary app roles are assigned
-                    // upfront.
-                    ScopesSupported = [$"{clientId}/Mcp.Tools.ReadWrite"],
-                    BearerMethodsSupported = ["header"],
+                    return Task.CompletedTask;
+                });
 
-                    // Intentionally pointing to MCP repo for documentation. Could eventually
-                    // have a dedicated usage doc page, potentially provided by this service itself.
-                    ResourceDocumentation = "https://github.com/Microsoft/mcp"
-                };
-
-                context.Response.ContentType = "application/json";
-                await JsonSerializer.SerializeAsync(
-                    context.Response.Body,
-                    metadata,
-                    OAuthMetadataJsonContext.Default.OAuthProtectedResourceMetadata);
-                return;
-            }
-
-            await next(context);
-        });
+                await next(context);
+            });
+        }
 
         // AuthN/Z are always required in the remote HTTP service scenario.
         app.UseAuthentication();
@@ -584,7 +576,8 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
 
         app.Use(ValidateMcpRoutingHeadersMiddleware);
 
-        IEndpointConventionBuilder mcpEndpointBuilder = app.MapMcp();
+        string endpointPath = OAuthProtectedResourceMetadataHelper.GetEndpointPath(endpointOptions.Resource);
+        IEndpointConventionBuilder mcpEndpointBuilder = app.MapMcp(endpointPath);
         // All MCP endpoints require MCP.All scope or role
         mcpEndpointBuilder.RequireAuthorization("McpAccess");
 
@@ -614,6 +607,7 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         ConfigureSupportLogging(builder.Logging, serverOptions);
 
         IServiceCollection services = builder.Services;
+        ConfigureMcpHttpEndpointOptions(services);
 
         // Configure single identity token credential provider for outgoing authentication
         services.AddSingleIdentityTokenCredentialProvider();
@@ -642,55 +636,19 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         app.UseCors("McpCorsPolicy");
         app.UseRouting();
         app.Use(ValidateMcpRoutingHeadersMiddleware);
-        app.MapMcp();
+        string endpointPath = OAuthProtectedResourceMetadataHelper.GetEndpointPath(
+            app.Services.GetRequiredService<IOptions<McpHttpEndpointOptions>>().Value.Resource);
+        app.MapMcp(endpointPath);
 
         return app;
     }
 
-    /// <summary>
-    /// Resolves the effective HTTP scheme for use in OAuth Protected Resource Metadata URLs,
-    /// optionally honouring the <c>X-Forwarded-Proto</c> header when the server runs behind a
-    /// reverse proxy (e.g. Azure Container Apps).
-    /// </summary>
-    /// <param name="request">The current HTTP request.</param>
-    /// <param name="enableForwardedHeaders">
-    /// When <c>true</c>, the value of the <c>X-Forwarded-Proto</c> header (if present and equal
-    /// to "http" or "https", case-insensitive) overrides the request scheme.
-    /// </param>
-    /// <returns>"https" or "http".</returns>
-    /// <remarks>
-    /// Azure Container Apps setups typically use plain HTTP between the ACA platform's reverse
-    /// proxy and the application container. The OAuth claims challenge URL must match the scheme
-    /// the client will use, so in that case we inspect <c>X-Forwarded-Proto</c>.
-    /// Only "http" and "https" values are accepted; any other value is ignored.
-    /// See also: https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer
-    /// </remarks>
-    private static string GetSchemeForOAuthProtectedResourceMetadata(HttpRequest request, bool enableForwardedHeaders)
+    private static void ConfigureMcpHttpEndpointOptions(IServiceCollection services)
     {
-        string scheme = request.Scheme;
-
-        if (enableForwardedHeaders
-            && request.Headers.TryGetValue("X-Forwarded-Proto", out StringValues forwardedProto))
-        {
-            if (forwardedProto.FirstOrDefault() is string forwardedProtoValue)
-            {
-                // X-Forwarded-Proto can be a comma-separated list when the request passes through
-                // multiple proxies (e.g., "https, http"). The leftmost value is the scheme used
-                // by the original client, so take the first segment and trim any whitespace before
-                // comparing. See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Forwarded-Proto
-                string firstProto = forwardedProtoValue.Split(',')[0].Trim();
-                if (string.Equals(firstProto, "https", StringComparison.OrdinalIgnoreCase))
-                {
-                    scheme = "https";
-                }
-                else if (string.Equals(firstProto, "http", StringComparison.OrdinalIgnoreCase))
-                {
-                    scheme = "http";
-                }
-            }
-        }
-
-        return scheme;
+        services.AddOptions<McpHttpEndpointOptions>()
+            .BindConfiguration(McpHttpEndpointOptions.SectionName)
+            .Validate(OAuthProtectedResourceMetadataHelper.ValidateOptions, "Invalid remote HTTP MCP endpoint configuration.")
+            .ValidateOnStart();
     }
 
     // The 2026-07-28 protocol version string that enables the HTTP Standardization

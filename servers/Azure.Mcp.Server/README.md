@@ -1182,6 +1182,9 @@ For customer-hosted ADME instances, pass the resource application ID or App ID U
 * "Show me Device Provisioning Service 'my-dps' in resource group 'my-resource-group' of my subscription 'my-subscription'"
 * "Get the ID scope, allocation policy, endpoints, and linked IoT Hubs for DPS instance 'my-dps'"
 * "Show the configuration of DPS instance 'my-dps' without returning connection strings or keys"
+* "Show the current provisioning status of these 10 registration IDs in DPS 'my-dps'"
+* "Which devices in this DPS test cohort are assigned, still assigning, failed, or missing?"
+* "Verify whether this device cohort was assigned to the expected IoT Hub"
 
 ### 📣 Azure Event Grid
 
@@ -1571,7 +1574,7 @@ The Azure MCP Server provides tools for interacting with **45+ Azure service are
 - 🧮 **Azure Data Explorer** - Analytics queries and KQL
 - 🐬 **Azure Database for MySQL** - MySQL database management
 - 🐘 **Azure Database for PostgreSQL** - PostgreSQL database management
-- 🔧 **Azure Device Provisioning Service** - Device Provisioning Service resource configuration and linked IoT Hub metadata
+- 🔧 **Azure Device Provisioning Service** - Resource configuration, onboarding validation, and bounded cohort provisioning status
 - 🏭 **Azure Device Registry** - Device Registry namespace management
 - 📊 **Azure Event Grid** - Event routing and management
 - ⚡ **Azure Event Hubs** - Namespace, event hub, and consumer group management

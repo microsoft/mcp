@@ -3359,6 +3359,39 @@
       ]
     },
     {
+      "name": "get_azure_device_provisioning_onboarding_status",
+      "description": "Get a point-in-time provisioning status snapshot for an explicit cohort of one to 10 Azure Device Provisioning Service registration IDs. Reads stored DPS registration state and reports assigned, assigning, failed, disabled, unassigned, missing, unknown, and indeterminate counts; assigned-IoT-Hub distribution; optional expected-Hub comparison; bounded per-device exceptions; and access limitations. Use this after devices begin provisioning. This read-only tool does not register devices, poll until completion, prove IoT Hub identity existence or connectivity, identify the matched enrollment, or infer throttling, repeated attempts, or device retry behavior. Responses are compact by default; request include-device-details only when every device record is required. Present status.customerSummary exactly for a current cohort-status request.",
+      "toolMetadata": {
+        "destructive": {
+          "value": false,
+          "description": "This tool only reads stored DPS registration state."
+        },
+        "idempotent": {
+          "value": true,
+          "description": "Calling this tool repeatedly does not modify DPS registrations, devices, or IoT Hubs."
+        },
+        "openWorld": {
+          "value": false,
+          "description": "This tool reads only the selected Azure DPS resource and its DPS service-plane registration records."
+        },
+        "readOnly": {
+          "value": true,
+          "description": "This tool performs read-only ARM and DPS service-plane operations."
+        },
+        "secret": {
+          "value": false,
+          "description": "This tool does not request or return DPS keys, symmetric keys, connection strings, or private keys."
+        },
+        "localRequired": {
+          "value": false,
+          "description": "This tool is available in both local and remote server modes."
+        }
+      },
+      "mappedToolList": [
+        "deviceprovisioning_onboarding_status"
+      ]
+    },
+    {
       "name": "validate_azure_device_provisioning_onboarding",
       "description": "Validate one existing Azure Device Provisioning Service individual enrollment or assess a manifest of up to 10 devices against one enrollment group. Checks enrollment status, attestation configuration, allocation policy, linked IoT Hub consistency, reprovisioning settings, optional stored registration state, and optional public X.509 or TPM evidence. X.509 checks resolve verified DPS CA references and validate chain signatures, ordering, validity, constraints, key usage, registration identity, trust-anchor matching, and RSA or ECDSA compatibility. Reports aggregate and per-device blockers, warnings, unverified conditions, and missing access without performing device registration or returning keys. Responses are compact by default: aggregate results and exceptional devices are returned while repetitive per-device evidence is omitted. Request include-device-details only when full per-device findings are needed. For a current-state request, return validation.customerSummary exactly with no added narrative. For an explicit comparison against an earlier preflight result available in the conversation, use one compact aggregate Preflight-versus-Current table instead. Do not add detailed timestamps, discarded attempts, temporary-file cleanup, wide tables, repeated identical findings, or internal count deltas unless explicitly requested.",
       "toolMetadata": {

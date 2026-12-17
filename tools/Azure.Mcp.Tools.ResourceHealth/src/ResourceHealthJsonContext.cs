@@ -14,13 +14,13 @@ namespace Azure.Mcp.Tools.ResourceHealth;
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     GenerationMode = JsonSourceGenerationMode.Default)]
 [JsonSerializable(typeof(AvailabilityStatus))]
-[JsonSerializable(typeof(ServiceHealthEvent))]
+[JsonSerializable(typeof(AvailabilityStatusGetCommand.AvailabilityStatusGetCommandResult))]
+[JsonSerializable(typeof(AvailabilityStatusListResponse))]
+[JsonSerializable(typeof(AvailabilityStatusResponse))]
 [JsonSerializable(typeof(List<AvailabilityStatus>))]
 [JsonSerializable(typeof(List<ServiceHealthEvent>))]
-[JsonSerializable(typeof(AvailabilityStatusResponse))]
-[JsonSerializable(typeof(AvailabilityStatusListResponse))]
-[JsonSerializable(typeof(ServiceHealthEventResponse))]
+[JsonSerializable(typeof(ServiceHealthEvent))]
 [JsonSerializable(typeof(ServiceHealthEventListResponse))]
-[JsonSerializable(typeof(AvailabilityStatusGetCommand.AvailabilityStatusGetCommandResult))]
+[JsonSerializable(typeof(ServiceHealthEventResponse))]
 [JsonSerializable(typeof(ServiceHealthEventsListCommand.ServiceHealthEventsListCommandResult))]
 internal partial class ResourceHealthJsonContext : JsonSerializerContext;

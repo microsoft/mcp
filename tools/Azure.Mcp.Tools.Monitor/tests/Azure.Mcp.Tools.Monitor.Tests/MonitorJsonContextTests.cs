@@ -483,6 +483,47 @@ public sealed class MonitorJsonContextTests
     }
 
     [Fact]
+    public void HealthModelInspection_OmitsAbsentFieldsAndPreservesPopulatedFields()
+    {
+        var typeInfo = MonitorJsonContext.Default.HealthModelInspectResult;
+        var entity = JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["name"] = "api" });
+        var empty = JsonSerializer.SerializeToElement(
+            new HealthModelInspectResult([new(null, entity)], 0), typeInfo);
+        Assert.Equal(2, empty.EnumerateObject().Count());
+        Assert.Equal("entity", Assert.Single(empty.GetProperty("entities")[0].EnumerateObject()).Name);
+
+        var readAt = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
+        var populated = new HealthModelInspectResult(
+            [new("api", entity, entity, [], entity, [])], 0, "cursor", false, [], "id", readAt);
+        var payload = JsonSerializer.SerializeToElement(populated, typeInfo);
+        Assert.Equal("cursor", payload.GetProperty("nextCursor").GetString());
+        Assert.False(payload.GetProperty("truncated").GetBoolean());
+        Assert.Empty(payload.GetProperty("signalDefinitions").EnumerateArray());
+        Assert.Equal("id", payload.GetProperty("id").GetString());
+        Assert.Equal(readAt, payload.GetProperty("readAt").GetDateTimeOffset());
+        var item = payload.GetProperty("entities")[0];
+        Assert.Equal("api", item.GetProperty("path").GetString());
+        Assert.Equal("api", item.GetProperty("history").GetProperty("name").GetString());
+        Assert.Empty(item.GetProperty("signalHistory").EnumerateArray());
+        Assert.Equal("api", item.GetProperty("annotations").GetProperty("name").GetString());
+        Assert.Empty(item.GetProperty("errors").EnumerateArray());
+
+        var roundTrip = JsonSerializer.Deserialize(payload, typeInfo);
+        Assert.NotNull(roundTrip);
+        Assert.Equal(payload.GetRawText(), JsonSerializer.Serialize(roundTrip, typeInfo));
+    }
+
+    [Fact]
+    public void WebTestResults_ListOmitsAbsentDetail()
+    {
+        var payload = JsonSerializer.SerializeToElement(
+            new WebTestsGetCommand.WebTestsGetCommandResult(null, []),
+            MonitorJsonContext.Default.WebTestsGetCommandResult);
+        Assert.Equal("webTests", Assert.Single(payload.EnumerateObject()).Name);
+        Assert.Empty(payload.GetProperty("webTests").EnumerateArray());
+    }
+
+    [Fact]
     public void TraceQueryRequest_PreservesRequestShape()
     {
         var request = new TraceQueryRequest
@@ -501,11 +542,46 @@ public sealed class MonitorJsonContextTests
         Assert.Equal(0, payload.GetProperty("options").GetProperty("maxResults").GetInt32());
         Assert.False(payload.GetProperty("options").GetProperty("includeSamples").GetBoolean());
         Assert.False(payload.GetProperty("options").TryGetProperty("resolveTraceLinks", out _));
+        Assert.False(payload.GetProperty("options").TryGetProperty("includeRollups", out _));
+        Assert.False(payload.GetProperty("options").TryGetProperty("excludeSubtreePrefixes", out _));
+        Assert.False(payload.GetProperty("options").TryGetProperty("deprioritizeSubtreePrefixes", out _));
 
         var page = JsonSerializer.SerializeToElement(
             new TraceQueryPage { Value = [] }, MonitorJsonContext.Default.TraceQueryPage);
         Assert.Empty(page.GetProperty("value").EnumerateArray());
         Assert.False(page.TryGetProperty("nextLink", out _));
+        var missingRows = JsonSerializer.SerializeToElement(
+            new TraceQueryPage(), MonitorJsonContext.Default.TraceQueryPage);
+        Assert.False(missingRows.TryGetProperty("value", out _));
+
+        request = new TraceQueryRequest
+        {
+            TraceAccountId = "account",
+            Query = "query",
+            Language = "KQL",
+            TimeRange = new TraceQueryTimeRange { StartTime = "start", EndTime = "end" },
+            TraceId = "trace",
+            Options = new TraceQueryOptionsBody
+            {
+                MaxResults = 0,
+                ResolveTraceLinks = false,
+                IncludeSamples = false,
+                IncludeRollups = false,
+                ExcludeSubtreePrefixes = [],
+                DeprioritizeSubtreePrefixes = []
+            }
+        };
+        var populated = JsonSerializer.SerializeToElement(request, MonitorJsonContext.Default.TraceQueryRequest);
+        Assert.Equal("trace", populated.GetProperty("traceId").GetString());
+        var options = populated.GetProperty("options");
+        Assert.False(options.GetProperty("resolveTraceLinks").GetBoolean());
+        Assert.False(options.GetProperty("includeSamples").GetBoolean());
+        Assert.False(options.GetProperty("includeRollups").GetBoolean());
+        Assert.Empty(options.GetProperty("excludeSubtreePrefixes").EnumerateArray());
+        Assert.Empty(options.GetProperty("deprioritizeSubtreePrefixes").EnumerateArray());
+        var roundTrip = JsonSerializer.Deserialize(populated, MonitorJsonContext.Default.TraceQueryRequest);
+        Assert.NotNull(roundTrip);
+        Assert.Equal(populated.GetRawText(), JsonSerializer.Serialize(roundTrip, MonitorJsonContext.Default.TraceQueryRequest));
     }
 
     [Fact]

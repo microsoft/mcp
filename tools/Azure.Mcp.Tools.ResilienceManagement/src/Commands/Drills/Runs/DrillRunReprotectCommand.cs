@@ -82,7 +82,8 @@ public sealed class DrillRunReprotectCommand(ILogger<DrillRunReprotectCommand> l
     {
         if (string.IsNullOrWhiteSpace(value) || value.Contains('/') || value.Contains('\\'))
         {
-            validationResult.Errors.Add($"The {optionName} name must be a single non-empty path segment.");
+            var message = $"The {optionName} name must be a single non-empty path segment.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -9,19 +9,14 @@ namespace Microsoft.Mcp.Core.Models.Command;
 
 public class CommandInfo
 {
-    [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
 
-    [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
 
-    [JsonPropertyName("description")]
     public string Description { get; set; } = string.Empty;
 
-    [JsonPropertyName("command")]
     public string Command { get; set; } = string.Empty;
 
-    [JsonPropertyName("subcommands")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<CommandInfo>? Subcommands { get; set; }
 
@@ -29,7 +24,6 @@ public class CommandInfo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<OptionInfo>? Options { get; set; }
 
-    [JsonPropertyName("metadata")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ToolMetadata? Metadata { get; set; }
 }

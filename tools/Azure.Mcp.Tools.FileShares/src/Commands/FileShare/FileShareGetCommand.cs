@@ -36,7 +36,8 @@ public sealed class FileShareGetCommand(ILogger<FileShareGetCommand> logger, IFi
 
         if (!string.IsNullOrWhiteSpace(options.Name) && string.IsNullOrWhiteSpace(options.ResourceGroup))
         {
-            validationResult.Errors.Add("--resource-group is required when --name is provided.");
+            const string message = "--resource-group is required when --name is provided.";
+            validationResult.AddError(message, message);
         }
     }
 
