@@ -5,6 +5,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Azure.Core;
+using Azure.Mcp.Core.Services.Azure.Helpers;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Storage.Models;
 using Azure.Mcp.Tools.Storage.Options.Disk;
@@ -176,7 +177,7 @@ public sealed class DiskDiagnoseCommand(
             const string message = "--subscription is required with --resource-group and --vm when no default subscription is configured.";
             validationResult.AddError(message, message);
         }
-        if (!IsValidResourceGroupName(options.ResourceGroup))
+        if (!ResourceGroupNameValidator.IsValid(options.ResourceGroup))
         {
             const string message = "--resource-group must be a valid Azure resource group name of 1-90 characters.";
             validationResult.AddError(message, message);
@@ -260,12 +261,6 @@ public sealed class DiskDiagnoseCommand(
 
         return true;
     }
-
-    private static bool IsValidResourceGroupName(string? value) =>
-        !string.IsNullOrWhiteSpace(value) &&
-        value.Length <= 90 &&
-        value[^1] != '.' &&
-        value.All(character => char.IsLetterOrDigit(character) || character is '_' or '-' or '.' or '(' or ')');
 
     private static bool IsValidComputeResourceName(string? value, int maxLength, bool allowPeriod = false) =>
         !string.IsNullOrWhiteSpace(value) &&

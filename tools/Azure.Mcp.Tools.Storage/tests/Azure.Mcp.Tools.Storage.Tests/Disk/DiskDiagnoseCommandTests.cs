@@ -134,8 +134,10 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task ExecuteAsync_FriendlySelectorUsesResolvedSubscription()
+    [Theory]
+    [InlineData("test-rg")]
+    [InlineData("\U00020000rg")]
+    public async Task ExecuteAsync_FriendlySelectorUsesResolvedSubscription(string resourceGroup)
     {
         _subscriptionResolver.ResolveSubscription(null).Returns(Subscription);
         Service.DiagnoseDiskAsync(
@@ -151,7 +153,7 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
             .Returns(CreateJsonElement("""{"status":"Healthy"}"""));
 
         var response = await ExecuteCommandAsync(
-            "--resource-group", "test-rg",
+            "--resource-group", resourceGroup,
             "--vm", "test-vm",
             "--disk", "test-disk");
 
@@ -159,7 +161,7 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
         await Service.Received(1).DiagnoseDiskAsync(
             null,
             Subscription,
-            "test-rg",
+            resourceGroup,
             "test-vm",
             Arg.Is<string[]?>(values => values != null && values.SequenceEqual(new[] { "test-disk" })),
             null,
