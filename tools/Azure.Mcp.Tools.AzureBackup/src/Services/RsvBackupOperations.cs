@@ -265,7 +265,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         if (profile.ProtectedItemType == RsvProtectedItemType.AzureFileShare)
         {
             var fsContainer = containerName ?? RsvNamingHelper.DeriveContainerName(datasourceId, datasourceType);
-            var fsProtectedItemName = RsvNamingHelper.DeriveProtectedItemName(datasourceId, datasourceType);
+            var putName = RsvNamingHelper.DeriveProtectedItemName(datasourceId, datasourceType);
 
             var containerId = BackupProtectionContainerResource.CreateResourceIdentifier(
                 subscription, resourceGroup, vaultName, FabricName, fsContainer);
@@ -284,7 +284,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             }
 
             var fsProtectedItemId = BackupProtectedItemResource.CreateResourceIdentifier(
-                subscription, resourceGroup, vaultName, FabricName, fsContainer, fsProtectedItemName);
+                subscription, resourceGroup, vaultName, FabricName, fsContainer, putName);
 
             var parsedDatasourceId = new ResourceIdentifier(datasourceId);
             var storageAccountId = RsvNamingHelper.GetStorageAccountId(parsedDatasourceId);
@@ -304,9 +304,37 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             var fsJobId = await FindLatestJobIdAsync(armClient, subscription, resourceGroup, vaultName, "ConfigureBackup", cancellationToken);
             var fsOperationId = ExtractOperationIdFromResponse(fsResult.GetRawResponse());
 
-            return await BuildRsvProtectResultAsync(
-                armClient, subscription, resourceGroup, vaultName, fsProtectedItemName, fsJobId, fsOperationId,
+            var outcome = await BuildRsvProtectResultAsync(
+                armClient, subscription, resourceGroup, vaultName, null, fsJobId, fsOperationId,
                 "File share protection", cancellationToken);
+            if (outcome.ErrorMessage is not null)
+            {
+                return outcome;
+            }
+
+            // Azure Files accepts the friendly name for PUT but may store the item under an opaque name.
+            try
+            {
+                var items = await ListProtectedItemsAsync(vaultName, resourceGroup, subscription, tenant, cancellationToken);
+                var name = RsvProtectedItemMatcher.FindFileShareName(items, parsedDatasourceId, storageAccountId, fsContainer);
+                if (name is not null)
+                {
+                    return outcome with { ProtectedItemName = name };
+                }
+            }
+            catch (Exception ex) when (ex is RequestFailedException or HttpRequestException or IOException
+                or InvalidDataException or System.Text.Json.JsonException ||
+                (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                // A read-back failure must not turn an accepted write into a request to retry protection.
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
+            return outcome with
+            {
+                Message = outcome.Message + " The protected item name could not be confirmed. " +
+                    "Run 'azurebackup protecteditem get' without --protected-item and match the storage account and share."
+            };
         }
 
         // For IaaS VM protection MCP follows the same approach as `az backup protection enable-for-vm`:
@@ -2506,7 +2534,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
     /// </summary>
     private static async Task<ProtectResult> BuildRsvProtectResultAsync(
         ArmClient armClient, string subscription, string resourceGroup, string vaultName,
-        string protectedItemName, string? jobId, string? operationId, string operationDescription,
+        string? protectedItemName, string? jobId, string? operationId, string operationDescription,
         CancellationToken cancellationToken)
     {
         // Only a genuine ConfigureBackup job id (found via FindLatestJobIdAsync) can be polled

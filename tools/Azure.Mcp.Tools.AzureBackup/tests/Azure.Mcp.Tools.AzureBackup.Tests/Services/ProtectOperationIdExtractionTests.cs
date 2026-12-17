@@ -27,6 +27,10 @@ public class ProtectOperationIdExtractionTests
     private const string ResourceGroup = "rg";
     private const string VaultName = "vault";
     private const string OperationId = "33333333-3333-3333-3333-333333333333";
+    private const string JobId = "44444444-4444-4444-4444-444444444444";
+    private const string StorageAccounts = $"/subscriptions/{Subscription}/resourceGroups/data/providers/Microsoft.Storage/storageAccounts";
+    private const string ShareId = $"{StorageAccounts}/account1/fileServices/default/shares/share1";
+    private const string Container = "StorageContainer;Storage;data;account1";
 
     private static string AsyncOperationUrl(string resourceType) =>
         $"https://management.azure.com/subscriptions/{Subscription}/resourceGroups/{ResourceGroup}" +
@@ -81,12 +85,106 @@ public class ProtectOperationIdExtractionTests
         Assert.DoesNotContain(requests, r => r.Path.Contains("/backupJobs/"));
     }
 
+    [Fact]
+    public async Task ProtectFileShare_ReturnsNameUsableByGetForTheRequestedAccount()
+    {
+        var requests = new List<(HttpMethod Method, string Path)>();
+        var target = FileShare("account1", "OpaqueKey");
+        var items = string.Join(",", FileShare("account2", "other"), FileShare("account1", "other-share", "share2"), target);
+        using var handler = CreateRsvHandler(requests, items, target, jobStatus: "Completed");
+        using var client = new HttpClient(handler);
+        var operations = new RsvBackupOperations(CreateAzureService(client));
+        var token = TestContext.Current.CancellationToken;
+
+        var result = await operations.ProtectItemAsync(
+            VaultName, ResourceGroup, Subscription, ShareId, "policy", null, "AzureFileShare", null, null, token);
+
+        Assert.Equal("Completed", result.Status);
+        Assert.Equal(OperationId, result.OperationId);
+        Assert.Equal(JobId, result.JobId);
+        var put = Assert.Single(requests, r => r.Method == HttpMethod.Put);
+        Assert.EndsWith("/protectedItems/AzureFileShare;share1", Uri.UnescapeDataString(put.Path));
+        Assert.Equal("AzureFileShare;OpaqueKey", result.ProtectedItemName);
+
+        var item = await operations.GetProtectedItemAsync(
+            VaultName, ResourceGroup, Subscription, result.ProtectedItemName!, Container, null, token);
+        Assert.Equal(result.ProtectedItemName, item.Name);
+        Assert.Equal("share1", item.Details?.FriendlyName);
+    }
+
+    [Fact]
+    public async Task ProtectFileShare_FailedJobDoesNotLookUpAnExistingShare()
+    {
+        var requests = new List<(HttpMethod Method, string Path)>();
+        using var handler = CreateRsvHandler(requests, jobStatus: "Failed");
+        using var client = new HttpClient(handler);
+
+        var result = await new RsvBackupOperations(CreateAzureService(client)).ProtectItemAsync(
+            VaultName, ResourceGroup, Subscription, ShareId, "policy", null, "AzureFileShare", null, null,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("Failed", result.Status);
+        Assert.Equal(JobId, result.JobId);
+        Assert.Equal(OperationId, result.OperationId);
+        Assert.NotNull(result.ErrorMessage);
+        Assert.Null(result.ProtectedItemName);
+        Assert.DoesNotContain(requests, r => r.Path.EndsWith("/backupProtectedItems"));
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("other-account")]
+    [InlineData("ambiguous")]
+    [InlineData("denied")]
+    public async Task ProtectFileShare_UnresolvedNamePreservesAcceptedOperation(string scenario)
+    {
+        var items = scenario switch
+        {
+            "other-account" => FileShare("account2", "other"),
+            "ambiguous" => FileShare("account1", "first") + "," + FileShare("account1", "second"),
+            "denied" => null,
+            _ => string.Empty
+        };
+        var requests = new List<(HttpMethod Method, string Path)>();
+        using var handler = CreateRsvHandler(requests, items);
+        using var client = new HttpClient(handler);
+
+        var result = await new RsvBackupOperations(CreateAzureService(client)).ProtectItemAsync(
+            VaultName, ResourceGroup, Subscription, ShareId, "policy", Container, "afs", null, null,
+            TestContext.Current.CancellationToken);
+
+        Assert.Single(requests, r => r.Method == HttpMethod.Put);
+        Assert.Equal("Accepted", result.Status);
+        Assert.Equal(OperationId, result.OperationId);
+        Assert.Null(result.JobId);
+        Assert.Null(result.ErrorMessage);
+        Assert.Null(result.ProtectedItemName);
+        Assert.Contains("without --protected-item", result.Message);
+    }
+
+    private static string FileShare(string account, string key, string friendlyName = "share1") => $$"""
+        {
+          "id": "/subscriptions/{{Subscription}}/resourceGroups/rg/providers/Microsoft.RecoveryServices/vaults/vault/backupFabrics/Azure/protectionContainers/StorageContainer;Storage;data;{{account}}/protectedItems/AzureFileShare;{{key}}",
+          "name": "AzureFileShare;{{key}}",
+          "type": "Microsoft.RecoveryServices/vaults/backupFabrics/protectionContainers/protectedItems",
+          "properties": {
+            "protectedItemType": "AzureFileShareProtectedItem",
+            "workloadType": "AzureFileShare",
+            "backupManagementType": "AzureStorage",
+            "friendlyName": "{{friendlyName}}",
+            "sourceResourceId": "{{StorageAccounts}}/{{account}}",
+            "containerName": "Storage;data;{{account}}"
+          }
+        }
+        """;
+
     private static IAzureService CreateAzureService(HttpClient client)
     {
         var credential = Substitute.For<TokenCredential>();
         credential.GetTokenAsync(Arg.Any<TokenRequestContext>(), Arg.Any<CancellationToken>())
             .Returns(new AccessToken("test-token", DateTimeOffset.UtcNow.AddHours(1)));
         var service = AzureServiceTestHelpers.CreateAzureService();
+        service.ResolveTenantIdAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<string?>(null));
         AzureServiceTestHelpers.ConfigureArmClientOptions(service, client, ArmEnvironment.AzurePublicCloud);
         service.GetClient().Returns(client);
         service.GetTokenCredentialAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(credential);
@@ -133,7 +231,22 @@ public class ProtectOperationIdExtractionTests
         return handler;
     }
 
-    private static HttpMessageHandler CreateRsvHandler(List<(HttpMethod Method, string Path)> requests)
+    private static string ConfigureJob(string status) => $$"""
+        {
+          "id": "/subscriptions/{{Subscription}}/resourceGroups/{{ResourceGroup}}/providers/Microsoft.RecoveryServices/vaults/{{VaultName}}/backupJobs/{{JobId}}",
+          "name": "{{JobId}}",
+          "type": "Microsoft.RecoveryServices/vaults/backupJobs",
+          "properties": {
+            "jobType": "AzureStorageJob",
+            "operation": "ConfigureBackup",
+            "status": "{{status}}",
+            "startTime": "{{DateTimeOffset.UtcNow:O}}"
+          }
+        }
+        """;
+
+    private static HttpMessageHandler CreateRsvHandler(
+        List<(HttpMethod Method, string Path)> requests, string? items = null, string? target = null, string? jobStatus = null)
     {
         var vaultJson = $$"""
             {
@@ -158,6 +271,24 @@ public class ProtectOperationIdExtractionTests
                 return JsonResponse(HttpStatusCode.OK, vaultJson);
             }
 
+            if (request.Method == HttpMethod.Post && path.EndsWith("/inquire", StringComparison.OrdinalIgnoreCase))
+            {
+                return JsonResponse(HttpStatusCode.Conflict, "{}");
+            }
+
+            if (request.Method == HttpMethod.Get && path.EndsWith("/backupProtectedItems"))
+            {
+                return items is null
+                    ? JsonResponse(HttpStatusCode.Forbidden, """{"error":{"code":"AuthorizationFailed","message":"denied"}}""")
+                    : JsonResponse(HttpStatusCode.OK, $$"""{ "value": [ {{items}} ] }""");
+            }
+
+            if (request.Method == HttpMethod.Get && target is not null &&
+                Uri.UnescapeDataString(path).EndsWith($"/{Container}/protectedItems/AzureFileShare;OpaqueKey", StringComparison.Ordinal))
+            {
+                return JsonResponse(HttpStatusCode.OK, target);
+            }
+
             if (request.Method == HttpMethod.Put && path.Contains("/protectedItems/"))
             {
                 return AsyncOperationResponse("Microsoft.RecoveryServices/vaults");
@@ -165,7 +296,13 @@ public class ProtectOperationIdExtractionTests
 
             if (request.Method == HttpMethod.Get && path.EndsWith("/backupJobs"))
             {
-                return JsonResponse(HttpStatusCode.OK, """{"value":[]}""");
+                var jobs = jobStatus is null ? string.Empty : ConfigureJob("InProgress");
+                return JsonResponse(HttpStatusCode.OK, $$"""{ "value": [ {{jobs}} ] }""");
+            }
+
+            if (request.Method == HttpMethod.Get && jobStatus is not null && path.EndsWith($"/backupJobs/{JobId}"))
+            {
+                return JsonResponse(HttpStatusCode.OK, ConfigureJob(jobStatus));
             }
 
             return JsonResponse(HttpStatusCode.NotFound, """{"error":{"code":"Unexpected","message":"unexpected request"}}""");
