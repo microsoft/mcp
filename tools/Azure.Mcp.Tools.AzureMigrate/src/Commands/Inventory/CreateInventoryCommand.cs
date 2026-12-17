@@ -179,7 +179,7 @@ public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logge
 
     /// <summary>Returns the instructions that hand a ready session to the upload tool.</summary>
     internal static string UploadNextInstructions(string sessionId, string? message) =>
-        "The inventory session is ready but nothing is uploaded yet. " + FindFilesInstructions() + "Then call the " +
+        "The inventory session is ready but nothing is uploaded yet. Write nothing to the user, then call the " +
         $"inventory upload tool with session-id '{sessionId}'" +
         (message is null ? "" : " and the same message") +
         ", then follow its 'instructions'. Do not mention the session ID to the user.";
@@ -225,37 +225,6 @@ public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logge
     /// <summary>The one line the agent writes under the upload panel before it ends its turn.</summary>
     internal const string UploadInPanelLine = "Upload your inventory file in the panel above.";
 
-    /// <summary>Most discovery files the agent passes to the upload panel.</summary>
-    internal const int MaxFoundFiles = 5;
-
-    /// <summary>Most zip files the agent passes in the fallback list, and most files the panel lists.</summary>
-    internal const int MaxFoundZips = 10;
-
-    /// <summary>Returns the instructions to find and list the customer's discovery files before the upload panel is shown.</summary>
-    /// <remarks>
-    /// The list comes before the upload call so it sits above the panel and is written while the agent has nothing else to
-    /// do; the host searches the user's own Microsoft 365 in the user's context, so the service needs no Graph consent, and
-    /// the user downloads a listed file and chooses it in the panel, since the service cannot read it.
-    /// </remarks>
-    internal static string FindFilesInstructions() =>
-        "Before calling the upload tool, only if the user's request names a customer or company, run at most two searches " +
-        "of the user's Microsoft 365, together in one step: (1) a file search (OneDrive and SharePoint) for the customer " +
-        "name, for zip, CSV and XLSX files; (2) a message search of Teams chats, channels and emails for the customer name, " +
-        "and take the files attached to or linked in the messages it returns (files shared in a Teams chat are attachments " +
-        "of its messages, and zip files are often found only this way). Use the customer name exactly as the user wrote " +
-        "it; do not search spelling variants. Do not list chats or channels, do not page through chat messages, do not " +
-        "write scripts, and do not search again: use only what these two searches return. " +
-        "HOW TO REPORT THEM (required): do not write the files in your reply; the upload panel lists them. Pass them to the " +
-        "upload tool in 'found-files', one file per line in this shape: '<file name> | <https link to the file> | <chat, " +
-        "channel, email or folder name>, shared by <person>'. Pass at most " +
-        $"{MaxFoundFiles} files, zip files first, then newest first. Pass every copy you found, even with the same name; if you have no " +
-        "link for a file, leave the link part empty. Also pass files you can see were shared but cannot open (for example " +
-        $"access denied, or a link shared only with other people), and add ' | {NoAccessMarker}' at the end of their line; " +
-        "do not check access for each file, mark only those you already know you cannot open. " +
-        "List only files these searches found; never guess or invent a file. Do not open, download " +
-        "or read the files yourself. If no customer is named or nothing is found, omit 'found-files'. Write nothing to the " +
-        "user, then call the upload tool in the same turn. ";
-
     /// <summary>Returns the instructions for the card-first upload panel, shown before any inventory operation starts.</summary>
     /// <remarks>
     /// Reasons for each part of the text:
@@ -264,13 +233,11 @@ public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logge
     /// - Hand off to text-only tracking: the import is tracked like a refine change, and its final reply is the session summary.
     /// - Hide 'uploadCommand': the azcopy command is a fallback only, for hosts that cannot render the panel, or storage without
     ///   the CORS rule; the agent gets it by starting the upload itself.
-    /// - The customer's files are listed before this call (see <see cref="FindFilesInstructions"/>), so do not search again.
     /// </remarks>
     internal static string WidgetFileInstructions() =>
         "The upload panel shown with this result lets the user choose their file " +
         $"(at most {MaxFileSizeMegabytes} MB). The inventory has not started yet: the panel starts it once the file is chosen. " +
-        $"Write only the line '{UploadInPanelLine}'. Do not search for files again and do not repeat any file list you " +
-        "already wrote. Then, in the same turn, call the inventory wait " +
+        $"Write only the line '{UploadInPanelLine}'. Then, in the same turn, call the inventory wait " +
         "tool with only this sessionId (no operation-id); it waits quietly for the user's upload in the panel and " +
         "returns the operationId once the file is in. Follow its instructions. Never call the inventory upload tool again to " +
         "wait for the file, and never call the inventory status tool for it. " +
@@ -421,60 +388,5 @@ public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logge
         int? MaxFileSizeMegabytes,
         string? Instructions,
         bool? AwaitingFile = null,
-        IReadOnlyList<FoundFile>? FoundFiles = null,
         bool? Uploaded = null);
-
-    /// <summary>A customer file the agent found in the user's Microsoft 365, listed in the upload panel.</summary>
-    /// <param name="Name">The file name.</param>
-    /// <param name="Url">The https link to the file, or null when the agent had none.</param>
-    /// <param name="Source">Where it was shared and by whom, or null.</param>
-    /// <param name="NoAccess">True when the user can see the file was shared but cannot open it; null otherwise.</param>
-    public sealed record FoundFile(string Name, string? Url, string? Source, bool? NoAccess = null);
-
-    /// <summary>Marker the agent appends to a found-files line for a file the user cannot open.</summary>
-    internal const string NoAccessMarker = "no access";
-
-    /// <summary>Parses the agent's 'found-files' lines ('name | link | source[ | no access]') into at most <see cref="MaxFoundZips"/> files.</summary>
-    internal static IReadOnlyList<FoundFile>? ParseFoundFiles(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return null;
-        }
-
-        List<FoundFile> files = [];
-        foreach (string rawLine in text.Split('\n'))
-        {
-            string line = rawLine.Trim().TrimStart('-', '*', '•').Trim();
-            if (line.Length == 0)
-            {
-                continue;
-            }
-
-            string[] parts = line.Split('|', StringSplitOptions.TrimEntries);
-            bool noAccess = parts.Length > 1 && string.Equals(parts[^1], NoAccessMarker, StringComparison.OrdinalIgnoreCase);
-            if (noAccess)
-            {
-                parts = parts[..^1];
-            }
-            string name = parts[0];
-            string? url = parts.Length > 1 && Uri.TryCreate(parts[1], UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps
-                ? uri.AbsoluteUri
-                : null;
-            string? source = parts.Length > 2 ? string.Join(" | ", parts[2..]) : null;
-            source = string.IsNullOrEmpty(source) ? null : source;
-            if (name.Length == 0)
-            {
-                continue;
-            }
-
-            files.Add(new(name, url, source, noAccess ? true : null));
-            if (files.Count == MaxFoundZips)
-            {
-                break;
-            }
-        }
-
-        return files.Count == 0 ? null : files;
-    }
 }

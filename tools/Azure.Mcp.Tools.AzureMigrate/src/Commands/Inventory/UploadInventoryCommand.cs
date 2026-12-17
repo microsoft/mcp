@@ -27,8 +27,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
         "When: only when the 'instructions' of the latest inventory create result say to call the inventory upload tool; never " +
         "on your own and never instead of the inventory create tool. " +
         "How: call it right away, writing nothing to the user before it; pass 'session-id' from that create result, unchanged, " +
-        "and the same 'message' if one was given. When the create instructions had you look for the customer's files, pass " +
-        "every file you found in 'found-files' so the upload panel lists them for the user. Call it directly yourself, never " +
+        "and the same 'message' if one was given. Call it directly yourself, never " +
         "from a script or code. " +
         "Returns: 'sessionId', 'instructions' and, with the upload panel, 'awaitingFile' true and no operationId (the panel starts " +
         "the inventory once the user uploads their file); otherwise 'operationId' and 'uploadCommand'. " +
@@ -104,8 +103,7 @@ public sealed class UploadInventoryCommand(ILogger<UploadInventoryCommand> logge
                 UploadWindowMinutes: CreateInventoryCommand.UploadWindowMinutes,
                 MaxFileSizeMegabytes: CreateInventoryCommand.MaxFileSizeMegabytes,
                 Instructions: CreateInventoryCommand.WidgetFileInstructions(),
-                AwaitingFile: true,
-                FoundFiles: CreateInventoryCommand.ParseFoundFiles(options.FoundFiles));
+                AwaitingFile: true);
         }
 
         message ??= InventoryUploadRegistry.PendingMessage(sessionId);
