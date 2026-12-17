@@ -1351,6 +1351,7 @@ public sealed partial class AzureBackupService(IRsvBackupOperations rsvOps, IDpp
             return vaultType!;
         }
 
+        RequestFailedException? rsvAccessFailure = null;
         try
         {
             await rsvOps.GetVaultAsync(vaultName, resourceGroup, subscription, tenant, cancellationToken);
@@ -1359,6 +1360,7 @@ public sealed partial class AzureBackupService(IRsvBackupOperations rsvOps, IDpp
         catch (RequestFailedException ex) when (ex.Status is 401 or 403)
         {
             logger.LogDebug(ex, "RSV probe for vault '{VaultName}' returned {Status}. Trying DPP.", vaultName, ex.Status);
+            rsvAccessFailure = ex;
         }
         catch (RequestFailedException ex) when (ex.Status is 404)
         {
@@ -1370,20 +1372,46 @@ public sealed partial class AzureBackupService(IRsvBackupOperations rsvOps, IDpp
             await dppOps.GetVaultAsync(vaultName, resourceGroup, subscription, tenant, cancellationToken);
             return VaultTypeResolver.Dpp;
         }
-        catch (RequestFailedException ex) when (ex.Status is 401 or 403)
+        catch (RequestFailedException ex) when (ex.Status is 401 or 403 or 404)
         {
-            throw new UnauthorizedAccessException($"Authorization failed for vault '{vaultName}'. Verify your RBAC permissions on the vault, or specify --vault-type to skip auto-detection. Details: {ex.Message}", ex);
+            throw VaultAccessFailure(vaultName, rsvAccessFailure, ex)
+                ?? new KeyNotFoundException($"Vault '{vaultName}' not found in resource group '{resourceGroup}'. Verify the vault name and resource group, or specify --vault-type to skip auto-detection.");
         }
-        catch (RequestFailedException ex) when (ex.Status is 404)
+    }
+
+    /// <summary>
+    /// Picks the failure to report when neither the RSV nor the DPP probe for a vault succeeded. Returns null when
+    /// both returned 404, the only case where the vault is known not to exist. Otherwise the 401 or 403 (401 wins
+    /// over 403) is kept as the inner <see cref="RequestFailedException"/>, so the command reports that status
+    /// instead of a 500, or a 404 for a vault that may exist but could not be read.
+    /// </summary>
+    private static Exception? VaultAccessFailure(
+        string vaultName, RequestFailedException? rsvAccessFailure, RequestFailedException dppFailure)
+    {
+        var accessFailure = (rsvAccessFailure, dppFailure.Status) switch
         {
-            throw new KeyNotFoundException($"Vault '{vaultName}' not found in resource group '{resourceGroup}'. Verify the vault name and resource group, or specify --vault-type to skip auto-detection.");
+            (null, 404) => null,
+            (null, _) => dppFailure,
+            (_, 404) => rsvAccessFailure,
+            ({ Status: 401 }, _) => rsvAccessFailure,
+            _ => dppFailure,
+        };
+
+        if (accessFailure is null)
+        {
+            return null;
         }
+
+        var message = dppFailure.Status == 404
+            ? $"Authorization failed for vault '{vaultName}' as an RSV vault, and it was not found as a DPP vault, so it could not be determined whether the vault exists. Verify your RBAC permissions on the vault, or specify --vault-type to skip auto-detection. Details: {accessFailure.Message}"
+            : $"Authorization failed for vault '{vaultName}'. Verify your RBAC permissions on the vault, or specify --vault-type to skip auto-detection. Details: {accessFailure.Message}";
+        return new UnauthorizedAccessException(message, accessFailure);
     }
 
     private static async Task<T> AutoDetectAndExecuteAsync<T>(
         Func<Task<T>> rsvAction, Func<Task<T>> dppAction, string vaultName)
     {
-        bool rsvAuthFailed = false;
+        RequestFailedException? rsvAccessFailure = null;
 
         try
         {
@@ -1392,7 +1420,7 @@ public sealed partial class AzureBackupService(IRsvBackupOperations rsvOps, IDpp
         catch (RequestFailedException ex) when (ex.Status is 401 or 403)
         {
             // RSV auth failure  -  try DPP before giving up
-            rsvAuthFailed = true;
+            rsvAccessFailure = ex;
         }
         catch (RequestFailedException ex) when (ex.Status is 404)
         {
@@ -1403,16 +1431,10 @@ public sealed partial class AzureBackupService(IRsvBackupOperations rsvOps, IDpp
         {
             return await dppAction();
         }
-        catch (RequestFailedException ex) when (ex.Status is 401 or 403)
+        catch (RequestFailedException ex) when (ex.Status is 401 or 403 or 404)
         {
-            throw new UnauthorizedAccessException($"Authorization failed for vault '{vaultName}'. Verify your RBAC permissions on the vault, or specify --vault-type to skip auto-detection. Details: {ex.Message}", ex);
-        }
-        catch (RequestFailedException ex) when (ex.Status is 404)
-        {
-            var message = rsvAuthFailed
-                ? $"Vault '{vaultName}' not found as DPP vault, and RSV access was denied (authorization failure). Verify your RBAC permissions or specify --vault-type to skip auto-detection."
-                : $"Vault '{vaultName}' not found as either RSV or DPP vault. Verify the vault name and resource group, or specify --vault-type to skip auto-detection.";
-            throw new KeyNotFoundException(message);
+            throw VaultAccessFailure(vaultName, rsvAccessFailure, ex)
+                ?? new KeyNotFoundException($"Vault '{vaultName}' not found as either RSV or DPP vault. Verify the vault name and resource group, or specify --vault-type to skip auto-detection.");
         }
     }
 
