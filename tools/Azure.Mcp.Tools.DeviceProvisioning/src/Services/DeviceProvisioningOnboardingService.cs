@@ -37,10 +37,17 @@ public sealed class DeviceProvisioningOnboardingService(
             (nameof(request.ResourceGroup), request.ResourceGroup),
             (nameof(request.Subscription), request.Subscription));
 
-        var targetType = string.IsNullOrWhiteSpace(request.EnrollmentId)
+        var enrollmentId = string.IsNullOrWhiteSpace(request.EnrollmentId)
+            ? null
+            : request.EnrollmentId;
+        var enrollmentGroupId =
+            string.IsNullOrWhiteSpace(request.EnrollmentGroupId)
+                ? null
+                : request.EnrollmentGroupId;
+        var targetType = enrollmentId is null
             ? "enrollmentGroup"
             : "individualEnrollment";
-        var targetId = request.EnrollmentId ?? request.EnrollmentGroupId ?? string.Empty;
+        var targetId = enrollmentId ?? enrollmentGroupId ?? string.Empty;
         var result = new OnboardingValidationBuilder(
             targetType,
             targetId,

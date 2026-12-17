@@ -3359,6 +3359,39 @@
       ]
     },
     {
+      "name": "diagnose_azure_device_provisioning_registration",
+      "description": "Diagnose the latest stored Azure Device Provisioning Service registration state for one device. Explains assigned, assigning, failed, disabled, unassigned, missing, unknown, and indeterminate states; reports stored errors, assigned and expected Hub evidence, journey-aware safety guidance, deterministic evidence confidence and unknowns, observed correlation identifiers, and a redacted escalation package. Optionally assesses an expected enrollment configuration and bounded customer retry observations without claiming DPS selected that enrollment or that retries were server-observed. Use this for one device that failed, is stuck, repeatedly retries, was disabled, or was assigned unexpectedly. Use onboarding status for cohorts and onboarding validate for detailed pre-provisioning attestation and certificate readiness. This read-only tool does not retry or register the device, modify enrollments, prove IoT Hub connectivity, inspect unrestricted device logs or internal telemetry, reconstruct attempt history, or claim an authoritative root cause. Present diagnosis.customerSummary exactly for a current device-diagnosis request.",
+      "toolMetadata": {
+        "destructive": {
+          "value": false,
+          "description": "This tool only reads and interprets stored DPS registration state."
+        },
+        "idempotent": {
+          "value": true,
+          "description": "Calling this tool repeatedly does not modify DPS registrations, devices, enrollments, or IoT Hubs."
+        },
+        "openWorld": {
+          "value": false,
+          "description": "This tool reads only the selected Azure DPS resource and one DPS service-plane registration record."
+        },
+        "readOnly": {
+          "value": true,
+          "description": "This tool performs read-only ARM and DPS service-plane operations."
+        },
+        "secret": {
+          "value": false,
+          "description": "This tool does not request or return DPS keys, symmetric keys, connection strings, or private keys."
+        },
+        "localRequired": {
+          "value": false,
+          "description": "This tool is available in both local and remote server modes."
+        }
+      },
+      "mappedToolList": [
+        "deviceprovisioning_device_diagnose"
+      ]
+    },
+    {
       "name": "get_azure_device_provisioning_onboarding_status",
       "description": "Get a point-in-time provisioning status snapshot for an explicit cohort of one to 10 Azure Device Provisioning Service registration IDs. Reads stored DPS registration state and reports assigned, assigning, failed, disabled, unassigned, missing, unknown, and indeterminate counts; assigned-IoT-Hub distribution; optional expected-Hub comparison; bounded per-device exceptions; and access limitations. Use this after devices begin provisioning. This read-only tool does not register devices, poll until completion, prove IoT Hub identity existence or connectivity, identify the matched enrollment, or infer throttling, repeated attempts, or device retry behavior. Responses are compact by default; request include-device-details only when every device record is required. Present status.customerSummary exactly for a current cohort-status request.",
       "toolMetadata": {
