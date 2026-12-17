@@ -259,7 +259,7 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
             {
                 // Workspace-based Application Insights stores telemetry in App* tables; the classic
                 // schema (traces, exceptions, ...) is only queryable through the Application Insights resource.
-                var components = await ListLinkedApplicationInsightsComponents(resolvedWorkspace.ResourceId, subscription, tenant, cancellationToken);
+                var components = await TryListLinkedApplicationInsightsComponents(resolvedWorkspace.ResourceId, subscription, tenant, cancellationToken);
                 var message = BuildClassicAppInsightsTableMessage(classicTable, resolvedWorkspace.Name, components);
                 throw new CommandValidationException(message)
                 {
@@ -340,20 +340,23 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
         return false;
     }
 
-    internal static string BuildClassicAppInsightsTableMessage(string classicTable, string workspace, IReadOnlyList<string> linkedComponents)
+    internal static string BuildClassicAppInsightsTableMessage(string classicTable, string workspace, IReadOnlyList<string>? linkedComponents)
     {
         var workspaceTable = s_classicAppInsightsTables[classicTable];
         var message = $"Table '{classicTable}' is a classic Application Insights table name and does not exist in Log Analytics workspace '{workspace}'. " +
             $"Rewrite the query to use the workspace table '{workspaceTable}', whose columns use PascalCase names " +
             "(for example TimeGenerated instead of timestamp, Message instead of message, SeverityLevel instead of severityLevel, OperationName instead of operation_Name). ";
 
-        return linkedComponents.Count == 0
-            ? message + "No Application Insights resource linked to this workspace was found to run the classic-schema query against."
-            : message + "Alternatively, run the original query with command 'monitor_resource_log_query' and --resource-id set to one of the Application Insights resources linked to this workspace: " +
-                string.Join(", ", linkedComponents);
+        return linkedComponents switch
+        {
+            null => message + "Could not look up Application Insights resources linked to this workspace.",
+            { Count: 0 } => message + "No Application Insights resource linked to this workspace was found to run the classic-schema query against.",
+            _ => message + "Alternatively, run the original query with command 'monitor_resource_log_query' and --resource-id set to one of the Application Insights resources linked to this workspace: " +
+                string.Join(", ", linkedComponents)
+        };
     }
 
-    private async Task<List<string>> ListLinkedApplicationInsightsComponents(
+    internal async Task<List<string>?> TryListLinkedApplicationInsightsComponents(
         string? workspaceResourceId,
         string subscription,
         string? tenant,
@@ -361,16 +364,25 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
     {
         if (string.IsNullOrEmpty(workspaceResourceId))
         {
-            return [];
+            return null;
         }
 
-        var subscriptionResource = await AzureService.GetSubscription(subscription, tenant, cancellationToken: cancellationToken);
-        return await subscriptionResource
-            .GetApplicationInsightsComponentsAsync(cancellationToken)
-            .Where(component => string.Equals(component.Data.WorkspaceResourceId?.ToString(), workspaceResourceId, StringComparison.OrdinalIgnoreCase))
-            .Select(component => component.Id.ToString())
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+        try
+        {
+            var subscriptionResource = await AzureService.GetSubscription(subscription, tenant, cancellationToken: cancellationToken);
+            return await subscriptionResource
+                .GetApplicationInsightsComponentsAsync(cancellationToken)
+                .Where(component => string.Equals(component.Data.WorkspaceResourceId?.ToString(), workspaceResourceId, StringComparison.OrdinalIgnoreCase))
+                .Select(component => component.Id.ToString())
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is RequestFailedException or HttpRequestException or KeyNotFoundException or TimeoutException or Azure.Identity.AuthenticationFailedException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            _logger.LogWarning("Linked Application Insights resource discovery failed ({ExceptionType}).", ex.GetType().Name);
+            return null;
+        }
     }
 
     // Helper to parse query results from a LogsTable

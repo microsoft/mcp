@@ -4,6 +4,7 @@
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.Monitor.Models;
 using Azure.Mcp.Tools.Monitor.Services;
+using Azure.ResourceManager.Resources;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Mcp.Core.Commands;
 using NSubstitute;
@@ -102,5 +103,45 @@ public class MonitorServiceLogQueryTests
         Assert.Contains("TimeGenerated instead of timestamp", message);
         Assert.Contains("monitor_resource_log_query", message);
         Assert.Contains(componentId, message);
+    }
+
+    [Fact]
+    public async Task LinkedComponentDiscovery_Forbidden_PreservesWorkspaceTableGuidance()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var azureService = Substitute.For<IAzureService>();
+        azureService.GetSubscription("sub", null, cancellationToken)
+            .Returns(Task.FromException<SubscriptionResource>(new RequestFailedException(403, "Forbidden")));
+        var service = new MonitorService(azureService, Substitute.For<IResourceResolverService>(), NullLogger<MonitorService>.Instance);
+
+        var components = await service.TryListLinkedApplicationInsightsComponents("/workspace", "sub", null, cancellationToken);
+        var message = MonitorService.BuildClassicAppInsightsTableMessage("traces", "ws", components);
+
+        Assert.Contains("'AppTraces'", message);
+        Assert.Contains("Could not look up", message);
+        Assert.DoesNotContain("No Application Insights resource", message);
+    }
+
+    [Fact]
+    public async Task LinkedComponentDiscovery_PropagatesCancellation()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var azureService = Substitute.For<IAzureService>();
+        azureService.GetSubscription("sub", null, cts.Token)
+            .Returns(Task.FromCanceled<SubscriptionResource>(cts.Token));
+        var service = new MonitorService(azureService, Substitute.For<IResourceResolverService>(), NullLogger<MonitorService>.Instance);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.TryListLinkedApplicationInsightsComponents("/workspace", "sub", null, cts.Token));
+    }
+
+    [Fact]
+    public void BuildClassicAppInsightsTableMessage_NoLinkedComponents_ReportsNoneFound()
+    {
+        var message = MonitorService.BuildClassicAppInsightsTableMessage("traces", "ws", []);
+
+        Assert.Contains("'AppTraces'", message);
+        Assert.Contains("No Application Insights resource", message);
     }
 }
