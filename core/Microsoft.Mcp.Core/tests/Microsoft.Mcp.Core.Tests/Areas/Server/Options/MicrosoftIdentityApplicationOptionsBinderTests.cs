@@ -56,6 +56,25 @@ public sealed class MicrosoftIdentityApplicationOptionsBinderTests
         Assert.False(options.SendX5C);
     }
 
+    [Fact]
+    public void Bind_EmptyNonStringValues_LeavesDefaults()
+    {
+        var section = CreateSection(new()
+        {
+            ["SendX5C"] = "",
+            ["ClientCredentials:0:SourceType"] = "",
+            ["ClientCredentials:0:Skip"] = "",
+        });
+        var options = new MicrosoftIdentityApplicationOptions();
+
+        MicrosoftIdentityApplicationOptionsBinder.Bind(section, options);
+
+        Assert.False(options.SendX5C);
+        var credential = Assert.Single(options.ClientCredentials!);
+        Assert.Equal(new CredentialDescription().SourceType, credential.SourceType);
+        Assert.False(credential.Skip);
+    }
+
     // Fails when Microsoft.Identity.Abstractions adds a settable property that the binder doesn't handle.
     [Fact]
     public void Bind_BindsEverySettableProperty()

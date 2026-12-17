@@ -80,7 +80,7 @@ internal static class MicrosoftIdentityApplicationOptionsBinder
         credential.Skip = GetBool(section, nameof(CredentialDescription.Skip), credential.Skip);
         credential.UseBoundCredential = GetBool(section, nameof(CredentialDescription.UseBoundCredential), credential.UseBoundCredential);
 
-        if (section[nameof(CredentialDescription.SourceType)] is { } sourceType)
+        if (section[nameof(CredentialDescription.SourceType)] is { Length: > 0 } sourceType)
         {
             credential.SourceType = Enum.Parse<CredentialSource>(sourceType, ignoreCase: true);
         }
@@ -88,8 +88,9 @@ internal static class MicrosoftIdentityApplicationOptionsBinder
         return credential;
     }
 
+    // Like the configuration binding generator, leave the current value when a non-string setting is empty.
     private static bool GetBool(IConfiguration section, string key, bool current) =>
-        section[key] is { } value ? bool.Parse(value) : current;
+        section[key] is { Length: > 0 } value ? bool.Parse(value) : current;
 
     private static IConfigurationSection? GetSection(IConfiguration section, string key)
     {
