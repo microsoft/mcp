@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 using Azure.Mcp.Tools.AzureMigrate.Commands.PlatformLandingZone;
 using Azure.Mcp.Tools.AzureMigrate.Helpers;
 using Azure.Mcp.Tools.AzureMigrate.Services;
@@ -36,6 +37,8 @@ public class AzureMigrateSetup : IAreaSetup
         // Register platform landing zone service and command
         services.AddSingleton<IPlatformLandingZoneService, PlatformLandingZoneService>();
         services.AddSingleton<RequestCommand>();
+
+        services.AddSingleton<CreateInventoryCommand>();
     }
 
     /// <inheritdoc/>
@@ -61,6 +64,12 @@ public class AzureMigrateSetup : IAreaSetup
         // Register platform landing zone commands
         platformLandingZone.AddCommand<GetGuidanceCommand>(serviceProvider);
         platformLandingZone.AddCommand<RequestCommand>(serviceProvider);
+
+        var inventory = new CommandGroup(
+            "inventory",
+            "Azure Catalyst inventory operations - Commands for creating and managing a server estate inventory.");
+        azureMigrate.AddSubGroup(inventory);
+        inventory.AddCommand<CreateInventoryCommand>(serviceProvider);
 
         return azureMigrate;
     }
