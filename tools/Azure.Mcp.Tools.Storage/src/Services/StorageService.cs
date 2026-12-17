@@ -1,4 +1,4 @@
-// Copyright (c) Microsoft Corporation.
+﻿// Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
 using System.Text.Json;
@@ -527,6 +527,126 @@ public sealed class StorageService(IAzureService azureService)
             return (tables, string.IsNullOrEmpty(page.ContinuationToken) ? null : page.ContinuationToken);
         }
         return (tables, null);
+    }
+
+    public async Task<TableEntityQueryResult> QueryTableEntities(
+        string account,
+        string table,
+        string? filter = null,
+        string[]? select = null,
+        int top = 100,
+        string? continuationToken = null,
+        string? tenant = null,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateStorageAccountName(account);
+        ValidateTableEntityQuery(table, filter, select, top, continuationToken);
+        var serviceClient = await CreateTableServiceClient(account, tenant, cancellationToken);
+        return await QueryTableEntitiesPageAsync(serviceClient.GetTableClient(table), filter, select, top, continuationToken, cancellationToken);
+    }
+
+    internal static async Task<TableEntityQueryResult> QueryTableEntitiesPageAsync(
+        TableClient client, string? filter, string[]? select, int top, string? continuationToken, CancellationToken cancellationToken)
+    {
+        // Return exactly one service page; do not drain the query or discard an empty page's token.
+        await foreach (var page in client.QueryAsync<TableEntity>(filter: filter, maxPerPage: top, select: select,
+            cancellationToken: cancellationToken).AsPages(continuationToken, top).WithCancellation(cancellationToken))
+        {
+            return new(page.Values.Select(ConvertTableEntity).ToList(), page.ContinuationToken);
+        }
+        return new([], null);
+    }
+
+    internal static JsonElement ConvertTableEntity(TableEntity entity)
+    {
+        // Explicitly write all EDM property types without reflection-based serialization (Native AOT).
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartObject();
+            foreach (var (name, value) in entity)
+            {
+                writer.WritePropertyName(name);
+                switch (value)
+                {
+                    case null:
+                        writer.WriteNullValue();
+                        break;
+                    case string text:
+                        writer.WriteStringValue(text);
+                        break;
+                    case bool boolean:
+                        writer.WriteBooleanValue(boolean);
+                        break;
+                    case int number:
+                        writer.WriteNumberValue(number);
+                        break;
+                    case long number:
+                        writer.WriteNumberValue(number);
+                        break;
+                    case double number when double.IsFinite(number):
+                        writer.WriteNumberValue(number);
+                        break;
+                    case double number:
+                        writer.WriteStringValue(number.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        break;
+                    case Guid guid:
+                        writer.WriteStringValue(guid);
+                        break;
+                    case DateTimeOffset timestamp:
+                        writer.WriteStringValue(timestamp);
+                        break;
+                    case DateTime timestamp:
+                        writer.WriteStringValue(timestamp);
+                        break;
+                    case byte[] bytes:
+                        writer.WriteBase64StringValue(bytes);
+                        break;
+                    case BinaryData bytes:
+                        writer.WriteBase64StringValue(bytes.ToMemory().Span);
+                        break;
+                    default:
+                        throw new InvalidOperationException("Unsupported Azure Table entity property type.");
+                }
+            }
+            writer.WriteEndObject();
+        }
+        using var document = JsonDocument.Parse(stream.ToArray());
+        return document.RootElement.Clone();
+    }
+
+    internal static void ValidateTableEntityQuery(string table, string? filter, string[]? select, int top, string? continuationToken)
+    {
+        if (string.IsNullOrEmpty(table) || table.Length is < 3 or > 63 || !char.IsAsciiLetter(table[0]) ||
+            table.Any(c => !char.IsAsciiLetterOrDigit(c)) || table.Equals("tables", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("--table must be 3 to 63 ASCII letters or digits, start with a letter, and not be the reserved name 'tables'.");
+        }
+
+        if (top is < 1 or > 1000)
+        {
+            throw new ArgumentException("--top must be between 1 and 1000.");
+        }
+
+        // The SDK encodes this as a single read-only $filter value, not a URL or executable statement.
+        // Leave OData syntax and the service's comparison limit to Azure rather than blocking valid literals.
+        if (filter is not null && (string.IsNullOrWhiteSpace(filter) || filter.Length > 8192 || filter.Any(char.IsControl)))
+        {
+            throw new ArgumentException("--filter must be a nonempty OData expression of at most 8192 characters without control characters.");
+        }
+
+        if (select is not null && (select.Length is < 1 or > 255 ||
+            select.Any(property => string.IsNullOrWhiteSpace(property) || property.Length > 255 ||
+                !(char.IsLetter(property[0]) || property[0] == '_') ||
+                property.Any(c => !(char.IsLetterOrDigit(c) || c == '_')))))
+        {
+            throw new ArgumentException("--select must contain 1 to 255 property names, each at most 255 characters, starting with a letter or underscore and containing only letters, digits, or underscores.");
+        }
+
+        if (continuationToken is not null && (string.IsNullOrWhiteSpace(continuationToken) || continuationToken.Length > 16384 || continuationToken.Any(char.IsControl)))
+        {
+            throw new ArgumentException("--continuation-token must be a nonempty token of at most 16384 characters without control characters.");
+        }
     }
 
     internal static void ValidateStorageAccountName(string account)

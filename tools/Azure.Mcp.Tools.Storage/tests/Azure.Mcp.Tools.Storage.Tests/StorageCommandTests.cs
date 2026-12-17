@@ -48,6 +48,64 @@ public class StorageCommandTests(ITestOutputHelper output, TestProxyFixture fixt
     ];
 
     [Fact]
+    public async Task Should_query_table_entities_with_filter_and_selection()
+    {
+        var result = await CallToolAsync("storage_table_entity_query", new()
+        {
+            { "account", Settings.ResourceBaseName.ToLowerInvariant() },
+            { "table", "foo" },
+            { "tenant", Settings.TenantId },
+            { "filter", "PartitionKey eq 'querytest' and Age gt 30" },
+            { "select", new[] { "PartitionKey", "RowKey", "Age" } },
+            { "top", 10 }
+        });
+        var entities = result.AssertProperty("entities");
+        Assert.NotEmpty(entities.EnumerateArray());
+        foreach (var entity in entities.EnumerateArray())
+        {
+            Assert.Equal("querytest", entity.GetProperty("PartitionKey").GetString());
+            Assert.True(entity.GetProperty("Age").GetInt32() > 30);
+            Assert.False(entity.TryGetProperty("CustomerName", out _));
+        }
+    }
+
+    [Fact]
+    public async Task Should_query_table_entities_across_pages()
+    {
+        var rows = new HashSet<string>();
+        string? token = null;
+        var completed = false;
+        for (var page = 0; page < 10; page++)
+        {
+            var arguments = new Dictionary<string, object?>
+            {
+                { "account", Settings.ResourceBaseName.ToLowerInvariant() }, { "table", "foo" },
+                { "tenant", Settings.TenantId }, { "filter", "PartitionKey eq 'querytest'" }, { "top", 1 }
+            };
+            if (token is not null)
+            {
+                arguments.Add("cursor", token);
+            }
+            var result = await CallToolAsync("storage_table_entity_query", arguments);
+            var entities = result.AssertProperty("entities");
+            Assert.InRange(entities.GetArrayLength(), 0, 1);
+            foreach (var entity in entities.EnumerateArray())
+            {
+                Assert.True(rows.Add(entity.GetProperty("RowKey").GetString()!));
+            }
+            Assert.NotNull(result);
+            token = result.Value.TryGetProperty("nextCursor", out var next) ? next.GetString() : null;
+            if (token is null)
+            {
+                completed = true;
+                break;
+            }
+        }
+        Assert.True(completed);
+        Assert.Equal(3, rows.Count);
+    }
+
+    [Fact]
     public async Task Should_list_storage_accounts_by_subscription_id()
     {
         var result = await CallToolAsync(

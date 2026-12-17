@@ -6200,6 +6200,39 @@ azmcp storage disk diagnose --subscription <subscription> \
 #### Table Storage
 
 ```bash
+# Query one page of entities in an Azure Storage table (not Cosmos DB)
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp storage table entity query --account <account> \
+                 --table <table> \
+                 [--filter <odata-filter>] \
+                 [--select <property>...] \
+                 [--top <1-1000>] \
+                 [--cursor <nextCursor>] \
+                 [--tenant <tenant>]
+# Example: select customers older than 30 in a partition
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp storage table entity query --account mystorageaccount --table Customers \
+  --filter "PartitionKey eq 'customers' and Age gt 30" \
+  --select PartitionKey RowKey CustomerName Age --top 10
+
+# Continue the same query using nextCursor unchanged from the previous response
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp storage table entity query --account mystorageaccount --table Customers \
+  --filter "PartitionKey eq 'customers' and Age gt 30" \
+  --select PartitionKey RowKey CustomerName Age --top 10 --cursor "<nextCursor>"
+```
+The MCP tool name is `storage_table_entity_query`. It returns an `entities` array and an optional
+`nextCursor`. Pass `nextCursor` unchanged as `--cursor` (`cursor` in MCP calls) to continue.
+Keep `account`, `table`, `filter`, `select`, the effective `top`, and `tenant` unchanged across pages.
+The default page size is 100; `top` limits a page, not the entire query, and cannot change during
+continuation. If `top` was omitted, its effective value remains 100. Continue even after an empty
+`entities` array when `nextCursor` is present; an omitted/null `nextCursor` means completion.
+Use unencoded OData filters (at most 15 comparisons); escape literal apostrophes by doubling them.
+Property names and keys are case-sensitive. Results are ordered by PartitionKey then RowKey;
+wildcards and custom ordering are not supported. Requires **Storage Table Data Reader** or
+**Storage Table Data Contributor**, not just management-plane Contributor/Owner.
+
+```bash
 # List one page of up to 100 table names in an Azure Storage account (fixed page size).
 # Pass nextCursor unchanged as --cursor with the same account and tenant to continue.
 # For all Storage listings, continue after empty pages with nextCursor; an omitted/null nextCursor means completion.

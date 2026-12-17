@@ -37,6 +37,7 @@ public class StorageSetup : IAreaSetup
         services.AddSingleton<DiskDiagnoseCommand>();
 
         services.AddSingleton<TableListCommand>();
+        services.AddSingleton<TableEntityQueryCommand>();
     }
 
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
@@ -45,7 +46,7 @@ public class StorageSetup : IAreaSetup
             "Storage operations - Commands for creating, listing, getting, and managing Azure Storage accounts, " +
             "blob containers, blobs, and tables. Use this tool to create storage accounts, list and get storage " +
             "account details (SKU, location, HNS, HTTPS-only settings), create and list blob containers, list " +
-            "and get blob properties, upload files to blob storage, list tables, and diagnose Azure VM or managed " +
+            "and get blob properties, upload files to blob storage, list tables, query table entities with OData filters and pagination, and diagnose Azure VM or managed " +
             "disk performance through Storage Intelligence. Covers Azure Blob Storage, Azure Table Storage, storage " +
             "account management, and disk throttling diagnostics. Do not use for Azure Cosmos DB containers, " +
             "Azure Container Registry, or Azure Managed Lustre file systems.",
@@ -81,6 +82,10 @@ public class StorageSetup : IAreaSetup
         storage.AddSubGroup(tables);
 
         tables.AddCommand<TableListCommand>(serviceProvider);
+
+        var entities = new CommandGroup("entity", "Read Azure Storage table entities using OData filters, property selection, and pagination.");
+        tables.AddSubGroup(entities);
+        entities.AddCommand<TableEntityQueryCommand>(serviceProvider);
 
         return storage;
     }

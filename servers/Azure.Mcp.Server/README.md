@@ -1425,10 +1425,17 @@ _These tools come from the [Azure Monitor dashboards with Grafana remote MCP ser
 * "Browse the top-level blobs and virtual folders in my blob container, returning at most 100 results"
 * "Show the blobs and subfolders directly under datasets/ in my blob container"
 * "Upload my file to the blob container"
+* "Query the 'Customers' table in my storage account for entities with PartitionKey 'customers' and Age greater than 30"
 
 Blob, container, and table listings return one page of up to 100 items. To continue, pass `nextCursor` unchanged as
 `--cursor` with the same account and tenant, plus the same container, prefix, and delimiter where applicable.
 An empty page can still include `nextCursor`; continue until it is absent.
+
+Table entity queries return one page of entities with optional OData filtering and property selection.
+Use `top` (default 100, maximum 1000) to limit each page, not the entire query. Pass `nextCursor`
+unchanged as `--cursor` (`cursor` in MCP calls), keeping account, table, filter, select, the effective
+top (100 when omitted), and tenant unchanged. Do not change top during continuation. Continue after
+empty pages while `nextCursor` is present; an omitted/null `nextCursor` means completion.
 
 ### 🔄 Azure Migrate
 
