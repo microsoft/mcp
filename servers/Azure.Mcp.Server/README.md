@@ -129,7 +129,6 @@ Compatible with both the [Stable](https://code.visualstudio.com/download) and [I
 
 ![Install Azure MCP Server Extension](images/install_azure_mcp_server_extension.gif)
 
-1. Install the [GitHub Copilot Chat](https://marketplace.visualstudio.com/items?itemName=GitHub.copilot-chat) extension.
 1. Install the [Azure MCP Server](https://marketplace.visualstudio.com/items?itemName=ms-azuretools.vscode-azure-mcp-server) extension.
 1. Sign in to Azure ([Command Palette](https://code.visualstudio.com/docs/getstarted/getting-started#_access-commands-with-the-command-palette): `Azure: Sign In`).
 
