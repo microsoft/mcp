@@ -46,6 +46,7 @@ extends:
     evalGlobs:
       - '*/evals/*.eval.yaml'
       - 'azure-typespec-sdk-naming/evals/eval.yaml'
+      - 'azsdk-update-package-icm-ownership/evals/eval.yaml'
       - 'code-review/evals/eval.yaml'
     # Per-shard job timeout (report-only tier).
     shardTimeoutInMinutes: 20
