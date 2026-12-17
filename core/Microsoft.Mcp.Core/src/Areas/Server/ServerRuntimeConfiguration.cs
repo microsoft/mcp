@@ -56,4 +56,9 @@ public sealed class ServerRuntimeConfiguration
     /// How eligible tools advertise and return structured output, or <see langword="null"/> to disable structured output.
     /// </summary>
     public StructuredOutputMode? StructuredOutputMode { get; set; }
+
+    /// <summary>
+    /// The character limit above which learn returns a compact catalog. A null limit keeps full schemas in the catalog.
+    /// </summary>
+    internal int? MaxFullLearnResponseLength { get; set; }
 }

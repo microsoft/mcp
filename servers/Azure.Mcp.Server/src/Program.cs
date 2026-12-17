@@ -363,6 +363,7 @@ internal class Program
         // register lightweight stubs to avoid reading embedded resources on every CLI call.
         if (areaFilter == null || string.Equals(areaFilter, ServerAreaName, StringComparison.OrdinalIgnoreCase))
         {
+            services.AddCompactLearnCatalog();
             services.AddRegistryRoot(thisAssembly, $"registry.json");
 
             services.AddSingleton<IServerInstructionsProvider>(
