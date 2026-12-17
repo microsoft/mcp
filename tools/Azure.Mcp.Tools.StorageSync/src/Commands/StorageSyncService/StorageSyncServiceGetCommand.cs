@@ -17,7 +17,7 @@ namespace Azure.Mcp.Tools.StorageSync.Commands.StorageSyncService;
     Id = "77734a55-8290-4c16-8b37-cf37277f018f",
     Name = "get",
     Title = "Get Storage Sync Service",
-    Description = "Retrieve Azure Storage Sync service details or list all Storage Sync services. Use --name to get a specific service, or omit it to list all services in the subscription or resource group. Shows service properties, location, provisioning state, and configuration.",
+    Description = "Retrieve Azure Storage Sync service details or list all Storage Sync services. Use --name to get a specific service, or omit it to list all services in the subscription or resource group. Shows service properties, location, provisioning state, and configuration. When useIdentity is false, the service has no managed identity and Azure File Sync accesses each cloud endpoint's storage account through the 'Microsoft.StorageSync' first-party service principal, which must hold the 'Reader and Data Access' role on that storage account.",
     OperationPlane = ToolOperationPlane.Control,
     Destructive = false,
     Idempotent = true,

@@ -4544,7 +4544,7 @@
     },
     {
       "name": "get_azure_storage_sync_services",
-      "description": "Get and list Azure File Sync Storage Sync Services. A Storage Sync Service is the top-level resource for Azure File Sync deployments.",
+      "description": "Get and list Azure File Sync Storage Sync Services. A Storage Sync Service is the top-level resource for Azure File Sync deployments. When useIdentity is false, Azure File Sync accesses cloud endpoint storage accounts through the 'Microsoft.StorageSync' first-party service principal, which needs the 'Reader and Data Access' role on each storage account.",
       "toolMetadata": {
         "destructive": {
           "value": false,

@@ -6227,6 +6227,7 @@ azmcp storagesync service delete --subscription <subscription> \
                                  --name <service-name>
 
 # Get a specific Storage Sync Service or list all services. If --name is provided, returns a specific service; otherwise, lists all services.
+# When useIdentity is false, Azure File Sync accesses cloud endpoint storage accounts through the 'Microsoft.StorageSync' service principal, which needs the 'Reader and Data Access' role on each storage account.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp storagesync service get --subscription <subscription> \
                               [--resource-group <resource-group>] \
