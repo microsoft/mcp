@@ -993,7 +993,7 @@ get operations and recommendation-update inputs are unchanged.
 * "Get Advisor metadata for a recommendation type id"
 * "How do I fix an Advisor recommendation type id? Get the ARM, Bicep, CLI, PowerShell and terraform artifacts to remediate it"
 
-### 🔎 Azure AI Search
+### 🔎 Foundry IQ (Azure AI Search)
 
 * "What indexes do I have in my Azure AI Search service 'mysvc'?"
 * "Let's search this index for 'my search query'"
@@ -1557,7 +1557,7 @@ The Azure MCP Server provides tools for interacting with **45+ Azure service are
 
 - 🧮 **Microsoft Foundry** - AI model management, AI model deployment, and knowledge index management
 - 📊 **Azure Advisor** - Advisor recommendation records, aggregate summaries, lifecycle state management, and recommendation metadata
-- 🔎 **Azure AI Search** - Search engine/vector database operations
+- 🔎 **Foundry IQ (Azure AI Search)** - Search engine/vector database operations
 - 🎤 **Azure AI Services Speech** - Speech-to-text recognition and text-to-speech synthesis
 - ⚙️ **Azure App Configuration** - Configuration management
 - 🕸️ **Azure App Service** - Web app hosting

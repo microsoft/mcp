@@ -808,7 +808,7 @@ azmcp advisor servicegroupintelligence get [--service-group <service-group>] \
                                            [--tenant <tenant>]
 ```
 
-### Azure AI Search Operations
+### Foundry IQ (Azure AI Search) Operations
 
 ```bash
 
