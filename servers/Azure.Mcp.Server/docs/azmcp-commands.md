@@ -4319,9 +4319,9 @@ azmcp monitor webtests get --subscription <subscription> \
 #### Traces
 
 > [!NOTE]
-> Azure Monitor Trace Store is in **private preview**. These commands only work against an Azure
+> Azure Monitor Trace Store is in **public preview**. Data-query commands require an Azure
 > Monitor Workspace that has been onboarded to Trace Store — `monitor traces account list` lists
-> only onboarded workspaces, and the other commands fail if the workspace publishes no trace query
+> only onboarded workspaces, and the data-query commands fail if the workspace publishes no trace query
 > endpoint. Reach out to the Azure Monitor team for the onboarding guide.
 > These commands support Azure public cloud only; Azure China and Azure US Government are not supported.
 
@@ -4332,7 +4332,7 @@ The field, query, and cancel commands require
 to a resource group; these commands look up that workspace directly rather than searching the
 subscription or accepting a Log Analytics customer-ID GUID or full ARM resource ID.
 Like `monitor workspace list`, account listing uses an optional `--resource-group` filter.
-All commands use the shared `--subscription` ID/name resolver, including its default CLI-profile
+Data-query and account commands use the shared `--subscription` ID/name resolver, including its default CLI-profile
 and environment fallback behavior.
 
 `query run` requires `--query` and submits a new query. `query resume` requires `--operation-id`
@@ -4345,6 +4345,8 @@ Requested row limits are approximate; responses preserve truncation and partial-
 For critical-path analysis, `--max-results` defaults to 10 and is clamped to 1-1000 requested rows.
 For top-attributes analysis, it defaults to 10000 and is clamped to 1-10000 sampled traces.
 Consolidated mode exposes resume as `resume_azure_monitor_trace_query` because each call advances the results.
+
+The `portal` commands build links from an Azure Monitor Workspace resource ID and UTC timestamps.
 
 ```bash
 # List distributed-trace accounts (Azure Monitor Workspaces with Trace Store enabled) in a subscription
@@ -4374,6 +4376,22 @@ azmcp monitor traces query analyze-critical-path --subscription <subscription> \
 azmcp monitor traces field list --subscription <subscription> \
                                 --resource-group <resource-group> \
                                 --workspace <workspace>
+
+# Build a trace Details portal link
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp monitor traces portal details get --resource-id <amw-arm-resource-id> \
+                                        --trace-id <trace-id> --start-time <actual-trace-start-utc>
+
+# Build a Trace Explorer portal link
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp monitor traces portal explorer get --resource-id <amw-arm-resource-id> \
+                                         --start-time <start-utc> --end-time <end-utc> \
+                                         --filters '{"spanGroups":[{"filters":[{"field":"http.route","values":["/checkout"]}]}]}'
+
+# Build a Grafana trace-derived metrics portal link
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp monitor traces portal metrics get --resource-id <amw-arm-resource-id> \
+                                        --start-time <start-utc> --end-time <end-utc>
 
 # Resume polling an existing query without submitting a new one
 # ❌ Destructive | ❌ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired

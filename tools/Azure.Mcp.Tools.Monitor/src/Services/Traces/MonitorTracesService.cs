@@ -7,6 +7,7 @@ using Azure.Core.Pipeline;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.Monitor.Commands;
 using Azure.Mcp.Tools.Monitor.Models.Traces;
+using Azure.Mcp.Tools.Monitor.Validation;
 using Azure.ResourceManager;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Options;
@@ -211,7 +212,7 @@ public sealed class MonitorTracesService(
         string? tenant = null,
         CancellationToken cancellationToken = default) =>
         RunOperationAsync(subscription, resourceGroup, workspace, query, startTime, endTime,
-            options, false, CriticalPathEndpointPath, string.Join(",", traceIds), tenant, cancellationToken);
+            options, false, CriticalPathEndpointPath, string.Join(",", traceIds.Select(TraceValidator.NormalizeTraceId)), tenant, cancellationToken);
 
     public Task<TraceQueryResult> RunQueryAsync(
         string subscription,

@@ -112,6 +112,9 @@ public class MonitorSetup : IAreaSetup
         services.AddSingleton<TraceQueryRunCommand>();
         services.AddSingleton<TraceQueryResumeCommand>();
         services.AddSingleton<TraceQueryCancelCommand>();
+        services.AddSingleton<TracePortalExplorerGetCommand>();
+        services.AddSingleton<TracePortalDetailsGetCommand>();
+        services.AddSingleton<TracePortalMetricsGetCommand>();
         services.AddSingleton<TraceAnalyzeTopAttributesCommand>();
         services.AddSingleton<TraceAnalyzeCriticalPathCommand>();
     }
@@ -126,7 +129,7 @@ public class MonitorSetup : IAreaSetup
             "table types; run KQL queries against workspace and resource logs; retrieve health for monitor entities; " +
             "query metrics and metric definitions; inspect resource activity logs; manage availability web tests; " +
             "and guide instrumentation onboarding and enhancement flows. Covers Azure Monitor observability " +
-            "workflows. Set learn=true to discover sub-commands.",
+            "workflows, including Azure Portal links for trace Explorer, transaction Details, and trace-metrics dashboards. Set learn=true to discover sub-commands.",
             Title);
 
         // Create Monitor subgroups
@@ -214,6 +217,18 @@ public class MonitorSetup : IAreaSetup
         var traceFields = new CommandGroup("field", "Distributed-trace field-name operations - Commands for discovering the trace + span schema exposed by a trace account.");
         traces.AddSubGroup(traceFields);
         traceFields.AddCommand<TraceFieldListCommand>(serviceProvider);
+
+        var portal = new CommandGroup("portal", "Build Azure Portal trace evidence links without querying or verifying access.");
+        traces.AddSubGroup(portal);
+        var explorer = new CommandGroup("explorer", "Filtered Trace Explorer portal links.");
+        portal.AddSubGroup(explorer);
+        explorer.AddCommand<TracePortalExplorerGetCommand>(serviceProvider);
+        var details = new CommandGroup("details", "Observed trace transaction Details portal links.");
+        portal.AddSubGroup(details);
+        details.AddCommand<TracePortalDetailsGetCommand>(serviceProvider);
+        var traceMetrics = new CommandGroup("metrics", "Trace-metrics RED dashboard portal links.");
+        portal.AddSubGroup(traceMetrics);
+        traceMetrics.AddCommand<TracePortalMetricsGetCommand>(serviceProvider);
 
         var traceQuery = new CommandGroup("query", "Distributed-trace query operations - Commands for running, resuming, and cancelling queries against Trace Store.");
         traces.AddSubGroup(traceQuery);
