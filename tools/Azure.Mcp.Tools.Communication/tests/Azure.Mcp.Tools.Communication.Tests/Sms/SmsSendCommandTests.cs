@@ -128,7 +128,7 @@ public class SmsSendCommandTests : CommandUnitTestsBase<SmsSendCommand, ICommuni
     }
 
     [Fact]
-    public async Task ExecuteAsync_ServiceThrowsException_DoesNotLogRecipients()
+    public async Task ExecuteAsync_ServiceThrowsException_DoesNotLogPhoneNumbers()
     {
         Service.SendSmsAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string[]>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
@@ -141,7 +141,7 @@ public class SmsSendCommandTests : CommandUnitTestsBase<SmsSendCommand, ICommuni
             .Select(call => call.GetArguments()[2]?.ToString() ?? "")
             .ToList();
         Assert.NotEmpty(logged);
-        Assert.DoesNotContain(logged, message => message.Contains("+15550000002") || message.Contains("+15550000003"));
+        Assert.DoesNotContain(logged, message => message.Contains("+15550000001") || message.Contains("+15550000002") || message.Contains("+15550000003"));
     }
 
     [Theory]
