@@ -64,6 +64,14 @@ acceptance:
   maximumModelRegressionPoints: 17
   minimumMcpInvocationRate: 0.5
 
+# Held-out confirms the patch doesn't regress: the overall pass rate must not drop, while either held-out file may dip
+# by up to 20 points for run-to-run noise. The objective's failure-reduction and pass-rate guards still apply.
+heldOutAcceptance:
+  minimumPassRateImprovementPoints: 0
+  maximumScenarioRegressionPoints: 20
+  maximumModelRegressionPoints: 17
+  minimumMcpInvocationRate: 0.5
+
 refinement:
   minimumScoreImprovementPoints: 1
   maximumPassRateRegressionPoints: 0

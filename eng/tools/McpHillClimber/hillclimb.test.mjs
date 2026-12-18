@@ -7,9 +7,9 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { agentEnvironment, agentSkillArguments, assertNoSkillsLoaded, assertScope, decide, failureExcerpt, feedbackPacket, loadSpec, readAgentUsage, runHillclimb, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
+import { agentEnvironment, agentSkillArguments, assertNoSkillsLoaded, assertScope, decide, failureExcerpt, feedbackPacket, hasActionableFailures, loadSpec, readAgentUsage, runHillclimb, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
 import { git, runProcess } from "./process.mjs";
-import { inspectEvaluations, readTrials, toolCallMetrics, vallyConfig } from "./vally.mjs";
+import { applyRegrades, inspectEvaluations, readTrials, toolCallMetrics, vallyConfig } from "./vally.mjs";
 
 const specFile = name => new URL(`specs/${name}.yaml`, import.meta.url);
 const spec = () => loadSpec(specFile("functions-vnet"));
@@ -131,8 +131,9 @@ test("assertScope rejects evaluation files even under editable prefixes", () => 
 test("inspectEvaluations requires parameter values and the hill-climb agent environment", () => {
     const root = fileURLToPath(new URL("evals/", import.meta.url));
     assert.throws(() => inspectEvaluations(root, spec(), {}), /ROUTING_RESOURCE_GROUP, SUBSCRIPTION/);
-    const [routing, snat] = inspectEvaluations(root, spec(), { ROUTING_RESOURCE_GROUP: "rg1", SNAT_RESOURCE_GROUP: "rg2", SUBSCRIPTION: "sub" });
-    assert.deepEqual([routing.stimuli.length, routing.judgeCalls, snat.judgeCalls, routing.heldOut], [2, 2, 1, false]);
+    const [routing, snat, heldOut] = inspectEvaluations(root, spec(),
+        { ROUTING_RESOURCE_GROUP: "rg1", SNAT_RESOURCE_GROUP: "rg2", HEALTHY_RESOURCE_GROUP: "rg3", SUBSCRIPTION: "sub" });
+    assert.deepEqual([routing.stimuli.length, routing.judgeCalls, snat.judgeCalls, routing.heldOut, heldOut.heldOut], [2, 2, 1, false, true]);
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-eval-"));
     fs.writeFileSync(path.join(directory, "e.eval.yaml"), "stimuli:\n  - name: s\n    prompt: p\n");
     const local = { ...spec(), evaluations: { root: "x", development: ["e.eval.yaml"] } };
@@ -341,4 +342,81 @@ test("runHillclimb repairs failing unit tests, rejects weakened tests, and sizes
         git(repo, ["worktree", "prune"]);
         fs.rmSync(repo, { recursive: true, force: true });
     }
+});
+test("acceptance allows a zero minimum so held-out checks can require only no regression", () => {
+    const zero = { ...spec().acceptance, minimumPassRateImprovementPoints: 0 };
+    assert.doesNotThrow(() => validateSpec({ ...spec(), acceptance: zero, heldOutAcceptance: zero }));
+    assert.throws(() => validateSpec({ ...spec(), heldOutAcceptance: { ...zero, minimumPassRateImprovementPoints: -1 } }), /between 0 and 100/);
+    const baseline = summarize([trial("h", true), trial("h", false)]);
+    const heldOut = { ...spec(), acceptance: spec().heldOutAcceptance };
+    assert.equal(decide(baseline, baseline, baseline, heldOut).accepted, true);
+    assert.equal(decide(baseline, baseline, summarize([trial("h", false), trial("h", false)]), heldOut).accepted, false);
+});
+
+test("hasActionableFailures needs a failed trial, failed matching call, execution error, or low MCP use", () => {
+    const run = spec();
+    assert.equal(hasActionableFailures([trial("e", true), trial("e", true)], run), false);
+    assert.equal(hasActionableFailures([trial("e", true), trial("e", false)], run), true);
+    assert.equal(hasActionableFailures([{ ...trial("e", true), toolFailures: { failures: 1 } }], run), true);
+    assert.equal(hasActionableFailures([{ ...trial("e", true), executionError: true }], run), true);
+    assert.equal(hasActionableFailures([{ ...trial("e", true), mcpInvoked: false }], run), true);
+});
+
+test("runHillclimb stops once the incumbent has no actionable failures", async () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-repo-"));
+    git(repo, ["init", "--quiet"]);
+    const tool = path.join("tools", "Azure.Mcp.Tools.Kusto");
+    fs.mkdirSync(path.join(repo, tool), { recursive: true });
+    fs.writeFileSync(path.join(repo, tool, "Tool.cs"), "old\n");
+    fs.mkdirSync(path.join(repo, "evals"));
+    fs.writeFileSync(path.join(repo, "evals", "e.eval.yaml"), "stimuli: []\n");
+    fs.writeFileSync(path.join(repo, ".gitignore"), ".work/\n");
+    git(repo, ["add", "."]);
+    git(repo, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "init"]);
+    const run = { ...spec(), evaluations: { root: "evals", development: ["e.eval.yaml"] }, limits: { ...spec().limits, maxIterations: 3 } };
+    const inspect = () => [{ relative: "e.eval.yaml", stimuli: ["s"], judgeCalls: 1, heldOut: false }];
+    const fixed = binary => fs.readFileSync(path.join(binary, tool, "Tool.cs"), "utf8") === "new\n";
+    try {
+        let improvements = 0;
+        const report = await runHillclimb({ spec: run, repo }, {
+            inspect, build: async source => source, test: async () => {},
+            improve: async ({ source }) => { improvements++; fs.writeFileSync(path.join(source, tool, "Tool.cs"), "new\n"); },
+            evaluate: async ({ binary }) => [trial("e.eval.yaml", fixed(binary)), trial("e.eval.yaml", fixed(binary))],
+        });
+        assert.deepEqual([report.status, report.stopReason, report.iterations.length, improvements], ["accepted", "no-actionable-failures", 1, 1]);
+        assert.match(fs.readFileSync(path.join(report.directory, "report.md"), "utf8"), /Stopped early after 1 iteration\(s\): the kept candidate/);
+        const saturated = await runHillclimb({ spec: run, repo }, {
+            inspect, build: async source => source, test: async () => {},
+            improve: async () => assert.fail("The improver must not run for a saturated baseline."),
+            evaluate: async () => [trial("e.eval.yaml", true), trial("e.eval.yaml", true)],
+        });
+        assert.deepEqual([saturated.status, saturated.stopReason, saturated.iterations.length], ["rejected", "no-actionable-failures", 0]);
+    } finally {
+        git(repo, ["worktree", "prune"]);
+        fs.rmSync(repo, { recursive: true, force: true });
+    }
+});
+
+test("judge errors are re-graded, and ones that persist count as execution errors", () => {
+    const judgeTimeout = { passed: false, score: 0.75, status: "error", details: [
+        { name: "prompt", kind: "llm", status: "error", passed: false, evidence: "LLM judge failed: Timeout after 120000ms waiting for session.idle" }] };
+    const record = (name, gradeResult) => ({ type: "trial-result", stimulus: name, status: "success", gradeResult,
+        trajectory: { stimulus: { name }, events: [{ type: "tool_call", data: { toolName: "azmcp-monitor" } }] } });
+    const records = [record("a", judgeTimeout), record("b", { passed: true, score: 1 }), record("c", judgeTimeout)];
+    const graded = { passed: true, score: 0.9 };
+    assert.equal(applyRegrades(records, [0, 2], [
+        { status: "success", trajectory: { stimulus: { name: "a" } }, gradeResult: graded },
+        { status: "success", trajectory: { stimulus: { name: "c" } }, gradeResult: judgeTimeout },
+    ]), 1);
+    assert.deepEqual([records[0].gradeResult, records[0].regradeAttempts, records[2].regradeAttempts], [graded, 1, 1]);
+    assert.equal(applyRegrades(records, [2], []), 0);
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-")), "trials.jsonl");
+    fs.writeFileSync(file, records.map(value => JSON.stringify(value)).join("\n"));
+    const [regraded, clean, failed] = readTrials(file, { scenario: "e", model: "m", stimuli: ["a", "b", "c"], repetitions: 1, serverName: "azmcp" });
+    assert.deepEqual([regraded.passed, regraded.score, clean.executionError], [true, 0.9, false]);
+    assert.deepEqual([failed.passed, failed.score, failed.executionError, failed.judgeError], [false, 0, true, true]);
+    assert.match(failed.evidence, /LLM judge error after 1 re-grade\(s\):.*prompt: LLM judge failed: Timeout/);
+    const summary = summarize([regraded, clean, failed].map(item => ({ ...item, scenario: "e" })));
+    assert.equal(summary.judgeErrors, 1);
+    assert.match(decide(summary, summary, summary, spec()).reasons.join(), /1 from the LLM judge after re-grading/);
 });

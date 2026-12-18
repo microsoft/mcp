@@ -28,12 +28,13 @@ function stopTree(child) {
     }
 }
 
-export async function runProcess(command, args, { cwd, env = {}, log, stdout, deadline, allowFailure = false } = {}) {
+export async function runProcess(command, args, { cwd, env = {}, log, stdin, stdout, deadline, allowFailure = false } = {}) {
     const remaining = deadline - Date.now();
     if (!(remaining > 0)) throw new Error("Run deadline exceeded.");
     const descriptor = fs.openSync(log, "wx");
     // Machine-readable stdout (for example JSONL) must not be interleaved with diagnostics.
     const output = stdout ? fs.openSync(stdout, "wx") : descriptor;
+    const input = stdin ? fs.openSync(stdin, "r") : "ignore";
     // PowerShell passes argument data to Windows npm/copilot shims without cmd.exe interpolation.
     // Splat a variable: `@(...)` would pass every argument as one array that the shim joins into a single string.
     const shim = process.platform === "win32" && /^(npm|copilot)$/.test(command);
@@ -45,7 +46,7 @@ export async function runProcess(command, args, { cwd, env = {}, log, stdout, de
     try {
         await new Promise((resolve, reject) => {
             const child = spawn(executable, arguments_, {
-                cwd, env: { ...process.env, ...env }, stdio: ["ignore", output, descriptor],
+                cwd, env: { ...process.env, ...env }, stdio: [input, output, descriptor],
                 windowsHide: true, detached: process.platform !== "win32",
             });
             let timedOut = false;
@@ -73,5 +74,6 @@ export async function runProcess(command, args, { cwd, env = {}, log, stdout, de
     } finally {
         if (output !== descriptor) fs.closeSync(output);
         fs.closeSync(descriptor);
+        if (input !== "ignore") fs.closeSync(input);
     }
 }

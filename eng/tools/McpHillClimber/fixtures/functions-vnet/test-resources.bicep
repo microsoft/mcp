@@ -6,10 +6,11 @@ param location string = resourceGroup().location
 @description('The client OID that seeds the test blob.')
 param testApplicationOid string
 
-@description('The fault that test-resources-post.ps1 injects after verifying a healthy baseline.')
+@description('The fault that test-resources-post.ps1 injects after verifying a healthy baseline; none leaves the lab healthy as a control.')
 @allowed([
   'route-blackhole'
   'snat-pressure'
+  'none'
 ])
 param faultMode string = 'route-blackhole'
 
