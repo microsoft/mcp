@@ -1,0 +1,4 @@
+changes:
+  - section: "Other Changes"
+    description: "Updated Microsoft.Identity.Web and Microsoft.Identity.Web.Azure from 4.6.0 to 4.16.1 and Microsoft.Identity.Abstractions from 11.2.0 to 12.7.0 to address [GHSA-699m-v2jh-245p](https://github.com/advisories/GHSA-699m-v2jh-245p)."
+    subsection: "Dependency Updates"
