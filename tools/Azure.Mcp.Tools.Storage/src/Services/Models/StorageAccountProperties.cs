@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json.Serialization;
+using Azure.Mcp.Tools.Storage.Models;
 
 namespace Azure.Mcp.Tools.Storage.Services.Models;
 
@@ -28,4 +29,8 @@ internal sealed class StorageAccountProperties
     /// <summary>The minimum TLS version to be permitted on requests to storage.</summary>
     public string? MinimumTlsVersion { get; set; }
     public bool? AllowSharedKeyAccess { get; set; }
+    /// <summary> Whether public network access is Enabled, Disabled, or SecuredByPerimeter. </summary>
+    public string? PublicNetworkAccess { get; set; }
+    /// <summary> Network rule set (firewall) of the storage account. </summary>
+    public StorageAccountNetworkRuleSet? NetworkAcls { get; set; }
 }
