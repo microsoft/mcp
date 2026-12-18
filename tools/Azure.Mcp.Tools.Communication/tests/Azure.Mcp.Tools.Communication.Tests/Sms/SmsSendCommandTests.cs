@@ -127,6 +127,23 @@ public class SmsSendCommandTests : CommandUnitTestsBase<SmsSendCommand, ICommuni
         Assert.NotNull(response.Message);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_ServiceThrowsException_DoesNotLogRecipients()
+    {
+        Service.SendSmsAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string[]>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("fail"));
+
+        await ExecuteCommandAsync("--endpoint", "https://mycomm.communication.azure.com", "--from", "+15550000001", "--to", "+15550000002,+15550000003", "--message", "fail");
+
+        var logged = Logger.ReceivedCalls()
+            .Where(call => call.GetMethodInfo().Name == "Log")
+            .Select(call => call.GetArguments()[2]?.ToString() ?? "")
+            .ToList();
+        Assert.NotEmpty(logged);
+        Assert.DoesNotContain(logged, message => message.Contains("+15550000002") || message.Contains("+15550000003"));
+    }
+
     [Theory]
     [InlineData(null, "+1234567890", new[] { "+1234567891" }, "Hello")]
     [InlineData("https://mycomm.communication.azure.com", null, new[] { "+1234567891" }, "Hello")]

@@ -55,8 +55,8 @@ public sealed class SmsSendCommand(ILogger<SmsSendCommand> logger, ICommunicatio
         {
             // Log error with all relevant context
             _logger.LogError(ex,
-                "Error sending SMS. From: {From}, To: {To}, Message Length: {MessageLength}.",
-                options.From, options.To != null ? string.Join(",", options.To) : "null",
+                "Error sending SMS. From: {From}, Recipients: {ToCount}, Message Length: {MessageLength}.",
+                options.From, options.To?.Length ?? 0,
                 options.Message?.Length ?? 0);
             HandleException(context, ex);
         }
