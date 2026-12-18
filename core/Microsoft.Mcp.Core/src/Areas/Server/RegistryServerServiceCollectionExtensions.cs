@@ -79,8 +79,8 @@ public static class RegistryServerServiceCollectionExtensions
                     // the token exchange — delegate back to the provider as usual.
                     if (provider is SingleIdentityTokenCredentialProvider)
                     {
-                        // Proxied tools have no --tenant option, so honor AZURE_TENANT_ID for users whose
-                        // subscriptions aren't in their identity's default tenant.
+                        // Proxied tools have no --tenant option, so let AZURE_TENANT_ID choose the tenant,
+                        // e.g. when the user's subscriptions aren't in their identity's default tenant.
                         var tenantId = Environment.GetEnvironmentVariable("AZURE_TENANT_ID");
                         return new AccessTokenHandler(new CustomChainedCredential(tenantId, forceBrowserFallback: true), oauthScopes);
                     }

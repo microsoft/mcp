@@ -1,0 +1,3 @@
+changes:
+  - section: Other Changes
+    description: The `arm` tool now honors `AZURE_TENANT_ID` when requesting its token, so you can choose the tenant for proxied tools the same way `--tenant` does for native tools. Use it when your subscription isn't in your identity's default tenant.

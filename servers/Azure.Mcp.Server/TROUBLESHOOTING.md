@@ -573,7 +573,12 @@ This ensures tokens are requested for the correct authority, matching the subscr
 
 #### The `arm` tool
 
-The `arm` tool forwards calls to the hosted Azure Resource Manager MCP server. By default, Azure MCP Server requests the token for that server from your identity's default tenant, so calls on a subscription in another tenant fail with `InvalidAuthenticationTokenTenant`. To request the token from the subscription's tenant, set the `AZURE_TENANT_ID` environment variable for the server to that tenant ID, then restart the server. This applies when the server runs with your own identity; in on-behalf-of mode the incoming user's tenant is used.
+The `arm` tool forwards calls to the hosted Azure Resource Manager MCP server. Like native tools without `--tenant`, it requests its token from your identity's default tenant, so calls on a subscription in another tenant fail with `InvalidAuthenticationTokenTenant`. To use the subscription's tenant, do one of the following:
+
+- Set the `AZURE_TENANT_ID` environment variable for the server to the subscription's tenant ID, then restart the server.
+- If you sign in with Azure CLI, run `az account set --subscription <subscription>` so the CLI's default subscription is in that tenant.
+
+These apply when the server runs with your own identity; in on-behalf-of mode the incoming user's tenant is used. Both select one tenant per server process.
 
 If the error persists, the target tenant may not have the Azure Resource Manager MCP server application registered. Ask a tenant administrator to enable it.
 
