@@ -1,6 +1,6 @@
 {
     "devDependencies": {
-        "@vscode/vsce": "~3"
+        "@vscode/vsce": "~4"
     },
     "_overrideComments": {
         "yauzl": "GHSA-gmq8-994r-jv83: off-by-one error in yauzl < 3.2.1 (via @vscode/vsce)",
