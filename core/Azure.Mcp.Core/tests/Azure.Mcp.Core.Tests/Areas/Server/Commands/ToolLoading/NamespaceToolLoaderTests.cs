@@ -1109,8 +1109,7 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
                 && parsed.GetValue<int>("--limit") == 3),
             TestContext.Current.CancellationToken);
         await command.ReceivedWithAnyArgs(1).ExecuteAsync(default!, default!, TestContext.Current.CancellationToken);
-        await server.Received(1).SendRequestAsync(
-            Arg.Is<JsonRpcRequest>(rpc => rpc.Method == "sampling/createMessage"), Arg.Any<CancellationToken>());
+        await BaseToolLoaderTests.AssertSamplingRequestsAsync(server, 1);
     }
 
     [Theory]
@@ -1146,8 +1145,7 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
         activity.AssertTagEquals(TagName.ToolName, TagConstants.Unknown);
         activity.AssertTagEquals(TagName.ToolArea, "storage");
         await command.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, TestContext.Current.CancellationToken);
-        await server.Received(1).SendRequestAsync(
-            Arg.Is<JsonRpcRequest>(rpc => rpc.Method == "sampling/createMessage"), Arg.Any<CancellationToken>());
+        await BaseToolLoaderTests.AssertSamplingRequestsAsync(server, 1);
     }
 
     [Theory]
@@ -1176,8 +1174,7 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
         {
             await command.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, TestContext.Current.CancellationToken);
         }
-        await server.Received(1).SendRequestAsync(
-            Arg.Is<JsonRpcRequest>(rpc => rpc.Method == "sampling/createMessage"), Arg.Any<CancellationToken>());
+        await BaseToolLoaderTests.AssertSamplingRequestsAsync(server, 1);
     }
 
     [Theory]
@@ -1231,8 +1228,7 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
         Assert.Contains("storage_alpha", text);
         Assert.Contains("\"inputSchema\"", text);
         await command.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, TestContext.Current.CancellationToken);
-        await server.Received(1).SendRequestAsync(
-            Arg.Is<JsonRpcRequest>(rpc => rpc.Method == "sampling/createMessage"), Arg.Any<CancellationToken>());
+        await BaseToolLoaderTests.AssertSamplingRequestsAsync(server, 1);
     }
 
     [Fact]
