@@ -1,0 +1,3 @@
+changes:
+  - section: Features Added
+    description: "Extended `azurebackup protectableitem inquire` with an optional `--workload-type` (currently `SQL`) to discover SQL Server databases in an Azure VM workload container. Inquiry messages no longer assume Azure File shares."

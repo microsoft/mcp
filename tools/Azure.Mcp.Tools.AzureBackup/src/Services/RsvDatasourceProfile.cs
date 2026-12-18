@@ -153,6 +153,9 @@ public sealed record RsvDatasourceProfile
     /// <summary>Whether container inquiry (workload discovery) is required before protection.</summary>
     public bool RequiresContainerInquiry { get; init; }
 
+    /// <summary>Whether 'protectableitem inquire --workload-type' is enabled for this workload (only flows validated end to end).</summary>
+    public bool SupportsWorkloadInquiry { get; init; }
+
     /// <summary>Whether VM discovery/refresh is required before protection (VM type).</summary>
     public bool RequiresContainerDiscovery { get; init; }
 

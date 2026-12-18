@@ -1644,13 +1644,14 @@ azmcp azurebackup protectableitem list --subscription <subscription> \
                                        [--vault-type <vault-type>] \
                                        [--workload-type <SQL|SQLDatabase|SQLInstance|SAPHana|SAPHanaDatabase|SAPHanaSystem|SAPHanaDBInstance|SAPHanaDBI|VM|IaaSVM|VirtualMachine|FileShare|AzureFileShare|AFS|SAPAse|SAPAseDatabase|ASE|Sybase>]
 
-# Triggers the RSV Inquire (discovery) operation on a registered Azure File share protection container so the vault (re)discovers the file shares available for backup protection. Identify the container by --container (protection container name) or --storage-account (storage account name or ARM resource ID); exactly one is required. The Azure API is fire-and-forget and returns HTTP 202 Accepted with no body; the tool returns an acceptance record. RSV only; DPP vaults are not supported.
+# Triggers the RSV Inquire (discovery) operation on a registered protection container so the vault (re)discovers the items available for backup protection: Azure File shares in a storage account container, or SQL Server databases in an Azure VM workload container. Identify the container by --container (protection container name, for example 'VMAppContainer;Compute;{resource-group};{vm-name}') or --storage-account (storage account name or ARM resource ID); exactly one is required. Pass --workload-type SQL with --container to discover only SQL databases (currently the only supported workload type; not valid with --storage-account). The Azure API is fire-and-forget and returns HTTP 202 Accepted with no body; the tool returns an acceptance record. RSV only; DPP vaults are not supported.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp azurebackup protectableitem inquire --subscription <subscription> \
                                           --resource-group <resource-group> \
                                           --vault <vault> \
                                           [--container <container>] \
-                                          [--storage-account <storage-account>]
+                                          [--storage-account <storage-account>] \
+                                          [--workload-type <workload-type>]
 ```
 
 #### Container
