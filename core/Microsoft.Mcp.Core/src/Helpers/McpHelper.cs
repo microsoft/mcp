@@ -27,6 +27,25 @@ public static class McpHelper
     public const string ClientInfoVersionKey = "version";
 
     /// <summary>
+    /// Resolves the client name, preferring valid request metadata over the name supplied during initialization.
+    /// </summary>
+    /// <param name="clientInfo">The client information supplied during initialization, if any.</param>
+    /// <param name="requestParams">The request parameters that may contain client information.</param>
+    /// <returns>The resolved name, or <see langword="null"/> if both sources have missing or blank names.</returns>
+    internal static string? GetClientName(Implementation? clientInfo, RequestParams? requestParams)
+    {
+        if (requestParams?.Meta?[ClientInfoMetaKey] is JsonObject requestClientInfo &&
+            requestClientInfo[ClientInfoNameKey] is JsonValue nameValue &&
+            nameValue.TryGetValue<string>(out var name) &&
+            !string.IsNullOrWhiteSpace(name))
+        {
+            return name;
+        }
+
+        return !string.IsNullOrWhiteSpace(clientInfo?.Name) ? clientInfo.Name : null;
+    }
+
+    /// <summary>
     /// Determines whether the tool has the hint in its metadata and is true.
     /// </summary>
     /// <param name="tool">The tool to check its metadata for the hint.</param>
