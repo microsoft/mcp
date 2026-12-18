@@ -704,8 +704,12 @@ try {
     $commitSha = $isPipelineRun ? (CheckVariable 'BUILD_SOURCEVERSION') : (git rev-parse HEAD)
 
     if ($isPipelineRun) {
-        foreach ($key in $matrices.Keys) {
-            if ($isPullRequestBuild -and $pathsToTest.Count -eq 0) {
+        $hasPathsToTest = -not ($isPullRequestBuild -and $pathsToTest.Count -eq 0)
+        Write-Host "##vso[task.setvariable variable=HasPathsToTest;isOutput=true]$($hasPathsToTest.ToString().ToLowerInvariant())"
+
+        # Snapshot the keys because the loop replaces matrix values when there is nothing to test.
+        foreach ($key in @($matrices.Keys)) {
+            if (-not $hasPathsToTest) {
                 if ($key -match 'BuildMatrices$') {
                     $emptyByArch = [ordered]@{}
                     foreach ($archKey in @('x64', 'arm64')) {

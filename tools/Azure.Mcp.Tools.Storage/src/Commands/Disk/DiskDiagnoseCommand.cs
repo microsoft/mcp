@@ -177,7 +177,7 @@ public sealed class DiskDiagnoseCommand(
             const string message = "--subscription is required with --resource-group and --vm when no default subscription is configured.";
             validationResult.AddError(message, message);
         }
-        if (!ResourceGroupNameValidator.IsValid(options.ResourceGroup))
+        if (!AzureResourceNameValidation.IsValidResourceGroupName(options.ResourceGroup))
         {
             const string message = "--resource-group must be a valid Azure resource group name of 1-90 characters.";
             validationResult.AddError(message, message);

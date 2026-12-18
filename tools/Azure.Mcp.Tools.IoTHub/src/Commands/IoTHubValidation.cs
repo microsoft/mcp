@@ -27,7 +27,7 @@ internal static class IoTHubValidation
     // add path segments, such as "rg1/../rg2", that URI normalization resolves to a different resource group.
     public static void ThrowIfInvalidResourceNames(string hubName, string resourceGroup)
     {
-        if (!ResourceGroupNameValidator.IsValid(resourceGroup))
+        if (!AzureResourceNameValidation.IsValidResourceGroupName(resourceGroup))
         {
             throw new ArgumentException(InvalidResourceGroupError, nameof(resourceGroup));
         }

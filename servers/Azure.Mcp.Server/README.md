@@ -129,7 +129,6 @@ Compatible with both the [Stable](https://code.visualstudio.com/download) and [I
 
 ![Install Azure MCP Server Extension](images/install_azure_mcp_server_extension.gif)
 
-1. Install the [GitHub Copilot Chat](https://marketplace.visualstudio.com/items?itemName=GitHub.copilot-chat) extension.
 1. Install the [Azure MCP Server](https://marketplace.visualstudio.com/items?itemName=ms-azuretools.vscode-azure-mcp-server) extension.
 1. Sign in to Azure ([Command Palette](https://code.visualstudio.com/docs/getstarted/getting-started#_access-commands-with-the-command-palette): `Azure: Sign In`).
 
@@ -1185,6 +1184,12 @@ For customer-hosted ADME instances, pass the resource application ID or App ID U
 * "Show the current provisioning status of these 10 registration IDs in DPS 'my-dps'"
 * "Which devices in this DPS test cohort are assigned, still assigning, failed, or missing?"
 * "Verify whether this device cohort was assigned to the expected IoT Hub"
+* "Diagnose why device 'device-001' failed to provision through DPS 'my-dps'"
+* "Explain the DPS error code and recommended next actions for registration 'device-001'"
+* "Check whether device 'device-001' was assigned to the expected IoT Hub"
+* "Diagnose device 'device-001' as a reconnect journey without recommending unnecessary reprovisioning"
+* "Assess whether enrollment group 'factory-a' is configuration-compatible while diagnosing device 'device-001'"
+* "Create a redacted escalation package for the failed DPS registration 'device-001'"
 
 ### 📣 Azure Event Grid
 
@@ -1574,7 +1579,7 @@ The Azure MCP Server provides tools for interacting with **45+ Azure service are
 - 🧮 **Azure Data Explorer** - Analytics queries and KQL
 - 🐬 **Azure Database for MySQL** - MySQL database management
 - 🐘 **Azure Database for PostgreSQL** - PostgreSQL database management
-- 🔧 **Azure Device Provisioning Service** - Resource configuration, onboarding validation, and bounded cohort provisioning status
+- 🔧 **Azure Device Provisioning Service** - Resource configuration, onboarding validation, bounded cohort status, and single-device registration diagnosis
 - 🏭 **Azure Device Registry** - Device Registry namespace management
 - 📊 **Azure Event Grid** - Event routing and management
 - ⚡ **Azure Event Hubs** - Namespace, event hub, and consumer group management

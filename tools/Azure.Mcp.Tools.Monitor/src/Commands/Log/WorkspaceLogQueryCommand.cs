@@ -22,7 +22,7 @@ namespace Azure.Mcp.Tools.Monitor.Commands.Log;
         This tool queries across all resources and tables in the workspace.
 
         When to use: User asks for workspace-wide logs, all resources, or doesn't mention a specific resource.
-        When NOT to use: User mentions a specific resource name or Resource ID - use resource log query instead.
+        When NOT to use: User mentions a specific resource name or Resource ID - use monitor_resource_log_query instead.
 
         query accepts KQL syntax. Queries are limited to 10,000 characters; tautology patterns such as `or 1==1` and management commands such as `.drop` are rejected.
         """,
@@ -51,6 +51,7 @@ public sealed class WorkspaceLogQueryCommand(ILogger<WorkspaceLogQueryCommand> l
                 options.Hours,
                 options.Limit,
                 options.Tenant,
+                options.ResourceGroup,
                 cancellationToken);
 
             context.Response.Results = ResponseResult.Create(

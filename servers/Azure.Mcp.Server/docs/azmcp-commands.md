@@ -3276,6 +3276,26 @@ azmcp deviceprovisioning service get --subscription <subscription> \
                                         --resource-group <resource-group> \
                                         --service <device-provisioning-service-name>
 
+# Diagnose one device from its latest stored DPS registration state.
+# Reports current state, journey-aware guidance, expected-Hub and expected-enrollment evidence,
+# deterministic confidence and unknowns, observed correlation IDs, and an escalation package.
+# Customer retry observations are bounded and are not represented as server-observed history.
+# The command does not retry or register the device, inspect internal telemetry, prove IoT Hub
+# connectivity or matched-enrollment selection, or claim an authoritative root cause.
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp deviceprovisioning device diagnose --subscription <subscription> \
+                                        --resource-group <resource-group> \
+                                        --service <device-provisioning-service-name> \
+                                        --registration-id <device-registration-id> \
+                                        [--expected-hub <iot-hub-hostname>] \
+                                        [--expected-journey <firstProvisioning|reprovisioning|reconnect|unknown>] \
+                                        [--expected-enrollment-id <individual-enrollment-id>] \
+                                        [--expected-enrollment-group-id <enrollment-group-id>] \
+                                        [--observed-attempt-count <count>] \
+                                        [--first-observed-attempt-utc <timestamp>] \
+                                        [--last-observed-attempt-utc <timestamp>] \
+                                        [--observed-device-error <bounded-error-text>]
+
 # Get a point-in-time stored registration-state snapshot for one to 10 devices.
 # Reports cohort progress, assigned-Hub distribution, expected-Hub mismatches, and exceptional devices.
 # The command does not poll, register devices, prove IoT Hub connectivity, or infer matched enrollments or retries.
@@ -4078,11 +4098,12 @@ azmcp monitor workspace list --subscription <subscription> \
 # (e.g., 'or 1==1', 'or true') and management commands (.drop, .alter, .create,
 # .delete, .set, .append, .set-or-append, .set-or-replace, .ingest, .purge, .execute)
 # are rejected.
+# --table is required only when --query is a predefined query name ('recent' or 'errors').
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor resource log query --subscription <subscription> \
                                  --resource-id <resource-id> \
-                                 --table <table> \
                                  --query <kql-query> \
+                                 [--table <table>] \
                                  [--hours <hours>] \
                                  [--limit <limit>]
 
@@ -4091,11 +4112,17 @@ azmcp monitor resource log query --subscription <subscription> \
 # (e.g., 'or 1==1', 'or true') and management commands (.drop, .alter, .create,
 # .delete, .set, .append, .set-or-append, .set-or-replace, .ingest, .purge, .execute)
 # are rejected.
+# --table is required only when --query is a predefined query name ('recent' or 'errors').
+# --resource-group optionally narrows the workspace lookup.
+# If more than one workspace has the same name, specify --resource-group or pass the workspace ID (GUID) in --workspace.
+# Queries that use classic Application Insights table names (e.g., traces, exceptions) fail with an error that names
+# the equivalent App* table (e.g., traces -> AppTraces) and lists the Application Insights resources linked to the workspace.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor workspace log query --subscription <subscription> \
                                   --workspace <workspace> \
-                                  --table <table> \
                                   --query <kql-query> \
+                                  [--resource-group <resource-group>] \
+                                  [--table <table>] \
                                   [--hours <hours>] \
                                   [--limit <limit>]
 
@@ -6187,8 +6214,6 @@ azmcp storage disk diagnose --resource-id <vm-or-managed-disk-resource-id> \
                             [--end-time <iso-8601-timestamp>]
 
 # Diagnose a VM by friendly name, optionally selecting attached disks by name
-# --resource-group accepts 1-90 characters: letters and digits in the Basic Multilingual Plane,
-# underscores, hyphens, periods, and parentheses. The name cannot end with a period.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp storage disk diagnose --subscription <subscription> \
                             --resource-group <resource-group> \

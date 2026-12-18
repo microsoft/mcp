@@ -134,10 +134,8 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
             Arg.Any<CancellationToken>());
     }
 
-    [Theory]
-    [InlineData("test-rg")]
-    [InlineData("rg-资源组")]
-    public async Task ExecuteAsync_FriendlySelectorUsesResolvedSubscription(string resourceGroup)
+    [Fact]
+    public async Task ExecuteAsync_FriendlySelectorUsesResolvedSubscription()
     {
         _subscriptionResolver.ResolveSubscription(null).Returns(Subscription);
         Service.DiagnoseDiskAsync(
@@ -153,7 +151,7 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
             .Returns(CreateJsonElement("""{"status":"Healthy"}"""));
 
         var response = await ExecuteCommandAsync(
-            "--resource-group", resourceGroup,
+            "--resource-group", "test-rg",
             "--vm", "test-vm",
             "--disk", "test-disk");
 
@@ -161,7 +159,7 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
         await Service.Received(1).DiagnoseDiskAsync(
             null,
             Subscription,
-            resourceGroup,
+            "test-rg",
             "test-vm",
             Arg.Is<string[]?>(values => values != null && values.SequenceEqual(new[] { "test-disk" })),
             null,
@@ -190,7 +188,6 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
     [InlineData("--resource-id /subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/test-rg/providers/Microsoft.Compute/virtualMachines/test-vm --subscription sub123", "only used")]
     [InlineData("--resource-group test-rg --vm test-vm", "subscription")]
     [InlineData("--subscription sub123 --resource-group invalid/rg --vm test-vm", "resource group")]
-    [InlineData("--subscription sub123 --resource-group \U00020000rg --vm test-vm", "resource group")]
     [InlineData("--subscription sub123 --resource-group test-rg --vm invalid/vm", "virtual machine name")]
     [InlineData("--subscription sub123 --resource-group test-rg --vm test-vm --disk invalid.disk", "managed disk name")]
     [InlineData("--resource-id /subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/test-rg/providers/Microsoft.Compute/virtualMachines/test-vm --start-time 2026-07-20T11:00:00Z", "provided together")]
@@ -228,6 +225,22 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
             "--vm", "test.vm");
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_FriendlySelectorRejectsSupplementaryPlaneResourceGroupName()
+    {
+        // Azure defines valid resource group letters with char.IsLetterOrDigit, which operates on UTF-16 code units,
+        // so a letter outside the Basic Multilingual Plane (a surrogate pair) is not a valid character.
+        var response = await ExecuteCommandAsync(
+            "--subscription", Subscription,
+            "--resource-group", "\U00020000rg",
+            "--vm", "test-vm");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("resource group", response.Message, StringComparison.OrdinalIgnoreCase);
+        await Service.DidNotReceiveWithAnyArgs().DiagnoseDiskAsync(
+            default, default, default, default, default, default, default, default, TestContext.Current.CancellationToken);
     }
 
     [Theory]

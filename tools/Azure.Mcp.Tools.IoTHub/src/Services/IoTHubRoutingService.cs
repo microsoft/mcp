@@ -1034,7 +1034,7 @@ public class IoTHubRoutingService(
         var descriptor = GetTargetDescriptor(endpoint.EndpointType);
         if (descriptor is null ||
             !Guid.TryParse(endpoint.SubscriptionId, out _) ||
-            !ResourceGroupNameValidator.IsValid(endpoint.ResourceGroup) ||
+            !AzureResourceNameValidation.IsValidResourceGroupName(endpoint.ResourceGroup) ||
             !IsResourceNameSegment(endpoint.EndpointResourceName))
         {
             return null;
