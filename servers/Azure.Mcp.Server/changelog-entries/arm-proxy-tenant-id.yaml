@@ -1,0 +1,3 @@
+changes:
+  - section: Bugs Fixed
+    description: Fixed the `arm` tool ignoring `AZURE_TENANT_ID`, which made calls on subscriptions outside the signed-in identity's default tenant fail with `InvalidAuthenticationTokenTenant`. Set `AZURE_TENANT_ID` to the subscription's tenant to request the token from that tenant.

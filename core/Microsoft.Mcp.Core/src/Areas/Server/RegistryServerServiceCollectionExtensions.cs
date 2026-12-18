@@ -4,7 +4,6 @@
 using System.Reflection;
 using Azure.Mcp.Core;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Mcp.Core.Areas.Server.Models;
 using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Services.Azure.Authentication;
@@ -47,9 +46,6 @@ public static class RegistryServerServiceCollectionExtensions
             return services;
         }
 
-        services.AddHttpClient(ArmSubscriptionTenantResolver.HttpClientName);
-        services.TryAddSingleton<ISubscriptionTenantResolver, ArmSubscriptionTenantResolver>();
-
         foreach (var kvp in registry.Servers)
         {
             if (kvp.Value is not null)
@@ -83,13 +79,10 @@ public static class RegistryServerServiceCollectionExtensions
                     // the token exchange — delegate back to the provider as usual.
                     if (provider is SingleIdentityTokenCredentialProvider)
                     {
-                        // The signed-in identity's default tenant may not own the subscription a tool call
-                        // targets, so request the token from the subscription's tenant, or from AZURE_TENANT_ID.
-                        return new AccessTokenHandler(
-                            new CustomChainedCredential(forceBrowserFallback: true),
-                            oauthScopes,
-                            sp.GetRequiredService<ISubscriptionTenantResolver>(),
-                            Environment.GetEnvironmentVariable("AZURE_TENANT_ID"));
+                        // Proxied tools have no --tenant option, so honor AZURE_TENANT_ID for users whose
+                        // subscriptions aren't in their identity's default tenant.
+                        var tenantId = Environment.GetEnvironmentVariable("AZURE_TENANT_ID");
+                        return new AccessTokenHandler(new CustomChainedCredential(tenantId, forceBrowserFallback: true), oauthScopes);
                     }
                     return new AccessTokenHandler(provider, oauthScopes);
                 });
