@@ -1190,6 +1190,8 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
+| azuremigrate_inventory_create | Create a new server inventory named \<inventory-name> | none |
+| azuremigrate_inventory_create | Start a new Azure Catalyst inventory called \<inventory-name> for region \<region> | none |
 | azuremigrate_platformlandingzone_getguidance | Get guidance for enabling DDoS protection in my Landing Zone | none |
 | azuremigrate_platformlandingzone_getguidance | How do I turn off Bastion in my Platform Landing Zone? | none |
 | azuremigrate_platformlandingzone_getguidance | Show me how to change IP address ranges in my Platform Landing Zone | none |
