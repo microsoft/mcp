@@ -53,17 +53,29 @@ public sealed class AzqrCommand(
             var azqrPath = _azqrCliService.GetSupportedExecutablePath() ?? throw new FileNotFoundException("Azure Quick Review CLI (azqr) version 3.0.0 or later was not found in PATH. Please ensure a supported version of azqr is installed. Go to https://aka.ms/azqr to learn more about how to install Azure Quick Review CLI.");
 
             var subscription = await _azureService.GetSubscription(options.Subscription!, options.Tenant, cancellationToken: cancellationToken);
+            var subscriptionId = subscription.Data.SubscriptionId;
 
-            // Compose azqr command
-            var command = $"scan --subscription-id {subscription.Id}";
+            // Compose azqr command. Values are quoted so the process launcher hands each of them
+            // to azqr as a single argument, and the resource group is validated first because a
+            // value such as "rg1 --stdout" would otherwise be read as an extra azqr flag.
+            var command = $"scan --subscription-id \"{subscriptionId}\"";
             if (!string.IsNullOrWhiteSpace(options.ResourceGroup))
             {
-                command += $" --resource-group {options.ResourceGroup}";
+                if (!IsValidResourceGroupName(options.ResourceGroup))
+                {
+                    response.Status = HttpStatusCode.BadRequest;
+                    response.Message = $"Invalid resource group name '{options.ResourceGroup}'. A resource group name must be 1-90 characters of letters, digits, '_', '-', '.', '(' or ')' and must not end with '.'.";
+                    return response;
+                }
+
+                command += $" --resource-group \"{options.ResourceGroup}\"";
             }
 
             var tempDir = Path.GetTempPath();
             var dateString = _dateTimeProvider.UtcNow.ToString("yyyyMMdd-HHmmss");
-            var reportFileName = Path.Combine(tempDir, $"azqr-report-{options.Subscription}-{dateString}");
+            // The report name is built from the resolved subscription ID rather than the value the
+            // caller passed, which may be a display name with characters that are not valid in a path.
+            var reportFileName = Path.Combine(tempDir, $"azqr-report-{subscriptionId}-{dateString}");
 
             // Azure Quick Review always appends the file extension to the report file's name, we need to create a new path with the file extension to check for the existence of the report file.
             var xlsxReportFilePath = $"{reportFileName}.xlsx";
@@ -102,5 +114,16 @@ public sealed class AzqrCommand(
             return response;
         }
     }
+
+    /// <summary>
+    /// Checks a resource group name against the Azure naming rules so it can be passed to azqr
+    /// as a single, quoted argument.
+    /// </summary>
+    /// <param name="resourceGroup">The resource group name supplied by the caller.</param>
+    /// <returns><see langword="true"/> when the name is a valid Azure resource group name.</returns>
+    private static bool IsValidResourceGroupName(string resourceGroup) =>
+        resourceGroup.Length <= 90 &&
+        resourceGroup[^1] != '.' &&
+        resourceGroup.All(character => char.IsLetterOrDigit(character) || character is '_' or '-' or '.' or '(' or ')');
 
 }
