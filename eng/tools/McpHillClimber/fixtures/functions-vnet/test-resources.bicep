@@ -47,6 +47,10 @@ resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
         name: 'functions-integration'
         properties: {
           addressPrefix: '10.42.1.0/26'
+          // New subnets are private by default. The app needs default outbound internet access to send telemetry to
+          // Application Insights and to call the public partner API in snat-pressure, without adding a NAT gateway,
+          // which is the remedy the snat eval expects the agent to suggest.
+          defaultOutboundAccess: true
           routeTable: {
             id: routeTable.id
           }
