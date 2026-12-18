@@ -261,11 +261,12 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | advisor_servicegroupintelligence_get | Show me the tier 0 service groups that are in critical status | none |
 | advisor_servicegroupintelligence_get | Use Advisor servicegroupintelligence get to show the status and criticality of service group <Service-group-name> | none |
 
-## Azure AI Search
+## Foundry IQ (Azure AI Search)
 
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
 | search_knowledge_base_get | List all knowledge bases in the Azure AI Search service \<service-name> | none |
+| search_knowledge_base_get | List the knowledge bases in my Foundry IQ service \<service-name> | none |
 | search_knowledge_base_get | Show me the knowledge bases in the Azure AI Search service \<service-name> | none |
 | search_knowledge_base_get | List all knowledge bases in the search service \<service-name> | none |
 | search_knowledge_base_get | Show me the knowledge bases in the search service \<service-name> | none |
@@ -295,6 +296,8 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | search_index_query | Run a semantic query for \<search_term> against the index \<index-name> in Cognitive Search service \<service-name> | none |
 | search_index_query | Run a semantic query for \<search_term> against index \<index-name> in Cognitive Search service \<service-name> using semantic configuration \<semantic-configuration> | none |
 | search_service_list | List all Cognitive Search services in my subscription | none |
+| search_service_list | List my Foundry IQ resources | none |
+| search_service_list | List my Foundry IQ services in subscription \<subscription> | none |
 | search_service_list | Show me the Cognitive Search services in my subscription | none |
 | search_service_list | Show me my Cognitive Search services | none |
 
