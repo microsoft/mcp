@@ -15,3 +15,4 @@ public sealed record VmInfo(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? LicenseType,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<string>? Zones,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyDictionary<string, string>? Tags);
+    [property: JsonPropertyName("timeCreated")] DateTimeOffset? TimeCreated = null);
