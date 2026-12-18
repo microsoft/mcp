@@ -46,6 +46,7 @@ public class AzureResourceNameValidationTests
     [InlineData("rg\u0301")] // Combining mark, not a letter
     [InlineData("rg‿")] // Connector punctuation other than underscore
     [InlineData("rg²")] // OtherNumber, not DecimalDigitNumber
+    [InlineData("rg-\U0001D7CE")] // Mathematical bold digit zero, outside the Basic Multilingual Plane
     [InlineData("rg\uD840")] // Lone high surrogate
     [InlineData("\uDC00rg")] // Lone low surrogate
     public void IsValidResourceGroupName_RejectsInvalidCharacters(string resourceGroup)
