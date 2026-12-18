@@ -147,6 +147,65 @@ public class AzureBackupServiceTests
         Assert.Contains("Authorization failed", ex.Message);
     }
 
+    [Theory]
+    [InlineData(404, 403, 403)]
+    [InlineData(404, 401, 401)]
+    [InlineData(403, 404, 403)]
+    [InlineData(401, 404, 401)]
+    [InlineData(403, 401, 401)]
+    [InlineData(401, 403, 401)]
+    [InlineData(403, 403, 403)]
+    public async Task ListJobsAsync_VaultDetectionDenied_KeepsAzureAuthStatus(int rsvStatus, int dppStatus, int expectedStatus)
+    {
+        // Vault detection must not turn a denied probe into a 500 (status lost in the wrapper) or into a definitive
+        // "not found" when the other probe returns 404.
+        _rsvOps.GetVaultAsync("myVault", "rg", "22222222-2222-2222-2222-222222222222", tenant: null, cancellationToken: Arg.Any<CancellationToken>())
+            .ThrowsAsync(new RequestFailedException(rsvStatus, $"RSV {rsvStatus}"));
+        _dppOps.GetVaultAsync("myVault", "rg", "22222222-2222-2222-2222-222222222222", tenant: null, cancellationToken: Arg.Any<CancellationToken>())
+            .ThrowsAsync(new RequestFailedException(dppStatus, $"DPP {dppStatus}"));
+
+        var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            _service.ListJobsAsync("myVault", "rg", "22222222-2222-2222-2222-222222222222", vaultType: null, tenant: null, cancellationToken: CancellationToken.None));
+
+        var inner = Assert.IsType<RequestFailedException>(ex.InnerException);
+        Assert.Equal(expectedStatus, inner.Status);
+        Assert.Contains("--vault-type", ex.Message);
+        await _rsvOps.DidNotReceive().ListJobsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _dppOps.DidNotReceive().ListJobsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ListJobsAsync_RsvDeniedDppNotFound_DoesNotReportVaultAsMissing()
+    {
+        _rsvOps.GetVaultAsync("myVault", "rg", "22222222-2222-2222-2222-222222222222", tenant: null, cancellationToken: Arg.Any<CancellationToken>())
+            .ThrowsAsync(new RequestFailedException(403, "Forbidden"));
+        _dppOps.GetVaultAsync("myVault", "rg", "22222222-2222-2222-2222-222222222222", tenant: null, cancellationToken: Arg.Any<CancellationToken>())
+            .ThrowsAsync(new RequestFailedException(404, "Not found"));
+
+        var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            _service.ListJobsAsync("myVault", "rg", "22222222-2222-2222-2222-222222222222", vaultType: null, tenant: null, cancellationToken: CancellationToken.None));
+
+        Assert.Contains("could not be determined whether the vault exists", ex.Message);
+    }
+
+    [Theory]
+    [InlineData(403, 404, 403)]
+    [InlineData(401, 404, 401)]
+    [InlineData(404, 403, 403)]
+    [InlineData(403, 401, 401)]
+    public async Task GetVaultAsync_AutoDetectDenied_KeepsAzureAuthStatus(int rsvStatus, int dppStatus, int expectedStatus)
+    {
+        _rsvOps.GetVaultAsync("myVault", "rg", "22222222-2222-2222-2222-222222222222", tenant: null, cancellationToken: Arg.Any<CancellationToken>(), expand: Arg.Any<VaultExpand>())
+            .ThrowsAsync(new RequestFailedException(rsvStatus, $"RSV {rsvStatus}"));
+        _dppOps.GetVaultAsync("myVault", "rg", "22222222-2222-2222-2222-222222222222", tenant: null, cancellationToken: Arg.Any<CancellationToken>(), expand: Arg.Any<VaultExpand>())
+            .ThrowsAsync(new RequestFailedException(dppStatus, $"DPP {dppStatus}"));
+
+        var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            _service.GetVaultAsync("myVault", "rg", "22222222-2222-2222-2222-222222222222", vaultType: null, tenant: null, cancellationToken: CancellationToken.None));
+
+        Assert.Equal(expectedStatus, Assert.IsType<RequestFailedException>(ex.InnerException).Status);
+    }
+
     [Fact]
     public async Task GetVaultAsync_RsvSucceeds_DoesNotCallDpp()
     {

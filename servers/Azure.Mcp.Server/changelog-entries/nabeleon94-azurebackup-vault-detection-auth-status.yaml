@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Azure Backup commands that auto-detect the vault type now report a denied vault lookup as 401 or 403, instead of a 500 or a 404 that says the vault or item does not exist"
