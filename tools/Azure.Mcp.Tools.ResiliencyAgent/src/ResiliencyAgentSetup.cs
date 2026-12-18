@@ -100,7 +100,8 @@ public sealed class ResiliencyAgentSetup : IAreaSetup
             "automatic discovery, confirmed discovery-backed plans); data resiliency (Azure Backup and Site Recovery " +
             "posture, coverage, eligibility, alerts, failed-job troubleshooting, restore options, guided enablement and " +
             "portal handoffs, confirmed Backup changes, and generated Backup scripts; direct Azure Backup commands handle " +
-            "only atomic vault, policy, protected-item, and job operations); zone-down drills (interpret, check, confirmed " +
+            "atomic operations such as managing vaults and policies, looking up protected items and jobs, and listing " +
+            "recovery points); zone-down drills (interpret, check, confirmed " +
             "configuration); and Recovery Plans (health, readiness, validation, confirmed configuration). These " +
             "agent-backed commands never execute or delete drills or Recovery Plans; use direct Azure Resilience Management " +
             "and Azure Backup commands for atomic operations. Pass complete templates or multi-file configurations as " +

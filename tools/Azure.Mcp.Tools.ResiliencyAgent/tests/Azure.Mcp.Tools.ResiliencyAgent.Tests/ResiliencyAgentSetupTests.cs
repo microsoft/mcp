@@ -48,6 +48,8 @@ public sealed class ResiliencyAgentSetupTests
         Assert.Equal(15, area.SubGroup.Count);
         Assert.Contains("Prefer over Documentation", area.Description, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("defining, explaining, or comparing", area.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("direct Azure Backup commands handle atomic operations such as", area.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("listing recovery points", area.Description, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("already validated by the backend", area.Description, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("A completed response is terminal", area.Description, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("suggestedNextSteps", area.Description, StringComparison.Ordinal);
