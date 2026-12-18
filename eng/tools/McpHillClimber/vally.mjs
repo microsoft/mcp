@@ -151,6 +151,69 @@ export function sessionToolErrors(directory, record) {
     return errors;
 }
 
+// LLM judges can time out or fail (for example "Timeout after 120000ms waiting for session.idle"). vally then marks the
+// grade, or one of its details, with status "error"; this mirrors vally's own hasGraderError check.
+export function hasGraderError(grade) {
+    return Boolean(grade) && (grade.status === "error" || (grade.details ?? []).some(hasGraderError));
+}
+
+function graderErrors(grade) {
+    if (!grade) return [];
+    const own = grade.status === "error" ? [`${grade.name ?? "grade"}: ${grade.evidence ?? grade.metadata?.error ?? "error"}`] : [];
+    return [...own, ...(grade.details ?? []).flatMap(graderErrors)];
+}
+
+// Re-grade attempts for trials whose judge errored; the agent's answer is kept and only the judge runs again.
+export const judgeRetries = 2;
+
+// vally grade writes one outcome per input record, in input order. Only a clean grade for the same stimulus replaces
+// the errored one; anything else keeps the original record so it is retried or reported.
+export function applyRegrades(records, indices, outputs) {
+    if (outputs.length !== indices.length) return 0;
+    let fixed = 0;
+    indices.forEach((index, position) => {
+        const output = outputs[position];
+        const original = records[index];
+        if (output?.status === "success" && output.gradeResult && !hasGraderError(output.gradeResult) &&
+            output.trajectory?.stimulus?.name === original.trajectory?.stimulus?.name) {
+            records[index] = { ...original, gradeResult: output.gradeResult, regradeAttempts: (original.regradeAttempts ?? 0) + 1 };
+            fixed++;
+        } else {
+            records[index] = { ...original, regradeAttempts: (original.regradeAttempts ?? 0) + 1 };
+        }
+    });
+    return fixed;
+}
+
+const readJsonl = file => fs.readFileSync(file, "utf8").split(/\r?\n/).filter(line => line.trim()).map(line => JSON.parse(line));
+
+async function regradeJudgeErrors({ cli, records: file, task, evalSpec, judgeModel, params, workDirectory, deadline }) {
+    const records = readJsonl(file);
+    const errored = () => records.flatMap((record, index) =>
+        record.type === "trial-result" && record.status === "success" && hasGraderError(record.gradeResult) ? [index] : []);
+    if (!errored().length) return;
+    fs.copyFileSync(file, path.join(task, "trials.original.jsonl"));
+    for (let attempt = 1; attempt <= judgeRetries; attempt++) {
+        const indices = errored();
+        if (!indices.length) break;
+        const input = path.join(task, `regrade-${attempt}.input.jsonl`);
+        const output = path.join(task, `regrade-${attempt}.jsonl`);
+        fs.writeFileSync(input, indices.map(index => JSON.stringify(records[index])).join("\n") + "\n");
+        await runProcess(process.execPath, [
+            cli, "grade", "--eval-spec", evalSpec, "--judge-model", judgeModel, "--output", "jsonl", "--run-dir", task,
+            "--param", `AGENT_ENVIRONMENT=${environmentName}`,
+            ...Object.entries(params).flatMap(([key, value]) => ["--param", `${key}=${value}`]),
+        ], {
+            cwd: workDirectory, deadline, log: path.join(task, `regrade-${attempt}.log`), stdin: input, stdout: output, allowFailure: true,
+            env: { AZURE_MCP_COLLECT_TELEMETRY: "false", COPILOT_CLI_PATH: "" },
+        });
+        let outputs;
+        try { outputs = readJsonl(output); } catch { outputs = []; }
+        applyRegrades(records, indices, outputs);
+    }
+    fs.writeFileSync(file, records.map(record => JSON.stringify(record)).join("\n") + "\n");
+}
+
 // The Copilot SDK silently falls back to a default model for unknown model IDs. A fallback replaces the requested model
 // for the whole session; other models alongside it are subagents (e.g. the task tool), not a substitution.
 export function modelMismatch(record, model) {
@@ -169,7 +232,10 @@ export function readTrials(file, { scenario, model, stimuli, repetitions, server
         const stimulus = record.stimulus ?? record.trajectory?.stimulus?.name;
         const grade = record.gradeResult;
         const mismatch = modelMismatch(record, model);
-        const executionError = record.status === "error" || Boolean(mismatch);
+        // A judge that still errors after re-grading gives no verdict, so the trial counts as an execution error
+        // rather than a silent fail.
+        const judgeError = record.status === "success" && hasGraderError(grade);
+        const executionError = record.status === "error" || Boolean(mismatch) || judgeError;
         if (!expected.get(stimulus) || !["success", "error"].includes(record.status) ||
             (!executionError && typeof grade?.passed !== "boolean") ||
             (grade?.score !== undefined && (!Number.isFinite(grade.score) || grade.score < 0 || grade.score > 1))) {
@@ -196,8 +262,9 @@ export function readTrials(file, { scenario, model, stimuli, repetitions, server
         return {
             scenario, model, stimulus, passed,
             score: executionError ? 0 : grade.score ?? Number(grade.passed),
-            mcpInvoked, executionError, skills, cliCalls, ...(toolFailures && { toolFailures }),
-            evidence: [mismatch, record.error, grade?.evidence, ...(grade?.details ?? []).filter(detail => !detail.passed).map(detail => detail.evidence)]
+            mcpInvoked, executionError, ...(judgeError && { judgeError }), skills, cliCalls, ...(toolFailures && { toolFailures }),
+            evidence: [mismatch, record.error, judgeError && `LLM judge error after ${record.regradeAttempts ?? 0} re-grade(s): ${graderErrors(grade).join("; ")}`,
+                grade?.evidence, ...(grade?.details ?? []).filter(detail => !detail.passed).map(detail => detail.evidence)]
                 .filter(Boolean).join("\n").slice(0, 4000),
             answer: String(record.trajectory?.output ?? "").slice(0, 4000),
         };
@@ -235,6 +302,9 @@ export async function evaluate({ evaluationRoot, binary, evaluations, models, ju
                     // An inherited COPILOT_CLI_PATH can point at a Copilot CLI whose protocol differs from
                     // vally's pinned SDK; clearing it makes the SDK use its matching bundled runtime.
                     env: { AZURE_MCP_COLLECT_TELEMETRY: "false", COPILOT_CLI_PATH: "" },
+                });
+                await regradeJudgeErrors({
+                    cli, records, task, evalSpec: path.join(configRoot, "evals", evaluation.relative), judgeModel, params, workDirectory, deadline,
                 });
                 trials.push(...readTrials(records, {
                     scenario: evaluation.relative, model, stimuli: evaluation.stimuli, repetitions, serverName, objective,

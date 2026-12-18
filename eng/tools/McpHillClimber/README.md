@@ -10,8 +10,6 @@ the agent may change, and the goal. Some experiments also need Azure resources f
 against. The specs in this folder are [examples](#example-experiments); see
 [Adding an experiment](#adding-an-experiment) to target another tool or service.
 
-The loop follows the skill-improvement runner in GitHub-Copilot-for-Azure, but has no dependency on it.
-
 ## How it works
 
 ```mermaid
@@ -63,12 +61,18 @@ flowchart TD
 
 | Loop | Limit | What repeats |
 | --- | --- | --- |
-| Improvement | `limits.maxIterations` | Agent edit, build and test, evaluate, decide. Every iteration runs, even after an acceptance, so later ones can improve on it. Each starts from the best candidate so far; after a rejection, the next agent also gets the rejected patch and the reason. |
+| Improvement | `limits.maxIterations` | Agent edit, build and test, evaluate, decide. Iterations continue after an acceptance, so later ones can improve on it. Each starts from the best candidate so far; after a rejection, the next agent also gets the rejected patch and the reason. The loop stops early when that starting point has nothing left to fix (see below). |
 | Repair | `improvementAgent.maxTestRepairs` per iteration (default 0) | A failed build or unit test goes back to the agent with the errors. When repairs run out, the iteration is rejected and the improvement loop continues. |
 | Trials | `experiment.repetitions`, `heldOutRepetitions` | Each eval scenario runs this many times per model, to reduce noise. This is sampling, not feedback. |
 
 `limits.maxDurationMinutes` stops all loops. The held-out check runs once, and a new climb (for example,
 after a fix merges) is a new run.
+
+Before each iteration, the runner checks the current starting point: the baseline, or the last accepted
+or refined candidate. If none of its trials failed, had failed matching calls, or had execution errors,
+and its MCP invocation rate meets the minimum, the loop stops. `report.md` then says "Stopped early" and
+`report.json` has `stopReason: "no-actionable-failures"`. A saturated baseline stops before iteration 1,
+so its status stays `rejected` because nothing was accepted.
 
 ## Prerequisites
 
@@ -307,6 +311,20 @@ A **refinement**, such as a score-only improvement, isn't accepted. It is still 
 iteration's starting point. If held-out evals are configured, an accepted candidate must also pass
 `heldOutAcceptance` (default: `acceptance`) on them. If it doesn't, the acceptance is revoked.
 
+`minimumPassRateImprovementPoints` may be 0, which accepts a tie. Use 0 in `heldOutAcceptance` to require
+only that the patch doesn't regress on unseen prompts. Avoid it in dev `acceptance` without an
+`objective`, because a candidate that changes nothing would be accepted.
+
+Points are percentages of a group's trials, so set tolerances in whole trial flips. With 3 trials per
+scenario, one flip is about 33 points; with 6 it is about 17; and with 5 held-out repetitions per prompt
+it is 20. For example, `maximumScenarioRegressionPoints: 34` allows one flip per 3-trial scenario.
+
+**Judge errors.** When the LLM judge fails (for example, a timeout) on a trial whose agent run succeeded,
+the runner re-grades that trial's saved trajectory with `vally grade` up to twice; the agent doesn't
+re-run. The originals stay in `trials.original.jsonl`, and each attempt has its own `regrade-N.*` files.
+A judge error that remains counts as an execution error, so the candidate is rejected, and
+`summarize.mjs` reports it as `error`. Re-grades aren't counted in `maxJudgeCalls`.
+
 ### Reducing failed tool calls
 
 With `objective.toolFailures`, the climb targets failed MCP calls whose
@@ -378,11 +396,11 @@ experiment:
   repetitions: 2                 # trials per stimulus and model
   heldOutRepetitions: 5          # optional; trials per held-out stimulus and model (default: repetitions)
 acceptance:                      # percentage points, except the rate (0-1)
-  minimumPassRateImprovementPoints: 5
+  minimumPassRateImprovementPoints: 5 # 0 accepts ties; see Acceptance
   maximumScenarioRegressionPoints: 0
   maximumModelRegressionPoints: 0
   minimumMcpInvocationRate: 0.5
-heldOutAcceptance: { ... }       # optional; same fields as acceptance
+heldOutAcceptance: { ... }       # optional; same fields as acceptance; often 0 improvement (no regression)
 objective:                       # optional; see "Reducing failed tool calls"
   toolFailures:
     call: '(?i)monitor_resource_log_query'
@@ -511,6 +529,11 @@ reads blobs through a private endpoint. Each eval needs a live lab that already 
 | --- | --- | --- |
 | `route-blackhole` | A `/32` route with next hop `None` for only the private endpoint IP: health returns 200, `read-blob` returns 503, and DNS still resolves privately | `routing.eval.yaml`, `ROUTING_RESOURCE_GROUP` |
 | `snat-pressure` | Seeded baseline, outbound connection-pressure (`EADDRNOTAVAIL`, timeouts), and recovery telemetry for a public partner API, plus the same route as a competing failure | `snat.eval.yaml`, `SNAT_RESOURCE_GROUP` |
+| `none` | No fault: health and `read-blob` both return 200 | the healthy control in `held-out.eval.yaml`, `HEALTHY_RESOURCE_GROUP` |
+
+`specs/functions-vnet.yaml` climbs on `routing.eval.yaml` and `snat.eval.yaml`. `held-out.eval.yaml`
+confirms an accepted patch with differently worded prompts for both faults and a healthy control, so a
+patch can't win by always reporting a fault. The held-out check needs all three labs.
 
 Deploy one lab per mode with Az PowerShell (`Connect-AzAccount`), in a region that supports Flex
 Consumption. Without `-SubscriptionId`, `New-TestResources.ps1` uses the default test subscription that
@@ -522,6 +545,8 @@ $fixture = 'eng/tools/McpHillClimber/fixtures/functions-vnet'
   -Location eastus -AdditionalParameters @{ faultMode = 'route-blackhole' }
 ./eng/common/TestResources/New-TestResources.ps1 -TestResourcesDirectory $fixture -BaseName <snat-lab> `
   -Location eastus -AdditionalParameters @{ faultMode = 'snat-pressure' }
+./eng/common/TestResources/New-TestResources.ps1 -TestResourcesDirectory $fixture -BaseName <healthy-lab> `
+  -Location eastus -AdditionalParameters @{ faultMode = 'none' }
 ```
 
 Pick a short, unique base name for each lab so you don't collide with labs others deployed in the same

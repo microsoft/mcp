@@ -24,13 +24,13 @@ function safeRelative(value) {
 const uniqueStrings = value => Array.isArray(value) && value.length > 0 && new Set(value).size === value.length &&
     value.every(item => typeof item === "string" && item.trim());
 
-function validateAcceptance(acceptance, name, hasObjective) {
+// A minimum improvement of 0 accepts a candidate that ties the baseline, which turns the check into "no regression".
+// Use it for held-out confirmation; on the development set without an objective, an unchanged candidate would pass.
+function validateAcceptance(acceptance, name) {
     for (const key of ["minimumPassRateImprovementPoints", "maximumScenarioRegressionPoints", "maximumModelRegressionPoints"]) {
         const value = acceptance?.[key];
         assert(Number.isFinite(value) && value >= 0 && value <= 100, `${name}.${key} must be between 0 and 100.`);
     }
-    // With a tool-failure objective, progress comes from fewer failures, so the pass rate only needs to hold.
-    assert(hasObjective || acceptance.minimumPassRateImprovementPoints > 0, `${name}.minimumPassRateImprovementPoints must require positive progress.`);
     const rate = acceptance.minimumMcpInvocationRate;
     assert(Number.isFinite(rate) && rate >= 0 && rate <= 1, `${name}.minimumMcpInvocationRate must be between 0 and 1.`);
 }
@@ -87,8 +87,8 @@ export function validateSpec(spec) {
         }
         assert(toolFailures.minimumReductionPercent > 0, "objective.toolFailures.minimumReductionPercent must require positive progress.");
     }
-    validateAcceptance(spec.acceptance, "acceptance", Boolean(toolFailures));
-    if (spec.heldOutAcceptance !== undefined) validateAcceptance(spec.heldOutAcceptance, "heldOutAcceptance", Boolean(toolFailures));
+    validateAcceptance(spec.acceptance, "acceptance");
+    if (spec.heldOutAcceptance !== undefined) validateAcceptance(spec.heldOutAcceptance, "heldOutAcceptance");
     for (const key of ["minimumScoreImprovementPoints", "maximumPassRateRegressionPoints"]) {
         const value = spec.refinement?.[key];
         assert(Number.isFinite(value) && value >= 0 && value <= 100, `refinement.${key} must be between 0 and 100.`);
@@ -129,6 +129,7 @@ export function summarize(trials) {
         count: trials.length, passRate: average(trials, "passed"), score: average(trials, "score"),
         mcpInvocationRate: average(trials, "mcpInvoked"),
         executionErrors: trials.filter(trial => trial.executionError).length,
+        judgeErrors: trials.filter(trial => trial.judgeError).length,
         skillTrials: trials.filter(trial => trial.skills?.length).length,
         cliTrials: trials.filter(trial => trial.cliCalls).length,
         cliCalls: trials.reduce((total, trial) => total + (trial.cliCalls ?? 0), 0),
@@ -161,7 +162,9 @@ export function decide(baseline, incumbent, candidate, spec) {
             }
         }
     }
-    if (candidate.executionErrors) reasons.push("Candidate has execution errors.");
+    if (candidate.executionErrors) {
+        reasons.push(`Candidate has execution errors${candidate.judgeErrors ? ` (${candidate.judgeErrors} from the LLM judge after re-grading)` : ""}.`);
+    }
     if (candidate.mcpInvocationRate < spec.acceptance.minimumMcpInvocationRate) reasons.push("MCP invocation rate is below its minimum.");
     const objective = spec.objective?.toolFailures;
     if (objective) {
@@ -188,6 +191,14 @@ export function decide(baseline, incumbent, candidate, spec) {
         (incumbent.passRate - candidate.passRate) * 100 <= spec.refinement.maximumPassRateRegressionPoints + 1e-9;
     if (!accepted && !refined && !reasons.length) reasons.push("Candidate did not make the required pass-rate or score progress.");
     return { accepted, retained: accepted || refined, reasons };
+}
+
+// True when the incumbent still has something for the improvement agent to fix: a failed trial, a failed matching call,
+// an execution error, or an MCP invocation rate below the minimum. Otherwise the loop stops, because another round
+// would only spend credits.
+export function hasActionableFailures(trials, spec) {
+    return trials.some(trial => !trial.passed || trial.executionError || trial.toolFailures?.failures) ||
+        summarize(trials).mcpInvocationRate < spec.acceptance.minimumMcpInvocationRate;
 }
 
 export function changedFiles(worktree) {
@@ -345,9 +356,10 @@ export function saveReport(directory, report) {
     ] : [];
     fs.writeFileSync(path.join(directory, "report.md"), [
         `# ${report.name}`, "", `Status: **${report.status}**`, "",
+        ...(report.stopReason === "no-actionable-failures" ? [`Stopped early after ${report.iterations.length} iteration(s): the ${report.iterations.some(item => item.decision?.retained) ? "kept candidate" : "baseline"} had no failed trials, failed matching calls, or execution errors left to fix.`, ""] : []),
         `MCP baseline: \`${report.baselineCommit}\``, `Evaluations: \`${report.evaluationRoot}\` (sha256 \`${report.evaluationDigest}\`)`, "",
         `Skills: \`${report.skills ?? "all"}\`${report.skills === "none" ? " (no skills for the improvement agent; trials that load a skill fail the run)" : ""}`, "",
-        ...(report.baseline ? [`Baseline pass rate: ${percentage(report.baseline.passRate)}; score: ${percentage(report.baseline.score)}.${report.baseline.skillTrials ? ` ${report.baseline.skillTrials} trial(s) loaded or invoked skills.` : ""}${report.baseline.cliCalls ? ` ${report.baseline.cliTrials} of ${report.baseline.count} trials also ran az/azd in a shell (${report.baseline.cliCalls} calls).` : ""}`, ""] : []),
+        ...(report.baseline ? [`Baseline pass rate: ${percentage(report.baseline.passRate)}; score: ${percentage(report.baseline.score)}.${report.baseline.skillTrials ? ` ${report.baseline.skillTrials} trial(s) loaded or invoked skills.` : ""}${report.baseline.cliCalls ? ` ${report.baseline.cliTrials} of ${report.baseline.count} trials also ran az/azd in a shell (${report.baseline.cliCalls} calls).` : ""}${report.baseline.judgeErrors ? ` ${report.baseline.judgeErrors} trial(s) still had LLM judge errors after re-grading and count as execution errors.` : ""}`, ""] : []),
         ...(hasObjective ? [`Baseline matching tool failures per trial: ${failures(report.baseline)}; recovery rate: ${report.baseline.toolFailures.recoveryRate === null ? "-" : percentage(report.baseline.toolFailures.recoveryRate)}.`, ""] : []),
         `| Iteration | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""} az CLI trials / calls | Agent credits | Agent tokens (in / out) | Decision | Notes |`, `| --- | --- | --- |${hasObjective ? " --- |" : ""} --- | --- | --- | --- | --- |`, ...rows, "",
         ...heldOutSection,
@@ -449,9 +461,14 @@ export async function runHillclimb(options, dependencies = {}) {
         const baselineTrials = await runEvaluation(baselineBinary, development, "baseline-results");
         writeJson(path.join(directory, "baseline-trials.json"), baselineTrials);
         report.baseline = summarize(baselineTrials);
-        let incumbent = report.baseline, incumbentPatch, feedbackTrials = baselineTrials;
+        let incumbent = report.baseline, incumbentPatch, incumbentTrials = baselineTrials, feedbackTrials = baselineTrials;
         let acceptedBinary, previous, outcome;
         for (let iteration = 1; iteration <= iterations; iteration++) {
+            if (!hasActionableFailures(incumbentTrials, spec)) {
+                report.stopReason = "no-actionable-failures";
+                console.log(`Stopping before iteration ${iteration}: the ${incumbentPatch ? "incumbent candidate" : "baseline"} has no failed trials, failed matching calls, or execution errors.`);
+                break;
+            }
             const candidate = createSource(`candidate-${iteration}`, incumbentPatch);
             const artifacts = path.join(directory, `iteration-${iteration}`);
             fs.mkdirSync(artifacts);
@@ -519,6 +536,7 @@ export async function runHillclimb(options, dependencies = {}) {
                 if (entry.decision.retained) {
                     incumbent = entry.summary;
                     incumbentPatch = patch;
+                    incumbentTrials = trials;
                 }
                 if (entry.decision.accepted) {
                     report.acceptedPatch = patch;
@@ -553,8 +571,8 @@ export async function runHillclimb(options, dependencies = {}) {
     return report;
 }
 
-// The improvement agent's input, modeled on GitHub-Copilot-for-Azure's failure packet: why the previous candidate was not
-// kept, then only the trials that need attention, worst first, with grader evidence and the answer the model gave.
+// The improvement agent's input: why the previous candidate was not kept, then only the trials that need attention,
+// worst first, with grader evidence and the answer the model gave.
 export function feedbackPacket(spec, trials, outcome) {
     const failedCalls = trial => trial.toolFailures?.failures ?? 0;
     const quote = text => text.split(/\r?\n/).map(line => `> ${line}`);

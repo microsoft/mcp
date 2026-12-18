@@ -11,6 +11,7 @@
       read-blob fails with 503 while DNS still resolves privately and health stays 200.
     - snat-pressure: seeds baseline, outbound connection-pressure, and recovery telemetry for a public
       partner API, then applies the same route as an unrelated, competing failure.
+    - none: injects nothing, leaving a healthy control lab whose blob reads keep succeeding.
 
     Redeploying with New-TestResources.ps1 -Force resets the route table and storage networking, after
     which this script injects the fault again.
@@ -178,6 +179,14 @@ try {
     }
     Wait-ForTrace $baseline.CorrelationId 'the successful blob-read trace'
     Write-Step 'Baseline is healthy: blob reads succeed through the private endpoint.'
+    $subscriptionId = (Get-AzContext).Subscription.Id
+
+    if ($faultMode -eq 'none') {
+        Assert-HostStorageUnchanged
+        Write-Step 'Lab is ready: no fault injected; health and read-blob both return 200.'
+        Write-Host "Pass to the hill-climber: --param HEALTHY_RESOURCE_GROUP=$ResourceGroupName --param SUBSCRIPTION=$subscriptionId"
+        return
+    }
 
     if ($faultMode -eq 'snat-pressure') {
         foreach ($window in @(@{ Load = 'baseline'; Status = 200 }, @{ Load = 'pressure'; Status = 503 }, @{ Load = 'recovery'; Status = 200 })) {
@@ -206,7 +215,6 @@ try {
     Wait-ForTrace $failedRead.CorrelationId 'the failed blob-read trace'
     Assert-HostStorageUnchanged
 
-    $subscriptionId = (Get-AzContext).Subscription.Id
     Write-Step 'Lab is ready: health is 200, read-blob is 503, and storage DNS still resolves privately.'
     $placeholder = if ($faultMode -eq 'snat-pressure') { 'SNAT_RESOURCE_GROUP' } else { 'ROUTING_RESOURCE_GROUP' }
     Write-Host "Pass to the hill-climber: --param $placeholder=$ResourceGroupName --param SUBSCRIPTION=$subscriptionId"
