@@ -18,7 +18,7 @@ namespace Azure.Mcp.Tools.Storage.Commands.Account;
     Id = "eb2363f1-f21f-45fc-ad63-bacfbae8c45c",
     Name = "get",
     Title = "Get Storage Account Details",
-    Description = "Retrieves detailed information about Azure Storage accounts, including account name, location, SKU, kind, hierarchical namespace status, HTTPS-only settings, and blob public access configuration. If a specific account name is not provided, the command will return details for all accounts in a subscription. Note: this queries Azure Resource Graph, which can lag a few minutes behind the actual resource state - a storage account created immediately beforehand may not appear yet.",
+    Description = "Retrieves detailed information about Azure Storage accounts, including account name, location, SKU, kind, hierarchical namespace status, HTTPS-only settings, blob public access configuration, public network access, and network firewall rules (networkAcls: defaultAction, bypass, IP rules, virtual network rules, and resource access rules). Trusted Microsoft services such as Azure File Sync, Azure Backup, and Azure Site Recovery pass a defaultAction Deny firewall only when bypass includes AzureServices; resource access rules only admit specific resource instances that authenticate with a managed identity. Use it to check whether the storage firewall allows or blocks access. If a specific account name is not provided, the command will return details for all accounts in a subscription. Note: this queries Azure Resource Graph, which can lag a few minutes behind the actual resource state - a storage account created immediately beforehand may not appear yet.",
     OperationPlane = ToolOperationPlane.Control,
     Destructive = false,
     Idempotent = true,

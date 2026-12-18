@@ -28,6 +28,7 @@ namespace Azure.Mcp.Tools.Storage.Commands;
 [JsonSerializable(typeof(StorageAccountCreateOrUpdateContent))]
 [JsonSerializable(typeof(StorageAccountData))]
 [JsonSerializable(typeof(StorageAccountInfo))]
+[JsonSerializable(typeof(StorageAccountNetworkRuleSet))]
 [JsonSerializable(typeof(StorageAccountResult))]
 [JsonSerializable(typeof(TableListCommand.TableListCommandResult))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

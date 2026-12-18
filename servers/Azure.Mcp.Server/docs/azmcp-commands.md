@@ -6110,7 +6110,7 @@ azmcp storage account create --subscription <subscription> \
 | `--tenant` | No | Azure tenant ID or name. |
 
 ```bash
-# Get detailed properties of Storage accounts
+# Get detailed properties of Storage accounts, including public network access and network firewall rules (networkAcls)
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp storage account get --subscription <subscription> \
                           [--account <account>] \

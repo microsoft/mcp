@@ -153,5 +153,46 @@ public class StorageServiceAccountTests
         Assert.Equal("Succeeded", account.Properties.StorageAccountProvisioningState);
         Assert.Equal(DateTimeOffset.Parse("2026-01-01T00:00:00Z"), account.Properties.CreatedOn);
         Assert.Null(account.Properties.AllowSharedKeyAccess);
+        Assert.Null(account.Properties.NetworkAcls);
+        Assert.Null(account.Properties.PublicNetworkAccess);
+    }
+
+    [Fact]
+    public void StorageAccountData_ParsesNetworkAcls()
+    {
+        using var document = JsonDocument.Parse(
+            """
+            {
+              "name": "account",
+              "properties": {
+                "publicNetworkAccess": "Enabled",
+                "networkAcls": {
+                  "defaultAction": "Deny",
+                  "bypass": "AzureServices, Logging",
+                  "ipRules": [{ "value": "203.0.113.0/24", "action": "Allow" }],
+                  "virtualNetworkRules": [{ "id": "/subscriptions/sub/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet/subnets/default", "action": "Allow", "state": "Succeeded" }],
+                  "resourceAccessRules": [{ "tenantId": "tenant", "resourceId": "/subscriptions/sub/resourceGroups/rg/providers/Microsoft.StorageSync/storageSyncServices/sync" }]
+                }
+              }
+            }
+            """);
+
+        var account = StorageAccountData.FromJson(document.RootElement);
+
+        Assert.NotNull(account?.Properties);
+        Assert.Equal("Enabled", account.Properties.PublicNetworkAccess);
+        var acls = account.Properties.NetworkAcls;
+        Assert.NotNull(acls);
+        Assert.Equal("Deny", acls.DefaultAction);
+        Assert.Equal("AzureServices, Logging", acls.Bypass);
+        var ipRule = Assert.Single(acls.IpRules!);
+        Assert.Equal("203.0.113.0/24", ipRule.Value);
+        Assert.Equal("Allow", ipRule.Action);
+        var vnetRule = Assert.Single(acls.VirtualNetworkRules!);
+        Assert.EndsWith("/subnets/default", vnetRule.Id);
+        Assert.Equal("Succeeded", vnetRule.State);
+        var resourceRule = Assert.Single(acls.ResourceAccessRules!);
+        Assert.Equal("tenant", resourceRule.TenantId);
+        Assert.EndsWith("/storageSyncServices/sync", resourceRule.ResourceId);
     }
 }
