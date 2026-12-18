@@ -144,6 +144,22 @@ public sealed class FunctionAppGetCommandTests : SubscriptionCommandUnitTestsBas
     }
 
     [Theory]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(null, true, true)]
+    public void ToFunctionAppInfo_RouteAllReflectsApplicationTrafficAndAllTrafficOverride(bool? allTraffic, bool applicationTraffic, bool expected)
+    {
+        var info = FunctionAppService.ToFunctionAppInfo(new WebSiteData(AzureLocation.EastUS)
+        {
+            Kind = "functionapp",
+            OutboundVnetRouting = new OutboundVnetRouting { IsAllTrafficEnabled = allTraffic, IsApplicationTrafficEnabled = applicationTraffic }
+        });
+
+        Assert.Equal(expected, info.VnetRouteAllEnabled);
+    }
+
+    [Theory]
     [InlineData("--subscription sub123", true)]
     [InlineData("--subscription sub123 --tenant tenant123", true)]
     [InlineData("", false)]

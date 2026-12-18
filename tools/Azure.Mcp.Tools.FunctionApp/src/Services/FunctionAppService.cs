@@ -133,8 +133,12 @@ public sealed class FunctionAppService(IAzureService azureService, ICacheService
                 (int?)flexConfig.ScaleAndConcurrency?.InstanceMemoryMB);
 
         // Flex Consumption always routes VNet-integrated outbound traffic through the VNet; the Route All setting does not apply.
+        // applicationTraffic is the former vnetRouteAllEnabled setting; allTraffic=true enables every routing option.
+        var routing = data.OutboundVnetRouting;
         bool? vnetRouteAllEnabled = flexConsumption is null
-            ? data.OutboundVnetRouting?.IsAllTrafficEnabled ?? data.SiteConfig?.IsVnetRouteAllEnabled
+            ? routing?.IsAllTrafficEnabled == true
+                ? true
+                : routing?.IsApplicationTrafficEnabled ?? routing?.IsAllTrafficEnabled ?? data.SiteConfig?.IsVnetRouteAllEnabled
             : null;
 
         return new(data.Name, data.Id?.ResourceGroupName, data.Location.ToString(), data.AppServicePlanId?.Name,
