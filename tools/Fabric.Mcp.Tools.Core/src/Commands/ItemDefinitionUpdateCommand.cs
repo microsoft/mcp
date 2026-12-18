@@ -69,7 +69,7 @@ public sealed class ItemDefinitionUpdateCommand(
         }
         catch (FabricItemInputException ex)
         {
-            validationResult.Errors.Add(ex.Message);
+            validationResult.AddError(ex.Message, "Invalid item definition input.");
         }
     }
 

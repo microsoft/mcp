@@ -46,7 +46,8 @@ public sealed class UsagePlanEnrollmentCreateCommand(ILogger<UsagePlanEnrollment
 
         if (options.ServiceGroup.Length is < 1 or > 90 || !options.ServiceGroup.All(IsValidServiceGroupNameCharacter))
         {
-            validationResult.Errors.Add("The service group name must be 1 to 90 characters and contain only ASCII letters, numbers, hyphens, underscores, periods, or parentheses.");
+            const string message = "The service group name must be 1 to 90 characters and contain only ASCII letters, numbers, hyphens, underscores, periods, or parentheses.";
+            validationResult.AddError(message, message);
         }
     }
 

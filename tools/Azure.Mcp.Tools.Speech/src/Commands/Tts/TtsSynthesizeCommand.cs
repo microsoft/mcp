@@ -45,13 +45,15 @@ public sealed partial class TtsSynthesizeCommand(ILogger<TtsSynthesizeCommand> l
         // Validate text is not empty
         if (string.IsNullOrWhiteSpace(options.Text))
         {
-            validationResult.Errors.Add("Text cannot be empty or whitespace.");
+            const string message = "Text cannot be empty or whitespace.";
+            validationResult.AddError(message, message);
         }
 
         // Validate output file path
         if (string.IsNullOrWhiteSpace(options.OutputAudio))
         {
-            validationResult.Errors.Add("Output file path cannot be empty.");
+            const string message = "Output file path cannot be empty.";
+            validationResult.AddError(message, message);
         }
         else
         {
@@ -77,7 +79,9 @@ public sealed partial class TtsSynthesizeCommand(ILogger<TtsSynthesizeCommand> l
             }
             catch (ArgumentException ex)
             {
-                validationResult.AddError($"Invalid output file path: {ex.Message}", "Invalid Speech output file path.");
+                validationResult.AddError(
+                    $"Invalid output file path: {ex.Message}",
+                    "Invalid Speech output file path.");
             }
         }
 

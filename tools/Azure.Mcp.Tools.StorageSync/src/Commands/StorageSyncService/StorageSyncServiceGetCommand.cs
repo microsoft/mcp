@@ -37,7 +37,8 @@ public sealed class StorageSyncServiceGetCommand(ILogger<StorageSyncServiceGetCo
 
         if (string.IsNullOrEmpty(options.ResourceGroup) && !string.IsNullOrEmpty(options.Name))
         {
-            validationResult.Errors.Add("Missing Required options: --resource-group is required when --name is specified");
+            const string message = "Missing Required options: --resource-group is required when --name is specified";
+            validationResult.AddError(message, message);
         }
     }
 

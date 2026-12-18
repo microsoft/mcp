@@ -40,39 +40,46 @@ public sealed class DiagnosticsModifyCommand(ILogger<DiagnosticsModifyCommand> l
 
         if (string.IsNullOrWhiteSpace(options.WorkspaceId) && string.IsNullOrWhiteSpace(options.Workspace))
         {
-            validationResult.Errors.Add("Workspace identifier is required. Provide --workspace or --workspace-id.");
+            const string message = "Workspace identifier is required. Provide --workspace or --workspace-id.";
+            validationResult.AddError(message, message);
         }
 
         var effectiveValue = !string.IsNullOrWhiteSpace(options.WorkspaceId) ? options.WorkspaceId : options.Workspace;
         if (!string.IsNullOrWhiteSpace(effectiveValue) && !Guid.TryParse(effectiveValue, out _))
         {
-            validationResult.Errors.Add("Workspace must be a valid GUID. Name-based resolution is not supported for this command.");
+            const string message = "Workspace must be a valid GUID. Name-based resolution is not supported for this command.";
+            validationResult.AddError(message, message);
         }
 
         if (!string.Equals(options.Status, "Enabled", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(options.Status, "Disabled", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--status must be 'Enabled' or 'Disabled'.");
+            const string message = "--status must be 'Enabled' or 'Disabled'.";
+            validationResult.AddError(message, message);
         }
 
         if (string.Equals(options.Status, "Enabled", StringComparison.OrdinalIgnoreCase))
         {
             if (string.IsNullOrWhiteSpace(options.DestinationLakehouseWorkspaceId))
             {
-                validationResult.Errors.Add("--destination-lakehouse-workspace-id is required when --status is Enabled.");
+                const string message = "--destination-lakehouse-workspace-id is required when --status is Enabled.";
+                validationResult.AddError(message, message);
             }
             else if (!Guid.TryParse(options.DestinationLakehouseWorkspaceId, out _))
             {
-                validationResult.Errors.Add("--destination-lakehouse-workspace-id must be a valid GUID.");
+                const string message = "--destination-lakehouse-workspace-id must be a valid GUID.";
+                validationResult.AddError(message, message);
             }
 
             if (string.IsNullOrWhiteSpace(options.DestinationLakehouseItemId))
             {
-                validationResult.Errors.Add("--destination-lakehouse-item-id is required when --status is Enabled.");
+                const string message = "--destination-lakehouse-item-id is required when --status is Enabled.";
+                validationResult.AddError(message, message);
             }
             else if (!Guid.TryParse(options.DestinationLakehouseItemId, out _))
             {
-                validationResult.Errors.Add("--destination-lakehouse-item-id must be a valid GUID.");
+                const string message = "--destination-lakehouse-item-id must be a valid GUID.";
+                validationResult.AddError(message, message);
             }
         }
         else if (string.Equals(options.Status, "Disabled", StringComparison.OrdinalIgnoreCase))
@@ -80,7 +87,8 @@ public sealed class DiagnosticsModifyCommand(ILogger<DiagnosticsModifyCommand> l
             if (!string.IsNullOrWhiteSpace(options.DestinationLakehouseWorkspaceId) ||
                 !string.IsNullOrWhiteSpace(options.DestinationLakehouseItemId))
             {
-                validationResult.Errors.Add("Destination options must be omitted when --status is Disabled.");
+                const string message = "Destination options must be omitted when --status is Disabled.";
+                validationResult.AddError(message, message);
             }
         }
     }

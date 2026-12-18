@@ -36,7 +36,8 @@ public sealed class CloudEndpointCreateCommand(ILogger<CloudEndpointCreateComman
 
         if (options.ChangeEnumerationIntervalDays is < 1 or > 20)
         {
-            validationResult.Errors.Add("Change enumeration interval days must be between 1 and 20.");
+            const string message = "Change enumeration interval days must be between 1 and 20.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -86,7 +86,7 @@ internal static class BackupJobIdParser
     /// <param name="reference">The parsed job reference.</param>
     /// <param name="subscriptionId">The resolved --subscription GUID.</param>
     /// <param name="validationResult">Receives an error when the subscriptions differ.</param>
-    internal static void ValidateSubscription(
+    internal static bool ValidateSubscription(
         BackupJobReference reference,
         string subscriptionId,
         ValidationResult validationResult)
@@ -100,7 +100,10 @@ internal static class BackupJobIdParser
             validationResult.AddError(
                 $"The --job resource ID references subscription '{reference.SubscriptionId}', which does not match --subscription '{subscriptionId}'.",
                 SubscriptionMismatchTelemetryMessage);
+            return true;
         }
+
+        return false;
     }
 
     private static BackupJobReference? ParseResourceId(
@@ -129,12 +132,12 @@ internal static class BackupJobIdParser
         }
 
         // A resource ID can disagree with several options at once; report every mismatch.
-        var errorCount = validationResult.Errors.Count;
+        var hasMismatch = false;
         var reference = new BackupJobReference(id.Name, inferredVaultType, id.SubscriptionId);
 
         if (Guid.TryParse(subscription, out _))
         {
-            ValidateSubscription(reference, subscription!, validationResult);
+            hasMismatch |= ValidateSubscription(reference, subscription!, validationResult);
         }
 
         if (!string.IsNullOrEmpty(resourceGroup) && !string.Equals(id.ResourceGroupName, resourceGroup, StringComparison.OrdinalIgnoreCase))
@@ -142,6 +145,7 @@ internal static class BackupJobIdParser
             validationResult.AddError(
                 $"The --job resource ID references resource group '{id.ResourceGroupName}', which does not match --resource-group '{resourceGroup}'.",
                 ResourceGroupMismatchTelemetryMessage);
+            hasMismatch = true;
         }
 
         if (!string.IsNullOrEmpty(vault) && !string.Equals(id.Parent?.Name, vault, StringComparison.OrdinalIgnoreCase))
@@ -149,6 +153,7 @@ internal static class BackupJobIdParser
             validationResult.AddError(
                 $"The --job resource ID references vault '{id.Parent?.Name}', which does not match --vault '{vault}'.",
                 VaultMismatchTelemetryMessage);
+            hasMismatch = true;
         }
 
         if ((VaultTypeResolver.IsRsv(vaultType) || VaultTypeResolver.IsDpp(vaultType)) &&
@@ -157,9 +162,10 @@ internal static class BackupJobIdParser
             validationResult.AddError(
                 $"The --job resource ID is a '{inferredVaultType}' job, which does not match --vault-type '{vaultType}'.",
                 VaultTypeMismatchTelemetryMessage);
+            hasMismatch = true;
         }
 
-        return validationResult.Errors.Count == errorCount ? reference : null;
+        return hasMismatch ? null : reference;
     }
 
     private static BackupJobReference? AddInvalidFormat(ValidationResult validationResult)

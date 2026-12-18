@@ -40,7 +40,7 @@ internal static class Inventory
         }
         var solution = workspace.CurrentSolution;
         var report = new StringBuilder("# JSON context diagnostic inventory\n\n")
-            .AppendLine("All rules are explicitly enabled for this audit, independently of their disabled build defaults.")
+            .AppendLine("All rules are explicitly enabled for this audit, including for projects that opt out of the build analyzers.")
             .AppendLine("Suppressed diagnostics are included. Counts are actual analyzer diagnostics, not text matches.")
             .AppendLine()
             .AppendLine("| Assembly | Context | Diagnostics |")

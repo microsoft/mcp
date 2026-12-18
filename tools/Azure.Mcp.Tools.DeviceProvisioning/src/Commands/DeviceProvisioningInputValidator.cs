@@ -20,8 +20,8 @@ internal static class DeviceProvisioningInputValidator
             return;
         }
 
-        validationResult.Errors.Add(
-            "--service must be 3-64 characters long, contain only letters, numbers, or hyphens, and start and end with a letter or number.");
+        var message = "--service must be 3-64 characters long, contain only letters, numbers, or hyphens, and start and end with a letter or number.";
+        validationResult.AddError(message, message);
     }
 
     public static void ValidateOptionalIdentifier(
@@ -36,8 +36,8 @@ internal static class DeviceProvisioningInputValidator
 
         if (!IsValidIdentifier(value))
         {
-            validationResult.Errors.Add(
-                $"{optionName} must be at most 128 characters, use letters, numbers, '.', '_', '-', or ':', and start and end with a letter or number.");
+            var message = $"{optionName} must be at most 128 characters, use letters, numbers, '.', '_', '-', or ':', and start and end with a letter or number.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -49,8 +49,8 @@ internal static class DeviceProvisioningInputValidator
         if (string.IsNullOrWhiteSpace(value) ||
             !IsValidIdentifier(value))
         {
-            validationResult.Errors.Add(
-                $"{optionName} values must be 1-128 characters long, use letters, numbers, '.', '_', '-', or ':', and start and end with a letter or number.");
+            var message = $"{optionName} values must be 1-128 characters long, use letters, numbers, '.', '_', '-', or ':', and start and end with a letter or number.";
+            validationResult.AddError(message, message);
         }
     }
 

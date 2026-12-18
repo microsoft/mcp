@@ -51,7 +51,7 @@ public sealed class ItemScheduleListCommand(
         ItemJobRunInput.ValidateContext(options.WorkspaceId, options.ItemId, options.JobType, validationResult);
         if (!FabricContinuationToken.IsValidContinuationToken(options.ContinuationToken))
         {
-            validationResult.Errors.Add(FabricContinuationToken.InvalidContinuationTokenMessage);
+            validationResult.AddError(FabricContinuationToken.InvalidContinuationTokenMessage, FabricContinuationToken.InvalidContinuationTokenMessage);
         }
     }
 

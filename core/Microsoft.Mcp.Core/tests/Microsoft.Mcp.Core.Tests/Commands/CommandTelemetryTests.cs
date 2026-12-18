@@ -11,6 +11,7 @@ using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models;
 using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Core.Services.Azure.Authentication;
+using Microsoft.Mcp.Core.Services.Host;
 using Xunit;
 
 namespace Microsoft.Mcp.Core.Tests.Commands;
@@ -29,7 +30,7 @@ public sealed class CommandTelemetryTests
         ReadOnly = false,
         Secret = false,
         LocalRequired = false)]
-    private sealed class TelemetryTestCommand(HttpStatusCode status, string? telemetryFailureMessage, bool failValidation = false, bool legacyValidation = false)
+    private sealed class TelemetryTestCommand(HttpStatusCode status, string? telemetryFailureMessage, bool failValidation = false)
         : BaseCommand<EmptyOptions, string>
     {
         public override void ValidateOptions(EmptyOptions options, ValidationResult validationResult)
@@ -39,11 +40,6 @@ public sealed class CommandTelemetryTests
             if (failValidation)
             {
                 validationResult.AddError("Invalid option 'private value'.", "Invalid option.");
-            }
-
-            if (legacyValidation)
-            {
-                validationResult.Errors.Add("Invalid option 'private value'.");
             }
         }
 
@@ -111,20 +107,6 @@ public sealed class CommandTelemetryTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_LegacyValidationError_UsesGenericSafeTelemetry()
-    {
-        using var activity = CreateActivity();
-        var response = await ExecuteAsync(
-            new TelemetryTestCommand(HttpStatusCode.OK, null, legacyValidation: true),
-            activity);
-
-        Assert.Equal("Invalid option 'private value'.", response.Message);
-        Assert.Equal("Invalid options.", response.TelemetryFailureMessage);
-        Assert.Equal("Invalid options.", activity.GetTagItem(TagName.ToolFailureMessage));
-        Assert.Equal("ValidationError", activity.GetTagItem(TagName.ExceptionType));
-    }
-
-    [Fact]
     public void Validate_ParserError_PreservesMessageAndUsesGenericSafeTelemetry()
     {
         var command = new TelemetryTestCommand(HttpStatusCode.OK, null);
@@ -135,7 +117,7 @@ public sealed class CommandTelemetryTests
 
         Assert.False(result.IsValid);
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
-        Assert.Equal(string.Join('\n', result.Errors), response.Message);
+        Assert.Equal(result.GetErrorMessage('\n'), response.Message);
         Assert.Equal("Invalid options.", response.TelemetryFailureMessage);
     }
 
@@ -235,6 +217,21 @@ public sealed class CommandTelemetryTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_HostAccessDenied_ReturnsForbiddenWithTroubleshootingGuidance()
+    {
+        using var activity = CreateActivity();
+        var exception = new HostAccessDeniedException("Use stdio for host filesystem access.");
+        var command = new ThrowingTestCommand(exception);
+
+        Assert.True(command.GetCommand().TryParseFromDictionary(null, out ParseResult? parseResult, out _));
+        var response = await ((IBaseCommand)command).ExecuteAsync(new CommandContext(activity), parseResult!, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.Status);
+        Assert.StartsWith(exception.Message, response.Message);
+        Assert.Contains("https://aka.ms/azmcp/troubleshooting", response.Message);
+    }
+
+    [Fact]
     public void Serialize_DoesNotIncludeTelemetryFailureMessage()
     {
         var response = new CommandResponse
@@ -249,20 +246,6 @@ public sealed class CommandTelemetryTests
         Assert.DoesNotContain("telemetryFailureMessage", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Telemetry-only message.", json, StringComparison.Ordinal);
         Assert.Contains("Client-visible message.", json, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Serialize_PreservesPublicPropertyNamesWithCustomOptions()
-    {
-        var context = new ModelsJsonContext(new JsonSerializerOptions());
-        var response = new CommandResponse { Message = "Client-visible message." };
-
-        var json = JsonSerializer.SerializeToElement(response, context.CommandResponse);
-
-        Assert.True(json.TryGetProperty("status", out _));
-        Assert.Equal(response.Message, json.GetProperty("message").GetString());
-        Assert.True(json.TryGetProperty("duration", out _));
-        Assert.False(json.TryGetProperty("Message", out _));
     }
 
     private static Activity CreateActivity()

@@ -94,44 +94,50 @@ public sealed class PoolCreateCommand(
 
         if (!AccountNameValidator.IsValid(options.Account))
         {
-            validationResult.Errors.Add(AccountNameValidator.ErrorMessage);
+            validationResult.AddError(AccountNameValidator.ErrorMessage, AccountNameValidator.ErrorMessage);
         }
 
         if (!Validation.PoolNameValidator.IsValid(options.Pool))
         {
-            validationResult.Errors.Add(Validation.PoolNameValidator.ErrorMessage);
+            validationResult.AddError(Validation.PoolNameValidator.ErrorMessage, Validation.PoolNameValidator.ErrorMessage);
         }
 
         if (options.Size <= 0 || options.Size > 2048)
         {
-            validationResult.Errors.Add("--size must be greater than 0 and less than or equal to 2048.");
+            const string message = "--size must be greater than 0 and less than or equal to 2048.";
+            validationResult.AddError(message, message);
         }
 
         if (!Contains(s_serviceLevels, options.ServiceLevel))
         {
-            validationResult.Errors.Add("--service-level must be one of: Flexible, Premium, Standard, StandardZRS, Ultra.");
+            const string message = "--service-level must be one of: Flexible, Premium, Standard, StandardZRS, Ultra.";
+            validationResult.AddError(message, message);
         }
 
         if (options.QosType is not null && !Contains(s_qosTypes, options.QosType))
         {
-            validationResult.Errors.Add("--qos-type must be one of: Auto, Manual.");
+            const string message = "--qos-type must be one of: Auto, Manual.";
+            validationResult.AddError(message, message);
         }
 
         if (options.EncryptionType is not null && !Contains(s_encryptionTypes, options.EncryptionType))
         {
-            validationResult.Errors.Add("--encryption-type must be one of: Single, Double.");
+            const string message = "--encryption-type must be one of: Single, Double.";
+            validationResult.AddError(message, message);
         }
 
         if (options.CustomThroughputMibps is not null &&
             (!options.ServiceLevel.Equals("Flexible", StringComparison.OrdinalIgnoreCase) ||
              !string.Equals(options.QosType, "Manual", StringComparison.OrdinalIgnoreCase)))
         {
-            validationResult.Errors.Add("--custom-throughput-mibps requires --service-level Flexible and --qos-type Manual.");
+            const string message = "--custom-throughput-mibps requires --service-level Flexible and --qos-type Manual.";
+            validationResult.AddError(message, message);
         }
 
         if (options.CustomThroughputMibps <= 0)
         {
-            validationResult.Errors.Add("--custom-throughput-mibps must be greater than zero.");
+            const string message = "--custom-throughput-mibps must be greater than zero.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Tags is not null)
@@ -140,12 +146,14 @@ public sealed class PoolCreateCommand(
             {
                 if (JsonSerializer.Deserialize(options.Tags, NetAppFilesJsonContext.Default.DictionaryStringString) is null)
                 {
-                    validationResult.Errors.Add("--tags must be a JSON key-value object.");
+                    const string message = "--tags must be a JSON key-value object.";
+                    validationResult.AddError(message, message);
                 }
             }
             catch (JsonException)
             {
-                validationResult.Errors.Add("--tags must be a JSON key-value object with string values.");
+                const string message = "--tags must be a JSON key-value object with string values.";
+                validationResult.AddError(message, message);
             }
         }
     }

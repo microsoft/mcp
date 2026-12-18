@@ -11,11 +11,13 @@ internal static class FolderUpdateInput
     {
         if (!Guid.TryParse(workspaceId, out var workspace) || workspace == Guid.Empty)
         {
-            validation.Errors.Add("--workspace-id must be a nonempty UUID.");
+            const string message = "--workspace-id must be a nonempty UUID.";
+            validation.AddError(message, message);
         }
         if (!Guid.TryParse(folderId, out var folder) || folder == Guid.Empty)
         {
-            validation.Errors.Add("--folder-id must be a nonempty UUID.");
+            const string message = "--folder-id must be a nonempty UUID.";
+            validation.AddError(message, message);
         }
         FolderDisplayName.Validate(displayName, validation);
     }
