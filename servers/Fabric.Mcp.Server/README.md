@@ -418,7 +418,7 @@ Read-only Core retains List/Get Workspace Role Assignment but hides and denies A
 |-----------|-------------|
 | `onelake_list-workspaces` | Lists available Microsoft Fabric workspaces. |
 | `onelake_list-items` | Lists workspace items with high-level metadata. |
-| `onelake_list-items-dfs` | Lists Fabric items via the DFS endpoint. |
+| `onelake_list-items-dfs` | Lists one page of Fabric items via the DFS endpoint. Pass `nextCursor` unchanged as `--cursor` with the same workspace and recursive option to continue. The legacy `--continuation-token` input is still accepted; use only one continuation option. |
 | `onelake_list-files` | Lists files using the hierarchical file-list endpoint. |
 | `onelake_download-file` | Downloads a OneLake file. |
 | `onelake_upload-file` | Uploads a file to OneLake storage. |
