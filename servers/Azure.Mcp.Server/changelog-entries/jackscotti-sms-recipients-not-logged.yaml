@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "The SMS send tool no longer logs phone numbers when sending fails, or recipients' numbers on success."
