@@ -4,6 +4,7 @@
 using System.Net;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure;
+using Azure.Mcp.Core.Services.Azure.Helpers;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Extension.Options;
 using Azure.Mcp.Tools.Extension.Services;
@@ -48,7 +49,7 @@ public sealed class AzqrCommand(
     {
         base.ValidateOptions(options, validationResult);
 
-        if (options.ResourceGroup is not null && !IsValidResourceGroupName(options.ResourceGroup))
+        if (options.ResourceGroup is not null && !AzureResourceNameValidation.IsValidResourceGroupName(options.ResourceGroup))
         {
             const string message = "--resource-group must be a valid Azure resource group name (1-90 characters; letters, digits, _, (, ), -, and ., not ending in .).";
             validationResult.AddError(message, message);
@@ -115,10 +116,4 @@ public sealed class AzqrCommand(
             return response;
         }
     }
-
-    private static bool IsValidResourceGroupName(string? value) =>
-        !string.IsNullOrWhiteSpace(value) &&
-        value.Length <= 90 &&
-        value[^1] != '.' &&
-        value.All(character => char.IsLetterOrDigit(character) || character is '_' or '-' or '.' or '(' or ')');
 }
