@@ -70,6 +70,15 @@ public interface IServiceBusService
         string? tenantId = null,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Peeks queue messages at or after the specified sequence number.</summary>
+    Task<List<ServiceBusReceivedMessage>> PeekQueueMessages(
+        string namespaceName,
+        string queueName,
+        int maxMessages,
+        long? fromSequenceNumber,
+        string? tenantId,
+        CancellationToken cancellationToken);
+
     /// <summary>
     /// Peeks messages from a Service Bus subscription without removing them.
     /// </summary>
@@ -88,4 +97,14 @@ public interface IServiceBusService
         int maxMessages,
         string? tenantId = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Peeks subscription messages at or after the specified sequence number.</summary>
+    Task<List<ServiceBusReceivedMessage>> PeekSubscriptionMessages(
+        string namespaceName,
+        string topicName,
+        string subscriptionName,
+        int maxMessages,
+        long? fromSequenceNumber,
+        string? tenantId,
+        CancellationToken cancellationToken);
 }

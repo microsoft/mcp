@@ -5,8 +5,11 @@ using Microsoft.Mcp.Core.Options;
 
 namespace Azure.Mcp.Tools.ServiceBus.Options.Queue;
 
-public sealed class QueuePeekOptions : BaseQueueOptions
+public sealed class QueuePeekOptions : BaseQueueOptions, ICursorOption
 {
+    [Option(Description = ICursorOption.CursorDescription)]
+    public string? Cursor { get; set; }
+
     /// <summary>
     /// Maximum number of messages to peek from queue.
     /// </summary>
