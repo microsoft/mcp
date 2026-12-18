@@ -156,7 +156,10 @@ test("read-only workflow preserves the exact blocking lint job", () => {
   assert.equal(lint["continue-on-error"], undefined);
   assert.equal(lint.needs, "skill-eval-coverage");
   assert.equal(lint.if, "${{ always() && needs.skill-eval-coverage.outputs.run_lint != 'false' }}");
-  assert.deepEqual(lint.steps.filter((step: WorkflowStep) => step.run).map((step: WorkflowStep) => step.run), ["npm ci", "./eng/skill-eval/node_modules/.bin/vally lint ."]);
+  assert.deepEqual(lint.steps.filter((step: WorkflowStep) => step.run).map((step: WorkflowStep) => step.run), [
+    "pnpm install --frozen-lockfile",
+    "./eng/skill-eval/node_modules/.bin/vally lint .",
+  ]);
   const coverage = workflow.jobs["skill-eval-coverage"];
   assert.deepEqual(coverage.permissions, { contents: "read", "pull-requests": "read" });
   assert.equal(coverage["continue-on-error"], undefined);

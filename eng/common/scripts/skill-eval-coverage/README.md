@@ -10,13 +10,13 @@ mock-handler coverage enforcement.
 ## What happens on a PR
 
 1. The existing **Skill Evaluations** workflow keeps its independent, blocking
-   Vally lint job and its original PR path scope. A read-only coverage job lists
-   changed files on every PR update, including updates that revert all skill
-   changes. Unrelated diffs skip skill-tree reads and do not create comments.
-   Vally lint runs for changes to skills, its dependency project or the source
-   workflow, regardless of coverage warnings. These original lint selectors are
-   fixed independently of the PR's coverage configuration. If scope detection fails, lint
-   still runs rather than being silently skipped.
+   Vally lint job. A read-only coverage job lists changed files on every PR
+   update, including updates that revert all skill changes. Unrelated diffs skip
+   skill-tree reads and do not create comments.
+   Vally lint runs for changes to skills, its dependency project, the root pnpm
+   workspace files, or the source workflow, regardless of coverage warnings.
+   These lint selectors are fixed independently of the PR's coverage configuration.
+   If scope detection fails, lint still runs rather than being silently skipped.
 2. Changes anywhere inside a skill, including its references and Evals, select
    that skill. Renames select both paths. Removing the last Eval warns; removing
    the whole skill skips it. An existing Eval need not change in the same PR.
