@@ -13,7 +13,7 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 /// It calls no backend; it exists to validate the end-to-end hosting, auth and plugin path.
 /// </summary>
 [CommandMetadata(
-    Id = CommandId,
+    Id = "5b7e2c1a-9d4f-4e3b-a6c8-1f0d2e3b4a5c",
     Name = "create",
     Title = "Create Azure Catalyst Inventory",
     Description = "Creates a new, empty Azure Catalyst server inventory for the signed-in user and returns its identifier. " +
@@ -29,7 +29,6 @@ namespace Azure.Mcp.Tools.AzureMigrate.Commands.Inventory;
 public sealed class CreateInventoryCommand(ILogger<CreateInventoryCommand> logger)
     : BaseCommand<CreateInventoryOptions, CreateInventoryCommand.CreateInventoryCommandResult>
 {
-    internal const string CommandId = "5b7e2c1a-9d4f-4e3b-a6c8-1f0d2e3b4a5c";
     internal const string CreatedStatus = "Created";
 
     /// <inheritdoc/>
