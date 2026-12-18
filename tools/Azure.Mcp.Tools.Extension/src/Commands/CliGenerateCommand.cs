@@ -14,7 +14,8 @@ namespace Azure.Mcp.Tools.Extension.Commands;
     Id = "3de4ef37-90bf-41f1-8385-5e870c3ae911",
     Name = "generate",
     Title = "Generate CLI Command",
-    Description = "Generate Azure CLI (az) commands used to accomplish a goal described by the user. This tool incorporates CLI knowledge beyond what you know. Use this tool when the user asks for Azure CLI commands or wants to use the Azure CLI to accomplish something.",
+    Description = "Generate Azure CLI (az) commands for a user-described goal, using CLI knowledge beyond the model's own. Use " +
+        "when the user asks for Azure CLI commands or wants to accomplish something with the Azure CLI.",
     OperationPlane = ToolOperationPlane.NotApplicable,
     Destructive = false,
     Idempotent = true,

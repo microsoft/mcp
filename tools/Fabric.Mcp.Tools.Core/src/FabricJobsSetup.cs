@@ -131,28 +131,17 @@ public sealed class FabricJobsSetup() : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var jobs = new CommandGroup(Name,
-            "Microsoft Fabric Jobs - Submit, request cancellation of, read, or list item jobs, and get, list, create, update, or delete schedules using explicit context.\n" +
-            "Run and Cancel require execution permission and consent. Run may consume compute or change data; Cancel does not promise rollback.\n" +
-            "Run returns submission acceptance; Cancel returns cancellation requested, not a Cancelled job state. Neither automatically retries.\n" +
-            "Use the known job-instance ID in a separate Get call after waiting at least the returned Retry-After guidance.\n" +
-            "Get Job Instance returns status, timing, safe failure metadata, and retry guidance. No tool polls, waits, or retrieves results.\n" +
-            "List Job Instances reads one page only; call again explicitly with the same workspace/item IDs and unchanged token for another page.\n" +
-            "For most items the API reports up to 100 recently completed instances, not a 100-row page cap; active instances have no corresponding limit.\n" +
-            "Listing does not identify an earlier ambiguous Run submission or authorize cancellation. HTTP success does not mean jobs succeeded.\n" +
-            "List Schedules reads one page for workspace/item IDs and an explicit job type; continuation requires the same context and unchanged token.\n" +
-            "Get Schedule reads one snapshot for explicit workspace/item/schedule IDs and job type, without listing or enrichment. Read permission and disclosure consent are required, even in read-only mode.\n" +
-            "A schedule snapshot is not job execution status or proof of an ambiguous mutation outcome, and reading never authorizes a mutation.\n" +
-            "Create Schedule sends one POST with explicit enabled and configuration, returning creation, not job execution or success.\n" +
-            "Update Schedule sends one PATCH for an explicit schedule ID with enabled and full configuration; no hidden Get or merge.\n" +
-            "Updating is not job execution; disabling is not cancellation. Omitted execution data has no documented preservation or clearing guarantee.\n" +
-            "Before consenting, confirm timing: an enabled schedule with a past start may execute immediately, consuming compute or changing data.\n" +
-            "Creation and updates require Fabric permissions and delegated Item.Execute.All plus Item.ReadWrite.All. No preflight or automatic retry is performed.\n" +
-            "Delete Schedule sends one DELETE without a body for explicit workspace/item/schedule IDs and job type. HTTP 200 returns a deletion receipt, not a schedule snapshot.\n" +
-            "Deletion requires consent, Fabric permissions, and delegated Item.ReadWrite.All or the item-specific ReadWrite.All scope. It does not cancel existing jobs or promise rollback.\n" +
-            "Deletion never retries, verifies with a second request, or treats 404 as success. Inspect uncertain outcomes separately before considering another deletion.\n" +
-            "Schedule settings, owner, and execution data may be sensitive. Cron intervals are minutes, not cron expressions. No timezone conversion is performed.\n" +
-            "A schedule's owner identifies its creator or last modifier, separately from item ownership. Confirm the calling identity before updates.\n" +
-            "Schedule IDs, job-instance IDs, and operation IDs are distinct.");
+            "Microsoft Fabric item jobs and schedules, addressed by explicit workspace, item, job-instance, or schedule " +
+            "IDs. Run, cancel, get, or list jobs; get, list, create, update, or delete schedules. Runs may consume compute " +
+            "or change data. Run, cancel, and schedule writes require the relevant permissions and consent. Run and cancel " +
+            "return acceptance receipts, not final state; cancellation may not roll back work. Deleting a schedule does not " +
+            "cancel running jobs. Before consent, confirm timing: an enabled schedule with a past start time may run " +
+            "immediately. Schedule updates replace the full configuration, not a partial patch; set enabled explicitly. " +
+            "Disabling a schedule does not cancel existing jobs. Do not assume omitted execution data is preserved or " +
+            "cleared. Schedule configuration and " +
+            "execution data may be sensitive; obtain consent before disclosure, even in read-only mode. No tool polls or " +
+            "retries; after an uncertain write, inspect the target before another attempt. Verify asynchronous outcomes with " +
+            "job-status tools; use distinct schedule, job-instance, and operation IDs.");
         jobs.AddCommand<ItemJobInstanceCancelCommand>(serviceProvider);
         jobs.AddCommand<ItemJobInstanceGetCommand>(serviceProvider);
         jobs.AddCommand<ItemJobInstanceListCommand>(serviceProvider);

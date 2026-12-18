@@ -30,11 +30,8 @@ public class ServiceBusSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var serviceBus = new CommandGroup(Name,
-            "Service Bus operations - Commands to manage Azure Service Bus queues, topics, and subscriptions " +
-            "for reliable asynchronous messaging and enterprise integration. Supports point-to-point and " +
-            "publish-subscribe patterns, dead-letter handling, and decoupled architectures. Not intended for " +
-            "real-time communication, direct API calls, or database operations. Uses a hierarchical MCP command " +
-            "model with command, parameters, and learn=true.",
+            "Azure Service Bus: get details for queues, topics, and topic subscriptions (including dead-letter counts). Not " +
+            "for real-time communication or database operations.",
             Title);
 
         var queue = new CommandGroup("queue", "Queue operations - Commands for using Azure Service Bus queues.");

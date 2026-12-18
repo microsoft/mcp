@@ -42,12 +42,15 @@ public sealed class AztfexportToolLoadingTests
         var list = await loader.ListToolsHandler(McpTestUtilities.CreateToolListRequest(), TestContext.Current.CancellationToken);
         var tool = Assert.Single(list.Tools);
         Assert.Equal("azureterraform", tool.Name);
-        Assert.StartsWith("Azure Terraform tools - Retrieves AzureRM, AzAPI, and AVM (Azure Verified Modules) Terraform provider documentation", tool.Description);
-        Assert.Contains("export existing Azure resources", tool.Description, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("resource groups", tool.Description);
         Assert.Contains("AzureRM", tool.Description);
         Assert.Contains("AzAPI", tool.Description);
+        Assert.Contains("Azure Verified Modules", tool.Description);
         Assert.Contains("documentation", tool.Description);
+        Assert.Contains("aztfexport command generation", tool.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("export resources", tool.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("resource groups", tool.Description);
+        Assert.Contains("Resource Graph", tool.Description);
+        Assert.Contains("to Terraform", tool.Description, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("conftest", tool.Description);
 
         var request = CreateRequest(true, ResourceTool, "{}");

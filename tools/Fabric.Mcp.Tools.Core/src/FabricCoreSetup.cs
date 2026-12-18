@@ -74,38 +74,16 @@ public class FabricCoreSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var fabricCore = new CommandGroup(Name,
-            "Microsoft Fabric Core Operations - Inspect capacities, discover, create, and update workspaces, and search, create, and manage Fabric items.\n" +
-            "Use this tool when you need to:\n" +
-            "- Get metadata for a known Fabric capacity\n" +
-            "- List accessible Fabric capacities and their metadata\n" +
-            "- List logical workspace folders and their parent relationships by explicit workspace ID\n" +
-            "- Create one logical workspace folder at the root or under an explicitly identified parent\n" +
-            "- Delete one explicitly identified empty logical workspace folder, without changing its contents\n" +
-            "- Get metadata for one logical workspace folder by explicit workspace and folder IDs\n" +
-            "- Move one logical folder and its hierarchy within the same workspace, without enumerating descendants\n" +
-            "- Rename one logical workspace folder by explicit workspace and folder IDs\n" +
-            "- Search the OneLake catalog to discover Fabric items across workspaces\n" +
-            "- Get metadata for an existing Fabric workspace by ID\n" +
-            "- Get metadata for one existing Fabric item by workspace ID and item ID\n" +
-            "- Retrieve an item's definition inline or explicitly export completed parts to a new local directory\n" +
-            "- List accessible workspaces and their management metadata, optionally filtered by the caller's workspace roles\n" +
-            "- Get one workspace role assignment by explicit workspace and assignment IDs, without identity lookups\n" +
-            "- Add one workspace role assignment for an explicit principal and role, without lookups, defaults, or conflict updates\n" +
-            "- Delete one explicitly identified workspace role assignment, without removing the principal or assessing effective access\n" +
-            "- Update one existing workspace role assignment by workspace and assignment IDs with an explicit replacement role\n" +
-            "- List one page of workspace role assignments and returned principal metadata without directory lookups or group expansion\n" +
-            "- List item metadata within a known workspace or folder, optionally filtered by type\n" +
-            "- Move one item and its child items within the same workspace, returning the complete moved-item collection\n" +
-            "- Create new Fabric items, optionally from inline definitions or explicitly selected local definition files\n" +
-            "- Replace a known item's complete definition from inline content or explicitly selected saved files\n" +
-            "- Track accepted long-running operations and read their JSON or empty results\n" +
-            "- Create Fabric workspaces, optionally assigning an existing capacity and domain\n" +
-            "- Rename a known workspace or update or clear its description\n" +
-            "- Delete a known Fabric item, with permanent deletion only by explicit opt-in\n" +
-            "- Delete an explicitly identified workspace and the items under it\n" +
-            "- Manage core Fabric workspace items\n" +
-            "- Submit workspace capacity assignments without waiting for completion\n" +
-            "This tool provides core operations for working with Fabric resources.");
+            "Microsoft Fabric core operations for capacities, workspaces, workspace folders, workspace role assignments, " +
+            "items, item definitions, OneLake catalog search, and long-running operations. Covers: get and list capacities " +
+            "and submit workspace capacity assignments (without waiting); create (optionally with capacity and domain), " +
+            "get, list (optionally filtered by caller role), update, and delete workspaces (deletion removes their items); " +
+            "list, get, create, rename, move within a workspace, and delete empty logical folders; get, list, add, update, " +
+            "and delete workspace role assignments by explicit IDs without directory lookups; search the OneLake catalog " +
+            "for items across workspaces; list, get, create, move, update, and delete items (permanent deletion only by " +
+            "explicit opt-in); get item definitions inline or exported to a new local directory, and replace complete " +
+            "definitions from inline content or selected local files; track accepted long-running operations and read their " +
+            "results.");
 
         fabricCore.AddCommand<CapacityGetCommand>(serviceProvider);
         fabricCore.AddCommand<CapacityListCommand>(serviceProvider);

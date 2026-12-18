@@ -26,9 +26,7 @@ public class AzureIsvSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var datadog = new CommandGroup(Name,
-            "Datadog operations - Commands for managing and monitoring Azure resources through Datadog integration. " +
-            "Includes operations for listing Datadog monitors and retrieving information about monitored Azure " +
-            "resources and their health status.",
+            "Datadog on Azure: list Datadog monitors and get the Azure resources they monitor and their health status.",
             Title);
 
         var monitoredResources = new CommandGroup("monitoredresources", "Datadog monitored resources operations - Commands for listing monitored resources in a specific Datadog monitor.");

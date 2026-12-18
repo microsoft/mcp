@@ -26,9 +26,8 @@ public class ServiceFabricSetup : IAreaSetup
     {
         var serviceFabric = new CommandGroup(
             Name,
-            "Azure Service Fabric operations - Manage and query Azure Service Fabric managed cluster resources " +
-            "across subscriptions. Use when you need visibility into managed cluster nodes, including node " +
-            "status, node types, IP addresses, and fault/upgrade domains.",
+            "Azure Service Fabric managed clusters: get nodes, including node type, status, IP addresses, and fault/upgrade " +
+            "domains; restart selected nodes of a node type.",
             Title);
 
         var managedCluster = new CommandGroup(

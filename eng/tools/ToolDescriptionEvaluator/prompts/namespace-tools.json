@@ -5,7 +5,7 @@
     {
       "id": "",
       "name": "acr",
-      "description": "Azure Container Registry operations - Commands for managing Azure Container Registry resources. Includes operations for listing container registries and managing registry configurations.",
+      "description": "Azure Container Registry: list container registries and their repositories (read-only).",
       "command": "acr"
     },
     {
@@ -17,133 +17,133 @@
     {
       "id": "",
       "name": "aks",
-      "description": "Azure Kubernetes Service operations - Manage and query Azure Kubernetes Service (AKS) resources across subscriptions. Use when you need subscription-scoped visibility into AKS cluster and node pool metadata-including Azure resource IDs, networking endpoints, identity configuration, and provisioning state-for governance or automation. Requires Azure subscription context. Not for kubectl execution, pod lifecycle changes, or in-cluster application deployments-use Kubernetes-native tooling for those tasks.",
+      "description": "Azure Kubernetes Service: query AKS cluster and node pool metadata (resource IDs, network endpoints, identity, provisioning state) across subscriptions. Not for kubectl, pod lifecycle, or in-cluster deployments; use Kubernetes-native tooling.",
       "command": "aks"
     },
     {
       "id": "",
       "name": "appconfig",
-      "description": "App Configuration operations - Commands for managing Azure App Configuration stores and key-value settings. Includes operations for listing configuration stores, managing key-value pairs, setting labels, locking/unlocking settings, and retrieving configuration data.",
+      "description": "Azure App Configuration: list configuration stores and get, set, label, lock, or unlock key-value settings.",
       "command": "appconfig"
     },
     {
       "id": "",
       "name": "applens",
-      "description": "AppLens diagnostic operations - Primary tool for diagnosing and troubleshooting Azure resource issues. Uses conversational AI-powered diagnostics to detect problems, identify root causes, and recommend remediation steps. This tool should be the first choice when users report errors, performance issues, availability problems, or unexpected Azure resource behavior.",
+      "description": "AppLens: first choice for diagnosing Azure resource errors, performance or availability problems, and unexpected behavior. Conversational diagnostics detect issues, identify root causes, and recommend remediation.",
       "command": "applens"
     },
     {
       "id": "",
       "name": "applicationinsights",
-      "description": "Application Insights operations - Commands for listing and managing Application Insights components. \r\nThese commands do not support querying metrics or logs. Use Azure Monitor querying tools for that purpose.",
+      "description": "Application Insights: list profiler-based Code Optimization recommendations. For metrics and logs, use Azure Monitor query tools.",
       "command": "applicationinsights"
     },
     {
       "id": "",
       "name": "appservice",
-      "description": "App Service operations - Commands for managing Azure App Service resources including web apps, databases, and configurations.",
+      "description": "Azure App Service: get web apps and deployments; start, stop, or restart web apps; run diagnostic detectors; get or update app settings; and add database connections.",
       "command": "appservice"
     },
     {
       "id": "",
       "name": "azuremigrate",
-      "description": "Azure Platform Landing Zone operations - Provides best-practice guidance and Terraform-ready generation for Azure Platform Landing Zones. Supports policy and governance changes, naming standards, network topology (hub/spoke/vWAN), identity and subscription design, firewall patterns, and starter module customization aligned to Microsoft's Cloud Adoption Framework. Can generate a complete platform landing zone with configurable parameters (regions, connectivity, security, subscriptions). Use this tool any time a user mentions the words \"Platform Landing Zone\" or needs guidance on modifying or generating Azure Platform Landing Zones.",
+      "description": "Azure Platform Landing Zones: Cloud Adoption Framework best-practice guidance and Terraform generation, including policy/governance, naming, hub/spoke or vWAN networking, identity, subscriptions, firewall patterns, and starter-module customization. Generates complete landing zones from region, connectivity, security, and subscription parameters. Use whenever the user mentions \"Platform Landing Zone\".",
       "command": "azuremigrate"
     },
     {
       "id": "",
       "name": "azureterraformbestpractices",
-      "description": "Returns Terraform best practices for Azure. Call this before generating Terraform code for Azure Providers. \r\n            If this tool needs to be categorized, it belongs to the Azure Best Practices category.",
+      "description": "Return Terraform best practices for Azure. Call before generating Terraform code for Azure providers.",
       "command": "azureterraformbestpractices"
     },
     {
       "id": "",
       "name": "bicepschema",
-      "description": "Bicep schema operations - Commands for working with Azure Bicep Infrastructure as Code (IaC) generation and schema management. Includes operations for retrieving Bicep schemas, templates, and resource definitions to support infrastructure deployment automation.",
+      "description": "Bicep schema: retrieve Azure Bicep resource schemas, templates, and resource definitions for infrastructure-as-code generation.",
       "command": "bicepschema"
     },
     {
       "id": "",
       "name": "cloudarchitect",
-      "description": "Cloud Architecture operations - Commands for generating Azure architecture designs and recommendations based on requirements.",
+      "description": "Cloud Architect: generate Azure architecture designs and recommendations from requirements.",
       "command": "cloudarchitect"
     },
     {
       "id": "",
       "name": "communication",
-      "description": "Communication services operations - Commands for managing Azure Communication Services - supports sending SMS",
+      "description": "Azure Communication Services: send SMS and email messages.",
       "command": "communication"
     },
     {
       "id": "",
       "name": "compute",
-      "description": "Compute operations - Commands for managing and monitoring Azure Virtual Machines (VMs), Virtual Machine Scale Sets (VMSS), and Managed Disks.\r\nThis tool provides comprehensive access to VM lifecycle management, instance monitoring, size discovery, and scale set operations.\r\nUse this tool when you need to list, query, create, or monitor VMs and VMSS instances across subscriptions and resource groups.\r\nDefaults to Standard_D2s_v5 VM size and Ubuntu 24.04 LTS image for VM creation when not specified.\r\nThis tool is a hierarchical MCP command router where sub-commands are routed to MCP servers that require specific fields\r\ninside the \"parameters\" object. To invoke a command, set \"command\" and wrap its arguments in \"parameters\".\r\nSet \"learn=true\" to discover available sub-commands for different Azure Compute operations.\r\nNote that this tool requires appropriate Azure RBAC permissions and will only access compute resources accessible to the authenticated user.",
+      "description": "Azure Compute: list, get, create, update, and delete virtual machines, VM scale sets, and managed disks; change VM power state (start, stop, deallocate, restart). VM and VMSS creation requires --image and defaults to Standard_D2s_v5. Deleting resources is destructive; access is limited to resources permitted by Azure RBAC for the authenticated user.",
       "command": "compute"
     },
     {
       "id": "",
       "name": "confidentialledger",
-      "description": "Azure Confidential Ledger operations - Commands for appending and querying tamper-proof ledger entries backed by TEEs and blockchain-style integrity guarantees. Use these commands to write immutable audit records.",
+      "description": "Azure Confidential Ledger: append and query tamper-proof, immutable ledger entries (TEE-backed, blockchain-style integrity) for audit records.",
       "command": "confidentialledger"
     },
     {
       "id": "",
       "name": "cosmos",
-      "description": "Cosmos DB operations - Commands for managing and querying Azure Cosmos DB resources. Includes operations for accounts, databases, containers, and document queries.",
+      "description": "Azure Cosmos DB: manage and query accounts, databases, containers, and documents.",
       "command": "cosmos"
     },
     {
       "id": "",
       "name": "datadog",
-      "description": "Datadog operations - Commands for managing and monitoring Azure resources through Datadog integration. Includes operations for listing Datadog monitors and retrieving information about monitored Azure resources and their health status.",
+      "description": "Datadog on Azure: list Datadog monitors and get the Azure resources they monitor and their health status.",
       "command": "datadog"
     },
     {
       "id": "",
       "name": "deploy",
-      "description": "Deploy operations - Commands for deploying applications to Azure. Provides sub-commands to generate deployment plans, offer infrastructure-as-code (Bicep/Terraform) guidance, fetch application logs, generate CI/CD pipeline guidance, and produce Azure architecture diagrams based on application topology.",
+      "description": "Azure deployment: generate deployment plans, architecture diagrams, Bicep/Terraform IaC rules, and CI/CD pipeline guidance with Azure-specific constraints; retrieve logs for azd-deployed apps.",
       "command": "deploy"
     },
     {
       "id": "",
       "name": "deviceregistry",
-      "description": "Device Registry operations - Commands to manage Azure Device Registry resources.\r\nAzure Device Registry (ADR) is a unified registry projecting assets and devices as Azure resources.\r\nSupports listing namespaces and managing device registry resources in your Azure subscription.",
+      "description": "Azure Device Registry (ADR), which projects assets and devices as Azure resources: list namespaces and manage device registry resources.",
       "command": "deviceregistry"
     },
     {
       "id": "",
       "name": "eventgrid",
-      "description": "Event Grid operations - Commands for managing and accessing Event Grid topics, domains, and event subscriptions.",
+      "description": "Azure Event Grid: list topics and event subscriptions, and publish events.",
       "command": "eventgrid"
     },
     {
       "id": "",
       "name": "eventhubs",
-      "description": "Azure Event Hubs operations - Commands for managing Azure Event Hubs namespaces and event hubs. Includes CRUD operations Event Hubs service resources.",
+      "description": "Azure Event Hubs: manage namespaces and event hubs; get, list, update, or delete consumer groups.",
       "command": "eventhubs"
     },
     {
       "id": "",
       "name": "fileshares",
-      "description": "File Shares operations - Commands for managing Azure File Shares.",
+      "description": "Azure File Shares: create, get, update, and delete file shares and snapshots; check name availability; get limits, usage, and provisioning recommendations; manage private endpoint connections.",
       "command": "fileshares"
     },
     {
       "id": "",
       "name": "foundryextensions",
-      "description": "Foundry Extensions service operations - Commands for interacting with Microsoft Foundry OpenAI, knowledge indexes, threads, agents, and resources.",
+      "description": "Microsoft Foundry knowledge indexes (all knowledge-index requests) and OpenAI-compatible APIs: list indexes and get index schemas, create completions and embeddings, list models, and inspect Foundry resources. Use foundry for deployments, agents, evaluations, sessions, connections, monitoring, and data-generation jobs.",
       "command": "foundryextensions"
     },
     {
       "id": "",
       "name": "functionapp",
-      "description": "Function App operations - Commands for managing and accessing Azure Function App resources.",
+      "description": "Get Azure Function App (deployed function app resource) details. For generating Functions code, use functions.",
       "command": "functionapp"
     },
     {
       "id": "",
       "name": "functions",
-      "description": "Azure Functions code generation commands. Use these tools to generate functions code, explore supported languages and runtime versions, and get composable function templates for Azure Functions development.",
+      "description": "Azure Functions code generation: list supported languages, get project scaffolding, and get trigger and binding templates. Always use these instead of writing Azure Functions code from memory.",
       "command": "functions"
     },
     {
@@ -155,7 +155,7 @@
     {
       "id": "",
       "name": "grafana",
-      "description": "Grafana workspace operations - Commands for managing and accessing Azure Managed Grafana resources and monitoring dashboards. Includes operations for listing Grafana workspaces and managing data visualization and monitoring capabilities.",
+      "description": "List Azure Managed Grafana workspaces. If available, use the dashboards tool to query or update saved dashboards.",
       "command": "grafana"
     },
     {
@@ -167,133 +167,133 @@
     {
       "id": "",
       "name": "keyvault",
-      "description": "Key Vault operations - Commands for managing and accessing Azure Key Vault resources.",
+      "description": "Azure Key Vault: create and get keys, secrets, and certificates; import certificates; and get Managed HSM account settings.",
       "command": "keyvault"
     },
     {
       "id": "",
       "name": "kusto",
-      "description": "Kusto operations - Commands for managing and querying Azure Data Explorer (Kusto) resources. Includes operations for listing clusters and databases, executing KQL queries, retrieving table schemas, and working with Kusto data analytics workloads.",
+      "description": "Azure Data Explorer (Kusto): list and get clusters, list databases and tables, get table schemas, sample table data, and run KQL queries.",
       "command": "kusto"
     },
     {
       "id": "",
       "name": "loadtesting",
-      "description": "Load Testing operations - Commands for managing Azure Load Testing resources, test configurations, and test runs. Includes operations for creating and managing load test resources, configuring test scripts, executing performance tests, and monitoring test results.",
+      "description": "Azure Load Testing: create and list load test resources, create and get test configurations, and create, update, and get test runs and their results.",
       "command": "loadtesting"
     },
     {
       "id": "",
       "name": "managedlustre",
-      "description": "Azure Managed Lustre operations - Commands for creating, updating, listing and inspecting Azure Managed Lustre file systems (AMLFS) used for high-performance computing workloads. The tool focuses on managing all the aspects related to Azure Managed Lustre file system instances.",
+      "description": "Azure Managed Lustre: create, update, list, and inspect filesystems; configure continuous Blob autoimport and autoexport; create and manage one-time import and capacity-expansion jobs; get SKUs and validate subnet size.",
       "command": "managedlustre"
     },
     {
       "id": "",
       "name": "marketplace",
-      "description": "Marketplace operations - Commands for managing and accessing Azure Marketplace products and offers.",
+      "description": "Azure Marketplace: list and get Marketplace products and offers.",
       "command": "marketplace"
     },
     {
       "id": "",
       "name": "monitor",
-      "description": "Azure Monitor operations - Commands for querying and analyzing Azure Monitor logs and metrics.",
+      "description": "Azure Monitor: list Log Analytics workspaces, tables, and table types; run KQL against workspace and resource logs; query metrics and metric definitions; list activity logs; query distributed traces in Azure Monitor Workspaces with Trace Store; validate and upload log ingestion data; get health models and entity health; manage availability web tests; and guide instrumentation onboarding and enhancement.",
       "command": "monitor"
     },
     {
       "id": "",
       "name": "mysql",
-      "description": "MySQL operations - Commands for managing Azure Database for MySQL Flexible Server resources. Includes operations for listing servers and databases, executing SQL queries, managing table schemas, and configuring server parameters.",
+      "description": "Azure Database for MySQL Flexible Server: list servers, databases, and tables; run SQL queries; get table schemas and server configuration; get or set server parameters.",
       "command": "mysql"
     },
     {
       "id": "",
       "name": "policy",
-      "description": "Manage Azure Policy assignments and definitions using Azure CLI. Retrieve policy assignments, view enforcement modes, and analyze policy compliance across subscriptions.",
+      "description": "Azure Policy: list policy assignments with their definitions and enforcement modes to analyze policy coverage across subscriptions.",
       "command": "policy"
     },
     {
       "id": "",
       "name": "postgres",
-      "description": "PostgreSQL operations - Commands for managing Azure Database for PostgreSQL Flexible Server resources. Includes operations for listing servers and databases, executing SQL queries, managing table schemas, and configuring server parameters.",
+      "description": "Azure Database for PostgreSQL Flexible Server: list servers, databases, and tables; run SQL queries; get table schemas and server configuration; get or set server parameters. Security-sensitive parameters are blocked.",
       "command": "postgres"
     },
     {
       "id": "",
       "name": "pricing",
-      "description": "Azure Retail Pricing operations - Get Azure retail pricing for SKUs, services, regions and compare pricing across different options. For Bicep/ARM template cost estimation, read the template file, extract resource SKUs, then call 'pricing get' for each resource to build a cost estimate.",
+      "description": "Get Azure retail prices for SKUs, services, and regions and compare pricing options. To estimate Bicep/ARM template costs, read the template, extract each resource SKU, and call pricing get per resource.",
       "command": "pricing"
     },
     {
       "id": "",
       "name": "quota",
-      "description": "Quota commands for getting the available regions of specific Azure resource types or checking Azure resource quota and usage",
+      "description": "Azure quotas: check resource quota and usage, and find regions where specific resource types are available.",
       "command": "quota"
     },
     {
       "id": "",
       "name": "redis",
-      "description": "Redis operations - Commands for managing Azure Redis resources. Includes operations for listing Redis resources, databases, and data access policies, in both the Azure Managed Redis and legacy Azure Cache for Redis services, as well as for creating Azure Managed Redis resources.",
+      "description": "Azure Redis: list resources, databases, and data access policies for Azure Managed Redis and legacy Azure Cache for Redis, and create Azure Managed Redis resources.",
       "command": "redis"
     },
     {
       "id": "",
       "name": "resourcehealth",
-      "description": "Resource Health operations - Commands to monitor and diagnose Azure resource health, including availability status and service health events for troubleshooting and monitoring purposes.",
+      "description": "Azure Resource Health: get resource availability status and list service health events to diagnose resource issues.",
       "command": "resourcehealth"
     },
     {
       "id": "",
       "name": "role",
-      "description": "Authorization operations - Commands for managing Azure Role-Based Access Control (RBAC) resources. Includes operations for listing role assignments, managing permissions, and working with Azure security and access management at various scopes.",
+      "description": "Azure RBAC: list role assignments at management-group, subscription, resource-group, or resource scope.",
       "command": "role"
     },
     {
       "id": "",
       "name": "search",
-      "description": "Search operations - Commands to manage and query Azure AI Search services, indexes, and\r\nknowledge sources. Supports enterprise search, document search, and knowledge mining. Not\r\nintended for database queries or Azure Monitor logs. This is a hierarchical MCP command\r\nrouter using the command field and parameters; set learn=true to discover available\r\nsub-commands.",
+      "description": "Azure AI Search: list search services, get and query indexes, and work with knowledge sources and knowledge bases. Not for database queries or Azure Monitor logs.",
       "command": "search"
     },
     {
       "id": "",
       "name": "servicebus",
-      "description": "Service Bus operations - Commands to manage Azure Service Bus queues, topics, and subscriptions for reliable asynchronous messaging and enterprise integration. Supports point-to-point and publish-subscribe patterns, dead-letter handling, and decoupled architectures. Not intended for real-time communication, direct API calls, or database operations. Uses a hierarchical MCP command model with command, parameters, and learn=true.",
+      "description": "Azure Service Bus: get details for queues, topics, and topic subscriptions (including dead-letter counts). Not for real-time communication or database operations.",
       "command": "servicebus"
     },
     {
       "id": "",
       "name": "servicefabric",
-      "description": "Azure Service Fabric operations - Manage and query Azure Service Fabric managed cluster resources across subscriptions. Use when you need visibility into managed cluster nodes, including node status, node types, IP addresses, and fault/upgrade domains.",
+      "description": "Azure Service Fabric managed clusters: get nodes, including node type, status, IP addresses, and fault/upgrade domains; restart selected nodes of a node type.",
       "command": "servicefabric"
     },
     {
       "id": "",
       "name": "signalr",
-      "description": "Azure SignalR operations - Commands for managing Azure SignalR Service resources. Includes operations for listing SignalR services.",
+      "description": "Azure SignalR Service: list and get SignalR service resources.",
       "command": "signalr"
     },
     {
       "id": "",
       "name": "speech",
-      "description": "Speech operations - Commands to work with Azure AI Services Speech, including speech-to-text (STT) recognition,\r\ntext-to-speech (TTS) synthesis, audio processing, and language detection. Uses a hierarchical MCP command model\r\nwith command and parameters; set learn=true to discover sub-commands. Supports multiple audio formats, languages,\r\nand output options.",
+      "description": "Azure AI Speech: transcribe audio, detect language, and synthesize supplied text to an audio file. Synthesis does not read text from an input file.",
       "command": "speech"
     },
     {
       "id": "",
       "name": "sql",
-      "description": "Azure SQL operations - Commands for managing Azure SQL databases, servers, and elastic pools. Includes operations for listing databases, configuring server settings, managing firewall rules, Entra ID administrators, and elastic pool resources.",
+      "description": "Azure SQL: create, get, and delete servers; create, get, update, rename, and delete databases; list, create, and delete server firewall rules; list Entra ID administrators and elastic pools.",
       "command": "sql"
     },
     {
       "id": "",
       "name": "storage",
-      "description": "Storage operations - Commands for creating, listing, getting, and managing Azure Storage accounts,\r\nblob containers, blobs, and tables. Use this tool to create storage accounts, list and get storage\r\naccount details (SKU, location, HNS, HTTPS-only settings), create and list blob containers, list\r\nand get blob properties, upload files to blob storage, and list tables. Covers Azure Blob Storage,\r\nAzure Table Storage, and storage account management. Do not use for Azure Cosmos DB containers,\r\nAzure Container Registry, or Azure Managed Lustre file systems.",
+      "description": "Azure Storage: create, list, and get storage accounts (SKU, location, HNS, HTTPS-only); create and list blob containers; list and get blob properties; upload files to blobs; list tables; and diagnose VM or managed disk throttling through Storage Intelligence. Not for Cosmos DB containers, Container Registry, or Managed Lustre.",
       "command": "storage"
     },
     {
       "id": "",
       "name": "storagesync",
-      "description": "Azure Storage Sync Operations - Commands to manage Azure File Sync resources, including Storage Sync services, sync groups, cloud and server\r\nendpoints, and registered servers. Use this tool to deploy and maintain hybrid cloud file synchronization.",
+      "description": "Azure File Sync: manage Storage Sync services, sync groups, cloud and server endpoints, and registered servers for hybrid file synchronization.",
       "command": "storagesync"
     },
     {
@@ -305,19 +305,19 @@
     {
       "id": "",
       "name": "virtualdesktop",
-      "description": "Azure Virtual Desktop operations - Commands for managing and accessing Azure Virtual Desktop resources. Includes operations for hostpools, session hosts, and user sessions.",
+      "description": "Azure Virtual Desktop: list host pools, session hosts, and user sessions.",
       "command": "virtualdesktop"
     },
     {
       "id": "",
       "name": "wellarchitectedframework",
-      "description": "Azure Well-Architected Framework operations - Commands for accessing guidance, best practices, and recommendations based on the Azure Well-Architected Framework pillars (reliability, security, cost optimization, operational excellence, and performance efficiency).",
+      "description": "Azure Well-Architected Framework guidance for the reliability, security, cost optimization, operational excellence, and performance efficiency pillars.",
       "command": "wellarchitectedframework"
     },
     {
       "id": "",
       "name": "workbooks",
-      "description": "Workbooks operations - Commands for managing Azure Workbooks resources and interactive data visualization dashboards. Includes operations for listing, creating, updating, and deleting workbooks, as well as managing workbook configurations and content.",
+      "description": "Azure Workbooks (interactive monitoring dashboards): list, show, create, update, and delete workbooks.",
       "command": "workbooks"
     },
     {
@@ -329,13 +329,13 @@
     {
       "id": "",
       "name": "extension_cli_generate",
-      "description": "This tool can generate Azure CLI commands to be used with the corresponding CLI tool to accomplish a goal described by the user. This tool incorporates knowledge of the CLI tool beyond what the LLM knows. Always use this tool to generate the CLI command when the user asks for such CLI commands or wants to use the CLI tool to accomplish something.",
+      "description": "Generate Azure CLI (az) commands for a user-described goal, using CLI knowledge beyond the model's own. Use when the user asks for Azure CLI commands or wants to accomplish something with the Azure CLI.",
       "command": "extension cli generate"
     },
     {
       "id": "",
       "name": "extension_cli_install",
-      "description": "This tool can provide installation instructions for the specified CLI tool among Azure CLI (az), Azure Developer CLI (azd) and Azure Functions Core Tools CLI (func). It incorporates knowledge of the CLI tool beyond what the LLM knows. Use this tool to get installation instructions if you attempt to use the CLI tool but it isn't installed.",
+      "description": "Get installation instructions for Azure CLI (az), Azure Developer CLI (azd), or Azure Functions Core Tools (func). Use when one of these is needed but not installed, or the user wants to install one.",
       "command": "extension cli install"
     }
   ],

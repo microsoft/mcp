@@ -25,8 +25,7 @@ public class ContainerAppsSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var containerapps = new CommandGroup(Name,
-            "Azure Container Apps operations - Commands for managing Azure Container Apps resources. Includes " +
-            "operations for listing container apps and managing container app configurations.",
+            "Azure Container Apps: list container apps in a subscription or resource group (read-only).",
             Title);
 
         containerapps.AddCommand<ContainerAppListCommand>(serviceProvider);

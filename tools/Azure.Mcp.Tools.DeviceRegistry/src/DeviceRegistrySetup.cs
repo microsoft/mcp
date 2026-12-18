@@ -24,9 +24,8 @@ public class DeviceRegistrySetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var deviceRegistry = new CommandGroup(Name,
-            "Device Registry operations - Commands to manage Azure Device Registry resources. Azure Device " +
-            "Registry (ADR) is a unified registry projecting assets and devices as Azure resources. Supports " +
-            "listing namespaces and managing device registry resources in your Azure subscription.",
+            "Azure Device Registry (ADR), which projects assets and devices as Azure resources: list namespaces and manage " +
+            "device registry resources.",
             Title);
 
         var namespaceGroup = new CommandGroup("namespace",

@@ -45,9 +45,8 @@ public class SqlSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var sql = new CommandGroup(Name,
-            "Azure SQL operations - Commands for managing Azure SQL databases, servers, and elastic pools. " +
-            "Includes operations for listing databases, configuring server settings, managing firewall rules, " +
-            "Entra ID administrators, and elastic pool resources.",
+            "Azure SQL: create, get, and delete servers; create, get, update, rename, and delete databases; list, create, " +
+            "and delete server firewall rules; list Entra ID administrators and elastic pools.",
             Title);
 
         var database = new CommandGroup("db", "SQL database operations");

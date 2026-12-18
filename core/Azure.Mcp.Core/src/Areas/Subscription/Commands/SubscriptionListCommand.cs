@@ -16,7 +16,10 @@ namespace Azure.Mcp.Core.Areas.Subscription.Commands;
     Id = "72bbe80e-ca42-4a43-8f02-45495bca1179",
     Name = "list",
     Title = "List Azure Subscriptions",
-    Description = "List all Azure subscriptions for the current account. Returns subscriptionId, displayName, state, tenantId, and isDefault for each subscription. The isDefault field indicates the user's default subscription as resolved from the Azure CLI profile (configured via 'az account set') or, if not set there, from the AZURE_SUBSCRIPTION_ID environment variable. When the user has not specified a subscription, prefer the subscription where isDefault is true. If no default can be determined from either source and multiple subscriptions exist, ask the user which subscription to use.",
+    Description = "List Azure subscriptions for the current account. Returns subscriptionId, displayName, state, tenantId, and " +
+        "isDefault. isDefault reflects the Azure CLI default ('az account set') or, if unset, AZURE_SUBSCRIPTION_ID. If " +
+        "the user hasn't specified a subscription, use the one where isDefault is true; if none is default and several " +
+        "exist, ask the user.",
     OperationPlane = ToolOperationPlane.Control,
     Destructive = false,
     Idempotent = true,

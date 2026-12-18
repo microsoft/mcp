@@ -27,12 +27,9 @@ public class AksSetup : IAreaSetup
     {
         // Create AKS command group
         var aks = new CommandGroup(Name,
-            "Azure Kubernetes Service operations - Manage and query Azure Kubernetes Service (AKS) resources " +
-            "across subscriptions. Use when you need subscription-scoped visibility into AKS cluster and node pool " +
-            "metadata—including Azure resource IDs, networking endpoints, identity configuration, and provisioning " +
-            "state—for governance or automation. Requires Azure subscription context. Not for kubectl execution, " +
-            "pod lifecycle changes, or in-cluster application deployments—use Kubernetes-native tooling for those " +
-            "tasks.",
+            "Azure Kubernetes Service: query AKS cluster and node pool metadata (resource IDs, network endpoints, identity, " +
+            "provisioning state) across subscriptions. Not for kubectl, pod lifecycle, or in-cluster deployments; use " +
+            "Kubernetes-native tooling.",
             Title);
 
         // Create AKS subgroups

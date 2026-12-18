@@ -33,9 +33,8 @@ public class MySqlSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var mysql = new CommandGroup(Name,
-            "MySQL operations - Commands for managing Azure Database for MySQL Flexible Server resources. " +
-            "Includes operations for listing servers and databases, executing SQL queries, managing table " +
-            "schemas, and configuring server parameters.",
+            "Azure Database for MySQL Flexible Server: list servers, databases, and tables; run SQL queries; get table " +
+            "schemas and server configuration; get or set server parameters.",
             Title);
 
         // Consolidated hierarchical list command

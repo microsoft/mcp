@@ -38,7 +38,8 @@ public class IoTHubSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var iothub = new CommandGroup(Name,
-            "IoT Hub operations - Commands for managing Azure IoT Hubs.",
+            "Azure IoT Hub: get hubs; list and show devices, device stats, and device twins; run IoT Hub queries; and check " +
+            "routing endpoint health and diagnostics.",
             Title);
 
         var hub = new CommandGroup("hub", "IoT Hub resource operations.");

@@ -23,8 +23,7 @@ public class CloudArchitectSetup : IAreaSetup
     {
         // Create CloudArchitect command group
         var cloudArchitect = new CommandGroup(Name,
-            "Cloud Architecture operations - Commands for generating Azure architecture designs and " +
-            "recommendations based on requirements.",
+            "Cloud Architect: generate Azure architecture designs and recommendations from requirements.",
             Title);
 
         // Register CloudArchitect commands

@@ -14,7 +14,8 @@ namespace Azure.Mcp.Tools.Extension.Commands;
     Id = "464626d0-b9be-4a3b-9f29-858637ab8c10",
     Name = "install",
     Title = "Get CLI installation instructions",
-    Description = "Provide installation instructions for Azure CLI (az), Azure Developer CLI (azd), and Azure Functions Core Tools CLI (func). This tool incorporates CLI knowledge beyond what you know. Use this tool when you need to use one of the aforementioned CLI tools and it isn't installed, or when the user wants to install one of them.",
+    Description = "Get installation instructions for Azure CLI (az), Azure Developer CLI (azd), or Azure Functions Core Tools " +
+        "(func). Use when one of these is needed but not installed, or the user wants to install one.",
     OperationPlane = ToolOperationPlane.NotApplicable,
     Destructive = false,
     Idempotent = true,

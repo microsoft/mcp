@@ -25,9 +25,7 @@ public class GrafanaSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var grafana = new CommandGroup(Name,
-            "Grafana workspace operations - Commands for managing and accessing Azure Managed Grafana resources " +
-            "and monitoring dashboards. Includes operations for listing Grafana workspaces and managing data " +
-            "visualization and monitoring capabilities.",
+            "List Azure Managed Grafana workspaces. If available, use the dashboards tool to query or update saved dashboards.",
             Title);
 
         grafana.AddCommand<WorkspaceListCommand>(serviceProvider);

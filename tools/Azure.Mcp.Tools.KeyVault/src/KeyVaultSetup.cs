@@ -38,7 +38,8 @@ public class KeyVaultSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var keyVault = new CommandGroup(Name,
-            "Key Vault operations - Commands for managing and accessing Azure Key Vault resources.",
+            "Azure Key Vault: create and get keys, secrets, and certificates; import certificates; and get Managed HSM " +
+            "account settings.",
             Title);
 
         var keys = new CommandGroup("key", "Key Vault key operations - Commands for managing and accessing keys in Azure Key Vault.");

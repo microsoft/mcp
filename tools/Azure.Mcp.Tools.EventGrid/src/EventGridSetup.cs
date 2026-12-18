@@ -29,8 +29,7 @@ public class EventGridSetup : IAreaSetup
     {
         // Event Grid top-level group
         var eventGrid = new CommandGroup(Name,
-            "Event Grid operations - Commands for managing and accessing Event Grid topics, domains, and " +
-            "event subscriptions.",
+            "Azure Event Grid: list topics and event subscriptions, and publish events.",
             Title);
 
         // Events subgroup

@@ -26,8 +26,7 @@ public class AzureTerraformBestPracticesSetup : IAreaSetup
         // Register Azure Terraform Best Practices command at the root level
         var azureTerraformBestPractices = new CommandGroup(
             Name,
-            "Returns Terraform best practices for Azure. Call this before generating Terraform code for Azure " +
-            "Providers. If this tool needs to be categorized, it belongs to the Azure Best Practices category.",
+            "Return Terraform best practices for Azure. Call before generating Terraform code for Azure providers.",
             Title
         );
 
