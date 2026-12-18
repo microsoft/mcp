@@ -23,6 +23,7 @@ public sealed class ActivityLogListCommandTests : SubscriptionCommandUnitTestsBa
     [InlineData($"--subscription {_knownSubscription} --resource-name {_knownResourceName} --hours 2", true)]
     [InlineData($"--subscription {_knownSubscription} --resource-name {_knownResourceName} --event-level Error", true)]
     [InlineData($"--subscription {_knownSubscription} --resource-name {_knownResourceName} --top 20", true)]
+    [InlineData($"--subscription {_knownSubscription} --resource-group myResourceGroup", true)]
     [InlineData($"--subscription {_knownSubscription}", false)]
     [InlineData("", false)]
     public async Task ExecuteAsync_ValidatesInputCorrectly(string args, bool shouldSucceed)
@@ -134,6 +135,41 @@ public sealed class ActivityLogListCommandTests : SubscriptionCommandUnitTestsBa
         Assert.Equal(expectedActivityLogs[0].Level, result.ActivityLogs[0].Level);
         Assert.Equal(expectedActivityLogs[1].Description, result.ActivityLogs[1].Description);
         Assert.Equal(expectedActivityLogs[1].Level, result.ActivityLogs[1].Level);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithOnlyResourceGroup_ListsResourceGroupActivityLogs()
+    {
+        // Arrange
+        Service.ListActivityLogs(
+            Arg.Any<string>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<double>(),
+            Arg.Any<ActivityLogEventLevel?>(),
+            Arg.Any<int>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        // Act
+        var response = await ExecuteCommandAsync(
+            "--subscription", _knownSubscription,
+            "--resource-group", "myResourceGroup");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        await Service.Received(1).ListActivityLogs(
+            _knownSubscription,
+            null,
+            "myResourceGroup",
+            null,
+            24.0,
+            null,
+            10,
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]

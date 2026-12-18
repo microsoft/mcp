@@ -20,7 +20,7 @@ public sealed class ResourceLogQueryOptions : ISubscriptionOption
     [Option(Description = MonitorOptionDescriptions.Table)]
     public string? Table { get; set; }
 
-    [Option(Description = "The Azure Resource ID to query logs. Example: /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>")]
+    [Option(Description = "The full Azure Resource ID to query logs for. Example: /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>. For Application Insights telemetry (requests, dependencies, exceptions, traces) of a Function App or web app, use the Application Insights resource ID (/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Insights/components/<name>), not the app's resource ID.")]
     public required string ResourceId { get; set; }
 
     [Option(Description = OptionDescriptions.Tenant)]

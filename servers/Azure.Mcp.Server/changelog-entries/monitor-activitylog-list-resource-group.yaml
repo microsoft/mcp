@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "`monitor activitylog list` failed when asked what changed in a resource group, because `--resource-name` was required and a resource group name is not a resource, so lookup failed with \"Resource not found\". `--resource-name` is now optional: pass only `--resource-group` to list activity logs for every resource in that resource group, including changes to child resources such as route table routes. A validation error explains the choice when neither is given."

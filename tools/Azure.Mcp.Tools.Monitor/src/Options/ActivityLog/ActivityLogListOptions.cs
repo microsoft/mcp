@@ -9,8 +9,8 @@ namespace Azure.Mcp.Tools.Monitor.Options.ActivityLog;
 
 public class ActivityLogListOptions : ISubscriptionOption
 {
-    [Option(Description = "The name of the Azure resource to retrieve activity logs for.")]
-    public required string ResourceName { get; set; }
+    [Option(Description = "The name or full resource ID of the Azure resource to retrieve activity logs for. Omit it and provide the resource group to list activity logs for every resource in that resource group, including changes to child resources such as route table routes.")]
+    public string? ResourceName { get; set; }
 
     [Option(Description = "The type of the Azure resource (e.g., 'Microsoft.Storage/storageAccounts'). Only provide this if needed to disambiguate between multiple resources with the same name.")]
     public string? ResourceType { get; set; }

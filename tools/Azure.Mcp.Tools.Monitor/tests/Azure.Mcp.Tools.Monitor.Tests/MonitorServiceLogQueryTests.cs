@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using Azure.Core;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.Monitor.Models;
 using Azure.Mcp.Tools.Monitor.Services;
@@ -143,5 +144,41 @@ public class MonitorServiceLogQueryTests
 
         Assert.Contains("'AppTraces'", message);
         Assert.Contains("No Application Insights resource", message);
+    }
+
+    [Theory]
+    [InlineData("my-function-app")]
+    [InlineData("not a resource id")]
+    public async Task QueryResourceLogs_ResourceNameInsteadOfId_ThrowsActionableValidationError(string resourceId)
+    {
+        var ex = await Assert.ThrowsAsync<CommandValidationException>(() => _service.QueryResourceLogs(
+            "sub", resourceId, "requests | take 5", null, cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Contains("full Azure resource ID", ex.Message);
+        Assert.Contains("Microsoft.Insights/components", ex.Message);
+    }
+
+    [Fact]
+    public void BuildResourceClassicAppInsightsTableMessage_PointsToApplicationInsightsResources()
+    {
+        var siteId = new ResourceIdentifier("/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.Web/sites/app");
+        const string componentId = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/microsoft.insights/components/insights";
+
+        var message = MonitorService.BuildResourceClassicAppInsightsTableMessage("requests", siteId, [componentId]);
+
+        Assert.Contains("'requests'", message);
+        Assert.Contains("'app'", message);
+        Assert.Contains("--resource-id", message);
+        Assert.Contains(componentId, message);
+    }
+
+    [Fact]
+    public void BuildResourceClassicAppInsightsTableMessage_NoComponents_ReportsNoneFound()
+    {
+        var siteId = new ResourceIdentifier("/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.Web/sites/app");
+
+        var message = MonitorService.BuildResourceClassicAppInsightsTableMessage("traces", siteId, []);
+
+        Assert.Contains("No Application Insights resource was found in resource group 'rg'", message);
     }
 }

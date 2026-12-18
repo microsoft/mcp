@@ -59,7 +59,7 @@ public interface IMonitorService
 
     Task<List<ActivityLogEventData>> ListActivityLogs(
         string subscription,
-        string resourceName,
+        string? resourceName,
         string? resourceGroup = null,
         string? resourceType = null,
         double hours = 24.0,

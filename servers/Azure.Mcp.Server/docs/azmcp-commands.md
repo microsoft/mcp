@@ -4077,6 +4077,14 @@ azmcp monitor activitylog list --subscription <subscription> \
                                --hours: <hours> \
                                --event-level: <event-level> \
                                --top: <top>
+
+# List the activity logs of every resource in a resource group (omit --resource-name)
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp monitor activitylog list --subscription <subscription> \
+                               --resource-group <resource-group> \
+                               [--hours <hours>] \
+                               [--event-level <event-level>] \
+                               [--top <top>]
 ```
 
 #### Log Analytics
@@ -4099,6 +4107,9 @@ azmcp monitor workspace list --subscription <subscription> \
 # .delete, .set, .append, .set-or-append, .set-or-replace, .ingest, .purge, .execute)
 # are rejected.
 # --table is required only when --query is a predefined query name ('recent' or 'errors').
+# --resource-id must be a full resource ID. Application Insights telemetry of an app
+# (requests, dependencies, exceptions, traces) is queried through the Application Insights
+# resource ID (Microsoft.Insights/components), not the app's resource ID.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor resource log query --subscription <subscription> \
                                  --resource-id <resource-id> \

@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "`monitor resource log query` failed with an unhelpful `SEM0100: Failed to resolve table or column expression` error when Application Insights telemetry (`requests`, `dependencies`, `exceptions`, `traces`, ...) of a Function App or web app was queried through the app's resource ID, because that telemetry is recorded under the Application Insights resource, not under the app. The error now explains this and lists the Application Insights resources in the same resource group to pass as `--resource-id`, and the tool description says to query the Application Insights resource ID. Passing a resource name instead of a full resource ID now returns a validation error showing the expected ID format instead of a parse failure."

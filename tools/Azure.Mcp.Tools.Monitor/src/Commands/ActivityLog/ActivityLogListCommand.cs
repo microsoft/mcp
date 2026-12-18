@@ -18,8 +18,8 @@ namespace Azure.Mcp.Tools.Monitor.Commands.ActivityLog;
     Name = "list",
     Title = "List Activity Logs",
     Description = """
-        Always use this tool if user is asking for activity logs for a resource.
-        Lists activity logs for the specified Azure resource over the given prior number of hours.
+        Always use this tool if user is asking for activity logs for a resource or resource group.
+        Lists activity logs for the specified Azure resource, or for every resource in a resource group when only the resource group is given, over the given prior number of hours.
         This command retrieves activity logs to help understand resource deployment history, modification activities, and access patterns.
         Returns activity log events with details including timestamp, operation name, status, and caller information. should be called to help retrieve information about why a resource failed to deploy or may not be working.
         """,
@@ -36,6 +36,17 @@ public sealed class ActivityLogListCommand(ILogger<ActivityLogListCommand> logge
     private readonly ILogger<ActivityLogListCommand> _logger = logger;
     private readonly IMonitorService _monitorService = monitorService;
     public sealed record ActivityLogListCommandResult(List<ActivityLogEventData> ActivityLogs);
+
+    public override void ValidateOptions(ActivityLogListOptions options, ValidationResult validationResult)
+    {
+        base.ValidateOptions(options, validationResult);
+
+        if (string.IsNullOrWhiteSpace(options.ResourceName) && string.IsNullOrWhiteSpace(options.ResourceGroup))
+        {
+            const string message = "Either --resource-name or --resource-group is required. Pass --resource-name for one resource's activity logs, or pass only --resource-group to list activity logs for every resource in that resource group.";
+            validationResult.AddError(message, message);
+        }
+    }
 
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, ActivityLogListOptions options, CancellationToken cancellationToken)
     {

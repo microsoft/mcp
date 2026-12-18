@@ -43,6 +43,7 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
 
         query = BuildQuery(query, table, limit);
         KqlQueryValidator.ValidateQuerySafety(query);
+        var parsedResourceId = ParseResourceIdForLogQuery(resourceId);
 
         var credential = await GetCredential(tenant, cancellationToken);
         var options = AddDefaultPolicies(new LogsQueryClientOptions());
@@ -54,13 +55,30 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
 
         try
         {
-            var response = await client.QueryResourceAsync(
-                ResourceIdentifier.Parse(resourceId),
-                query,
-                timeRange,
-                options: null,
-                cancellationToken);
-            return ParseQueryResults(response.Value.Table);
+            try
+            {
+                var response = await client.QueryResourceAsync(
+                    parsedResourceId,
+                    query,
+                    timeRange,
+                    options: null,
+                    cancellationToken);
+                return ParseQueryResults(response.Value.Table);
+            }
+            catch (RequestFailedException rfe) when (TryGetUnresolvedClassicAppInsightsTable(rfe.Message, out var classicTable)
+                && !IsApplicationInsightsComponent(parsedResourceId))
+            {
+                // Application Insights telemetry is recorded under the Application Insights resource, not under the app it monitors.
+                var components = parsedResourceId.ResourceGroupName == null ? null : await TryListApplicationInsightsComponents(
+                    parsedResourceId.SubscriptionId!,
+                    tenant,
+                    component => string.Equals(component.Id.ResourceGroupName, parsedResourceId.ResourceGroupName, StringComparison.OrdinalIgnoreCase),
+                    cancellationToken);
+                throw new CommandValidationException(BuildResourceClassicAppInsightsTableMessage(classicTable, parsedResourceId, components))
+                {
+                    TelemetrySafeMessage = "Resource log query referenced an Application Insights table on a resource that is not an Application Insights resource."
+                };
+            }
         }
         catch (Exception ex)
         {
@@ -356,6 +374,36 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
         };
     }
 
+    internal static ResourceIdentifier ParseResourceIdForLogQuery(string resourceId)
+    {
+        if (ResourceIdentifier.TryParse(resourceId, out var parsed) && parsed?.SubscriptionId != null)
+        {
+            return parsed;
+        }
+
+        const string message = "--resource-id must be a full Azure resource ID, for example " +
+            "/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Insights/components/<name>. " +
+            "A resource name alone is not accepted; look up the resource's ID (for example with the resource group's resource list) and pass it.";
+        throw new CommandValidationException(message) { TelemetrySafeMessage = message };
+    }
+
+    private static bool IsApplicationInsightsComponent(ResourceIdentifier resourceId)
+        => string.Equals(resourceId.ResourceType.ToString(), "microsoft.insights/components", StringComparison.OrdinalIgnoreCase);
+
+    internal static string BuildResourceClassicAppInsightsTableMessage(string classicTable, ResourceIdentifier resourceId, IReadOnlyList<string>? components)
+    {
+        var message = $"Table '{classicTable}' is Application Insights telemetry, which is not stored under resource '{resourceId.Name}' of type '{resourceId.ResourceType}'. " +
+            "Telemetry from an app (for example a Function App or web app) is recorded under the Application Insights resource it sends data to. " +
+            "Re-run the same query with --resource-id set to that Application Insights resource ID (type Microsoft.Insights/components). ";
+
+        return components switch
+        {
+            null => message + "Could not look up Application Insights resources in the same resource group.",
+            { Count: 0 } => message + $"No Application Insights resource was found in resource group '{resourceId.ResourceGroupName}'; check the app's Application Insights connection to find it.",
+            _ => message + $"Application Insights resources in resource group '{resourceId.ResourceGroupName}': " + string.Join(", ", components)
+        };
+    }
+
     internal async Task<List<string>?> TryListLinkedApplicationInsightsComponents(
         string? workspaceResourceId,
         string subscription,
@@ -367,12 +415,25 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
             return null;
         }
 
+        return await TryListApplicationInsightsComponents(
+            subscription,
+            tenant,
+            component => string.Equals(component.Data.WorkspaceResourceId?.ToString(), workspaceResourceId, StringComparison.OrdinalIgnoreCase),
+            cancellationToken);
+    }
+
+    private async Task<List<string>?> TryListApplicationInsightsComponents(
+        string subscription,
+        string? tenant,
+        Func<ApplicationInsightsComponentResource, bool> filter,
+        CancellationToken cancellationToken)
+    {
         try
         {
             var subscriptionResource = await AzureService.GetSubscription(subscription, tenant, cancellationToken: cancellationToken);
             return await subscriptionResource
                 .GetApplicationInsightsComponentsAsync(cancellationToken)
-                .Where(component => string.Equals(component.Data.WorkspaceResourceId?.ToString(), workspaceResourceId, StringComparison.OrdinalIgnoreCase))
+                .Where(filter)
                 .Select(component => component.Id.ToString())
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
@@ -446,7 +507,7 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
 
     public async Task<List<ActivityLogEventData>> ListActivityLogs(
         string subscription,
-        string resourceName,
+        string? resourceName,
         string? resourceGroup,
         string? resourceType,
         double hours,
@@ -455,23 +516,37 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
         string? tenant,
         CancellationToken cancellationToken)
     {
-        ValidateRequiredParameters((nameof(subscription), subscription), (nameof(resourceName), resourceName));
+        ValidateRequiredParameters((nameof(subscription), subscription));
 
         if (top < 1)
         {
             top = 10;
         }
 
-        // Resolve the resource ID from the resource name
-        var resourceIdentifier = await resourceResolverService.ResolveResourceIdAsync(
-            subscription, resourceGroup, resourceType, resourceName, tenant, cancellationToken);
+        string subscriptionId;
+        string scopeFilter;
+        if (string.IsNullOrEmpty(resourceName))
+        {
+            // Without a resource name, list every event in the resource group, including changes to child resources such as routes.
+            ValidateRequiredParameters((nameof(resourceGroup), resourceGroup));
+            var subscriptionResource = await AzureService.GetSubscription(subscription, tenant, cancellationToken: cancellationToken);
+            subscriptionId = subscriptionResource.Data.SubscriptionId;
+            scopeFilter = $"resourceGroupName eq '{resourceGroup!.Replace("'", "''")}'";
+        }
+        else
+        {
+            // Resolve the resource ID from the resource name
+            var resourceIdentifier = await resourceResolverService.ResolveResourceIdAsync(
+                subscription, resourceGroup, resourceType, resourceName, tenant, cancellationToken);
 
-        string resourceId = resourceIdentifier.ToString();
-        string subscriptionId = resourceIdentifier.SubscriptionId
-            ?? throw new ArgumentException($"Unable to extract subscription ID from resource ID: {resourceId}");
+            string resourceId = resourceIdentifier.ToString();
+            subscriptionId = resourceIdentifier.SubscriptionId
+                ?? throw new ArgumentException($"Unable to extract subscription ID from resource ID: {resourceId}");
+            scopeFilter = $"resourceId eq '{resourceId}'";
+        }
 
         // Get the activity logs from the Azure Management API
-        var activityLogs = await CallActivityLogApiAsync(subscriptionId, resourceId, hours, eventLevel, tenant, cancellationToken);
+        var activityLogs = await CallActivityLogApiAsync(subscriptionId, scopeFilter, hours, eventLevel, tenant, cancellationToken);
 
         // Take only the requested number of logs
         return activityLogs.Take(top).ToList();
@@ -479,7 +554,7 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
 
     private async Task<List<ActivityLogEventData>> CallActivityLogApiAsync(
         string subscriptionId,
-        string resourceId,
+        string scopeFilter,
         double hours,
         ActivityLogEventLevel? eventLevel,
         string? tenant,
@@ -500,7 +575,7 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
         DateTimeOffset endDate = DateTimeOffset.UtcNow;
         string filter = $"eventTimestamp ge '{startDate:yyyy-MM-ddTHH:mm:ss.fffZ}' " +
                        $"and eventTimestamp le '{endDate:yyyy-MM-ddTHH:mm:ss.fffZ}' " +
-                       $"and resourceId eq '{resourceId}'";
+                       $"and {scopeFilter}";
 
         if (eventLevel != null)
         {
