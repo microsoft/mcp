@@ -3641,7 +3641,7 @@ azmcp foundryextensions resource get \
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp functionapp get --subscription <subscription> \
                       [--resource-group <resource-group>] \
-                      [--function-app <function-app-name>]
+                      [--function-app <function-app-name>]   # --resource-group is optional; without it the app is looked up by name across the subscription
 ```
 
 ### Azure Functions Operations

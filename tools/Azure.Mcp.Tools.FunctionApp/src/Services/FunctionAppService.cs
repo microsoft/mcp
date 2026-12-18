@@ -17,6 +17,7 @@ public sealed class FunctionAppService(IAzureService azureService, ICacheService
     private readonly ILogger<FunctionAppService> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     private const string CacheGroup = "functionapp";
+    private const string NameLookupCacheGroup = "functionapp-by-name";
     private static readonly TimeSpan s_cacheDuration = CacheDurations.ServiceData;
 
     public async Task<List<FunctionAppInfo>?> GetFunctionApp(
@@ -62,6 +63,37 @@ public sealed class FunctionAppService(IAzureService azureService, ICacheService
             }
 
             await _cacheService.SetAsync(CacheGroup, cacheKey, functionApps, s_cacheDuration, cancellationToken);
+        }
+        else if (string.IsNullOrEmpty(resourceGroup))
+        {
+            var cacheKey = string.IsNullOrEmpty(tenant)
+                ? CacheKeyBuilder.Build(subscription, functionAppName)
+                : CacheKeyBuilder.Build(subscription, tenant, functionAppName);
+
+            var cachedResults = await _cacheService.GetAsync<List<FunctionAppInfo>>(NameLookupCacheGroup, cacheKey, s_cacheDuration, cancellationToken);
+            if (cachedResults != null)
+            {
+                return cachedResults;
+            }
+
+            await foreach (var site in subscriptionResource.GetWebSitesAsync(cancellationToken).WithCancellation(cancellationToken))
+            {
+                if (string.Equals(site?.Data?.Name, functionAppName, StringComparison.OrdinalIgnoreCase))
+                {
+                    // The subscription listing omits site configuration, so fetch the full site to populate networking settings.
+                    var fullSite = await site!.GetAsync(cancellationToken);
+                    TryAddFunctionApp(fullSite.Value, functionApps);
+                    break;
+                }
+            }
+
+            if (functionApps.Count == 0)
+            {
+                throw new KeyNotFoundException(
+                    $"Function App '{functionAppName}' not found in subscription '{subscription}'. Verify the name, or omit --function-app to list the Function Apps you can access.");
+            }
+
+            await _cacheService.SetAsync(NameLookupCacheGroup, cacheKey, functionApps, s_cacheDuration, cancellationToken);
         }
         else
         {

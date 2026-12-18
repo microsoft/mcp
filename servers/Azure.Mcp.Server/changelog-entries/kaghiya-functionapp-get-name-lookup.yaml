@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "`functionapp get` no longer requires `--resource-group` when `--function-app` is provided. The Function App is looked up by name across the subscription, and if it isn't found, the error names the app and explains how to list available apps."

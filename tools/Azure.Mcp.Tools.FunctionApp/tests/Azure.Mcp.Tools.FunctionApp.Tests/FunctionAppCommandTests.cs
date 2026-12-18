@@ -72,22 +72,21 @@ public sealed class FunctionAppCommandTests(ITestOutputHelper output, TestProxyF
     }
 
     [Fact]
+    [LiveTestOnly]
     public async Task Should_handle_empty_subscription_gracefully()
     {
-        // Function app is provided without a resource group, so the service requires
-        // resource-group alongside function-app, which fails validation before the
-        // (empty) subscription is even resolved.
+        // An empty subscription falls back to the default subscription, and the function app
+        // is then looked up by name across that subscription, returning either the app or a not-found error.
         var result = await CallToolAsync(
             "functionapp_get",
             new()
             {
                 { "subscription", "" },
                 { "function-app", Settings.ResourceBaseName }
-            },
-            resultProcessor: e => e.TryGetProperty("status", out var property) ? property : null);
+            });
 
         Assert.True(result.HasValue);
-        Assert.Equal(400, result.Value.GetInt32());
+        Assert.True(result.Value.TryGetProperty("functionApps", out _) || result.Value.TryGetProperty("message", out _));
     }
 
     [Fact]
@@ -109,22 +108,48 @@ public sealed class FunctionAppCommandTests(ITestOutputHelper output, TestProxyF
 
     [Fact]
     [LiveTestOnly]
-    public async Task Should_validate_required_resource_group_parameter()
+    public async Task Should_get_function_app_without_resource_group()
     {
         // These live tests are intentional: without them, no tests run in Live mode and the runner exits 
         // with code 8 (a failure). We don't want to treat 8 as success, since that could hide a real bug
         // where tests were never added.
+        var listResult = await CallToolAsync(
+            "functionapp_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName }
+            });
+        var name = listResult.AssertProperty("functionApps").EnumerateArray().First().AssertProperty("name").GetString();
+
         var result = await CallToolAsync(
             "functionapp_get",
             new()
             {
                 { "subscription", Settings.SubscriptionId },
-                { "function-app", Settings.ResourceBaseName }
-            },
-            resultProcessor: e => e.TryGetProperty("status", out var property) ? property : null);
+                { "function-app", name }
+            });
+
+        var functionApp = Assert.Single(result.AssertProperty("functionApps").EnumerateArray());
+        Assert.Equal(name, functionApp.AssertProperty("name").GetString());
+        Assert.Equal(Settings.ResourceGroupName, functionApp.AssertProperty("resourceGroupName").GetString(), ignoreCase: true);
+    }
+
+    [Fact]
+    [LiveTestOnly]
+    public async Task Should_return_not_found_for_unknown_function_app_without_resource_group()
+    {
+        var result = await CallToolAsync(
+            "functionapp_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "function-app", "nonexistent-functionapp" }
+            });
 
         Assert.True(result.HasValue);
-        Assert.Equal(400, result.Value.GetInt32());
+        result.Value.AssertProperty("message");
+        Assert.Equal("KeyNotFoundException", result.Value.AssertProperty("type").GetString());
     }
 
     [Fact]
@@ -197,16 +222,6 @@ public sealed class FunctionAppCommandTests(ITestOutputHelper output, TestProxyF
     [Fact]
     public async Task Should_validate_required_parameters_for_get_command()
     {
-        // Missing resource-group when function-app is specified - validation catches it
-        var missingRg = await CallToolAsync(
-            "functionapp_get",
-            new()
-            {
-                { "subscription", Settings.SubscriptionId },
-                { "function-app", "name-test" }
-            });
-        Assert.False(missingRg.HasValue);
-
         // Missing subscription with resource-group and function-app falls back to default subscription
         // but resource group 'rg-test' doesn't exist, resulting in an error
         var missingSub = await CallToolAsync(

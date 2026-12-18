@@ -18,8 +18,8 @@ namespace Azure.Mcp.Tools.FunctionApp.Commands.FunctionApp;
     Name = "get",
     Title = "Get Azure Function App Details",
     Description = """
-        Gets Azure Function App details. Lists all Function Apps in the subscription or resource group.  If function app name and resource group
-        is specified, retrieves the details of that specific function app.  Returns the details of Azure Function Apps, including its name,
+        Gets Azure Function App details. Lists all Function Apps in the subscription or resource group. If a function app name is specified,
+        retrieves the details of that specific function app; the resource group is optional and narrows the lookup. Returns the details of Azure Function Apps, including its name,
         location, status, app service plan name, kind, and VNet integration subnet resource ID. For Flex Consumption apps it also returns
         flexConsumption (deployment package storage, runtime, maximum instance count, instance memory); Flex Consumption routes all VNet-integrated
         outbound traffic through the VNet, so vnetRouteAllEnabled is only returned for other plans.
@@ -36,17 +36,6 @@ public sealed class FunctionAppGetCommand(ILogger<FunctionAppGetCommand> logger,
 {
     private readonly ILogger<FunctionAppGetCommand> _logger = logger;
     private readonly IFunctionAppService _functionAppService = functionAppService;
-
-    public override void ValidateOptions(FunctionAppGetOptions options, ValidationResult validationResult)
-    {
-        base.ValidateOptions(options, validationResult);
-
-        if (!string.IsNullOrWhiteSpace(options.FunctionApp) && string.IsNullOrWhiteSpace(options.ResourceGroup))
-        {
-            var message = $"--function-app option requires --resource-group option to be specified.";
-            validationResult.AddError(message, message);
-        }
-    }
 
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, FunctionAppGetOptions options, CancellationToken cancellationToken)
     {

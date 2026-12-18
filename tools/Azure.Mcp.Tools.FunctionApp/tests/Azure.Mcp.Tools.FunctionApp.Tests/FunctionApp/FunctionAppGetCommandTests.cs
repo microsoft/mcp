@@ -293,7 +293,7 @@ public sealed class FunctionAppGetCommandTests : SubscriptionCommandUnitTestsBas
 
     [Theory]
     [InlineData("--subscription sub123 --resource-group rg1 --function-app app1", true)]
-    [InlineData("--subscription sub123 --function-app app1", false)]
+    [InlineData("--subscription sub123 --function-app app1", true)]
     [InlineData("--resource-group rg1 --function-app app1", false)]
     public async Task ExecuteAsync_ValidatesInputCorrectly(string args, bool shouldSucceed)
     {
@@ -331,6 +331,30 @@ public sealed class FunctionAppGetCommandTests : SubscriptionCommandUnitTestsBas
 
         Assert.Equal(expected.Name, result.FunctionApps[0].Name);
         Assert.Equal(expected.ResourceGroupName, result.FunctionApps[0].ResourceGroupName);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithoutResourceGroup_LooksUpFunctionAppByName()
+    {
+        Service.GetFunctionApp("sub123", "app1", Arg.Is<string?>(s => string.IsNullOrEmpty(s)), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns([new("app1", "rg1", "eastus", "plan1", "Running", "app1.azurewebsites.net", null)]);
+
+        var response = await ExecuteCommandAsync("--subscription sub123 --function-app app1");
+
+        var result = ValidateAndDeserializeResponse(response, FunctionAppJsonContext.Default.FunctionAppGetCommandResult);
+        Assert.Equal("rg1", Assert.Single(result.FunctionApps).ResourceGroupName);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithoutResourceGroup_ReturnsNotFoundMessage()
+    {
+        Service.GetFunctionApp(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new KeyNotFoundException("Function App 'app1' not found in subscription 'sub123'."));
+
+        var response = await ExecuteCommandAsync("--subscription sub123 --function-app app1");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.Status);
+        Assert.Contains("Function App 'app1' not found", response.Message);
     }
 
     [Fact]
