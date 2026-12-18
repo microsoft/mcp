@@ -6,6 +6,8 @@ using System.Net;
 using Azure;
 using Azure.Identity;
 using Microsoft.Identity.Client;
+using Microsoft.Mcp.Core.Services.Azure.Authentication;
+using Microsoft.Mcp.Core.Services.Host;
 
 namespace Microsoft.Mcp.Core.Commands;
 
@@ -42,6 +44,8 @@ public abstract class AuthenticatedCommand<
         ArgumentException => HttpStatusCode.BadRequest,
         KeyNotFoundException => HttpStatusCode.NotFound,
         AuthenticationFailedException => HttpStatusCode.Unauthorized,
+        OnBehalfOfUserTokenRequiredException => HttpStatusCode.Forbidden,
+        HostAccessDeniedException => HttpStatusCode.Forbidden,
         RequestFailedException rfEx => (HttpStatusCode)rfEx.Status,
         MsalServiceException msalServiceEx => (HttpStatusCode)msalServiceEx.StatusCode,
         HttpRequestException httpEx => httpEx.StatusCode ?? HttpStatusCode.ServiceUnavailable,

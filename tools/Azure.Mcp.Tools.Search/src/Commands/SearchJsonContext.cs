@@ -12,11 +12,13 @@ namespace Azure.Mcp.Tools.Search.Commands;
 
 [JsonSerializable(typeof(FieldInfo))]
 [JsonSerializable(typeof(IndexGetCommand.IndexGetCommandResult))]
-[JsonSerializable(typeof(IndexQueryCommand.IndexQueryCommandResult))]
 [JsonSerializable(typeof(IndexInfo))]
-[JsonSerializable(typeof(ServiceListCommand.ServiceListCommandResult))]
-[JsonSerializable(typeof(KnowledgeSourceGetCommand.KnowledgeSourceGetCommandResult))]
+[JsonSerializable(typeof(IndexQueryCommand.IndexQueryCommandResult))]
 [JsonSerializable(typeof(KnowledgeBaseGetCommand.KnowledgeBaseGetCommandResult))]
 [JsonSerializable(typeof(KnowledgeBaseRetrieveCommand.KnowledgeBaseRetrieveCommandResult))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(KnowledgeSourceGetCommand.KnowledgeSourceGetCommandResult))]
+[JsonSerializable(typeof(ServiceListCommand.ServiceListCommandResult))]
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal sealed partial class SearchJsonContext : JsonSerializerContext;

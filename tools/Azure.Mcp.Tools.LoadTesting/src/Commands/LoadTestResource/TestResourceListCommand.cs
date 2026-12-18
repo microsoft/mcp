@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.LoadTesting.Models.LoadTestResource;
@@ -58,5 +59,6 @@ public sealed class TestResourceListCommand(ILogger<TestResourceListCommand> log
         return context.Response;
     }
 
-    public sealed record TestResourceListCommandResult(List<TestResource> LoadTest);
+    public sealed record TestResourceListCommandResult(
+        [property: JsonPropertyName("LoadTest")] List<TestResource> LoadTest);
 }

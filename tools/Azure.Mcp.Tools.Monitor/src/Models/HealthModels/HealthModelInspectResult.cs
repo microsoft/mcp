@@ -1,0 +1,22 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License.
+
+using System.ComponentModel;
+using System.Text.Json;
+
+namespace Azure.Mcp.Tools.Monitor.Models.HealthModels;
+
+/// <summary>The selected entities of one health model, a page at a time.</summary>
+public sealed record HealthModelInspectResult(
+    List<HealthModelInspectItem> Entities,
+    [property: Description("How many entities the selection matched in all.")] int Total,
+    [property: Description("Pass to --cursor, with the same other options, for the next page.")]
+    string? NextCursor = null,
+    [property: Description("The model has more entities or relationships than one inspection lists, so the selection is incomplete.")]
+    bool? Truncated = null,
+    [property: Description("The HealthModelSignalDefinition resources the returned signals name, as the CloudHealth API returns them.")]
+    List<JsonElement>? SignalDefinitions = null,
+    [property: Description("The health model's resource ID.")]
+    string? Id = null,
+    [property: Description("When the model was read.")]
+    DateTimeOffset? ReadAt = null);

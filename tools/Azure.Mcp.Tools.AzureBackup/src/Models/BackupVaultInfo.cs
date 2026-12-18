@@ -25,4 +25,6 @@ public sealed record BackupVaultInfo(
     string? CrossRegionRestoreState = null,
     string? EncryptionState = null,
     string? EncryptionKeyUri = null,
-    BackupVaultIdentityDetails? IdentityDetails = null);
+    BackupVaultIdentityDetails? IdentityDetails = null,
+    // Explains a Cross-Region Restore disagreement between the RSV vault resource and its backup storage configuration.
+    string? CrossRegionRestoreNote = null);

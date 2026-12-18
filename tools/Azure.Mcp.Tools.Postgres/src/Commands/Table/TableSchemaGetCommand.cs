@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Postgres.Options.Table;
 using Azure.Mcp.Tools.Postgres.Services;
 using Microsoft.Extensions.Logging;
@@ -51,5 +52,5 @@ public sealed class TableSchemaGetCommand(IPostgresService postgresService, ILog
         return context.Response;
     }
 
-    public sealed record TableSchemaGetCommandResult(List<string> Schema);
+    public sealed record TableSchemaGetCommandResult([property: JsonPropertyName("Schema")] List<string> Schema);
 }

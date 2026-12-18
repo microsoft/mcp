@@ -83,5 +83,5 @@ public sealed class DrillRunGetCommand(ILogger<DrillRunGetCommand> logger, IResi
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record DrillRunGetCommandResult(List<ResourceSummary>? DrillRuns = null, JsonElement DrillRun = default);
+    public sealed record DrillRunGetCommandResult(List<ResourceSummary>? DrillRuns = null, JsonElement? DrillRun = null);
 }

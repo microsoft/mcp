@@ -22,13 +22,22 @@ internal sealed class ResponseFieldSelection(JsonTypeInfo typeInfo, string? coll
     internal string DescriptionSuffix { get; } =
         $"Choices are: {string.Join(", ", typeInfo.Properties.Where(p => p.Get is not null).Select(p => p.Name))}";
 
-    internal static ResponseFieldSelection Create(JsonTypeInfo typeInfo)
+    internal static ResponseFieldSelection Create(JsonTypeInfo typeInfo, string? collectionProperty = null)
     {
-        string? collectionProperty = null;
         var isCollection = false;
         // A one-property wrapper (for example, { "blobs": [...] }) selects fields from
         // each array item, but retains the wrapper so the response shape does not change.
-        if (typeInfo.Kind == JsonTypeInfoKind.Object && typeInfo.Properties.Count == 1)
+        if (collectionProperty is not null)
+        {
+            var property = typeInfo.Properties.FirstOrDefault(p => p.Name == collectionProperty && p.Get is not null);
+            if (property is null || typeInfo.Options.GetTypeInfo(property.PropertyType) is not { Kind: JsonTypeInfoKind.Enumerable } collectionTypeInfo)
+            {
+                throw new InvalidOperationException($"Field selection property '{collectionProperty}' must be a serializable collection.");
+            }
+
+            typeInfo = collectionTypeInfo;
+        }
+        else if (typeInfo.Kind == JsonTypeInfoKind.Object && typeInfo.Properties.Count == 1)
         {
             var property = typeInfo.Properties[0];
             var propertyTypeInfo = typeInfo.Options.GetTypeInfo(property.PropertyType);

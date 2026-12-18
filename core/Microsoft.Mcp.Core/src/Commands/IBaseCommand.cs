@@ -49,10 +49,7 @@ public interface IBaseCommand
     /// </summary>
     JsonTypeInfo? ResultTypeInfo => null;
 
-    /// <summary>
-    /// Gets whether the command supports selecting response fields with <c>--select</c>.
-    /// </summary>
-    bool SupportsFieldSelection => false;
+    internal ResponseFieldSelection? FieldSelection => null;
 
     /// <summary>
     /// Gets the command definition

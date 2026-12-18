@@ -8,10 +8,12 @@ using Microsoft.Mcp.Core.Models.Metadata;
 namespace Azure.Mcp.Core.Areas.Server;
 
 [JsonSerializable(typeof(ExceptionResult))]
-[JsonSerializable(typeof(ToolMetadata))]
 [JsonSerializable(typeof(MetadataDefinition))]
+[JsonSerializable(typeof(ToolMetadata))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
 )]
+#pragma warning disable MSMCPJSON002 // Core maintains separate contexts for different serialization contracts.
 internal sealed partial class CoreJsonContext : JsonSerializerContext;
+#pragma warning restore MSMCPJSON002

@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Tools.Storage.Commands;
 using Azure.Mcp.Tools.Storage.Commands.Blob;
 using Azure.Mcp.Tools.Storage.Models;
@@ -56,6 +57,26 @@ public class BlobUploadCommandTests : CommandUnitTestsBase<BlobUploadCommand, IS
         Assert.Equal(blob, result.Blob);
         Assert.Equal(container, result.Container);
         Assert.Equal(localFilePath, result.UploadedFile);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_DefaultTimestamp_IsRetainedAndNullHashIsOmitted()
+    {
+        Service.UploadBlob(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(new BlobUploadResult("blob", "container", "file.txt", default, "etag", null));
+
+        var response = await ExecuteCommandAsync(
+            "--account", "testaccount", "--container", "container", "--blob", "blob",
+            "--local-file-path", "file.txt");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        Assert.Equal(default, payload.GetProperty("lastModified").GetDateTimeOffset());
+        Assert.Equal("file.txt", payload.GetProperty("uploadedFile").GetString());
+        Assert.False(payload.TryGetProperty("md5Hash", out _));
     }
 
     [Fact]

@@ -1,9 +1,12 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json;
 using Azure.Core;
+using Azure.Core.Pipeline;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.Redis.Services;
+using Azure.ResourceManager;
 using Azure.ResourceManager.Redis.Models;
 using Azure.ResourceManager.Resources;
 using Microsoft.Extensions.Logging;
@@ -16,6 +19,50 @@ public class RedisServiceTests
 {
     private static RedisService CreateService(IAzureService azureService) =>
         new(azureService, Substitute.For<ILogger<RedisService>>());
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task CreateResourceAsync_PreservesDeploymentRequestJson(bool enabled, bool includeModules)
+    {
+        const string subscription = "11111111-1111-1111-1111-111111111111";
+        using var handler = new RedisDeploymentHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+        using var transport = new HttpClientTransport(httpClient);
+        var credential = Substitute.For<TokenCredential>();
+        credential.GetTokenAsync(Arg.Any<TokenRequestContext>(), Arg.Any<CancellationToken>())
+            .Returns(new AccessToken("test-token", DateTimeOffset.UtcNow.AddHours(1)));
+        var client = new ArmClient(credential, subscription, new ArmClientOptions { Transport = transport });
+        var azureService = Substitute.For<IAzureService>();
+        azureService.GetSubscription(subscription, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(client.GetSubscriptionResource(SubscriptionResource.CreateResourceIdentifier(subscription)));
+
+        var resource = await CreateService(azureService).CreateResourceAsync(
+            subscription, "rg1", "cache1", "eastus", null, enabled, enabled,
+            includeModules ? ["RedisJSON"] : null,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal("Creating", resource.Status);
+        Assert.Equal(2, handler.RequestCount);
+        Assert.NotNull(handler.DeploymentBody);
+        using var document = JsonDocument.Parse(handler.DeploymentBody);
+        var properties = document.RootElement.GetProperty("properties");
+        Assert.Equal("Incremental", properties.GetProperty("mode").GetString());
+        var parameters = properties.GetProperty("parameters");
+        var setting = enabled ? "Enabled" : "Disabled";
+        var modulesJson = includeModules ? """[{"name":"RedisJSON"}]""" : "[]";
+        using var expected = JsonDocument.Parse($$"""
+            {
+              "resourceName": { "value": "cache1" },
+              "location": { "value": "eastus" },
+              "skuName": { "value": "Balanced_B0" },
+              "accessKeyAuthenticationEnabled": { "value": "{{setting}}" },
+              "publicNetworkAccess": { "value": "{{setting}}" },
+              "modules": { "value": {{modulesJson}} }
+            }
+            """);
+        Assert.True(JsonElement.DeepEquals(expected.RootElement, parameters), parameters.GetRawText());
+    }
 
     [Fact]
     public async Task ListResourcesAsync_ThrowsKeyNotFoundException_WhenSubscriptionNotFound()

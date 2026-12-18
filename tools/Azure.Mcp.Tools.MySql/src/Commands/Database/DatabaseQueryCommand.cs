@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.MySql.Options.Database;
 using Azure.Mcp.Tools.MySql.Services;
 using Microsoft.Extensions.Logging;
@@ -42,5 +43,5 @@ public sealed class DatabaseQueryCommand(ILogger<DatabaseQueryCommand> logger, I
         return context.Response;
     }
 
-    public sealed record DatabaseQueryCommandResult(List<string> Results);
+    public sealed record DatabaseQueryCommandResult([property: JsonPropertyName("Results")] List<string> Results);
 }

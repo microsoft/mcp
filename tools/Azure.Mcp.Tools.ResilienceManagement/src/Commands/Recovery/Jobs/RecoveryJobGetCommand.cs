@@ -85,5 +85,5 @@ public sealed class RecoveryJobGetCommand(ILogger<RecoveryJobGetCommand> logger,
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record RecoveryJobGetCommandResult(List<ResourceSummary>? RecoveryJobs = null, JsonElement RecoveryJob = default);
+    public sealed record RecoveryJobGetCommandResult(List<ResourceSummary>? RecoveryJobs = null, JsonElement? RecoveryJob = null);
 }

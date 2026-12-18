@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Postgres.Options.Server;
@@ -46,5 +47,5 @@ public sealed class ServerParamGetCommand(IPostgresService postgresService, ILog
         return context.Response;
     }
 
-    public sealed record ServerParamGetCommandResult(string ParameterValue);
+    public sealed record ServerParamGetCommandResult([property: JsonPropertyName("ParameterValue")] string ParameterValue);
 }

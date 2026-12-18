@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Core.Areas.Group.Commands;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tests.Commands;
@@ -14,6 +15,39 @@ namespace Azure.Mcp.Core.Tests.Areas.Group;
 
 public class ResourceListCommandTests : SubscriptionCommandUnitTestsBase<ResourceListCommand, IAzureService>
 {
+    [Fact]
+    public async Task ExecuteAsync_OmitsNullPropertiesAndPreservesEmptyStrings()
+    {
+        Service.GetGenericResources(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>())
+            .Returns(new[]
+            {
+                new GenericResourceInfo("resource1", "resource-id", "Microsoft.Storage/storageAccounts", null!),
+                new GenericResourceInfo("resource2", "other-id", "Microsoft.Storage/storageAccounts", "")
+            }.ToAsyncEnumerable());
+
+        var result = await ExecuteCommandAsync("--subscription", "test-subs-id", "--resource-group", "test-rg");
+
+        Assert.Equal(HttpStatusCode.OK, result.Status);
+        Assert.NotNull(result.Results);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            result.Results.Write(writer);
+        }
+
+        using var document = JsonDocument.Parse(stream.ToArray());
+        var resources = document.RootElement.GetProperty("resources");
+        Assert.Equal("resource1", resources[0].GetProperty("name").GetString());
+        Assert.Equal("resource-id", resources[0].GetProperty("id").GetString());
+        Assert.Equal("Microsoft.Storage/storageAccounts", resources[0].GetProperty("type").GetString());
+        Assert.False(resources[0].TryGetProperty("location", out _));
+        Assert.Equal("", resources[1].GetProperty("location").GetString());
+    }
+
     [Fact]
     public async Task ExecuteAsync_WithValidParameters_ReturnsResources()
     {

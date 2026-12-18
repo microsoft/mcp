@@ -16,6 +16,7 @@ using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Configuration;
 using Microsoft.Mcp.Core.Extensions;
 using Microsoft.Mcp.Core.Helpers;
+using Microsoft.Mcp.Core.Services.Host;
 using Microsoft.Mcp.Core.Services.Http;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -35,6 +36,12 @@ public static partial class ServiceCollectionExtensions
     private static partial Regex ShortNamePattern();
 
     /// <summary>
+    /// Enables compact learn catalogs when full command schemas exceed the response size limit.
+    /// </summary>
+    public static IServiceCollection AddCompactLearnCatalog(this IServiceCollection services) =>
+        services.PostConfigure<ServerRuntimeConfiguration>(options => options.MaxFullLearnResponseLength = 16 * 1024);
+
+    /// <summary>
     /// Adds the Azure MCP server services to the specified <see cref="IServiceCollection"/>.
     /// </summary>
     /// <param name="services">The service collection to add services to.</param>
@@ -42,6 +49,7 @@ public static partial class ServiceCollectionExtensions
     /// <returns>The service collection with MCP server services added.</returns>
     public static IServiceCollection AddAzureMcpServer(this IServiceCollection services, ServerStartOptions serverStartOptions)
     {
+        services.AddHostServices();
         services.AddSingleton(new SsrfProtectionPolicy(serverStartOptions.DangerouslyDisableSsrfProtectionsByNamespace));
         services.AddEndpointValidation();
 
@@ -51,20 +59,18 @@ public static partial class ServiceCollectionExtensions
         services.AddCommandContextAccessor();
 
         // Register ServerRuntimeConfiguration
-        var serverRuntimeConfiguration = new ServerRuntimeConfiguration()
+        services.Configure<ServerRuntimeConfiguration>(configuration =>
         {
-            Transport = serverStartOptions.Transport,
-            Mode = serverStartOptions.Mode ?? ModeTypes.Default,
-            Namespace = serverStartOptions.Namespace,
-            Tool = serverStartOptions.Tool,
-            ReadOnly = serverStartOptions.ReadOnly ?? false,
-            DangerouslyDisableElicitation = serverStartOptions.DangerouslyDisableElicitation,
-            Cloud = serverStartOptions.Cloud,
-            StructuredOutputMode = serverStartOptions.StructuredOutputMode
-        };
-
-        services.AddSingleton(serverRuntimeConfiguration);
-        services.AddSingleton(Options.Create(serverRuntimeConfiguration));
+            configuration.Transport = serverStartOptions.Transport;
+            configuration.Mode = serverStartOptions.Mode ?? ModeTypes.Default;
+            configuration.Namespace = serverStartOptions.Namespace;
+            configuration.Tool = serverStartOptions.Tool;
+            configuration.ReadOnly = serverStartOptions.ReadOnly ?? false;
+            configuration.DangerouslyDisableElicitation = serverStartOptions.DangerouslyDisableElicitation;
+            configuration.Cloud = serverStartOptions.Cloud;
+            configuration.StructuredOutputMode = serverStartOptions.StructuredOutputMode;
+        });
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<ServerRuntimeConfiguration>>().Value);
 
         // Register dependency injected tool loaders and discovery strategies.
         // Always need CommandFactoryToolLoader as it loads tools defined in the microsoft/mcp project.
@@ -115,6 +121,7 @@ public static partial class ServiceCollectionExtensions
                     additionalIncludedTools.Add("extension");
                 }
 
+                var serverRuntimeConfiguration = sp.GetRequiredService<ServerRuntimeConfiguration>();
                 var additionalToolsServerRuntimeConfiguration = new ServerRuntimeConfiguration
                 {
                     Namespace = [.. additionalIncludedTools],
@@ -245,6 +252,7 @@ public static partial class ServiceCollectionExtensions
     /// <param name="assembly">The assembly to use for configuration.</param>
     public static void InitializeConfigurationAndOptions(this IServiceCollection services, Assembly assembly)
     {
+        services.AddHostServices();
         services.AddSingleton(GetConfiguration());
 
         services.AddOptions<McpServerConfiguration>()
@@ -310,6 +318,7 @@ public static partial class ServiceCollectionExtensions
     /// </summary>
     /// <param name="assembly">An assembly to load embedded server information settings from.</param>
     /// <returns>An IConfiguration instance.</returns>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "Loads host configuration during server initialization, not tool requests.")]
     private static IConfiguration GetConfiguration(Assembly? assembly = null)
     {
         var environment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production";

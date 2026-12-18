@@ -138,7 +138,7 @@ internal static class OptionSchemaGenerator
     /// input schema, <c>additionalProperties</c> is intentionally left unset for forward compatibility
     /// with evolving result shapes. Commands supporting field selection make only selectable fields optional.
     /// </summary>
-    public static JsonObject CreateOutputSchema(JsonTypeInfo resultTypeInfo, bool supportsFieldSelection = false)
+    public static JsonObject CreateOutputSchema(JsonTypeInfo resultTypeInfo, ResponseFieldSelection? fieldSelection = null)
     {
         ArgumentNullException.ThrowIfNull(resultTypeInfo);
 
@@ -161,8 +161,8 @@ internal static class OptionSchemaGenerator
             };
         }
 
-        return supportsFieldSelection
-            ? ResponseFieldSelectionSchema.Apply(outputSchema, ResponseFieldSelection.Create(resultTypeInfo).SchemaPath, wrapped)
+        return fieldSelection is not null
+            ? ResponseFieldSelectionSchema.Apply(outputSchema, fieldSelection.SchemaPath, wrapped)
             : outputSchema;
     }
 

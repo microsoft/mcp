@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -38,7 +39,8 @@ public sealed class OneLakeItemListDfsCommand(ILogger<OneLakeItemListDfsCommand>
         base.ValidateOptions(options, validationResult);
         if (string.IsNullOrWhiteSpace(options.WorkspaceId) && string.IsNullOrWhiteSpace(options.Workspace))
         {
-            validationResult.Errors.Add("Workspace identifier is required. Provide --workspace or --workspace-id.");
+            const string message = "Workspace identifier is required. Provide --workspace or --workspace-id.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -73,7 +75,7 @@ public sealed class OneLakeItemListDfsCommand(ILogger<OneLakeItemListDfsCommand>
     protected override HttpStatusCode GetStatusCode(Exception ex) =>
         OneLakeCommandValidators.GetStatusCode(ex, base.GetStatusCode);
 
-    public sealed record OneLakeItemListDfsCommandResult(string? JsonResponse);
+    public sealed record OneLakeItemListDfsCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? JsonResponse);
 }
 
 public sealed class OneLakeItemListDfsOptions

@@ -10,11 +10,11 @@ namespace Azure.Mcp.Tools.FileShares.Models;
 /// Data transfer object for private endpoint connection information.
 /// </summary>
 public sealed record PrivateEndpointConnectionDataSchema(
-    [property: JsonPropertyName("id")] string? Id = null,
-    [property: JsonPropertyName("name")] string? Name = null,
-    [property: JsonPropertyName("type")] string? Type = null,
-    [property: JsonPropertyName("systemData")] SystemDataSchema? SystemData = null,
-    [property: JsonPropertyName("properties")] PrivateEndpointConnectionPropertiesSchema? Properties = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Name = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] SystemDataSchema? SystemData = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] PrivateEndpointConnectionPropertiesSchema? Properties = null)
 {
     /// <summary>
     /// Default constructor for deserialization.
@@ -51,10 +51,10 @@ public sealed record PrivateEndpointConnectionDataSchema(
 /// Properties of a private endpoint connection schema.
 /// </summary>
 public sealed record PrivateEndpointConnectionPropertiesSchema(
-    [property: JsonPropertyName("privateEndpoint")] PrivateEndpointSchema? PrivateEndpoint = null,
-    [property: JsonPropertyName("groupIds")] List<string>? GroupIds = null,
-    [property: JsonPropertyName("privateLinkServiceConnectionState")] PrivateLinkServiceConnectionStateSchema? PrivateLinkServiceConnectionState = null,
-    [property: JsonPropertyName("provisioningState")] string? ProvisioningState = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] PrivateEndpointSchema? PrivateEndpoint = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string>? GroupIds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] PrivateLinkServiceConnectionStateSchema? PrivateLinkServiceConnectionState = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState = null)
 {
     /// <summary>
     /// Default constructor for deserialization.
@@ -66,15 +66,15 @@ public sealed record PrivateEndpointConnectionPropertiesSchema(
 /// Represents a private endpoint resource schema.
 /// </summary>
 public sealed record PrivateEndpointSchema(
-    [property: JsonPropertyName("id")] string? Id = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id = null);
 
 /// <summary>
 /// State of the connection between service consumer and provider schema.
 /// </summary>
 public sealed record PrivateLinkServiceConnectionStateSchema(
-    [property: JsonPropertyName("status")] string? Status = null,
-    [property: JsonPropertyName("description")] string? Description = null,
-    [property: JsonPropertyName("actionsRequired")] string? ActionsRequired = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Status = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Description = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ActionsRequired = null)
 {
     /// <summary>
     /// Default constructor for deserialization.

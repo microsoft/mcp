@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.ManagedLustre.Options.FileSystem.AutoexportJob;
@@ -78,6 +77,6 @@ public sealed class AutoexportJobGetCommand(IManagedLustreService service, ILogg
     }
 
     public sealed record AutoexportJobGetResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Models.AutoexportJob? Job,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<Models.AutoexportJob>? Jobs);
+        Models.AutoexportJob? Job,
+        List<Models.AutoexportJob>? Jobs);
 }

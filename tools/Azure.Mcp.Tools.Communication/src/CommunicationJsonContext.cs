@@ -7,11 +7,12 @@ using Azure.Mcp.Tools.Communication.Models;
 
 namespace Azure.Mcp.Tools.Communication;
 
-[JsonSerializable(typeof(SmsResult))]
-[JsonSerializable(typeof(SmsSendCommandResult))]
 [JsonSerializable(typeof(EmailSendCommand.EmailSendCommandResult))]
 [JsonSerializable(typeof(EmailSendResult))]
+[JsonSerializable(typeof(SmsResult))]
+[JsonSerializable(typeof(SmsSendCommandResult))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     GenerationMode = JsonSourceGenerationMode.Metadata)]
 internal partial class CommunicationJsonContext : JsonSerializerContext;

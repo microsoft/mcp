@@ -2,10 +2,14 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Schema;
 using Azure.Mcp.Tools.WellArchitectedFramework.Commands;
 using Azure.Mcp.Tools.WellArchitectedFramework.Commands.ServiceGuide;
 using Azure.Mcp.Tools.WellArchitectedFramework.Services.ServiceGuide;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Tests.Client;
 using Xunit;
 
@@ -88,6 +92,46 @@ public class ServiceGuideGetCommandTests : CommandUnitTestsBase<ServiceGuideGetC
         Assert.Contains("To get guidance for a specific service, use this command with the --service <service-name> option", result.Guidance[0]);
         // Should contain at least some common service names
         Assert.Contains("app-service", result.Guidance[0]);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("--service app-service")]
+    public async Task ExecuteAsync_SerializesCamelCaseGuidanceMatchingOutputSchema(string args)
+    {
+        var response = await ExecuteCommandAsync(args);
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        var property = Assert.Single(payload.EnumerateObject());
+        Assert.Equal("guidance", property.Name);
+        Assert.Equal(JsonValueKind.Array, property.Value.ValueKind);
+        Assert.Equal(JsonValueKind.String, Assert.Single(property.Value.EnumerateArray()).ValueKind);
+
+        var schema = JsonSchemaExporter.GetJsonSchemaAsNode(
+            WellArchitectedFrameworkJsonContext.Default.ServiceGuideGetCommandResult,
+            new JsonSchemaExporterOptions { TreatNullObliviousAsNonNullable = true });
+        Assert.Equal("object", schema["type"]?.GetValue<string>());
+        var schemaProperty = Assert.Single(Assert.IsType<JsonObject>(schema["properties"]));
+        Assert.Equal(property.Name, schemaProperty.Key);
+        Assert.Equal("array", schemaProperty.Value?["type"]?.GetValue<string>());
+        Assert.Equal("string", schemaProperty.Value?["items"]?["type"]?.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("""{"guidance":null}""", "{}")]
+    [InlineData("""{"guidance":[]}""", """{"guidance":[]}""")]
+    public void ResponseResult_OmitsNullGuidanceButPreservesEmptyGuidance(string input, string expected)
+    {
+        // Null can be read from JSON even though normal command execution always supplies guidance.
+        var typeInfo = WellArchitectedFrameworkJsonContext.Default.ServiceGuideGetCommandResult;
+        var result = JsonSerializer.Deserialize(input, typeInfo);
+        Assert.NotNull(result);
+
+        var responseResult = ResponseResult.Create(result, typeInfo);
+
+        Assert.Equal(expected, JsonSerializer.Serialize(responseResult));
     }
 
     [Theory]

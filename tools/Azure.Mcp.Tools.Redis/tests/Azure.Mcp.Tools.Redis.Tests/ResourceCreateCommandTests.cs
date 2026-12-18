@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.Redis.Commands;
 using Azure.Mcp.Tools.Redis.Models;
@@ -21,6 +22,7 @@ public class ResourceCreateCommandTests : SubscriptionCommandUnitTestsBase<Resou
         Assert.Equal("create", command.Name);
         Assert.NotNull(command.Description);
         Assert.NotEmpty(command.Description);
+        Assert.Null(Command.ResultTypeInfo);
     }
 
     [Theory]
@@ -110,6 +112,30 @@ public class ResourceCreateCommandTests : SubscriptionCommandUnitTestsBase<Resou
             Arg.Any<string[]?>(),
             Arg.Any<string?>(),
             Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_SerializesIdentityEnabled(bool enabled)
+    {
+        Service.CreateResourceAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
+            Arg.Any<bool?>(), Arg.Any<bool?>(), Arg.Any<string[]?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(new Resource { Identity = new() { SystemAssignedIdentity = new() { Enabled = enabled } } });
+
+        var response = await ExecuteCommandAsync("--subscription", "sub123", "--resource-group", "test-rg",
+            "--resource", "test-redis", "--location", "eastus");
+        Assert.NotNull(response.Results);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            response.Results.Write(writer);
+        }
+        using var json = JsonDocument.Parse(stream.ToArray());
+        var identity = json.RootElement.GetProperty("resource").GetProperty("identity").GetProperty("systemAssignedIdentity");
+        Assert.Equal(enabled, identity.GetProperty("enabled").GetBoolean());
+        Assert.False(identity.TryGetProperty("tenantId", out _));
     }
 
     [Fact]

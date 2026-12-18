@@ -6,10 +6,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using Azure.Mcp.Tools.AppConfig.Commands.KeyValue;
-using Azure.Mcp.Tools.AppConfig.Commands.KeyValue.Lock;
-using Azure.Mcp.Tools.Compute.Commands.Vm;
-using Azure.Mcp.Tools.ResilienceManagement.Commands.Recovery.Plans;
 using Microsoft.Mcp.Core.Areas.Server.Commands;
 using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
 using Microsoft.Mcp.Core.Commands;
@@ -236,9 +232,9 @@ public class OptionSchemaGeneratorTests
     public void CreateOutputSchema_Select_MakesOnlyRootFieldsOptional(string select)
     {
         var typeInfo = SelectOutputSchemaJsonContext.Default.SelectOutputSchemaSample;
-        var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo, supportsFieldSelection: true);
         var result = ResponseResult.Create(new("outer", 1, new("inner", 2)), typeInfo);
         var selection = ResponseFieldSelection.Create(typeInfo);
+        var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo, selection);
         result.SelectFields(selection, Assert.IsType<HashSet<string>>(selection.Parse(select)));
 
         var payload = Assert.IsType<JsonElement>(StructuredOutputHelper.TryBuildStructuredContent(result));
@@ -257,9 +253,9 @@ public class OptionSchemaGeneratorTests
     public void CreateOutputSchema_SelectArray_PreservesValueWrapperRequirement()
     {
         var typeInfo = SelectOutputSchemaJsonContext.Default.SelectOutputSchemaSampleArray;
-        var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo, supportsFieldSelection: true);
         var result = ResponseResult.Create<SelectOutputSchemaSample[]>([new("outer", 1, new("inner", 2))], typeInfo);
         var selection = ResponseFieldSelection.Create(typeInfo);
+        var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo, selection);
         result.SelectFields(selection, Assert.IsType<HashSet<string>>(selection.Parse("name")));
 
         var payload = Assert.IsType<JsonElement>(StructuredOutputHelper.TryBuildStructuredContent(result));
@@ -275,9 +271,9 @@ public class OptionSchemaGeneratorTests
     public void CreateOutputSchema_SelectCollection_PreservesWrapperAndNestedRequirements()
     {
         var typeInfo = SelectOutputSchemaJsonContext.Default.SelectOutputSchemaCollection;
-        var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo, supportsFieldSelection: true);
-        var result = ResponseResult.Create(new([new("outer", 1, new("inner", 2))]), typeInfo);
-        var selection = ResponseFieldSelection.Create(typeInfo);
+        var result = ResponseResult.Create(new([new("outer", 1, new("inner", 2))], 2), typeInfo);
+        var selection = ResponseFieldSelection.Create(typeInfo, "result/items~");
+        var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo, selection);
         result.SelectFields(selection, Assert.IsType<HashSet<string>>(selection.Parse("details")));
 
         var payload = Assert.IsType<JsonElement>(StructuredOutputHelper.TryBuildStructuredContent(result));
@@ -287,7 +283,7 @@ public class OptionSchemaGeneratorTests
         Assert.False(items.ContainsKey("required"));
         var details = Assert.IsType<JsonObject>(items["properties"]!["details"]);
         Assert.Contains(Assert.IsType<JsonArray>(details["required"]), name => (string?)name == "count");
-        Assert.Equal("""{"result/items~":[{"details":{"name":"inner","count":2}}]}""", payload.GetRawText());
+        Assert.Equal("""{"result/items~":[{"details":{"name":"inner","count":2}}],"page":2}""", payload.GetRawText());
         AssertRequiredPropertiesArePresent(schema, payload);
     }
 
@@ -298,15 +294,13 @@ public class OptionSchemaGeneratorTests
     {
         var value = new RecursiveSelectOutputSchemaSample("outer", [new("inner", [])]);
         var typeInfo = SelectOutputSchemaJsonContext.Default.RecursiveSelectOutputSchemaSample;
-        var schema = OptionSchemaGenerator.CreateOutputSchema(
-            array ? SelectOutputSchemaJsonContext.Default.RecursiveSelectOutputSchemaSampleArray : typeInfo,
-            supportsFieldSelection: true);
+        JsonTypeInfo resultTypeInfo = array ? SelectOutputSchemaJsonContext.Default.RecursiveSelectOutputSchemaSampleArray : typeInfo;
         var result = array
             ? ResponseResult.Create<RecursiveSelectOutputSchemaSample[]>([value],
                 SelectOutputSchemaJsonContext.Default.RecursiveSelectOutputSchemaSampleArray)
             : ResponseResult.Create(value, typeInfo);
-        var selection = ResponseFieldSelection.Create(array
-            ? SelectOutputSchemaJsonContext.Default.RecursiveSelectOutputSchemaSampleArray : typeInfo);
+        var selection = ResponseFieldSelection.Create(resultTypeInfo);
+        var schema = OptionSchemaGenerator.CreateOutputSchema(resultTypeInfo, selection);
         result.SelectFields(selection, Assert.IsType<HashSet<string>>(selection.Parse("children")));
 
         var payload = Assert.IsType<JsonElement>(StructuredOutputHelper.TryBuildStructuredContent(result));
@@ -322,9 +316,9 @@ public class OptionSchemaGeneratorTests
     public void CreateOutputSchema_SelectReferencedCollectionItem_PreservesNestedRequirements()
     {
         var typeInfo = SelectOutputSchemaJsonContext.Default.RecursiveSelectOutputSchemaCollection;
-        var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo, supportsFieldSelection: true);
         var result = ResponseResult.Create(new([new([])]), typeInfo);
         var selection = ResponseFieldSelection.Create(typeInfo);
+        var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo, selection);
         result.SelectFields(selection, Assert.IsType<HashSet<string>>(selection.Parse("items")));
 
         var payload = Assert.IsType<JsonElement>(StructuredOutputHelper.TryBuildStructuredContent(result));
@@ -337,56 +331,26 @@ public class OptionSchemaGeneratorTests
     }
 
     [Fact]
-    public void CreateOutputSchema_KeyValueSetWithoutLabel_MatchesSerializedPayload()
-    {
-        AssertOmittedLabelConforms(
-            new KeyValueSetCommand.KeyValueSetCommandResult("mykey", "value", null),
-            OutputSchemaTestJsonContext.Default.KeyValueSetCommandResult);
-    }
-
-    [Fact]
-    public void CreateOutputSchema_KeyValueDeleteWithoutLabel_MatchesSerializedPayload()
-    {
-        AssertOmittedLabelConforms(
-            new KeyValueDeleteCommand.KeyValueDeleteCommandResult("mykey", null, true, "Deleted."),
-            OutputSchemaTestJsonContext.Default.KeyValueDeleteCommandResult);
-    }
-
-    [Fact]
-    public void CreateOutputSchema_KeyValueLockSetWithoutLabel_MatchesSerializedPayload()
-    {
-        AssertOmittedLabelConforms(
-            new KeyValueLockSetCommand.KeyValueLockSetCommandResult("mykey", null, true),
-            OutputSchemaTestJsonContext.Default.KeyValueLockSetCommandResult);
-    }
-
-    [Fact]
     public void CreateOutputSchema_PerPropertyWhenWritingNull_MatchesSerializedPayload()
     {
-        var result = new VmGetCommand.VmGetResult(null, null, []);
-        var typeInfo = PerPropertyIgnoreJsonContext.Default.VmGetResult;
+        var result = new IgnoreWhenNullSample(null, []);
+        var typeInfo = PerPropertyIgnoreJsonContext.Default.IgnoreWhenNullSample;
         var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo);
         var payload = JsonSerializer.SerializeToElement(result, typeInfo);
 
-        Assert.False(payload.TryGetProperty("vm", out _));
-        Assert.False(payload.TryGetProperty("instanceView", out _));
-        Assert.True(payload.TryGetProperty("vms", out _));
+        Assert.False(payload.TryGetProperty("text", out _));
+        Assert.True(payload.TryGetProperty("items", out _));
+
+        var properties = Assert.IsType<JsonObject>(schema["properties"]);
+        Assert.True(properties.ContainsKey("text"));
+        Assert.True(properties.ContainsKey("items"));
         Assert.False(schema.ContainsKey("required"));
         AssertRequiredPropertiesArePresent(schema, payload);
-    }
 
-    [Fact]
-    public void CreateOutputSchema_PerPropertyNever_OverridesDefaultIgnoreCondition()
-    {
-        var result = new RecoveryPlanDeleteCommand.RecoveryPlanDeleteCommandResult(false, "plan");
-        var typeInfo = DefaultIgnoreJsonContext.Default.RecoveryPlanDeleteCommandResult;
-        var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo);
-        var payload = JsonSerializer.SerializeToElement(result, typeInfo);
-
-        Assert.False(payload.GetProperty("deleted").GetBoolean());
-        var required = Assert.IsType<JsonArray>(schema["required"]);
-        Assert.Contains(required, property => (string?)property == "deleted");
-        AssertRequiredPropertiesArePresent(schema, payload);
+        var alternatePayload = JsonSerializer.SerializeToElement(new IgnoreWhenNullSample("value", null), typeInfo);
+        Assert.Equal("value", alternatePayload.GetProperty("text").GetString());
+        Assert.False(alternatePayload.TryGetProperty("items", out _));
+        AssertRequiredPropertiesArePresent(schema, alternatePayload);
     }
 
     [Fact]
@@ -417,6 +381,19 @@ public class OptionSchemaGeneratorTests
     }
 
     [Fact]
+    public void CreateOutputSchema_PerPropertyNever_OverridesDefaultIgnoreCondition()
+    {
+        var typeInfo = DefaultIgnoreJsonContext.Default.IgnoreConditionSample;
+        var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo);
+        var payload = JsonSerializer.SerializeToElement(CreateIgnoreConditionSample(), typeInfo);
+
+        Assert.False(payload.GetProperty("neverIgnored").GetBoolean());
+        var required = Assert.IsType<JsonArray>(schema["required"]);
+        Assert.Contains(required, property => (string?)property == "neverIgnored");
+        AssertRequiredPropertiesArePresent(schema, payload);
+    }
+
+    [Fact]
     public void CreateOutputSchema_NestedPropertyIgnoreConditions_MatchSerializedPayload()
     {
         var result = new NestedIgnoreConditionSample(CreateIgnoreConditionSample());
@@ -438,15 +415,6 @@ public class OptionSchemaGeneratorTests
             DefaultValue: 0,
             NullValue: null,
             NeverIgnored: false);
-
-    private static void AssertOmittedLabelConforms<T>(T result, JsonTypeInfo<T> typeInfo)
-    {
-        var schema = OptionSchemaGenerator.CreateOutputSchema(typeInfo);
-        var payload = JsonSerializer.SerializeToElement(result, typeInfo);
-
-        Assert.False(payload.TryGetProperty("label", out _));
-        AssertRequiredPropertiesArePresent(schema, payload);
-    }
 
     internal static void AssertRequiredPropertiesArePresent(JsonObject schema, JsonElement payload, JsonObject? rootSchema = null)
     {
@@ -536,9 +504,6 @@ public class OptionSchemaGeneratorTests
 internal sealed record OutputSchemaSampleResult(string Name, int Count);
 
 [JsonSerializable(typeof(OutputSchemaSampleResult))]
-[JsonSerializable(typeof(KeyValueSetCommand.KeyValueSetCommandResult))]
-[JsonSerializable(typeof(KeyValueDeleteCommand.KeyValueDeleteCommandResult))]
-[JsonSerializable(typeof(KeyValueLockSetCommand.KeyValueLockSetCommandResult))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(int))]

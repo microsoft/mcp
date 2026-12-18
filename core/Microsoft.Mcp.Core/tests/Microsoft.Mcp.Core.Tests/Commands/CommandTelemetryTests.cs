@@ -5,9 +5,13 @@ using System.CommandLine;
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.Identity.Client;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models;
 using Microsoft.Mcp.Core.Models.Command;
+using Microsoft.Mcp.Core.Services.Azure.Authentication;
+using Microsoft.Mcp.Core.Services.Host;
 using Xunit;
 
 namespace Microsoft.Mcp.Core.Tests.Commands;
@@ -26,7 +30,7 @@ public sealed class CommandTelemetryTests
         ReadOnly = false,
         Secret = false,
         LocalRequired = false)]
-    private sealed class TelemetryTestCommand(HttpStatusCode status, string? telemetryFailureMessage, bool failValidation = false, bool legacyValidation = false)
+    private sealed class TelemetryTestCommand(HttpStatusCode status, string? telemetryFailureMessage, bool failValidation = false)
         : BaseCommand<EmptyOptions, string>
     {
         public override void ValidateOptions(EmptyOptions options, ValidationResult validationResult)
@@ -36,11 +40,6 @@ public sealed class CommandTelemetryTests
             if (failValidation)
             {
                 validationResult.AddError("Invalid option 'private value'.", "Invalid option.");
-            }
-
-            if (legacyValidation)
-            {
-                validationResult.Errors.Add("Invalid option 'private value'.");
             }
         }
 
@@ -78,20 +77,33 @@ public sealed class CommandTelemetryTests
         Assert.Equal("Invalid option 'private value'.", response.Message);
         Assert.Equal("Invalid option.", response.TelemetryFailureMessage);
         Assert.Equal("Invalid option.", activity.GetTagItem(TagName.ToolFailureMessage));
+        Assert.Equal("ValidationError", activity.GetTagItem(TagName.ExceptionType));
         Assert.Null(activity.GetTagItem(TagName.ExceptionMessage));
     }
 
     [Fact]
-    public async Task ExecuteAsync_LegacyValidationError_UsesGenericSafeTelemetry()
+    public async Task ExecuteAsync_ValidationError_PreservesExistingExceptionType()
     {
         using var activity = CreateActivity();
-        var response = await ExecuteAsync(
-            new TelemetryTestCommand(HttpStatusCode.OK, null, legacyValidation: true),
+        activity.SetTag(TagName.ExceptionType, "Existing.ExceptionType");
+
+        await ExecuteAsync(
+            new TelemetryTestCommand(HttpStatusCode.OK, null, failValidation: true),
             activity);
 
-        Assert.Equal("Invalid option 'private value'.", response.Message);
-        Assert.Equal("Invalid options.", response.TelemetryFailureMessage);
-        Assert.Equal("Invalid options.", activity.GetTagItem(TagName.ToolFailureMessage));
+        Assert.Equal("Existing.ExceptionType", activity.GetTagItem(TagName.ExceptionType));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_FailedResponseWithoutValidationError_DoesNotSetValidationExceptionType()
+    {
+        using var activity = CreateActivity();
+
+        await ExecuteAsync(
+            new TelemetryTestCommand(HttpStatusCode.BadRequest, "Sanitized failure details."),
+            activity);
+
+        Assert.Null(activity.GetTagItem(TagName.ExceptionType));
     }
 
     [Fact]
@@ -105,7 +117,7 @@ public sealed class CommandTelemetryTests
 
         Assert.False(result.IsValid);
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
-        Assert.Equal(string.Join('\n', result.Errors), response.Message);
+        Assert.Equal(result.GetErrorMessage('\n'), response.Message);
         Assert.Equal("Invalid options.", response.TelemetryFailureMessage);
     }
 
@@ -150,6 +162,73 @@ public sealed class CommandTelemetryTests
 
         Assert.Equal("Command-specific failure details.", activity.GetTagItem(TagName.ToolFailureMessage));
         Assert.Equal("Generic failure details.", activity.GetTagItem(TagName.ExceptionMessage));
+    }
+
+    [CommandMetadata(
+        Id = "00000000-0000-0000-0000-0000000000d0",
+        Name = "test-throwing",
+        Title = "Test Throwing Command",
+        Description = "A command used only to exercise exception telemetry in tests.",
+        OperationPlane = ToolOperationPlane.NotApplicable,
+        Destructive = true,
+        Idempotent = false,
+        OpenWorld = true,
+        ReadOnly = false,
+        Secret = false,
+        LocalRequired = false)]
+    private sealed class ThrowingTestCommand(Exception exception) : BaseCommand<EmptyOptions, string>
+    {
+        public override Task<CommandResponse> ExecuteAsync(
+            CommandContext context, EmptyOptions options, CancellationToken cancellationToken)
+        {
+            HandleException(context, exception);
+            return Task.FromResult(context.Response);
+        }
+    }
+
+    [Theory]
+    [InlineData("AADSTS50013: Assertion failed signature validation. Trace ID: 1234", "AADSTS50013")]
+    [InlineData("A configuration issue is preventing authentication.", null)]
+    public async Task ExecuteAsync_MsalServiceException_CapturesAadStsErrorCode(string errorMessage, string? expectedAadStsCode)
+    {
+        using var activity = CreateActivity();
+        var command = new ThrowingTestCommand(new MsalServiceException("invalid_request", errorMessage));
+
+        Assert.True(command.GetCommand().TryParseFromDictionary(null, out ParseResult? parseResult, out _));
+        await ((IBaseCommand)command).ExecuteAsync(new CommandContext(activity), parseResult!, TestContext.Current.CancellationToken);
+
+        var exceptionDetails = Assert.IsType<JsonObject>(activity.GetTagItem(TagName.ExceptionMessage));
+        Assert.Equal("invalid_request", exceptionDetails["ErrorCode"]!.GetValue<string>());
+        Assert.Equal(expectedAadStsCode, exceptionDetails["AadStsErrorCode"]?.GetValue<string>());
+        Assert.DoesNotContain("Trace ID", exceptionDetails.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_OnBehalfOfUserTokenRequired_ReturnsForbiddenWithActionableMessage()
+    {
+        using var activity = CreateActivity();
+        var command = new ThrowingTestCommand(new OnBehalfOfUserTokenRequiredException());
+
+        Assert.True(command.GetCommand().TryParseFromDictionary(null, out ParseResult? parseResult, out _));
+        var response = await ((IBaseCommand)command).ExecuteAsync(new CommandContext(activity), parseResult!, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.Status);
+        Assert.Contains("UseHostingEnvironmentIdentity", response.Message);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_HostAccessDenied_ReturnsForbiddenWithTroubleshootingGuidance()
+    {
+        using var activity = CreateActivity();
+        var exception = new HostAccessDeniedException("Use stdio for host filesystem access.");
+        var command = new ThrowingTestCommand(exception);
+
+        Assert.True(command.GetCommand().TryParseFromDictionary(null, out ParseResult? parseResult, out _));
+        var response = await ((IBaseCommand)command).ExecuteAsync(new CommandContext(activity), parseResult!, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.Status);
+        Assert.StartsWith(exception.Message, response.Message);
+        Assert.Contains("https://aka.ms/azmcp/troubleshooting", response.Message);
     }
 
     [Fact]

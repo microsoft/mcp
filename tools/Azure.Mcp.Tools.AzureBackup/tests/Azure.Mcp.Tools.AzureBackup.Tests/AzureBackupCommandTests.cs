@@ -276,6 +276,7 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
             });
 
         Assert.Equal("Succeeded", createResult.AssertProperty("vault").AssertProperty("provisioningState").GetString());
+        Assert.Equal("LocallyRedundant", createResult.AssertProperty("vault").AssertProperty("storageRedundancy").GetString());
         Assert.Equal("LocallyRedundant", await GetRsvVaultRedundancyAsync(vaultName));
 
         var updateResult = await CallToolAsync(
@@ -286,11 +287,11 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
                 { "resource-group", Settings.ResourceGroupName },
                 { "vault", vaultName },
                 { "vault-type", "rsv" },
-                { "redundancy", "GeoRedundant" }
+                { "redundancy", "ZoneRedundant" }
             });
 
         Assert.Equal("Succeeded", updateResult.AssertProperty("result").AssertProperty("status").GetString());
-        Assert.Equal("GeoRedundant", await GetRsvVaultRedundancyAsync(vaultName));
+        Assert.Equal("ZoneRedundant", await GetRsvVaultRedundancyAsync(vaultName));
     }
 
     private async Task<string?> GetRsvVaultRedundancyAsync(string vaultName)
@@ -1352,7 +1353,6 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
         var policyName = RegisterOrRetrieveVariable("createdAfsDailyMultiTierPolicyName", $"test-afs-daily-mt-{Random.Shared.NextInt64()}");
 
         // AFS supports Daily schedule + multi-tier (weekly/monthly/yearly) long-term retention.
-        // Hourly schedule + LTR is not supported by AFS today (rejected with UserErrorInvalidRequestParameter).
         var result = await CallToolAsync(
             "azurebackup_policy_create",
             new()
@@ -1372,6 +1372,39 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
                 { "yearly-retention-years", "5" },
                 { "yearly-retention-months", "January" },
                 { "yearly-retention-days-of-month", "1" }
+            });
+
+        var opResult = result.AssertProperty("result");
+        Assert.Equal("Succeeded", opResult.AssertProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task PolicyCreate_RsvFileShare_HourlyMultiTier_E2E()
+    {
+        var vaultName = $"{Settings.ResourceBaseName}-rsv";
+        var policyName = RegisterOrRetrieveVariable("createdAfsHourlyMultiTierPolicyName", $"test-afs-hourly-mt-{Random.Shared.NextInt64()}");
+
+        // AFS hourly schedules are sent as SimpleSchedulePolicy with an hourlySchedule and support
+        // multi-tier long-term retention; the service rejects SimpleSchedulePolicyV2 for AFS.
+        var result = await CallToolAsync(
+            "azurebackup_policy_create",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "policy", policyName },
+                { "workload-type", "AzureFileShare" },
+                { "schedule-frequency", "Hourly" },
+                { "hourly-interval-hours", "4" },
+                { "hourly-window-start-time", "08:00" },
+                { "hourly-window-duration-hours", "12" },
+                { "time-zone", "UTC" },
+                { "daily-retention-days", "30" },
+                { "weekly-retention-weeks", "12" },
+                { "weekly-retention-days-of-week", "Sunday" },
+                { "monthly-retention-months", "12" },
+                { "monthly-retention-days-of-month", "1" }
             });
 
         var opResult = result.AssertProperty("result");
@@ -1594,6 +1627,78 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
     // protecteditem_protect and protecteditem_get (by name) require a real datasource (VM/database).
     // Stage 2: Add tests when test-resources.bicep includes a VM for backup status,
     // friendly-name lookup, container auto-discovery, and recovery point tests.
+
+    /// <summary>
+    /// UX-1: agents pass the VM name as --protected-item and --container where RSV expects
+    /// 'VM;iaasvmcontainerv2;{rg};{vm}' and 'IaasVMContainer;iaasvmcontainerv2;{rg};{vm}'.
+    /// test-resources-post.ps1 protects the dedicated Linux VM in the '-vmrsv' vault. The VM name is read
+    /// from the listing so record and playback use the same (sanitized) value.
+    /// </summary>
+    [Fact]
+    public async Task ProtectedItemGet_RsvVault_VmNameAsItemAndContainer_ResolvesItem()
+    {
+        var vaultName = $"{Settings.ResourceBaseName}-vmrsv";
+        var vm = await FindRsvVmItemAsync(vaultName);
+
+        var result = await CallToolAsync(
+            "azurebackup_protecteditem_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "protected-item", vm.VmName },
+                { "container", vm.VmName }
+            });
+
+        var item = Assert.Single(result.AssertProperty("protectedItems").EnumerateArray());
+        Assert.Equal(vm.Name, item.AssertProperty("name").GetString());
+        Assert.Equal(vm.ContainerName, item.AssertProperty("containerName").GetString());
+    }
+
+    /// <summary>
+    /// UX-1: recovery point listing with the VM name as --container resolves the RSV container and
+    /// item before calling the service, instead of failing with BMSUserErrorContainerNameIncorrectFormat.
+    /// </summary>
+    [Fact]
+    public async Task RecoveryPointGet_RsvVault_VmNameAsItemAndContainer_ListsRecoveryPoints()
+    {
+        var vaultName = $"{Settings.ResourceBaseName}-vmrsv";
+        var vm = await FindRsvVmItemAsync(vaultName);
+
+        var result = await CallToolAsync(
+            "azurebackup_recoverypoint_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "protected-item", vm.VmName },
+                { "container", vm.VmName }
+            });
+
+        var recoveryPoints = result.AssertProperty("recoveryPoints");
+        Assert.Equal(JsonValueKind.Array, recoveryPoints.ValueKind);
+    }
+
+    private async Task<(string Name, string VmName, string ContainerName)> FindRsvVmItemAsync(string vaultName)
+    {
+        var listResult = await CallToolAsync(
+            "azurebackup_protecteditem_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName }
+            });
+
+        var vmItem = listResult.AssertProperty("protectedItems").EnumerateArray().First(item =>
+            item.TryGetProperty("containerName", out var container) &&
+            container.GetString()?.StartsWith("iaasvmcontainer", StringComparison.OrdinalIgnoreCase) == true);
+
+        var name = vmItem.AssertProperty("name").GetString()!;
+        return (name, name.Split(';')[^1], vmItem.AssertProperty("containerName").GetString()!);
+    }
 
     #endregion
 
@@ -2376,6 +2481,45 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
 
         var jobs = result.AssertProperty("jobs");
         Assert.Equal(JsonValueKind.Array, jobs.ValueKind);
+    }
+
+    /// <summary>
+    /// NEW-6: agents pass the full ARM job resource ID returned by job listings as --job.
+    /// </summary>
+    [Fact]
+    public async Task JobGet_RsvVault_ByFullJobResourceId_ReturnsJob()
+    {
+        // test-resources-post.ps1 protects a VM in the '-vmrsv' vault, which runs a ConfigureBackup job.
+        var vaultName = $"{Settings.ResourceBaseName}-vmrsv";
+
+        var listResult = await CallToolAsync(
+            "azurebackup_job_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName }
+            });
+
+        var listedJob = listResult.AssertProperty("jobs").EnumerateArray().FirstOrDefault(job =>
+            job.TryGetProperty("id", out var id) && !string.IsNullOrEmpty(id.GetString()));
+        Assert.NotEqual(JsonValueKind.Undefined, listedJob.ValueKind);
+
+        var jobResourceId = listedJob.AssertProperty("id").GetString()!;
+        Assert.StartsWith("/subscriptions/", jobResourceId, StringComparison.OrdinalIgnoreCase);
+
+        var result = await CallToolAsync(
+            "azurebackup_job_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "job", jobResourceId }
+            });
+
+        var job = Assert.Single(result.AssertProperty("jobs").EnumerateArray());
+        Assert.Equal(listedJob.AssertProperty("name").GetString(), job.AssertProperty("name").GetString());
     }
 
     #endregion

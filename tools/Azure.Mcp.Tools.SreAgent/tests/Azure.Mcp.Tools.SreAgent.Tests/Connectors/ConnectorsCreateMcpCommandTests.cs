@@ -38,7 +38,13 @@ public class ConnectorsCreateMcpCommandTests : SubscriptionCommandUnitTestsBase<
     [Theory]
     [InlineData("--subscription sub --agent agent1 --name connector1 --type stdio --command mycommand", true)]
     [InlineData("--subscription sub --agent agent1 --name connector1 --type http --endpoint https://example.com", true)]
+    [InlineData("--subscription sub --agent agent1 --name connector1 --type HTTP --endpoint https://example.com/mcp?tenant=a", true)]
     [InlineData("--subscription sub --agent agent1 --name connector1 --type invalid", false)]
+    [InlineData("--subscription sub --agent agent1 --name connector1 --type http", false)]
+    [InlineData("--subscription sub --agent agent1 --name connector1 --type http --endpoint http://example.com", false)]
+    [InlineData("--subscription sub --agent agent1 --name connector1 --type http --endpoint example.com/mcp", false)]
+    [InlineData("--subscription sub --agent agent1 --name connector1 --type http --endpoint https://user:pass@example.com", false)]
+    [InlineData("--subscription sub --agent agent1 --name connector1 --type stdio --command mycommand --endpoint not-a-url", true)]
     public async Task ExecuteAsync_ValidatesInputCorrectly(string args, bool shouldSucceed)
     {
         if (shouldSucceed)

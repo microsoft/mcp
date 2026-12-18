@@ -102,7 +102,7 @@ public class EntitySerializationTests
         Assert.Equal(10, bodyEntity.Properties.Count);
 
         // Serialize
-        string serialized = JsonSerializer.Serialize(result, new JsonSerializerOptions() { WriteIndented = true });
+        string serialized = ProductionJsonSerializer.Serialize(result);
         Assert.Equal(expectedJson, serialized);
     }
 
@@ -192,7 +192,7 @@ public class EntitySerializationTests
         Assert.IsType<ResourceTypeEntity>(deserialized);
 
         // Assert deserialized object
-        string serialized = JsonSerializer.Serialize(deserialized, new JsonSerializerOptions() { WriteIndented = true });
+        string serialized = ProductionJsonSerializer.Serialize(deserialized);
 
         Assert.Equal(expected, serialized);
     }
@@ -268,7 +268,7 @@ public class EntitySerializationTests
 
 
         // Assert deserialized object
-        string serialized = JsonSerializer.Serialize(deserialized, new JsonSerializerOptions() { WriteIndented = true });
+        string serialized = ProductionJsonSerializer.Serialize(deserialized);
 
         Assert.Equal(expected, serialized);
     }
@@ -319,11 +319,13 @@ public class EntitySerializationTests
           """;
 
         // Deserialize
-        ComplexType[]? deserialized = JsonSerializer.Deserialize<ResourceFunctionTypeEntity[]>(input);
-        Assert.IsType<ResourceFunctionTypeEntity[]>(deserialized);
+        List<ComplexType>? deserialized = JsonSerializer.Deserialize(input, BicepSchemaJsonContext.Default.ListComplexType);
+        Assert.NotNull(deserialized);
+        Assert.Equal(2, deserialized.Count);
+        Assert.All(deserialized, item => Assert.IsType<ResourceFunctionTypeEntity>(item));
 
         // Assert deserialized object
-        string serialized = JsonSerializer.Serialize(deserialized, new JsonSerializerOptions() { WriteIndented = true });
+        string serialized = ProductionJsonSerializer.Serialize(deserialized);
 
         Assert.Equal(expected, serialized);
     }
@@ -484,7 +486,7 @@ public class EntitySerializationTests
         Assert.IsType<DiscriminatedObjectTypeEntity>(deserialized);
 
         // Assert deserialized object
-        string serialized = JsonSerializer.Serialize(deserialized, new JsonSerializerOptions() { WriteIndented = true });
+        string serialized = ProductionJsonSerializer.Serialize(deserialized);
 
         Assert.Equal(expected, serialized);
     }

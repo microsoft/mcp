@@ -25,10 +25,12 @@ internal sealed class SelectOutputSchemaTestCommand()
     public override JsonTypeInfo<SelectOutputSchemaCollection> ResultTypeInfo
         => SelectOutputSchemaJsonContext.Default.SelectOutputSchemaCollection;
 
+    protected override string SelectableCollectionProperty => "result/items~";
+
     public override Task<CommandResponse> ExecuteAsync(
         CommandContext context, SelectOutputSchemaTestOptions options, CancellationToken cancellationToken)
     {
-        SetResult(context, new([new("outer", 1, new("inner", 2))]));
+        SetResult(context, new([new("outer", 1, new("inner", 2))], 2));
         return Task.FromResult(context.Response);
     }
 }

@@ -40,7 +40,8 @@ public sealed class MetricsQueryCommand(ILogger<MetricsQueryCommand> logger, IMo
 
         if (string.IsNullOrWhiteSpace(options.MetricNames))
         {
-            validationResult.Errors.Add($"Invalid format for '--metric-names'. Provide a comma-separated list of metric names to query (e.g. CPU,memory).");
+            var message = $"Invalid format for '--metric-names'. Provide a comma-separated list of metric names to query (e.g. CPU,memory).";
+            validationResult.AddError(message, message);
         }
         else
         {
@@ -49,7 +50,8 @@ public sealed class MetricsQueryCommand(ILogger<MetricsQueryCommand> logger, IMo
 
             if (metricNames.Length == 0 || metricNames.Any(s => string.IsNullOrWhiteSpace(s)))
             {
-                validationResult.Errors.Add($"Invalid format for '--metric-names'. Provide a comma-separated list of metric names to query (e.g. CPU,memory).");
+                var message = $"Invalid format for '--metric-names'. Provide a comma-separated list of metric names to query (e.g. CPU,memory).";
+                validationResult.AddError(message, message);
             }
         }
     }

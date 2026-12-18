@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AppService.Models;
@@ -60,5 +61,6 @@ public sealed class DetectorListCommand(ILogger<DetectorListCommand> logger, IAp
         return context.Response;
     }
 
-    public sealed record DetectorListResult(List<DetectorDetails> Detectors);
+    public sealed record DetectorListResult(
+        [property: JsonPropertyName("Detectors")] List<DetectorDetails> Detectors);
 }

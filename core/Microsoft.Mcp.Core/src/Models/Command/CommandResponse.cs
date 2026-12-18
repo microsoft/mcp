@@ -17,7 +17,6 @@ public class CommandResponse
     [JsonConverter(typeof(HttpStatusCodeConverter))]
     public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
 
-    [JsonPropertyName("message")]
     public string Message { get; set; } = string.Empty;
 
     /// <summary>
@@ -28,11 +27,9 @@ public class CommandResponse
     [JsonIgnore]
     public string? TelemetryFailureMessage { get; set; }
 
-    [JsonPropertyName("results")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ResponseResult? Results { get; set; }
 
-    [JsonPropertyName("duration")]
     public long Duration { get; set; }
 
     /// <summary>

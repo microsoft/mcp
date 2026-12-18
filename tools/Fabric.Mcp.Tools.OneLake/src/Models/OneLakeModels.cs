@@ -8,302 +8,284 @@ namespace Fabric.Mcp.Tools.OneLake.Models;
 // Core OneLake entities
 public sealed class Workspace
 {
-    [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
 
-    [JsonPropertyName("displayName")]
     public string DisplayName { get; set; } = string.Empty;
 
-    [JsonPropertyName("description")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Description { get; set; }
 
-    [JsonPropertyName("type")]
     public string Type { get; set; } = "Workspace";
 
-    [JsonPropertyName("capacityId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? CapacityId { get; set; }
 
-    [JsonPropertyName("defaultDatasetStorageFormat")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? DefaultDatasetStorageFormat { get; set; }
 
-    [JsonPropertyName("properties")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public WorkspaceProperties? Properties { get; set; }
 
-    [JsonPropertyName("metadata")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public WorkspaceMetadata? Metadata { get; set; }
 }
 
 public sealed class WorkspaceProperties
 {
-    [JsonPropertyName("lastModified")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public DateTime? LastModified { get; set; }
 }
 
 public sealed class WorkspaceMetadata
 {
-    [JsonPropertyName("regionalServiceEndpoint")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? RegionalServiceEndpoint { get; set; }
 
-    [JsonPropertyName("workspaceObjectId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? WorkspaceObjectId { get; set; }
 
-    [JsonPropertyName("workspacePortalUrl")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? WorkspacePortalUrl { get; set; }
 }
 
 public class OneLakeItem
 {
-    [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
 
-    [JsonPropertyName("displayName")]
     public string DisplayName { get; set; } = string.Empty;
 
-    [JsonPropertyName("description")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Description { get; set; }
 
-    [JsonPropertyName("type")]
     public string Type { get; set; } = string.Empty;
 
-    [JsonPropertyName("workspaceId")]
     public string WorkspaceId { get; set; } = string.Empty;
 
-    [JsonPropertyName("definition")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public object? Definition { get; set; }
 
-    [JsonPropertyName("createdDate")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public DateTime? CreatedDate { get; set; }
 
-    [JsonPropertyName("lastModifiedDate")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public DateTime? LastModifiedDate { get; set; }
 
-    [JsonPropertyName("metadata")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public OneLakeItemMetadata? Metadata { get; set; }
 }
 
 public sealed class OneLakeItemMetadata
 {
-    [JsonPropertyName("artifactId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ArtifactId { get; set; }
 
-    [JsonPropertyName("artifactPortalUrl")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ArtifactPortalUrl { get; set; }
 
-    [JsonPropertyName("resourceType")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ResourceType { get; set; }
 
-    [JsonPropertyName("blobType")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? BlobType { get; set; }
 }
 
 public sealed class Lakehouse : OneLakeItem
 {
-    [JsonPropertyName("sqlAnalyticsEndpoint")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public OneLakeEndpoint? SqlAnalyticsEndpoint { get; set; }
 
-    [JsonPropertyName("oneLakeTablesPath")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? OneLakeTablesPath { get; set; }
 
-    [JsonPropertyName("oneLakeFilesPath")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? OneLakeFilesPath { get; set; }
 
-    [JsonPropertyName("defaultLakehouseSchema")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? DefaultLakehouseSchema { get; set; }
 
-    [JsonPropertyName("defaultLakehouseWorkspace")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? DefaultLakehouseWorkspace { get; set; }
 }
 
 // File and directory information
 public sealed class OneLakeFileInfo
 {
-    [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
 
-    [JsonPropertyName("path")]
     public string Path { get; set; } = string.Empty;
 
-    [JsonPropertyName("isDirectory")]
     public bool IsDirectory { get; set; }
 
-    [JsonPropertyName("size")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public long? Size { get; set; }
 
-    [JsonPropertyName("lastModified")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public DateTime? LastModified { get; set; }
 
-    [JsonPropertyName("contentType")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ContentType { get; set; }
 
     [JsonPropertyName("etag")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ETag { get; set; }
 }
 
 public sealed record BlobPutResult(
-    [property: JsonPropertyName("workspaceId")] string WorkspaceId,
-    [property: JsonPropertyName("itemId")] string ItemId,
-    [property: JsonPropertyName("path")] string Path,
-    [property: JsonPropertyName("contentLength")] long ContentLength,
-    [property: JsonPropertyName("contentType")] string ContentType,
-    [property: JsonPropertyName("etag")] string? ETag,
-    [property: JsonPropertyName("lastModified")] DateTimeOffset? LastModified,
-    [property: JsonPropertyName("requestId")] string? RequestId,
-    [property: JsonPropertyName("version")] string? Version = null,
-    [property: JsonPropertyName("requestServerEncrypted")] bool? RequestServerEncrypted = null,
-    [property: JsonPropertyName("contentMd5")] string? ContentMd5 = null,
-    [property: JsonPropertyName("contentCrc64")] string? ContentCrc64 = null,
-    [property: JsonPropertyName("encryptionScope")] string? EncryptionScope = null,
-    [property: JsonPropertyName("encryptionKeySha256")] string? EncryptionKeySha256 = null,
-    [property: JsonPropertyName("versionId")] string? VersionId = null,
-    [property: JsonPropertyName("clientRequestId")] string? ClientRequestId = null,
-    [property: JsonPropertyName("rootActivityId")] string? RootActivityId = null
+    string WorkspaceId,
+    string ItemId,
+    string Path,
+    long ContentLength,
+    string ContentType,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("etag")] string? ETag,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? LastModified,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RequestId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Version = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool? RequestServerEncrypted = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentMd5 = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentCrc64 = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? EncryptionScope = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? EncryptionKeySha256 = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? VersionId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ClientRequestId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RootActivityId = null
 );
 
 public sealed record BlobGetResult(
-    [property: JsonPropertyName("workspaceId")] string WorkspaceId,
-    [property: JsonPropertyName("itemId")] string ItemId,
-    [property: JsonPropertyName("path")] string Path,
-    [property: JsonPropertyName("contentLength")] long? ContentLength,
-    [property: JsonPropertyName("contentType")] string? ContentType,
-    [property: JsonPropertyName("charset")] string? Charset,
-    [property: JsonPropertyName("contentEncoding")] string? ContentEncoding,
-    [property: JsonPropertyName("contentLanguage")] string? ContentLanguage,
-    [property: JsonPropertyName("contentDisposition")] string? ContentDisposition,
-    [property: JsonPropertyName("contentMd5")] string? ContentMd5,
-    [property: JsonPropertyName("contentCrc64")] string? ContentCrc64,
-    [property: JsonPropertyName("contentBase64")] string? ContentBase64,
-    [property: JsonPropertyName("contentText")] string? ContentText,
-    [property: JsonPropertyName("etag")] string? ETag,
-    [property: JsonPropertyName("lastModified")] DateTimeOffset? LastModified,
-    [property: JsonPropertyName("requestServerEncrypted")] bool? RequestServerEncrypted,
-    [property: JsonPropertyName("encryptionScope")] string? EncryptionScope,
-    [property: JsonPropertyName("encryptionKeySha256")] string? EncryptionKeySha256,
-    [property: JsonPropertyName("version")] string? Version,
-    [property: JsonPropertyName("versionId")] string? VersionId,
-    [property: JsonPropertyName("requestId")] string? RequestId,
-    [property: JsonPropertyName("clientRequestId")] string? ClientRequestId,
-    [property: JsonPropertyName("rootActivityId")] string? RootActivityId)
+    string WorkspaceId,
+    string ItemId,
+    string Path,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? ContentLength,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentType,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Charset,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentEncoding,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentLanguage,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentDisposition,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentMd5,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentCrc64,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentBase64,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentText,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)][property: JsonPropertyName("etag")] string? ETag,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? LastModified,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool? RequestServerEncrypted,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? EncryptionScope,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? EncryptionKeySha256,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Version,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? VersionId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RequestId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ClientRequestId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RootActivityId)
 {
-    [JsonPropertyName("contentFilePath")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ContentFilePath { get; init; }
 
-    [JsonPropertyName("inlineContentTruncated")]
     public bool InlineContentTruncated { get; init; }
 }
 
 public sealed record BlobDeleteResult(
-    [property: JsonPropertyName("workspaceId")] string WorkspaceId,
-    [property: JsonPropertyName("itemId")] string ItemId,
-    [property: JsonPropertyName("path")] string Path,
-    [property: JsonPropertyName("version")] string? Version,
-    [property: JsonPropertyName("versionId")] string? VersionId,
-    [property: JsonPropertyName("requestId")] string? RequestId,
-    [property: JsonPropertyName("clientRequestId")] string? ClientRequestId,
-    [property: JsonPropertyName("rootActivityId")] string? RootActivityId);
+    string WorkspaceId,
+    string ItemId,
+    string Path,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Version,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? VersionId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RequestId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ClientRequestId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RootActivityId);
 
 // Request/response models
 public sealed class CreateItemRequest
 {
-    [JsonPropertyName("displayName")]
     public string DisplayName { get; set; } = string.Empty;
 
-    [JsonPropertyName("type")]
     public string Type { get; set; } = string.Empty;
 
-    [JsonPropertyName("description")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Description { get; set; }
 
-    [JsonPropertyName("definition")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public object? Definition { get; set; }
 }
 
 public sealed class UpdateItemRequest
 {
-    [JsonPropertyName("displayName")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? DisplayName { get; set; }
 
-    [JsonPropertyName("description")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Description { get; set; }
 
-    [JsonPropertyName("definition")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public object? Definition { get; set; }
 }
 
 // Collection response models
 public sealed class WorkspacesResponse
 {
-    [JsonPropertyName("value")]
     public List<Workspace> Value { get; set; } = [];
 
-    [JsonPropertyName("continuationToken")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ContinuationToken { get; set; }
 }
 
 public sealed class ItemsResponse
 {
-    [JsonPropertyName("value")]
     public List<OneLakeItem> Value { get; set; } = [];
 
-    [JsonPropertyName("continuationToken")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ContinuationToken { get; set; }
 }
 
 public sealed class LakehousesResponse
 {
-    [JsonPropertyName("value")]
     public List<Lakehouse> Value { get; set; } = [];
 
-    [JsonPropertyName("continuationToken")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ContinuationToken { get; set; }
 }
 
 // Endpoint and authentication models
 public sealed class OneLakeEndpoint
 {
-    [JsonPropertyName("connectionString")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ConnectionString { get; set; }
 
-    [JsonPropertyName("provisioningStatus")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ProvisioningStatus { get; set; }
 }
 
 // File system models for hierarchical directory views
 public sealed class FileSystemItem
 {
-    [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
 
-    [JsonPropertyName("path")]
     public string Path { get; set; } = string.Empty;
 
-    [JsonPropertyName("type")]
     public string Type { get; set; } = string.Empty; // "file" or "directory"
 
-    [JsonPropertyName("size")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public long? Size { get; set; }
 
-    [JsonPropertyName("lastModified")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public DateTimeOffset? LastModified { get; set; }
 
-    [JsonPropertyName("contentType")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ContentType { get; set; }
 
     [JsonPropertyName("etag")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ETag { get; set; }
 
-    [JsonPropertyName("permissions")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Permissions { get; set; }
 
-    [JsonPropertyName("owner")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Owner { get; set; }
 
-    [JsonPropertyName("group")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Group { get; set; }
 
-    [JsonPropertyName("isDirectory")]
     public bool IsDirectory => Type == "directory";
 
-    [JsonPropertyName("children")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<FileSystemItem>? Children { get; set; }
 }
 

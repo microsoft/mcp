@@ -34,14 +34,14 @@ internal static class ServiceRetirementFilterValidator
                 RecommendationMetadataFilters.ServiceRetirementSubCategory,
                 StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add(
-                "When --sub-category is specified with service-retirement filters or grouping, it must be " +
-                $"{RecommendationMetadataFilters.ServiceRetirementSubCategory}.");
+            var message = "When --sub-category is specified with service-retirement filters or grouping, it must be " +
+                $"{RecommendationMetadataFilters.ServiceRetirementSubCategory}.";
+            validationResult.AddError(message, message);
         }
 
         if (!TryParseRetirementDate(retirementDate, out _, out _, out var retirementDateError))
         {
-            validationResult.Errors.Add(retirementDateError!);
+            validationResult.AddError(retirementDateError!, retirementDateError!);
         }
     }
 

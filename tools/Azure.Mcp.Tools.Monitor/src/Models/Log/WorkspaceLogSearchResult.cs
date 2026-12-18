@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Azure.Mcp.Tools.Monitor.Models.Log;
 
@@ -14,4 +15,4 @@ public sealed record WorkspaceLogSearchResult(
     int RowCount,
     int Limit,
     bool IsPartial,
-    LogSearchError? Error);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] LogSearchError? Error);

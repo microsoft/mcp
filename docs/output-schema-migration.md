@@ -140,9 +140,11 @@ metadata must be available during base construction, for example by returning a 
 context directly. `SetResult`, output schemas, and field selection then use the same serialized property
 names, including naming policies and `JsonPropertyName` attributes.
 
-Selection applies to top-level object properties. For an array result, or a result object containing
-only one collection property (such as `BlobGetCommandResult.Blobs`), it applies to each item's
-top-level properties while preserving the collection wrapper. Nested values are retained in full.
+Selection applies to top-level object properties. For an array result or an object wrapping only a
+collection, it applies to each item's top-level properties while preserving the collection wrapper.
+Nested values are retained in full.
+When the result includes metadata alongside the collection, override `SelectableCollectionProperty`
+with its serialized name (for example, `blobs`). The other result properties remain unchanged.
 Object responses and object collections are supported; scalar and dictionary result roots are not.
 
 The base command validates comma-separated field names before execution. Names are case-insensitive,

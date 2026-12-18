@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Workbooks.Models;
@@ -91,5 +92,8 @@ public sealed class ListWorkbooksCommand(ILogger<ListWorkbooksCommand> logger, I
         };
     }
 
-    public sealed record ListWorkbooksCommandResult(List<WorkbookInfo> Workbooks, int? TotalCount, int Returned);
+    public sealed record ListWorkbooksCommandResult(
+        [property: JsonPropertyName("Workbooks")] List<WorkbookInfo> Workbooks,
+        [property: JsonPropertyName("TotalCount"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? TotalCount,
+        [property: JsonPropertyName("Returned")] int Returned);
 }

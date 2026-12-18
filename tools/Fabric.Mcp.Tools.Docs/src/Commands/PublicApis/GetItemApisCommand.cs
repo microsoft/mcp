@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.Docs.Models;
 using Fabric.Mcp.Tools.Docs.Options.PublicApis;
 using Fabric.Mcp.Tools.Docs.Services;
@@ -71,5 +70,5 @@ public sealed class GetItemApisCommand(IFabricPublicApiService service, ILogger<
     }
 
     public sealed record GetItemApisCommandResult(
-        [property: JsonPropertyName("publicApi")] FabricPublicApi PublicApi);
+        FabricPublicApi PublicApi);
 }
