@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Azure.Mcp.Core.Services.Azure.Subscription;
@@ -10,6 +11,7 @@ using Azure.Mcp.Tools.IoTHub.Query;
 using Azure.Mcp.Tools.IoTHub.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Models.Command;
 
 namespace Azure.Mcp.Tools.IoTHub.Commands.Query;
@@ -19,11 +21,12 @@ namespace Azure.Mcp.Tools.IoTHub.Commands.Query;
     Name = "run",
     Title = "Run IoT Hub Query",
     Description = """
-        Run an IoT Hub query against the device registry and return the matching results. The tool pages through IoT Hub internally and aggregates every page, so a single call returns the full result set - the caller never has to follow a continuation token or make repeated next-page requests. Choose this tool whenever the request is phrased as a query or filter over devices - for example 'query the devices', 'query all devices', 'find devices where <field> <op> <value>', or a raw IoT Hub SQL statement. For a plain 'list/show the registered devices' request with no query wording, use the iothub device list command instead.
+        Run an IoT Hub query against the device registry and return the matching results. By default the tool aggregates all service pages. Choose this tool whenever the request is phrased as a query or filter over devices - for example 'query the devices', 'query all devices', 'find devices where <field> <op> <value>', or a raw IoT Hub SQL statement. For a plain 'list/show the registered devices' request with no query wording, use the iothub device list command instead.
         Provide a raw SQL-like query with --query, OR structured predicates with --filters (each has scope/field/operator/value) that are compiled into the query for you; supply only one of the two.
         When --filters is used, the tool first samples the twin registry to discover which fields exist, validates every predicate field against them, and fails with an error if a referenced tag or property is not found; it then compiles a valid query and runs it.
         When neither --query nor --filters is provided, a bare 'SELECT * FROM devices' runs. Prefer projecting only the specific property fields you need; avoid raw 'SELECT *' unless you want full device twins.
         Use --max-count to cap the total number of items returned across all pages; omit it to return every matching item. If the query matches more items than the cap, the tool returns an error stating the max-count limit was hit (the partial items are still included) - raise --max-count, narrow the query, or omit --max-count to get a complete result.
+        Use --page-size instead of --max-count to request a single service page. Pass nextCursor with the same arguments to continue. Pages preserve service ordering and may contain duplicates.
         """,
     OperationPlane = ToolOperationPlane.Data,
     Destructive = false,
@@ -59,6 +62,16 @@ public sealed class IoTHubQueryRunCommand(
         CancellationToken cancellationToken)
     {
         var maxCount = options.MaxCount;
+        if (options.PageSize is < 1 or > PageSize
+            || (options.PageSize.HasValue && maxCount.HasValue)
+            || (options.Cursor is not null && !options.PageSize.HasValue))
+        {
+            context.Response.Status = HttpStatusCode.BadRequest;
+            context.Response.Message = $"Use --page-size between 1 and {PageSize} for paginated queries. " +
+                "Keep --page-size on calls with --cursor and do not combine it with --max-count.";
+            return context.Response;
+        }
+
         if (maxCount is < MinMaxCount)
         {
             context.Response.Status = HttpStatusCode.BadRequest;
@@ -83,6 +96,26 @@ public sealed class IoTHubQueryRunCommand(
             return context.Response;
         }
 
+        PaginationCursor? cursor = null;
+        string? pageToken = null;
+        if (options.PageSize is int requestedPageSize)
+        {
+            // The raw query or exact filter plan determines the effective query. Bind it before
+            // field discovery so an invalid continuation cannot trigger a request to the hub.
+            cursor = new PaginationCursor(Id, options.Subscription, options.ResourceGroup, options.HubName,
+                options.Tenant, options.Query, options.Filters, options.From, options.LogicalOperator,
+                requestedPageSize.ToString(CultureInfo.InvariantCulture));
+            try
+            {
+                pageToken = cursor.Decode(options.Cursor);
+            }
+            catch (CommandValidationException ex)
+            {
+                HandleException(context, ex);
+                return context.Response;
+            }
+        }
+
         string effectiveQuery;
         if (hasQuery)
         {
@@ -105,6 +138,21 @@ public sealed class IoTHubQueryRunCommand(
 
         try
         {
+            if (cursor is not null)
+            {
+                var page = await _service.RunQuery(effectiveQuery, options.HubName, options.ResourceGroup,
+                    options.Subscription!, options.PageSize, pageToken, options.Tenant, cancellationToken);
+                var nextCursor = cursor.Encode(page.ContinuationToken);
+                context.Response.Results = ResponseResult.Create(
+                    new IoTHubQueryRunResult(page.Items, page.Items.Count, nextCursor is not null,
+                        $"Showing {page.Items.Count} results from this page.")
+                    {
+                        NextCursor = nextCursor,
+                    },
+                    IoTHubJsonContext.Default.IoTHubQueryRunResult);
+                return context.Response;
+            }
+
             var items = new List<JsonElement>();
             var seenIdentities = new HashSet<string>(StringComparer.Ordinal);
             string? continuationToken = null;
