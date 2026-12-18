@@ -114,9 +114,34 @@ public sealed class FunctionAppService(IAzureService azureService, ICacheService
     {
         if (site?.Data != null && site?.Data.Kind?.Contains("functionapp", StringComparison.OrdinalIgnoreCase) == true)
         {
-            var data = site.Data;
-            functionApps.Add(new(data.Name, data.Id.ResourceGroupName, data.Location.ToString(), data.AppServicePlanId.Name,
-                data.State, data.DefaultHostName, data.Tags));
+            functionApps.Add(ToFunctionAppInfo(site.Data));
         }
+    }
+
+    internal static FunctionAppInfo ToFunctionAppInfo(WebSiteData data)
+    {
+        var flexConfig = data.FunctionAppConfig;
+        FunctionAppFlexConsumptionInfo? flexConsumption = flexConfig is null
+            ? null
+            : new(
+                flexConfig.DeploymentStorage?.StorageType?.ToString(),
+                flexConfig.DeploymentStorage?.Value?.ToString(),
+                flexConfig.DeploymentStorage?.Authentication?.AuthenticationType?.ToString(),
+                flexConfig.Runtime?.Name?.ToString(),
+                flexConfig.Runtime?.Version,
+                (int?)flexConfig.ScaleAndConcurrency?.MaximumInstanceCount,
+                (int?)flexConfig.ScaleAndConcurrency?.InstanceMemoryMB);
+
+        // Flex Consumption always routes VNet-integrated outbound traffic through the VNet; the Route All setting does not apply.
+        bool? vnetRouteAllEnabled = flexConsumption is null
+            ? data.OutboundVnetRouting?.IsAllTrafficEnabled ?? data.SiteConfig?.IsVnetRouteAllEnabled
+            : null;
+
+        return new(data.Name, data.Id?.ResourceGroupName, data.Location.ToString(), data.AppServicePlanId?.Name,
+            data.State, data.DefaultHostName, data.Tags,
+            data.Kind,
+            data.VirtualNetworkSubnetId?.ToString(),
+            vnetRouteAllEnabled,
+            flexConsumption);
     }
 }

@@ -957,6 +957,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | functionapp_get | Show function app details for <function_app_name> in <resource_group_name> | none |
 | functionapp_get | Show me the details for the function app <function_app_name> | none |
 | functionapp_get | Show plan and region for function app <function_app_name> | none |
+| functionapp_get | Show the VNet integration subnet and Flex Consumption settings for function app <function_app_name> in <resource_group_name> | none |
 | functionapp_get | What is the status of function app <function_app_name>? | none |
 | functionapp_get | List all function apps in my subscription | none |
 | functionapp_get | Show me my Azure function apps | none |
