@@ -571,6 +571,12 @@ Specify the preferred tenant in your **VS Code global `settings.json`** file.
 
 This ensures tokens are requested for the correct authority, matching the subscription's tenant, and resolves the `invalid_token` issuer mismatch.
 
+#### The `arm` tool
+
+The `arm` tool forwards calls to the hosted Azure Resource Manager MCP server. When a call names a subscription (for example a `subscription` argument or a `/subscriptions/{id}/...` resource ID), Azure MCP Server requests the token from that subscription's tenant, so `InvalidAuthenticationTokenTenant` shouldn't occur when your default tenant differs. To always use one tenant instead, set the `AZURE_TENANT_ID` environment variable for the server. This applies when the server runs with your own identity; in on-behalf-of mode the incoming user's tenant is used.
+
+If the error persists, the target tenant may not have the Azure Resource Manager MCP server application registered. Ask a tenant administrator to enable it.
+
 
 ### Network and Firewall Restrictions
 

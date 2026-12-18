@@ -1,4 +1,4 @@
-// Copyright (c) Microsoft Corporation.
+﻿// Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
 using System.Net;
@@ -253,6 +253,63 @@ public class AccessTokenHandlerTests
             Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task SendAsync_WithTenantResolver_RequestsTokenFromSubscriptionTenant()
+    {
+        var resolver = Substitute.For<ISubscriptionTenantResolver>();
+        resolver.GetTenantIdAsync("22222222-2222-2222-2222-222222222222", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<string?>("33333333-3333-3333-3333-333333333333"));
+        var handler = new AccessTokenHandler(_mockTokenCredential, _oauthScopes, resolver) { InnerHandler = new MockHttpMessageHandler() };
+        using var client = new HttpClient(handler);
+        const string body = """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_resource","arguments":{"resourceId":"/subscriptions/22222222-2222-2222-2222-222222222222/resourceGroups/rg"}}}""";
+
+        var response = await client.PostAsync("https://example.com/mcp",
+            new StringContent(body, System.Text.Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+
+        await _mockTokenCredential.Received(1).GetTokenAsync(
+            Arg.Is<TokenRequestContext>(ctx => ctx.TenantId == "33333333-3333-3333-3333-333333333333"),
+            Arg.Any<CancellationToken>());
+        Assert.Equal(body, await response.RequestMessage!.Content!.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task SendAsync_WithTenantResolver_UsesDefaultTenantWhenRequestHasNoSubscription()
+    {
+        var resolver = Substitute.For<ISubscriptionTenantResolver>();
+        var handler = new AccessTokenHandler(_mockTokenCredential, _oauthScopes, resolver) { InnerHandler = new MockHttpMessageHandler() };
+        using var client = new HttpClient(handler);
+
+        await client.PostAsync("https://example.com/mcp",
+            new StringContent("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""", System.Text.Encoding.UTF8, "application/json"),
+            TestContext.Current.CancellationToken);
+
+        await resolver.DidNotReceive().GetTenantIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _mockTokenCredential.Received(1).GetTokenAsync(
+            Arg.Is<TokenRequestContext>(ctx => ctx.TenantId == null),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SendAsync_WithConfiguredTenant_OverridesSubscriptionTenant()
+    {
+        var resolver = Substitute.For<ISubscriptionTenantResolver>();
+        var handler = new AccessTokenHandler(_mockTokenCredential, _oauthScopes, resolver, "11111111-1111-1111-1111-111111111111")
+        {
+            InnerHandler = new MockHttpMessageHandler()
+        };
+        using var client = new HttpClient(handler);
+
+        await client.PostAsync("https://example.com/mcp",
+            new StringContent("""{"method":"tools/call","params":{"arguments":{"subscription":"22222222-2222-2222-2222-222222222222"}}}""",
+                System.Text.Encoding.UTF8, "application/json"),
+            TestContext.Current.CancellationToken);
+
+        await resolver.DidNotReceive().GetTenantIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _mockTokenCredential.Received(1).GetTokenAsync(
+            Arg.Is<TokenRequestContext>(ctx => ctx.TenantId == "11111111-1111-1111-1111-111111111111"),
+            Arg.Any<CancellationToken>());
+    }
+
     private sealed class MockHttpMessageHandler : HttpMessageHandler
     {
         public HttpRequestMessage? LastRequest { get; private set; }
@@ -265,7 +322,8 @@ public class AccessTokenHandlerTests
 
             var response = new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("Success", System.Text.Encoding.UTF8, "application/json")
+                Content = new StringContent("Success", System.Text.Encoding.UTF8, "application/json"),
+                RequestMessage = request
             };
             return Task.FromResult(response);
         }
