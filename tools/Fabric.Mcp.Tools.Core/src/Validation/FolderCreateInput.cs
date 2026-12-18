@@ -11,11 +11,13 @@ internal static class FolderCreateInput
     {
         if (!Guid.TryParse(workspaceId, out var workspace) || workspace == Guid.Empty)
         {
-            validation.Errors.Add("--workspace-id must be a nonempty UUID.");
+            const string message = "--workspace-id must be a nonempty UUID.";
+            validation.AddError(message, message);
         }
         if (parentFolderId is not null && (!Guid.TryParse(parentFolderId, out var parent) || parent == Guid.Empty))
         {
-            validation.Errors.Add("--parent-folder-id must be a nonempty UUID when supplied.");
+            const string message = "--parent-folder-id must be a nonempty UUID when supplied.";
+            validation.AddError(message, message);
         }
         FolderDisplayName.Validate(displayName, validation);
     }

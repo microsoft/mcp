@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Text.Json;
 using Azure.Monitor.OpenTelemetry.Exporter;
@@ -54,6 +55,7 @@ namespace Microsoft.Mcp.Core.Areas.Server.Commands;
     ReadOnly = true,
     Secret = false,
     LocalRequired = false)]
+[SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "Server lifecycle and host configuration execute during process startup, not MCP tool requests.")]
 public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
 {
     private static readonly string[] s_stdioHostBuilderArgs =
@@ -110,7 +112,8 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         // Validate the folder path is not empty or whitespace
         if (string.IsNullOrWhiteSpace(options.DangerouslyWriteSupportLogsToDir))
         {
-            validationResult.Errors.Add("The --dangerously-write-support-logs-to-dir option requires a valid folder path.");
+            const string message = "The --dangerously-write-support-logs-to-dir option requires a valid folder path.";
+            validationResult.AddError(message, message);
             return;
         }
 
@@ -257,7 +260,8 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         {
             if (options.DangerouslyDisableHttpIncomingAuth)
             {
-                validationResult.Errors.Add($"The --dangerously-disable-http-incoming-auth option cannot be used with the {TransportTypes.StdIo} transport. To use this option, specify {TransportTypes.Http} transport with --transport http.");
+                const string message = $"The --dangerously-disable-http-incoming-auth option cannot be used with the {TransportTypes.StdIo} transport. To use this option, specify {TransportTypes.Http} transport with --transport http.";
+                validationResult.AddError(message, message);
             }
             return;
         }
@@ -283,7 +287,8 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
 
         if (hasNamespace && hasTool)
         {
-            validationResult.Errors.Add("The --namespace and --tool options cannot be used together. Please specify either --namespace to filter by service namespace or --tool to filter by specific tool names, but not both.");
+            const string message = "The --namespace and --tool options cannot be used together. Please specify either --namespace to filter by service namespace or --tool to filter by specific tool names, but not both.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -298,7 +303,8 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         {
             if (options.Transport != TransportTypes.Http || options.DangerouslyDisableHttpIncomingAuth)
             {
-                validationResult.Errors.Add($"The {OutgoingAuthStrategy.UseOnBehalfOf} outgoing authentication strategy requires the server to run in authenticated HTTP mode (--transport http without --dangerously-disable-http-incoming-auth).");
+                const string message = $"The {nameof(OutgoingAuthStrategy.UseOnBehalfOf)} outgoing authentication strategy requires the server to run in authenticated HTTP mode (--transport http without --dangerously-disable-http-incoming-auth).";
+                validationResult.AddError(message, message);
             }
             return;
         }

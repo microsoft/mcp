@@ -82,7 +82,7 @@ public sealed class AccountCreateCommand(
 
         if (!AccountNameValidator.IsValid(options.Account))
         {
-            validationResult.Errors.Add(AccountNameValidator.ErrorMessage);
+            validationResult.AddError(AccountNameValidator.ErrorMessage, AccountNameValidator.ErrorMessage);
         }
     }
 

@@ -249,7 +249,7 @@ public class BlobUploadOptions : ISubscriptionOption, IContainerOption
 
 ### Telemetry-Safe Validation Errors
 
-Always use `ValidationResult.AddError(message, telemetrySafeMessage)` for every validation error, including static messages and shared base-command validation. A static caller message without tool parameter values is telemetry-safe and can be used for both arguments. Fixed option names and allowed values are fine:
+Use `ValidationResult.AddError(message, telemetrySafeMessage)` for every validation error, including static messages and shared base-command validation. To read caller-facing errors, use `ValidationResult.GetErrorMessage(separator)` rather than exposing the underlying collection. A static caller message without tool parameter values is telemetry-safe and can be used for both arguments. Fixed option names and allowed values are fine:
 
 ```csharp
 const string message = "--format must be one of: json, table, or csv.";
@@ -264,9 +264,7 @@ validationResult.AddError(callerMessage, "Invalid format option.");
 
 The first message is returned to the caller unchanged; only the second is used for failure telemetry. The telemetry message must be static and non-empty. Never include option values, resource identifiers, secrets, or exception text in it. Caller messages must not expose secrets either.
 
-Do not use the `Errors` property to add, replace, remove, or reorder errors, even when the caller message is static. Direct collection changes bypass the tracked caller/telemetry message pairs. If any error is untracked or the collection no longer matches those pairs, `TelemetrySafeMessage` falls back to `"Invalid options."` for the entire validation result, losing the specific telemetry-safe failure reasons. This also applies if a base validator adds an untracked error. Existing direct writes remain compatible with caller-facing validation, but must not be copied into new code.
-
-Test custom validation by asserting both the caller-facing errors and `TelemetrySafeMessage`, including that supplied values do not appear in telemetry. When unit-testing a `SubscriptionCommand`, pass `--subscription` in those cases: `SubscriptionCommand.ValidateOptions` currently records missing `--subscription` directly on `Errors`, which causes `TelemetrySafeMessage` to fall back to `"Invalid options."` when `--subscription` is omitted.
+Test custom validation by asserting both the caller-facing errors and `TelemetrySafeMessage`, including that supplied values do not appear in telemetry.
 
 ## Command Metadata and Result Contracts
 
@@ -563,7 +561,7 @@ Include these requirements in every prompt when scaffolding or generating comman
 Requirements:
 - Validate user-controlled inputs in `ValidateOptions` using resource-specific rules (naming rules, allowed values, length caps) where applicable; do not use one generic rule for all options.
 - Prefer SDK/runtime validators and deterministic checks for user input validation.
-- Use `ValidationResult.AddError(message, telemetrySafeMessage)` for every validation error; never add or modify errors through `ValidationResult.Errors`. A static caller message without tool parameter values is telemetry-safe and can be passed for both arguments. Otherwise, use a separate static telemetry message without user input or exception text.
+- Use `ValidationResult.AddError(message, telemetrySafeMessage)` for every validation error. A static caller message without tool parameter values is telemetry-safe and can be passed for both arguments. Otherwise, use a separate static telemetry message without user input or exception text.
 - Log only individually named, known-safe parameters; never log option objects, credentials, keys, connection strings, or other secret-bearing fields.
 - For endpoint/URL inputs, prefer `IAzureService` validation methods or inject the host-owned `IEndpointValidator`; use static `EndpointValidator.ValidateExternalUrl` only for exact known external hosts. Avoid direct interpolation of unvalidated input into URLs or downstream queries.
 - For create or create-or-update tools, explicitly configure secure resource defaults (private access, HTTPS and strong TLS, and Managed Identity/RBAC where supported). Any weaker behavior must require a narrowly named, documented opt-in option, and omission during an update must not weaken the resource.
@@ -632,22 +630,24 @@ public async Task ExecuteAsync_ValidatesInput(
 public async Task ValidateOptions_RecordsTelemetrySafeErrorWithoutInputValues()
 {
     const string expectedError = "--my-option must be 3–24 lowercase alphanumeric characters.";
+    const string expectedTelemetryError = "Invalid --my-option.";
     var secretInput = "BAD_INPUT_VALUE!";
     var options = new {Resource}{Operation}Options { MyOption = secretInput, Subscription = "sub123" };
     var validationResult = new ValidationResult();
 
+    // The command's ValidateOptions adds expectedError with expectedTelemetryError.
     Command.ValidateOptions(options, validationResult);
 
     Assert.False(validationResult.IsValid);
-    Assert.Equal(expectedError, Assert.Single(validationResult.Errors));
-    Assert.Equal(expectedError, validationResult.TelemetrySafeMessage);
+    Assert.Equal(expectedError, validationResult.GetErrorMessage('\n'));
+    Assert.Equal(expectedTelemetryError, validationResult.TelemetrySafeMessage);
     Assert.DoesNotContain(secretInput, validationResult.TelemetrySafeMessage);
 
-    // End-to-end check: asserting exact expectedError fails if ValidationResult.Errors was mutated directly (falls back to "Invalid options.")
+    // End-to-end check: the response carries the caller message and the telemetry-safe message
     var response = await ExecuteCommandAsync("--my-option", secretInput, "--subscription", "sub123");
     Assert.Equal(HttpStatusCode.BadRequest, response.Status);
     Assert.Equal(expectedError, response.Message);
-    Assert.Equal(expectedError, response.TelemetryFailureMessage);
+    Assert.Equal(expectedTelemetryError, response.TelemetryFailureMessage);
 }
 
 [Fact]

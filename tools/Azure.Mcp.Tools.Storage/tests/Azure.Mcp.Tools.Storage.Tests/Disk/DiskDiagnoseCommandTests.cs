@@ -227,6 +227,22 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
         Assert.Equal(HttpStatusCode.OK, response.Status);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_FriendlySelectorRejectsSupplementaryPlaneResourceGroupName()
+    {
+        // Azure defines valid resource group letters with char.IsLetterOrDigit, which operates on UTF-16 code units,
+        // so a letter outside the Basic Multilingual Plane (a surrogate pair) is not a valid character.
+        var response = await ExecuteCommandAsync(
+            "--subscription", Subscription,
+            "--resource-group", "\U00020000rg",
+            "--vm", "test-vm");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("resource group", response.Message, StringComparison.OrdinalIgnoreCase);
+        await Service.DidNotReceiveWithAnyArgs().DiagnoseDiskAsync(
+            default, default, default, default, default, default, default, default, TestContext.Current.CancellationToken);
+    }
+
     [Theory]
     [InlineData("2026-02-20T00:00:00Z", "2026-02-20T01:00:00Z")]
     [InlineData("2026-02-20T00:00:00.1Z", "2026-02-20T01:00:00.1Z")]

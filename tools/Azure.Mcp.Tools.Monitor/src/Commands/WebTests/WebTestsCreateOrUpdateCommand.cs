@@ -43,17 +43,20 @@ public sealed class WebTestsCreateOrUpdateCommand(ILogger<WebTestsCreateOrUpdate
         if (options.WebtestLocations != null &&
             options.WebtestLocations.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Length == 0)
         {
-            validationResult.Errors.Add("If webtest-locations are specified, at least one location must be provided.");
+            const string message = "If webtest-locations are specified, at least one location must be provided.";
+            validationResult.AddError(message, message);
         }
 
         if (options.RequestUrl != null && !Uri.TryCreate(options.RequestUrl, UriKind.Absolute, out _))
         {
-            validationResult.Errors.Add("The request-url option must be a valid absolute URL.");
+            const string message = "The request-url option must be a valid absolute URL.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Timeout.HasValue && options.Timeout > 120)
         {
-            validationResult.Errors.Add("The timeout cannot be greater than 2 minutes.");
+            const string message = "The timeout cannot be greater than 2 minutes.";
+            validationResult.AddError(message, message);
         }
     }
 

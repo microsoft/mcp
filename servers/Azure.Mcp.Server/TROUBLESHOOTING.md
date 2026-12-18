@@ -21,6 +21,7 @@ This guide helps you diagnose and resolve common issues with the Azure MCP Serve
     - [VS Code Cache Problems](#vs-code-cache-problems)
     - [MCP Tools That Require Additional Input Fail Silently](#mcp-tools-that-require-additional-input-fail-silently)
   - [Remote MCP Server](#remote-mcp-server)
+    - [HostAccessDeniedException: Host access is not allowed](#hostaccessdeniedexception-host-access-is-not-allowed)
   - [Logging and Diagnostics](#logging-and-diagnostics)
     - [Logging](#logging)
       - [Support Logging](#support-logging)
@@ -1150,6 +1151,25 @@ Azure MCP Server supports being deployed as a Remote MCP Server using HTTP trans
 
 - [Azure MCP Server - Azure Container Apps with Microsoft Foundry agent](https://github.com/Azure-Samples/azmcp-foundry-aca-mi/blob/main/README.md)
 - [Azure MCP Server - Azure Container Apps with Copilot Studio agent](https://github.com/Azure-Samples/azmcp-copilot-studio-aca-mi/blob/main/README.md)
+
+### HostAccessDeniedException: Host access is not allowed
+
+`HostAccessDeniedException` means a tool attempted to read or write the server's filesystem,
+read host environment information (including special folder paths), or start a host process
+when the server's host-access policy prohibits that operation. HTTP transport denies these
+tool-time operations to isolate remote callers from the server host. Command base classes
+report this policy denial as `403 Forbidden`; the exception type may also appear in logs or error details.
+
+This is not an Azure RBAC or operating-system file permission error. Running `az login`,
+granting additional Azure roles, or changing filesystem permissions will not remove the restriction.
+
+- Provide required values explicitly instead of relying on host defaults. For example, pass
+  `subscription` when calling a subscription-scoped tool over HTTP; the server does not read
+  the host's Azure CLI profile or `AZURE_SUBSCRIPTION_ID` for tool defaults.
+- For operations that require local files or external programs, run the tool locally using
+  stdio, or use a remote-capable tool that does not require host access.
+- Tool developers should use the injected host services and respect their access checks.
+  Do not bypass the policy with direct filesystem, environment, or process APIs.
 
 ### TLS Termination and HTTPS
 

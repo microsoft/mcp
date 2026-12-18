@@ -5,11 +5,14 @@ using System.Net;
 using System.Text.Json;
 using Azure.Mcp.Core.Areas.Subscription.Commands;
 using Azure.Mcp.Core.Services.Azure;
+using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tests.Commands;
 using Azure.ResourceManager.Models;
 using Azure.ResourceManager.Resources;
 using Azure.ResourceManager.Resources.Models;
+using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Models;
+using Microsoft.Mcp.Core.Services.Host;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
@@ -44,6 +47,21 @@ public class SubscriptionListCommandTests : SubscriptionCommandUnitTestsBase<Sub
         Assert.Null(Command.ResultTypeInfo);
         var wireResponse = JsonSerializer.SerializeToElement(result, ModelsJsonContext.Default.CommandResponse);
         Assert.Equal(expectedJson, wireResponse.GetProperty("results").GetRawText());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_HttpMode_ListsSubscriptionsWithoutHostDefault()
+    {
+        var configuration = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration { Transport = "http" });
+        var resolver = new SubscriptionResolver(new FileSystem(configuration), new EnvironmentVariables(configuration));
+        Service.GetSubscriptions(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns([SubscriptionTestHelpers.CreateSubscriptionData("sub1", "Subscription 1")]);
+        Service.GetDefaultSubscriptionId().Returns(_ => resolver.GetDefaultSubscriptionId());
+
+        var response = await ExecuteCommandAsync();
+
+        var result = ValidateAndDeserializeResponse(response, SubscriptionJsonContext.Default.SubscriptionListCommandResult);
+        Assert.False(Assert.Single(result.Subscriptions).IsDefault);
     }
 
     [Fact]

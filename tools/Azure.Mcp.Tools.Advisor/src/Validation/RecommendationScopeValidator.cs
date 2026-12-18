@@ -56,7 +56,8 @@ internal static class RecommendationScopeValidator
         var readOptions = options as IRecommendationReadScopeOptions;
         if (readOptions?.Subscriptions?.Any(string.IsNullOrWhiteSpace) == true)
         {
-            validationResult.Errors.Add("--subscriptions must contain at least one non-empty subscription ID or name.");
+            const string message = "--subscriptions must contain at least one non-empty subscription ID or name.";
+            validationResult.AddError(message, message);
         }
 
         var subscriptionWasProvided =
@@ -65,23 +66,25 @@ internal static class RecommendationScopeValidator
         var serviceGroupWasProvided = options.ServiceGroup is not null;
         if (subscriptionWasProvided && serviceGroupWasProvided)
         {
-            validationResult.Errors.Add(readOptions is not null
+            var message = readOptions is not null
                 ? "Specify either --subscriptions or --service-group, not both."
-                : "Specify either --subscription or --service-group, not both.");
+                : "Specify either --subscription or --service-group, not both.";
+            validationResult.AddError(message, message);
         }
         else if (string.IsNullOrWhiteSpace((options as ISubscriptionOption)?.Subscription) &&
             readOptions?.Subscriptions is not { Length: > 0 } &&
             string.IsNullOrWhiteSpace(options.ServiceGroup))
         {
-            validationResult.Errors.Add(readOptions is null
+            var message = readOptions is null
                 ? "Missing Required options: --subscription or --service-group."
-                : "Missing Required options: --subscriptions or --service-group.");
+                : "Missing Required options: --subscriptions or --service-group.";
+            validationResult.AddError(message, message);
         }
 
         if (options.ServiceGroup is not null && !IsValidServiceGroupInput(options.ServiceGroup))
         {
-            validationResult.Errors.Add(
-                "Specify a Service Group name or ID of 1 to 250 characters, or its full ARM resource ID. Names cannot contain path separators or control characters.");
+            const string message = "Specify a Service Group name or ID of 1 to 250 characters, or its full ARM resource ID. Names cannot contain path separators or control characters.";
+            validationResult.AddError(message, message);
         }
     }
 

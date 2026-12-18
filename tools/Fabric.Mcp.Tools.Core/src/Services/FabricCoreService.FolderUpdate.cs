@@ -21,7 +21,7 @@ public partial class FabricCoreService
         FolderUpdateInput.Validate(workspaceId, folderId, displayName, validation);
         if (!validation.IsValid)
         {
-            throw new FabricItemInputException(string.Join(' ', validation.Errors));
+            throw new FabricItemInputException(validation.GetErrorMessage(' '));
         }
 
         var workspace = Guid.Parse(workspaceId);

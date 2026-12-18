@@ -53,7 +53,8 @@ public sealed class RecoveryPlanCreateCommand(ILogger<RecoveryPlanCreateCommand>
 
         if (options.PlanType != Models.RecoveryPlanKind.Zonal)
         {
-            validationResult.Errors.Add("Only Zonal recovery plans are currently supported.");
+            const string message = "Only Zonal recovery plans are currently supported.";
+            validationResult.AddError(message, message);
         }
 
         RecoveryPlanValidation.ValidateServiceGroup(options.ServiceGroup, validationResult);
@@ -61,13 +62,15 @@ public sealed class RecoveryPlanCreateCommand(ILogger<RecoveryPlanCreateCommand>
 
         if (options.PlanDescription is not null && options.PlanDescription.Length is < 5 or > 50)
         {
-            validationResult.Errors.Add("The recoveryplan description must be 5 to 50 characters.");
+            const string message = "The recoveryplan description must be 5 to 50 characters.";
+            validationResult.AddError(message, message);
         }
 
         if (options.DefaultGroupDescription is not null &&
             (string.IsNullOrWhiteSpace(options.DefaultGroupDescription) || options.DefaultGroupDescription.Length is < 5 or > 50))
         {
-            validationResult.Errors.Add("The default recovery group description must be 5 to 50 characters and cannot be whitespace when specified.");
+            const string message = "The default recovery group description must be 5 to 50 characters and cannot be whitespace when specified.";
+            validationResult.AddError(message, message);
         }
 
         try
@@ -83,17 +86,20 @@ public sealed class RecoveryPlanCreateCommand(ILogger<RecoveryPlanCreateCommand>
 
         if (options.DefaultGroupUniqueId is not null && !Guid.TryParse(options.DefaultGroupUniqueId, out _))
         {
-            validationResult.Errors.Add("--default-group-unique-id must be a GUID.");
+            const string message = "--default-group-unique-id must be a GUID.";
+            validationResult.AddError(message, message);
         }
 
         bool usesUserAssignedIdentity = options.IdentityType is Models.RecoveryPlanIdentityKind.UserAssigned or Models.RecoveryPlanIdentityKind.SystemAndUserAssigned;
         if (usesUserAssignedIdentity && string.IsNullOrWhiteSpace(options.UserAssignedIdentity))
         {
-            validationResult.Errors.Add("--user-assigned-identity is required when --identity-type is UserAssigned or SystemAndUserAssigned.");
+            const string message = "--user-assigned-identity is required when --identity-type is UserAssigned or SystemAndUserAssigned.";
+            validationResult.AddError(message, message);
         }
         else if (!usesUserAssignedIdentity && !string.IsNullOrWhiteSpace(options.UserAssignedIdentity))
         {
-            validationResult.Errors.Add("--user-assigned-identity is not allowed when --identity-type is SystemAssigned or None.");
+            const string message = "--user-assigned-identity is not allowed when --identity-type is SystemAssigned or None.";
+            validationResult.AddError(message, message);
         }
         else if (!string.IsNullOrWhiteSpace(options.UserAssignedIdentity))
         {

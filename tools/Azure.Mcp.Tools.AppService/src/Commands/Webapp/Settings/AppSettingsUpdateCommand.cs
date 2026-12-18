@@ -47,12 +47,12 @@ public sealed class AppSettingsUpdateCommand(ILogger<AppSettingsUpdateCommand> l
 
         if (!ValidateUpdateType(options.SettingUpdateType, out var errorMessage))
         {
-            validationResult.Errors.Add(errorMessage);
+            validationResult.AddError(errorMessage, errorMessage);
         }
 
         if (!ValidateSettingValue(options.SettingUpdateType, options.SettingValue, out errorMessage))
         {
-            validationResult.Errors.Add(errorMessage);
+            validationResult.AddError(errorMessage, errorMessage);
         }
     }
 

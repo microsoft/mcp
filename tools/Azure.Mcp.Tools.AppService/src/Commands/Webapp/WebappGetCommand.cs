@@ -43,7 +43,8 @@ public sealed class WebappGetCommand(ILogger<WebappGetCommand> logger, IAppServi
 
         if (!string.IsNullOrWhiteSpace(options.App) && string.IsNullOrWhiteSpace(options.ResourceGroup))
         {
-            validationResult.Errors.Add($"When specifying '{AppServiceOptionDefinitions.AppName}', you must also specify 'resource-group'.");
+            var message = $"When specifying '{AppServiceOptionDefinitions.AppName}', you must also specify 'resource-group'.";
+            validationResult.AddError(message, message);
         }
     }
 

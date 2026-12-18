@@ -46,7 +46,8 @@ public sealed class NamespaceGetCommand(ILogger<NamespaceGetCommand> logger, IEv
 
         if (!string.IsNullOrEmpty(options.Namespace) && string.IsNullOrEmpty(options.ResourceGroup))
         {
-            validationResult.Errors.Add("When specifying a namespace name, a resource group must also be provided.");
+            const string message = "When specifying a namespace name, a resource group must also be provided.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -5,6 +5,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Azure.Core;
+using Azure.Mcp.Core.Services.Azure.Helpers;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Storage.Models;
 using Azure.Mcp.Tools.Storage.Options.Disk;
@@ -69,17 +70,19 @@ public sealed class DiskDiagnoseCommand(
 
         if (hasResourceId && hasFriendlySelector)
         {
-            validationResult.Errors.Add("Use either --resource-id or --resource-group with --vm, not both.");
+            const string message = "Use either --resource-id or --resource-group with --vm, not both.";
+            validationResult.AddError(message, message);
         }
         else if (hasResourceId)
         {
             if (!TryValidateResourceId(options.ResourceId, out isVirtualMachineResource, out var resourceError))
             {
-                validationResult.Errors.Add(resourceError);
+                validationResult.AddError(resourceError, resourceError);
             }
             if (!string.IsNullOrWhiteSpace(options.Subscription))
             {
-                validationResult.Errors.Add("--subscription is only used with --resource-group and --vm; omit it with --resource-id.");
+                const string message = "--subscription is only used with --resource-group and --vm; omit it with --resource-id.";
+                validationResult.AddError(message, message);
             }
         }
         else
@@ -90,19 +93,22 @@ public sealed class DiskDiagnoseCommand(
 
         if (options.Disk is { Length: > DiskAnalysisRequest.MaxSubResourceIds })
         {
-            validationResult.Errors.Add($"--disk accepts at most {DiskAnalysisRequest.MaxSubResourceIds} attached disk names.");
+            var message = $"--disk accepts at most {DiskAnalysisRequest.MaxSubResourceIds} attached disk names.";
+            validationResult.AddError(message, message);
         }
         else if (options.Disk is not null)
         {
             if (!isVirtualMachineResource)
             {
-                validationResult.Errors.Add("--disk can only be used when diagnosing a virtual machine.");
+                const string message = "--disk can only be used when diagnosing a virtual machine.";
+                validationResult.AddError(message, message);
             }
             foreach (var disk in options.Disk)
             {
                 if (!IsValidComputeResourceName(disk, 80))
                 {
-                    validationResult.Errors.Add("Each --disk value must be a valid managed disk name of 1-80 alphanumeric, hyphen, or underscore characters.");
+                    const string message = "Each --disk value must be a valid managed disk name of 1-80 alphanumeric, hyphen, or underscore characters.";
+                    validationResult.AddError(message, message);
                 }
             }
         }
@@ -111,7 +117,8 @@ public sealed class DiskDiagnoseCommand(
         var hasEnd = !string.IsNullOrWhiteSpace(options.EndTime);
         if (hasStart != hasEnd)
         {
-            validationResult.Errors.Add("--start-time and --end-time must be provided together.");
+            const string message = "--start-time and --end-time must be provided together.";
+            validationResult.AddError(message, message);
         }
 
         var hasValidStart = TryValidateTimestamp(options.StartTime, "--start-time", validationResult, out var start);
@@ -121,11 +128,13 @@ public sealed class DiskDiagnoseCommand(
         {
             if (end <= start)
             {
-                validationResult.Errors.Add("--end-time must be after --start-time.");
+                const string message = "--end-time must be after --start-time.";
+                validationResult.AddError(message, message);
             }
             else if (end - start > TimeSpan.FromHours(24))
             {
-                validationResult.Errors.Add("The analysis time window cannot exceed 24 hours.");
+                const string message = "The analysis time window cannot exceed 24 hours.";
+                validationResult.AddError(message, message);
             }
         }
     }
@@ -165,15 +174,18 @@ public sealed class DiskDiagnoseCommand(
     {
         if (string.IsNullOrWhiteSpace(options.Subscription))
         {
-            validationResult.Errors.Add("--subscription is required with --resource-group and --vm when no default subscription is configured.");
+            const string message = "--subscription is required with --resource-group and --vm when no default subscription is configured.";
+            validationResult.AddError(message, message);
         }
-        if (!IsValidResourceGroupName(options.ResourceGroup))
+        if (!AzureResourceNameValidation.IsValidResourceGroupName(options.ResourceGroup))
         {
-            validationResult.Errors.Add("--resource-group must be a valid Azure resource group name of 1-90 characters.");
+            const string message = "--resource-group must be a valid Azure resource group name of 1-90 characters.";
+            validationResult.AddError(message, message);
         }
         if (!IsValidComputeResourceName(options.Vm, 64, allowPeriod: true))
         {
-            validationResult.Errors.Add("--vm must be a valid virtual machine name of 1-64 alphanumeric, hyphen, underscore, or period characters.");
+            const string message = "--vm must be a valid virtual machine name of 1-64 alphanumeric, hyphen, underscore, or period characters.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -250,12 +262,6 @@ public sealed class DiskDiagnoseCommand(
         return true;
     }
 
-    private static bool IsValidResourceGroupName(string? value) =>
-        !string.IsNullOrWhiteSpace(value) &&
-        value.Length <= 90 &&
-        value[^1] != '.' &&
-        value.All(character => char.IsLetterOrDigit(character) || character is '_' or '-' or '.' or '(' or ')');
-
     private static bool IsValidComputeResourceName(string? value, int maxLength, bool allowPeriod = false) =>
         !string.IsNullOrWhiteSpace(value) &&
         value.Length <= maxLength &&
@@ -283,7 +289,8 @@ public sealed class DiskDiagnoseCommand(
                 DateTimeStyles.AssumeUniversal,
                 out var parsedTimestamp))
         {
-            validationResult.Errors.Add($"{optionName} must be a valid ISO 8601 timestamp with an explicit UTC offset.");
+            var message = $"{optionName} must be a valid ISO 8601 timestamp with an explicit UTC offset.";
+            validationResult.AddError(message, message);
             return false;
         }
 
