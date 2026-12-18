@@ -136,7 +136,7 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
 
     [Theory]
     [InlineData("test-rg")]
-    [InlineData("\U00020000rg")]
+    [InlineData("rg-资源组")]
     public async Task ExecuteAsync_FriendlySelectorUsesResolvedSubscription(string resourceGroup)
     {
         _subscriptionResolver.ResolveSubscription(null).Returns(Subscription);
@@ -190,6 +190,7 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
     [InlineData("--resource-id /subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/test-rg/providers/Microsoft.Compute/virtualMachines/test-vm --subscription sub123", "only used")]
     [InlineData("--resource-group test-rg --vm test-vm", "subscription")]
     [InlineData("--subscription sub123 --resource-group invalid/rg --vm test-vm", "resource group")]
+    [InlineData("--subscription sub123 --resource-group \U00020000rg --vm test-vm", "resource group")]
     [InlineData("--subscription sub123 --resource-group test-rg --vm invalid/vm", "virtual machine name")]
     [InlineData("--subscription sub123 --resource-group test-rg --vm test-vm --disk invalid.disk", "managed disk name")]
     [InlineData("--resource-id /subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/test-rg/providers/Microsoft.Compute/virtualMachines/test-vm --start-time 2026-07-20T11:00:00Z", "provided together")]

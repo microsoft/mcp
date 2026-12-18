@@ -1,3 +1,0 @@
-changes:
-  - section: "Bugs Fixed"
-    description: "Fixed `storage_disk_diagnose` rejecting valid resource group names containing Unicode letters or digits outside the Basic Multilingual Plane."

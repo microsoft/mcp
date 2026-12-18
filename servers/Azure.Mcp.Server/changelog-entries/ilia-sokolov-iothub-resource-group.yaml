@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed IoT Hub resource group validation to reject supplementary Unicode letters and digits, matching Azure Resource Manager."

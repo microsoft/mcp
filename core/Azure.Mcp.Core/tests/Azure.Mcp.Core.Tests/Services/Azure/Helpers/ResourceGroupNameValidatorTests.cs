@@ -13,8 +13,8 @@ public sealed class ResourceGroupNameValidatorTests()
     [InlineData("a")]
     [InlineData("my-rg_(test).v2")]
     [InlineData("资源组")]
-    [InlineData("\U00020000rg")]
-    [InlineData("rg\U0001D7CE")]
+    [InlineData("rg-É")]
+    [InlineData("rg-\u0661")]
     public void IsValid_AcceptsArmResourceGroupNames(string resourceGroup)
     {
         Assert.True(ResourceGroupNameValidator.IsValid(resourceGroup));
@@ -35,6 +35,9 @@ public sealed class ResourceGroupNameValidatorTests()
     [InlineData("rg1\n")]
     [InlineData("rg\u0301")]
     [InlineData("rg\u203F")]
+    [InlineData("\U00020000rg")]
+    [InlineData("rg-\U0001D400")]
+    [InlineData("rg-\U0001D7CE")]
     [InlineData("rg\U0001F600")]
     public void IsValid_RejectsValuesOutsideArmNamingRules(string? resourceGroup)
     {
@@ -42,11 +45,11 @@ public sealed class ResourceGroupNameValidatorTests()
     }
 
     [Theory]
-    [InlineData("a")]
-    [InlineData("\U00020000")]
-    public void IsValid_CountsUnicodeScalarsAtLengthLimit(string character)
+    [InlineData('a')]
+    [InlineData('组')]
+    public void IsValid_EnforcesLengthLimit(char character)
     {
-        var name = string.Concat(Enumerable.Repeat(character, 90));
+        var name = new string(character, 90);
         Assert.True(ResourceGroupNameValidator.IsValid(name));
         Assert.False(ResourceGroupNameValidator.IsValid(name + character));
     }
