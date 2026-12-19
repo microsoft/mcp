@@ -128,4 +128,83 @@ public class DiagramGenerateCommandTests : CommandUnitTestsBase<DiagramGenerateC
         Assert.Contains("website", extractedGraph);
         Assert.Contains("store", extractedGraph);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GenerateArchitectureDiagram_FunctionHostAndFunctionAppDependency_ShareOneNode(bool dependentServiceFirst)
+    {
+        // The topology schema uses "function" for azureComputeHost and "functionapp" for a dependency serviceType.
+        // Both must point at the same node in the diagram.
+        ServiceConfig web = new()
+        {
+            Name = "web",
+            Path = "testWorkspace/web",
+            AzureComputeHost = "appservice",
+            Language = "ts",
+            Port = "3000",
+            Dependencies =
+            [
+                new() { Name = "orders", ConnectionType = "http", ServiceType = "functionapp" }
+            ]
+        };
+        ServiceConfig orders = new()
+        {
+            Name = "orders",
+            Path = "testWorkspace/orders",
+            AzureComputeHost = "function",
+            Language = "python",
+            Port = "80",
+        };
+        var appTopology = new AppTopology()
+        {
+            WorkspaceFolder = "testWorkspace",
+            ProjectName = "testProject",
+            Services = dependentServiceFirst ? [web, orders] : [orders, web]
+        };
+
+        var response = await ExecuteCommandAsync("--raw-mcp-tool-input", JsonSerializer.Serialize(appTopology));
+
+        Assert.NotNull(response);
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        var graph = response.Message;
+        Assert.Contains("svc-orders --> |\"hosted on\"| functionapp_orders", graph);
+        Assert.Contains("appservice_web -.-> |\"http\"| functionapp_orders", graph);
+        Assert.DoesNotContain("function_orders", graph);
+        Assert.DoesNotContain("(function)", graph);
+        Assert.Equal(1, CountOccurrences(graph, "functionapp_orders("));
+    }
+
+    [Fact]
+    public async Task GenerateArchitectureDiagram_EmitsEachComputeResourceOnce()
+    {
+        var appTopology = new AppTopology()
+        {
+            WorkspaceFolder = "testWorkspace",
+            ProjectName = "testProject",
+            Services =
+            [
+                new() { Name = "web", AzureComputeHost = "containerapp", Language = "js", Port = "8080" },
+                new() { Name = "api", AzureComputeHost = "appservice", Language = "python", Port = "80" }
+            ]
+        };
+
+        var response = await ExecuteCommandAsync("--raw-mcp-tool-input", JsonSerializer.Serialize(appTopology));
+
+        Assert.NotNull(response);
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.Equal(1, CountOccurrences(response.Message, "containerapp_web("));
+        Assert.Equal(1, CountOccurrences(response.Message, "appservice_api("));
+        Assert.Equal(1, CountOccurrences(response.Message, "subgraph acaenvironment"));
+    }
+
+    private static int CountOccurrences(string text, string value)
+    {
+        var count = 0;
+        for (var i = text.IndexOf(value, StringComparison.Ordinal); i >= 0; i = text.IndexOf(value, i + value.Length, StringComparison.Ordinal))
+        {
+            count++;
+        }
+        return count;
+    }
 }
