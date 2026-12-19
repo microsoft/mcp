@@ -150,11 +150,7 @@ public sealed class NamespaceToolLoader(
             var tool = new Tool
             {
                 Name = namespaceName,
-                Description = group.Description + Environment.NewLine + Environment.NewLine + """
-                    This tool is a hierarchical MCP command router.
-                    To invoke a command, set "command" and wrap its args in "parameters".
-                    Set "learn=true" to discover available sub commands, or "learn=true" with "command" to get one command's full parameter schema.
-                    """,
+                Description = CreateNamespaceToolDescription(group, _configuration.Value),
                 InputSchema = s_toolSchema,
                 OutputSchema = StructuredOutputEnabled ? AggregateStructuredOutput.NamespaceOutputSchema : null,
                 Annotations = new ToolAnnotations()
@@ -173,6 +169,34 @@ public sealed class NamespaceToolLoader(
         // Cache the result
         _cachedListToolsResult = allToolsResponse;
         return ValueTask.FromResult(allToolsResponse);
+    }
+
+    /// <summary>
+    /// Creates a namespace tool description that lists the exact command names the router accepts.
+    /// </summary>
+    /// <remarks>
+    /// Without these names, agents guess CLI-style names such as "account get" on their first call
+    /// instead of "storage_account_get". Names come from the command tree, not from per-namespace
+    /// schema generation, so listing tools stays lazy.
+    /// </remarks>
+    internal static string CreateNamespaceToolDescription(CommandGroup group, ServerRuntimeConfiguration configuration)
+    {
+        var commandNames = CommandFactory.GetVisibleCommands(CommandFactory.CreateCommandDictionaryInner(group, string.Empty))
+            .Where(kvp => !configuration.ReadOnly || kvp.Value.Command.Metadata.ReadOnly)
+            .Where(kvp => !configuration.IsHttpMode || !kvp.Value.Command.Metadata.LocalRequired)
+            .Select(kvp => kvp.Key)
+            .ToList();
+
+        var commandList = commandNames.Count == 0
+            ? string.Empty
+            : $"Command names (use exactly as written): {string.Join(", ", commandNames)}.{Environment.NewLine}";
+
+        return group.Description + Environment.NewLine + Environment.NewLine +
+            "This tool is a hierarchical MCP command router." + Environment.NewLine +
+            commandList + """
+            To invoke a command, set "command" and wrap its args in "parameters".
+            Set "learn=true" to discover available sub commands, or "learn=true" with "command" to get one command's full parameter schema.
+            """;
     }
 
     public override async ValueTask<CallToolResult> CallToolHandler(RequestContext<CallToolRequestParams> request, CancellationToken cancellationToken)
