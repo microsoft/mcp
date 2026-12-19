@@ -128,4 +128,37 @@ public class DiagramGenerateCommandTests : CommandUnitTestsBase<DiagramGenerateC
         Assert.Contains("website", extractedGraph);
         Assert.Contains("store", extractedGraph);
     }
+
+    [Fact]
+    public async Task GenerateArchitectureDiagram_ContainerAppWithDockerSettings_IncludesDockerDetails()
+    {
+        var appTopology = new AppTopology()
+        {
+            WorkspaceFolder = "testWorkspace",
+            ProjectName = "testProject",
+            Services =
+            [
+                new()
+                {
+                    Name = "frontend",
+                    Path = "testWorkspace/web",
+                    AzureComputeHost = "containerapp",
+                    Language = "js",
+                    Port = "8080",
+                    DockerSettings = new()
+                    {
+                        DockerFilePath = "testWorkspace/web/Dockerfile",
+                        DockerContext = "testWorkspace/web"
+                    }
+                }
+            ]
+        };
+
+        var response = await ExecuteCommandAsync("--raw-mcp-tool-input", JsonSerializer.Serialize(appTopology));
+
+        Assert.NotNull(response);
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.Contains("DockerFile: testWorkspace/web/Dockerfile", response.Message);
+        Assert.Contains("Docker Context: testWorkspace/web", response.Message);
+    }
 }

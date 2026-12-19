@@ -42,7 +42,7 @@ public static class GenerateMermaidChart
             serviceName.Add($"Port: {service.Port}");
 
             if (service.DockerSettings != null &&
-                string.Equals(service.AzureComputeHost, "azurecontainerapp", StringComparison.OrdinalIgnoreCase))
+                string.Equals(service.AzureComputeHost, AzureServiceNames.AzureContainerApp, StringComparison.OrdinalIgnoreCase))
             {
                 serviceName.Add($"DockerFile: {service.DockerSettings.DockerFilePath}");
                 serviceName.Add($"Docker Context: {service.DockerSettings.DockerContext}");
