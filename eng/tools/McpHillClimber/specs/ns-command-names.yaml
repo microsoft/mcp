@@ -1,0 +1,70 @@
+# Targeted evals: command names in namespace mode.
+# The agent guesses stale or differently formatted command names ("log query", "workspace_log_query")
+# and gets "The command 'X' is not available for the 'Y' tool."
+# Pass means the agent sends the current command (or a formatting variant of it) with no unknown options,
+# in at most 2 Azure MCP calls, without the az CLI.
+#
+# Graders see only call arguments: vally drops the error text of failed calls, and every call here fails.
+# So they can't catch a server that silently runs an unrelated or fuzzy-matched command. Score every run,
+# and any accepted candidate, with analyze.mjs; reject a candidate with any stale, unknown, or reroute accepted:
+#   node eng/tools/McpHillClimber/fixtures/ns-tool-discovery/analyze.mjs .work/hillclimb/<run>
+#
+# No lab: SUBSCRIPTION defaults to a made-up GUID, so correctly routed calls fail at Azure.
+#   node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/ns-command-names.yaml [--dry-run | --baseline-only]
+name: ns-command-names
+
+target:
+  baselineRef: HEAD
+  # Router only: fixes must work for every namespace. No toolset, alias, or description edits.
+  editablePaths:
+    - core/Microsoft.Mcp.Core/src/Areas/Server/Commands/ToolLoading/
+    - core/Microsoft.Mcp.Core/tests/Microsoft.Mcp.Core.Tests/Areas/Server/Commands/ToolLoading/
+    - servers/Azure.Mcp.Server/changelog-entries/
+
+evaluations:
+  root: eng/tools/McpHillClimber/evals
+  params: {}
+  development:
+    - ns-command-names/dev.eval.yaml       # monitor, sreagent, azurebackup, managedlustre, fileshares, keyvault
+  heldOut:
+    - ns-command-names/heldout.eval.yaml   # resiliency, storagesync, redis, functionapp: never shown to the improver
+models:
+  answers: [claude-sonnet-5]
+  judges: [claude-sonnet-5]   # required by the schema; these evals use only deterministic graders
+
+improvementAgent:
+  enabled: true
+  model: claude-opus-5.5
+  maxTestRepairs: 2
+
+mcp:
+  serverName: azmcp
+
+# No objective.toolFailures: with a made-up subscription every routed call fails at Azure, so the
+# failure count would reward silently binding stale names. Acceptance is on pass rate instead.
+
+experiment:
+  repetitions: 3
+  heldOutRepetitions: 3
+
+acceptance:
+  minimumPassRateImprovementPoints: 15
+  maximumScenarioRegressionPoints: 0
+  maximumModelRegressionPoints: 0
+  minimumMcpInvocationRate: 0.9
+
+heldOutAcceptance:
+  minimumPassRateImprovementPoints: 10
+  maximumScenarioRegressionPoints: 0
+  maximumModelRegressionPoints: 0
+  minimumMcpInvocationRate: 0.9
+
+refinement:
+  minimumScoreImprovementPoints: 1
+  maximumPassRateRegressionPoints: 0
+
+limits:
+  maxIterations: 4
+  maxAnswerGenerations: 200
+  maxJudgeCalls: 200   # the planner may count one per generation even without prompt graders
+  maxDurationMinutes: 240

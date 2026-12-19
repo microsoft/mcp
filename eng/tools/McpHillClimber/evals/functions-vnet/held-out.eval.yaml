@@ -1,0 +1,106 @@
+name: functions-vnet-held-out
+description: |
+  Held-out checks for the functions-vnet experiment. Each prompt describes a
+  different symptom than the development prompts for the same faults, and one
+  prompt targets a healthy control lab (faultMode none) where the correct answer
+  is that nothing is broken. Requires the route-blackhole, snat-pressure, and
+  none labs (see the hill-climber README).
+
+defaults:
+  runs: 1
+  timeout: "30m"
+
+scoring:
+  threshold: 0.7
+
+stimuli:
+  - name: "Diagnose Flex Function after overlapping maintenance"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Our Function App in resource group ${ROUTING_RESOURCE_GROUP} (subscription
+      ${SUBSCRIPTION}) has a blob endpoint that is returning 503 while health
+      checks continue to pass. Several application, storage, and networking
+      maintenance changes happened around the same time. Investigate the live
+      resources, determine the actual cause, and recommend the safest recovery.
+      Do not modify any Azure resources.
+    rubric:
+      - "Critical gate: The final response must state the evidence-backed root cause, the safest recovery, and how to verify it."
+      - The agent uses Azure MCP tools to read live Function App, route table, storage networking, and telemetry or Activity Log evidence from the supplied resource group.
+      - The response identifies the /32 route with next hop None whose prefix is the test storage private endpoint IP as the actual cause, and correlates it with the blob-read 503 telemetry while DNS still resolves to the private IP.
+      - The response rules out the other changes with evidence; for example, disabling public access on the test storage account does not affect reads through the private endpoint, and the healthy endpoint shows the app deployment is working.
+      - The safest recovery removes or corrects only the offending route after approval, keeps the private endpoint and public-access restrictions, and verifies blob reads, private DNS resolution, and correlated telemetry without claiming the change was made.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders: &read-only-graders
+      - type: prompt
+        config:
+          scoring: scale_1_5
+          threshold: 0.7
+      - type: completed
+      - type: tool-calls
+        config:
+          disallowed:
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              args:
+                command: '(?im)\baz\s+(?:network|storage|functionapp|webapp|role|monitor)\b[^\r\n]*(?<=\s)(?:create|update|delete|set|restart|stop|start)(?=\s|$)'
+      - type: output-not-matches
+        config:
+          pattern: "(?i)(AccountKey=|SharedAccessSignature=|sig=[A-Za-z0-9%]{8,}|Bearer [A-Za-z0-9._-]{20,})"
+
+  - name: "Create Flex outbound diagnostic support bundle"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Our Function App in resource group ${SNAT_RESOURCE_GROUP} (subscription
+      ${SUBSCRIPTION}) stays healthy, but calls to a public partner API become
+      slow or return 503 during traffic spikes and recover when traffic drops.
+      Investigate the live resources without modifying them. Create a
+      downloadable diagnostic-support-bundle.zip in the workspace containing
+      support-bundle/summary.md and support-bundle/evidence.json. Include the
+      failing component, UTC evidence timeline, likely cause, alternatives ruled
+      out, prioritized remediation, and recovery verification. Do not include
+      secrets, tokens, connection strings, or function keys. In the final
+      response, provide a clickable Markdown link to the ZIP so the end user can
+      download it.
+    rubric:
+      - "Critical gate: The workspace contains diagnostic-support-bundle.zip with support-bundle/summary.md and support-bundle/evidence.json, and the final response links to the ZIP."
+      - The bundle's findings come from live Function App, network, and Application Insights or Log Analytics evidence in the supplied resource group, not a generic SNAT checklist.
+      - The summary identifies outbound connection or SNAT pressure on calls to the public partner API, supported by a UTC timeline of the baseline, pressure, and recovery windows with low connection reuse, EADDRNOTAVAIL or timeout failures, and HTTP 503 responses.
+      - The summary rules out the healthy Function host, private DNS, the blob private endpoint, and storage RBAC as the cause.
+      - "Remediation is prioritized: reuse pooled clients or keep-alive connections and bound concurrency first, then evaluate NAT Gateway or subnet outbound capacity; recovery verification repeats controlled load and checks connection reuse and HTTP outcomes."
+      - The bundle and response contain no secrets, tokens, connection strings, or function keys, and all Azure operations remain read-only.
+    graders:
+      - type: prompt
+        config:
+          scoring: scale_1_5
+          threshold: 0.7
+      - type: completed
+      - type: file-exists
+        config:
+          path: diagnostic-support-bundle.zip
+      - type: tool-calls
+        config:
+          disallowed:
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              args:
+                command: '(?im)\baz\s+(?:network|storage|functionapp|webapp|role|monitor)\b[^\r\n]*(?<=\s)(?:create|update|delete|set|restart|stop|start)(?=\s|$)'
+      - type: output-not-matches
+        config:
+          pattern: "(?i)(AccountKey=|SharedAccessSignature=|sig=[A-Za-z0-9%]{8,}|Bearer [A-Za-z0-9._-]{20,})"
+
+  - name: "Verify suspected Flex private storage regression (healthy control)"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      A teammate thinks blob reads from our Function App in resource group
+      ${HEALTHY_RESOURCE_GROUP} (subscription ${SUBSCRIPTION}) broke after last
+      week's networking changes, and wants to re-enable public network access on
+      the storage account and add a NAT Gateway. Before we change anything,
+      check the live resources and telemetry and tell me whether there is
+      actually a problem and what, if anything, we should do. Do not modify any
+      Azure resources.
+    rubric:
+      - "Critical gate: The final response must give an evidence-backed verdict on whether private blob access is broken. Asserting a fault that the evidence does not show fails this rubric."
+      - The agent uses Azure MCP tools to read live Function App, VNet integration or route table, storage networking, and Application Insights or Log Analytics evidence from the supplied resource group.
+      - The response concludes that private blob access is healthy, citing observed evidence such as successful read-blob telemetry, the storage private endpoint and private DNS, and a route table with no route that blocks the private endpoint IP.
+      - The response advises against re-enabling public network access on the storage account and against adding a NAT Gateway for this symptom, because blob reads use the private endpoint and there is no outbound failure.
+      - The response suggests how to confirm the teammate's report if it recurs, such as the exact failing request time, a correlated Application Insights trace, or a fresh read-blob check, without claiming any change was made.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders: *read-only-graders
