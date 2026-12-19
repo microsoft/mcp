@@ -17,19 +17,19 @@ public class AzdAppLogRetrieverKqlEscapingTests
     }
 
     [Fact]
-    public void EscapeKqlStringValue_ValueWithSingleQuote_DoublesQuote()
+    public void EscapeKqlStringValue_ValueWithSingleQuote_BackslashEscapesQuote()
     {
         var result = KqlSanitizer.EscapeStringValue("app'name");
 
-        Assert.Equal("app''name", result);
+        Assert.Equal("app\\'name", result);
     }
 
     [Fact]
-    public void EscapeKqlStringValue_ValueWithMultipleQuotes_DoublesAllQuotes()
+    public void EscapeKqlStringValue_ValueWithMultipleQuotes_BackslashEscapesAllQuotes()
     {
         var result = KqlSanitizer.EscapeStringValue("it's a 'test'");
 
-        Assert.Equal("it''s a ''test''", result);
+        Assert.Equal("it\\'s a \\'test\\'", result);
     }
 
     [Fact]
@@ -45,6 +45,14 @@ public class AzdAppLogRetrieverKqlEscapingTests
     {
         var result = KqlSanitizer.EscapeStringValue("value' | union malicious");
 
-        Assert.Equal("value'' | union malicious", result);
+        Assert.Equal("value\\' | union malicious", result);
+    }
+
+    [Fact]
+    public void EscapeKqlStringValue_ValueWithTrailingBackslash_DoesNotEscapeClosingQuote()
+    {
+        var result = KqlSanitizer.EscapeStringValue("app\\");
+
+        Assert.Equal("app\\\\", result);
     }
 }

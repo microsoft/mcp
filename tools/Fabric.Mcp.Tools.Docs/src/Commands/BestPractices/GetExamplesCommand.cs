@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.Docs.Options.PublicApis;
 using Fabric.Mcp.Tools.Docs.Services;
 using Microsoft.Extensions.Logging;
@@ -44,5 +45,6 @@ public sealed class GetExamplesCommand(IFabricPublicApiService service, ILogger<
         return context.Response;
     }
 
-    public record ExampleFileResult(IDictionary<string, string> Examples);
+    public record ExampleFileResult(
+        [property: JsonPropertyName("Examples")] IDictionary<string, string> Examples);
 }

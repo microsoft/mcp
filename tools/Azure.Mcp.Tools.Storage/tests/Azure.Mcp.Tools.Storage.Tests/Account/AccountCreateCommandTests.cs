@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.Storage.Commands;
 using Azure.Mcp.Tools.Storage.Commands.Account;
@@ -15,6 +16,28 @@ namespace Azure.Mcp.Tools.Storage.Tests.Account;
 
 public class AccountCreateCommandTests : SubscriptionCommandUnitTestsBase<AccountCreateCommand, IStorageService>
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_HasData_IsRetained(bool hasData)
+    {
+        Service.CreateStorageAccount(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool?>(), Arg.Any<string>(),
+            cancellationToken: Arg.Any<CancellationToken>())
+            .Returns(new StorageAccountResult(hasData, null, null, null, null, null, null, null, null));
+
+        var response = await ExecuteCommandAsync(
+            "--account", "testaccount", "--resource-group", "testrg", "--location", "eastus",
+            "--subscription", "sub123");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var account = JsonSerializer.SerializeToElement(response.Results).GetProperty("account");
+        Assert.Equal(hasData, account.GetProperty("hasData").GetBoolean());
+        Assert.False(account.TryGetProperty("name", out _));
+    }
+
     [Theory]
     [InlineData("", false)]
     [InlineData("--allow-shared-key-access true", true)]

@@ -61,7 +61,7 @@ public sealed class ServiceGroupIntelligenceGetCommand(
         base.ValidateOptions(options, validationResult);
         if (!AdvisorPagination.IsValid(options.ContinuationToken))
         {
-            validationResult.Errors.Add(AdvisorPagination.Error);
+            validationResult.AddError(AdvisorPagination.Error, AdvisorPagination.Error);
         }
 
         if (options.ServiceGroup is not null)

@@ -12,4 +12,8 @@ public sealed record BackupJobInfo(
     DateTimeOffset? StartTime,
     DateTimeOffset? EndTime,
     string? DatasourceType,
-    string? DatasourceName);
+    string? DatasourceName,
+    // Failure diagnostics, populated only when a single job is requested and the job reports them.
+    IReadOnlyList<BackupJobErrorInfo>? ErrorDetails = null,
+    string? DynamicErrorMessage = null,
+    IReadOnlyList<BackupJobTaskInfo>? FailedTasks = null);

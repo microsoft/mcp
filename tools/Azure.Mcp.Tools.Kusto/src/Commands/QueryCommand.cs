@@ -16,7 +16,7 @@ namespace Azure.Mcp.Tools.Kusto.Commands;
     Id = "d1e22074-53ce-4eef-8596-0ea134a9e317",
     Name = "query",
     Title = "Query Kusto Database",
-    Description = "Executes a query against an Azure Data Explorer/Kusto/KQL cluster to search for specific terms, retrieve records, or perform management operations. Required: --cluster-uri (or --cluster and --subscription), --database, and --query.",
+    Description = "Executes a read-only query against an Azure Data Explorer/Kusto/KQL cluster to search for specific terms or retrieve records. Queries are limited to 10,000 characters; tautology patterns such as `or 1==1` and management commands such as `.drop` are rejected. Required: --cluster-uri (or --cluster and --subscription), --database, and --query.",
     OperationPlane = ToolOperationPlane.Data,
     Destructive = false,
     Idempotent = true,

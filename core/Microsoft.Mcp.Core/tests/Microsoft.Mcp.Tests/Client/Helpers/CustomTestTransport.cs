@@ -50,7 +50,7 @@ public sealed class CustomTestTransport : ITransport
             await WriteMessageAsync(notification, cancellationToken);
             MessageListener?.Invoke(message);
         }
-        else if (message is JsonRpcResponse response)
+        else if (message is JsonRpcResponse or JsonRpcError)
         {
             MessageListener?.Invoke(message);
         }

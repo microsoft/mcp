@@ -14,7 +14,16 @@ public sealed class ServerRuntimeConfiguration
     /// <summary>
     /// The transport mechanism the server is using to communicate with clients.
     /// </summary>
-    public string Transport { get; set; } = TransportTypes.StdIo;
+    public string Transport
+    {
+        get => ConfiguredTransport ?? TransportTypes.StdIo;
+        set => ConfiguredTransport = value;
+    }
+
+    /// <summary>
+    /// The configured transport, or <see langword="null"/> during bootstrap before a transport is selected.
+    /// </summary>
+    internal string? ConfiguredTransport { get; private set; }
 
     /// <summary>
     /// The mode the server is running in, which determines how it exposes tools and commands to clients.
@@ -56,4 +65,9 @@ public sealed class ServerRuntimeConfiguration
     /// How eligible tools advertise and return structured output, or <see langword="null"/> to disable structured output.
     /// </summary>
     public StructuredOutputMode? StructuredOutputMode { get; set; }
+
+    /// <summary>
+    /// The character limit above which learn returns a compact catalog. A null limit keeps full schemas in the catalog.
+    /// </summary>
+    internal int? MaxFullLearnResponseLength { get; set; }
 }

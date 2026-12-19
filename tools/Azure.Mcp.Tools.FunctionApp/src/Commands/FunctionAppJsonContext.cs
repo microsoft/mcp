@@ -7,7 +7,10 @@ using Azure.Mcp.Tools.FunctionApp.Models;
 
 namespace Azure.Mcp.Tools.FunctionApp.Commands;
 
+[JsonSerializable(typeof(FunctionAppFlexConsumptionInfo))]
 [JsonSerializable(typeof(FunctionAppGetCommand.FunctionAppGetCommandResult))]
 [JsonSerializable(typeof(FunctionAppInfo))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal partial class FunctionAppJsonContext : JsonSerializerContext;

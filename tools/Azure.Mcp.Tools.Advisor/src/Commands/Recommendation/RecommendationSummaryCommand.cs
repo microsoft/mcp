@@ -67,8 +67,8 @@ public sealed class RecommendationSummaryCommand(
 
         if (options.ServiceGroup is not null && options.ResourceGroup is not null)
         {
-            validationResult.Errors.Add(
-                "--resource-group can only be used with subscription scope and cannot be combined with --service-group.");
+            const string message = "--resource-group can only be used with subscription scope and cannot be combined with --service-group.";
+            validationResult.AddError(message, message);
         }
 
         var normalizedGroupBy = options.GroupBy?.Trim();
@@ -89,13 +89,14 @@ public sealed class RecommendationSummaryCommand(
                 RecommendationSummaryService.GroupByRecommendationType,
                 StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add(
-                $"--prioritized true always groups by '{RecommendationSummaryService.GroupByRecommendationType}'. Omit --group-by or set it to '{RecommendationSummaryService.GroupByRecommendationType}'.");
+            var message = $"--prioritized true always groups by '{RecommendationSummaryService.GroupByRecommendationType}'. Omit --group-by or set it to '{RecommendationSummaryService.GroupByRecommendationType}'.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Top is < MinTop or > MaxTop)
         {
-            validationResult.Errors.Add($"--top must be between {MinTop} and {MaxTop}.");
+            var message = $"--top must be between {MinTop} and {MaxTop}.";
+            validationResult.AddError(message, message);
         }
 
         RecommendationFilterValidator.ValidateCommon(
@@ -124,22 +125,23 @@ public sealed class RecommendationSummaryCommand(
         if (options.Status is not null &&
             !RecommendationQueryBuilder.IsIdleResourceCost(options.Category, options.SubCategory))
         {
-            validationResult.Errors.Add(
-                "--status requires --category Cost and --sub-category IdleResources for summaries.");
+            const string message = "--status requires --category Cost and --sub-category IdleResources for summaries.";
+            validationResult.AddError(message, message);
         }
 
         if (options.From is DateTimeOffset from &&
             (options.To ?? options.AsOf) is DateTimeOffset to &&
             from > to)
         {
-            validationResult.Errors.Add(
-                $"--from must be earlier than or equal to {(options.To is null ? "--as-of" : "--to")}.");
+            var message = $"--from must be earlier than or equal to {(options.To is null ? "--as-of" : "--to")}.";
+            validationResult.AddError(message, message);
         }
 
         if (options.AsOf is DateTimeOffset asOf &&
             asOf > DateTimeOffset.UtcNow)
         {
-            validationResult.Errors.Add("--as-of cannot be in the future.");
+            const string message = "--as-of cannot be in the future.";
+            validationResult.AddError(message, message);
         }
 
     }

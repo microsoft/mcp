@@ -10,6 +10,7 @@ using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Tests.Client.Helpers;
+using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using NSubstitute;
@@ -19,6 +20,120 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands.ToolLoading;
 
 public class BaseToolLoaderTests
 {
+    [Fact]
+    public async Task CreateClientOptions_SamplingHandler_WithAnnotatedContent_PreservesAnnotations()
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
+        server.SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new JsonRpcResponse
+            {
+                Result = new JsonObject
+                {
+                    ["role"] = "assistant",
+                    ["model"] = "test-model",
+                    ["content"] = new JsonObject
+                    {
+                        ["type"] = "text",
+                        ["text"] = "Test response",
+                        ["annotations"] = new JsonObject { ["priority"] = 0.5 }
+                    }
+                }
+            });
+
+        var request = new CreateMessageRequestParams
+        {
+            MaxTokens = 10,
+            Messages = [new SamplingMessage
+            {
+                Role = Role.User,
+                Content = [new TextContentBlock { Text = "Test request", Annotations = new Annotations { Priority = 0.25f } }]
+            }]
+        };
+        var result = await BaseToolLoader.CreateClientOptions(server).Handlers.SamplingHandler!(
+            request, default!, TestContext.Current.CancellationToken);
+
+        var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
+        Assert.Equal("Test response", content.Text);
+        Assert.NotNull(content.Annotations);
+        Assert.Equal(0.5f, content.Annotations.Priority);
+        await server.Received(1).SendRequestAsync(
+            Arg.Is<JsonRpcRequest>(sent => sent.Method == RequestMethods.SamplingCreateMessage
+                && sent.Params!["maxTokens"]!.GetValue<int>() == 10
+                && sent.Params["messages"]![0]!["content"]!["annotations"]!["priority"]!.GetValue<float>() == 0.25f),
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task CreateClientOptions_SamplingHandler_WithOutgoingInterceptor_UsesRequestScopedServer()
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
+        var called = false;
+#pragma warning disable MCPEXP002 // Verify request routing through the SDK's interceptor facade.
+        var interceptedServer = server.WithOutgoingRequestInterceptor((method, parameters, token) =>
+        {
+            called = true;
+            Assert.Equal(RequestMethods.SamplingCreateMessage, method);
+            Assert.Equal(10, parameters!["maxTokens"]!.GetValue<int>());
+            Assert.Equal(TestContext.Current.CancellationToken, token);
+            return ValueTask.FromResult<JsonNode?>(new JsonObject
+            {
+                ["role"] = "assistant",
+                ["model"] = "test-model",
+                ["content"] = new JsonObject
+                {
+                    ["type"] = "text",
+                    ["text"] = "Intercepted",
+                    ["annotations"] = new JsonObject { ["priority"] = 0.5 }
+                }
+            });
+        });
+#pragma warning restore MCPEXP002
+
+        var result = await BaseToolLoader.CreateClientOptions(interceptedServer).Handlers.SamplingHandler!(
+            new CreateMessageRequestParams { MaxTokens = 10 }, default!, TestContext.Current.CancellationToken);
+
+        Assert.True(called);
+        var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
+        Assert.Equal("Intercepted", content.Text);
+        Assert.Equal(0.5f, Assert.IsType<Annotations>(content.Annotations).Priority);
+        await server.DidNotReceive().SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateClientOptions_SamplingHandler_WithCanceledRequest_PropagatesCancellation()
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
+        using var cancellationSource = new CancellationTokenSource();
+        await cancellationSource.CancelAsync();
+        server.SendRequestAsync(Arg.Any<JsonRpcRequest>(), cancellationSource.Token)
+            .Returns<Task<JsonRpcResponse>>(_ => throw new OperationCanceledException(cancellationSource.Token));
+
+        var handler = BaseToolLoader.CreateClientOptions(server).Handlers.SamplingHandler!;
+        var exception = await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await handler(new CreateMessageRequestParams { MaxTokens = 10 }, default!, cancellationSource.Token));
+
+        Assert.Equal(cancellationSource.Token, exception.CancellationToken);
+    }
+
+    [Fact]
+    public async Task CreateClientOptions_SamplingHandler_WithProtocolError_PropagatesError()
+    {
+        var server = Substitute.For<McpServer>();
+        server.ClientCapabilities.Returns(new ClientCapabilities { Sampling = new SamplingCapability() });
+        server.SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<JsonRpcResponse>(new McpProtocolException("Sampling failed.", McpErrorCode.InternalError)));
+
+        var handler = BaseToolLoader.CreateClientOptions(server).Handlers.SamplingHandler!;
+        var exception = await Assert.ThrowsAsync<McpProtocolException>(async () =>
+            await handler(new CreateMessageRequestParams { MaxTokens = 10 }, default!, TestContext.Current.CancellationToken));
+
+        Assert.Equal(McpErrorCode.InternalError, exception.ErrorCode);
+        Assert.Contains("Sampling failed.", exception.Message);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -77,6 +192,114 @@ public class BaseToolLoaderTests
         AssertUnknownCommandResult(result, "storage", "invalid_command", names);
     }
 
+    [Fact]
+    public void CreateLearnResponse_WithinLimit_ListsFullSchemas()
+    {
+        Tool[] tools = [CreateSchemaTool("appconfig_kv_get", ["account"], "label")];
+
+        var learn = BaseToolLoader.CreateLearnResponse("appconfig", tools, commandName: null, maxFullResponseLength: 100_000);
+        Assert.StartsWith("Here are the available commands and their input schema for 'appconfig' tool.", learn.Text, StringComparison.Ordinal);
+        Assert.Contains("\"inputSchema\"", learn.Text, StringComparison.Ordinal);
+        var entry = Assert.Single(learn.Tools)!;
+        Assert.Equal("appconfig_kv_get", entry["command"]!.GetValue<string>());
+        Assert.NotNull(entry["inputSchema"]);
+    }
+
+    [Fact]
+    public void CreateLearnResponse_NoLimit_ListsFullSchemasForLargeCatalog()
+    {
+        var tool = CreateSchemaTool("appconfig_kv_get", ["account"]);
+        tool.Description = new string('a', 20_000);
+
+        var learn = BaseToolLoader.CreateLearnResponse("appconfig", [tool], commandName: null, maxFullResponseLength: null);
+
+        Assert.NotNull(Assert.Single(learn.Tools)!["inputSchema"]);
+    }
+
+    [Fact]
+    public void CreateLearnResponse_OverLimit_ReturnsCompactCatalog()
+    {
+        var get = CreateSchemaTool("appconfig_kv_get", ["account", "key"], "label");
+        get.Description = "Gets a key-value. Use this when you know the key.";
+        var list = CreateSchemaTool("appconfig_account_list");
+        Tool[] tools = [get, list];
+        var limit = BaseToolLoader.CreateLearnResponse("appconfig", tools, null, int.MaxValue).Text.Length - 1;
+
+        var learn = BaseToolLoader.CreateLearnResponse("appconfig", tools, commandName: null, limit);
+        Assert.DoesNotContain("\"inputSchema\"", learn.Text, StringComparison.Ordinal);
+        Assert.Contains("""call this tool again with "learn=true" and "command" set to the command name""", learn.Text, StringComparison.Ordinal);
+        var lines = learn.Text.Split('\n');
+        Assert.Equal(
+            ["- appconfig_account_list Arguments: none", "- appconfig_kv_get: Gets a key-value. Arguments: account (required), key (required), label"],
+            lines.Where(l => l.StartsWith("- ", StringComparison.Ordinal)));
+        Assert.Equal(2, learn.Tools.Count);
+        var entry = learn.Tools[1]!;
+        Assert.Equal("appconfig_kv_get", entry["command"]!.GetValue<string>());
+        Assert.Equal("Gets a key-value.", entry["description"]!.GetValue<string>());
+        Assert.Equal(["account", "key", "label"], entry["arguments"]!.AsArray().Select(a => a!["name"]!.GetValue<string>()));
+        Assert.Null(entry["inputSchema"]);
+    }
+
+    [Theory]
+    [InlineData("appconfig_kv_get")]
+    [InlineData("APPCONFIG_KV_GET")]
+    public void CreateLearnResponse_WithKnownCommand_ReturnsOnlyThatCommandsSchema(string commandName)
+    {
+        Tool[] tools = [CreateSchemaTool("appconfig_kv_get", ["account"]), CreateSchemaTool("appconfig_kv_set", ["account", "value"])];
+
+        var learn = BaseToolLoader.CreateLearnResponse("appconfig", tools, commandName, maxFullResponseLength: 0);
+        Assert.StartsWith("Here is the full description and input schema for the 'appconfig_kv_get' command of the 'appconfig' tool.", learn.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("appconfig_kv_set", learn.Text, StringComparison.Ordinal);
+        var entry = Assert.Single(learn.Tools)!;
+        Assert.NotNull(entry["inputSchema"]);
+    }
+
+    [Theory]
+    [InlineData(100_000, "Here are the available commands and their input schema")]
+    [InlineData(0, "Here are the available commands for the 'appconfig' tool, each with a short description")]
+    public void CreateLearnResponse_WithUnknownCommand_ReportsItAheadOfTheListing(int limit, string listingStart)
+    {
+        Tool[] tools = [CreateSchemaTool("appconfig_kv_get"), CreateSchemaTool("appconfig_kv_set")];
+
+        var learn = BaseToolLoader.CreateLearnResponse("appconfig", tools, "kv get", limit);
+        Assert.StartsWith(
+            $"The command 'kv get' is not available for the 'appconfig' tool.\n\n{listingStart}",
+            learn.Text, StringComparison.Ordinal);
+        Assert.Equal(2, learn.Tools.Count);
+    }
+
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData("Lists accounts. Use this to find names.", "Lists accounts.")]
+    [InlineData("Gets settings, e.g. timeouts. Returns JSON.", "Gets settings, e.g. timeouts.")]
+    [InlineData("Lists  vaults\nin the subscription.", "Lists vaults")]
+    public void GetShortDescription_KeepsFirstSentenceOnOneLine(string? description, string expected)
+    {
+        Assert.Equal(expected, BaseToolLoader.GetShortDescription(description));
+    }
+
+    [Fact]
+    public void GetShortDescription_TruncatesLongSentence()
+    {
+        var shortened = BaseToolLoader.GetShortDescription(new string('a', 300));
+
+        Assert.Equal(200, shortened.Length);
+        Assert.EndsWith("...", shortened, StringComparison.Ordinal);
+    }
+
+    private static Tool CreateSchemaTool(string name, string[]? required = null, params string[] optional)
+    {
+        required ??= [];
+        var schema = new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = new JsonObject(required.Concat(optional).Select(p =>
+                KeyValuePair.Create(p, (JsonNode?)new JsonObject { ["type"] = "string" }))),
+            ["required"] = new JsonArray([.. required.Select(r => (JsonNode?)r)]),
+        };
+        return new Tool { Name = name, InputSchema = JsonSerializer.SerializeToElement(schema) };
+    }
+
     internal static string AssertUnknownCommandResult(
         CallToolResult result, string toolName, string commandName, params string[] availableNames)
     {
@@ -125,7 +348,7 @@ public class BaseToolLoaderTests
                 Role = Role.Assistant,
                 Content = samplingText == null ? [] : [new TextContentBlock { Text = samplingText }],
                 Model = "test-model"
-            })
+            }, McpJsonUtilities.DefaultOptions.GetTypeInfo<CreateMessageResult>())
         };
         // Bound a buggy correction loop so it fails the call-count assertion instead of hanging the test.
         var samplingRequests = 0;
@@ -356,7 +579,7 @@ public class BaseToolLoaderTests
                 Role = Role.Assistant,
                 Content = [new TextContentBlock { Text = "Mock response" }],
                 Model = "test-model"
-            })
+            }, McpJsonUtilities.DefaultOptions.GetTypeInfo<CreateMessageResult>())
         };
 
         mockServer.SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>())

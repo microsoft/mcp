@@ -243,7 +243,10 @@ public sealed class AppServiceCommandTests(ITestOutputHelper output, TestProxyFi
 
         var detectorsResult = DeserializeResult(result, AppServiceJsonContext.Default.DetectorDiagnoseResult);
         Assert.NotNull(detectorsResult.Diagnoses);
-        Assert.NotEmpty(detectorsResult.Diagnoses.Datasets);
+        Assert.Contains(detectorsResult.Diagnoses.Datasets, dataset =>
+            dataset.Table is { ValueKind: JsonValueKind.Object } table &&
+            table.TryGetProperty("columns", out var columns) && columns.ValueKind == JsonValueKind.Array &&
+            table.TryGetProperty("rows", out var rows) && rows.ValueKind == JsonValueKind.Array);
     }
 
     [Fact]

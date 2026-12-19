@@ -327,15 +327,8 @@ public class GetSchemaTests(ITestOutputHelper output)
         Assert.True(responseCompact.Length <= 317668);
     }
 
-    private string GetSerializedResponse(List<ComplexType> allComplexTypesResult, bool compactFormat)
-    {
-        return JsonSerializer.Serialize(
-                allComplexTypesResult,
-                new JsonSerializerOptions
-                {
-                    WriteIndented = !compactFormat
-                });
-    }
+    private static string GetSerializedResponse(List<ComplexType> allComplexTypesResult, bool compactFormat) =>
+        ProductionJsonSerializer.Serialize(allComplexTypesResult, indented: !compactFormat);
 
 #if false
     // This currently takes about 3 minutes on my machine and there are almost 3000 resources -> 0.06s per resource

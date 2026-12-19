@@ -21,7 +21,7 @@ public class MonitorServiceKqlEscapingTests
     {
         var result = KqlSanitizer.EscapeIdentifier("My'Table");
 
-        Assert.Equal("['My''Table']", result);
+        Assert.Equal("['My\\'Table']", result);
     }
 
     [Fact]
@@ -29,7 +29,15 @@ public class MonitorServiceKqlEscapingTests
     {
         var result = KqlSanitizer.EscapeIdentifier("table' | union OtherTable | where '1'=='1");
 
-        Assert.Equal("['table'' | union OtherTable | where ''1''==''1']", result);
+        Assert.Equal("['table\\' | union OtherTable | where \\'1\\'==\\'1']", result);
+    }
+
+    [Fact]
+    public void EscapeKqlIdentifier_NameWithTrailingBackslash_DoesNotEscapeClosingQuote()
+    {
+        var result = KqlSanitizer.EscapeIdentifier("table\\");
+
+        Assert.Equal("['table\\\\']", result);
     }
 
     [Fact]

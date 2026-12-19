@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -63,5 +64,5 @@ public sealed class OneLakeWorkspaceListCommand(ILogger<OneLakeWorkspaceListComm
         return context.Response;
     }
 
-    public sealed record OneLakeWorkspaceListCommandResult(List<Models.Workspace>? Workspaces, string? XmlResponse);
+    public sealed record OneLakeWorkspaceListCommandResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<Models.Workspace>? Workspaces, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? XmlResponse);
 }

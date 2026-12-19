@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Workbooks.Models;
 using Azure.Mcp.Tools.Workbooks.Options.Workbook;
 using Azure.Mcp.Tools.Workbooks.Services;
@@ -41,7 +42,8 @@ public sealed class ShowWorkbooksCommand(ILogger<ShowWorkbooksCommand> logger, I
         base.ValidateOptions(options, validationResult);
         if (options.WorkbookIds == null || options.WorkbookIds.Length == 0)
         {
-            validationResult.Errors.Add("At least one workbook ID is required");
+            const string message = "At least one workbook ID is required";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -67,5 +69,7 @@ public sealed class ShowWorkbooksCommand(ILogger<ShowWorkbooksCommand> logger, I
         return context.Response;
     }
 
-    public sealed record ShowWorkbooksCommandResult(List<WorkbookInfo> Workbooks, List<WorkbookError> Errors);
+    public sealed record ShowWorkbooksCommandResult(
+        [property: JsonPropertyName("Workbooks")] List<WorkbookInfo> Workbooks,
+        [property: JsonPropertyName("Errors")] List<WorkbookError> Errors);
 }

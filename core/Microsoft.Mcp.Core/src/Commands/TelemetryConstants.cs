@@ -173,6 +173,21 @@ public class TagName
     public const string VSCodeRequestId = "VSCodeRequestId";
 
     /// <summary>
+    /// The Copilot session ID inherited when the stdio server process was launched, including host overrides.
+    /// </summary>
+    public const string CopilotSessionId = "CopilotSessionId";
+
+    /// <summary>
+    /// The Claude Code session ID inherited when the stdio server process was launched, which may become stale.
+    /// </summary>
+    public const string ClaudeCodeSessionId = "ClaudeCodeSessionId";
+
+    /// <summary>
+    /// The client-provided session ID from the request metadata.
+    /// </summary>
+    public const string SessionId = "SessionId";
+
+    /// <summary>
     /// The operating system of the device hosting the MCP server.
     /// </summary>
     public const string Host = "Host";

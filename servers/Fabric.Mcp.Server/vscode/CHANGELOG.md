@@ -1,5 +1,15 @@
 # Release History
 
+## 1.9.0 (2026-11-30)
+
+### Changed
+
+- Updated bundled Fabric REST API specifications and examples, including new Custom Stream Connector, Playbook, PostgreSQL database, Share, and Share Subscription specifications. Added PostgreSQL database item-definition documentation and updated the Map item definition. [[#4251](https://github.com/microsoft/mcp/pull/4251)]
+
+### Fixed
+
+- In remote HTTP mode with on-behalf-of (OBO) authentication, requests authenticated with application-only tokens now fail fast with an authorization error instead of attempting a token exchange that Microsoft Entra ID rejects. [[#4179](https://github.com/microsoft/mcp/pull/4179)]
+
 ## 1.8.0 (2026-11-11)
 
 ### Added

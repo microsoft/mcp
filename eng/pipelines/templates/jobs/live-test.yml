@@ -19,6 +19,8 @@ jobs:
   - checkout: self
 
   - template: /eng/pipelines/templates/steps/install-dotnet.yml
+    parameters:
+      NuGetCacheName: live_test
 
   - task: UseNode@1
     displayName: 'Install Node.js 24'
@@ -74,7 +76,7 @@ jobs:
         ./eng/scripts/Test-Code.ps1 `
           -TestType 'Live' `
           -Path $(PathToTest) `
-          -TestResultsPath '$(Build.ArtifactStagingDirectory)/testResults'
+          -TestResultsPath '$(Build.ArtifactStagingDirectory)/testResults/stdio'
 
         exit $LastExitCode
       pwsh: true
@@ -83,6 +85,7 @@ jobs:
   - template: /eng/common/TestResources/remove-test-resources.yml
     parameters:
       ServiceConnection: azure-sdk-tests-public
+      TestResourcesDirectory: $(Build.SourcesDirectory)/$(TestResourcesPath)
 
   - template: /eng/common/TestResources/deploy-test-resources.yml
     parameters:
@@ -106,7 +109,7 @@ jobs:
         ./eng/scripts/Test-Code.ps1 `
           -TestType 'Live' `
           -Path $(PathToTest) `
-          -TestResultsPath '$(Build.ArtifactStagingDirectory)/testResults'
+          -TestResultsPath '$(Build.ArtifactStagingDirectory)/testResults/http'
 
         exit $LastExitCode
       pwsh: true
@@ -116,11 +119,12 @@ jobs:
     condition: succeededOrFailed()
     displayName: "Publish Results"
     inputs:
-      testResultsFiles: "$(Build.ArtifactStagingDirectory)/testResults/*.trx"
-      testRunTitle: "live - $(PathToTest)"
+      testResultsFiles: "$(Build.ArtifactStagingDirectory)/testResults/**/*.trx"
+      testRunTitle: "live - $(PathToTest) - attempt $(System.JobAttempt)"
       testResultsFormat: "VSTest"
       mergeTestResults: true
 
   - template: /eng/common/TestResources/remove-test-resources.yml
     parameters:
       ServiceConnection: azure-sdk-tests-public
+      TestResourcesDirectory: $(Build.SourcesDirectory)/$(TestResourcesPath)

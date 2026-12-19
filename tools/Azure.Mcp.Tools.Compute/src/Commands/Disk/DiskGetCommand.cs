@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
@@ -114,5 +115,5 @@ public sealed class DiskGetCommand(ILogger<DiskGetCommand> logger, IComputeServi
     /// <summary>
     /// Result record for the disk get command.
     /// </summary>
-    public sealed record DiskGetCommandResult(List<Models.DiskInfo> Disks);
+    public sealed record DiskGetCommandResult([property: JsonPropertyName("Disks")] List<Models.DiskInfo> Disks);
 }

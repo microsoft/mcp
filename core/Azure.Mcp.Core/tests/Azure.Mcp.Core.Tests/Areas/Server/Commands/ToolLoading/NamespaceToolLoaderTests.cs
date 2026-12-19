@@ -73,8 +73,7 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
         Assert.NotNull(result);
         Assert.NotNull(result.Tools);
         Assert.NotEmpty(result.Tools);
-        // We're using a real command factory, so we expect a significant number of tools to be loaded
-        Assert.True(result.Tools.Count > 50, "Expected more than 50 tools to be loaded from the command factory");
+        Assert.Equal(["appconfig", "appservice", "keyvault", "storage"], result.Tools.Select(tool => tool.Name).Order());
 
         // Verify hierarchical structure
         foreach (var tool in result.Tools)
@@ -338,6 +337,92 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
                 """,
                 text);
         }
+    }
+
+    [Fact]
+    public async Task CallToolHandler_LearnWithCommand_ReturnsOnlyThatCommandsSchema()
+    {
+        var options = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration
+        {
+            Mode = ModeTypes.NamespaceProxy,
+            StructuredOutputMode = StructuredOutputMode.Duplicated
+        });
+        var loader = new NamespaceToolLoader(new CommandContextAccessor(), _commandFactory, options, _logger);
+        var namespaceName = GetFirstAvailableNamespace();
+        var commandName = loader.GetChildToolList(McpTestUtilities.CreateToolCallRequest(namespaceName, new Dictionary<string, object?>()), namespaceName)[0].Name;
+        var request = McpTestUtilities.CreateToolCallRequest(namespaceName, new Dictionary<string, object?>
+        {
+            ["learn"] = true,
+            ["command"] = commandName,
+            ["intent"] = "list resources"
+        });
+
+        var result = await loader.CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsError);
+        var tool = Assert.Single(result.StructuredContent!.Value.GetProperty("tools").EnumerateArray());
+        Assert.Equal(commandName, tool.GetProperty("command").GetString());
+        Assert.True(tool.TryGetProperty("inputSchema", out _));
+        var text = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+        Assert.StartsWith($"Here is the full description and input schema for the '{commandName}' command of the '{namespaceName}' tool.", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CallToolHandler_LearnOverSizeLimit_ReturnsCompactCatalog()
+    {
+        var options = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration
+        {
+            Mode = ModeTypes.NamespaceProxy,
+            StructuredOutputMode = StructuredOutputMode.Duplicated,
+            MaxFullLearnResponseLength = 0
+        });
+        var loader = new NamespaceToolLoader(new CommandContextAccessor(), _commandFactory, options, _logger);
+        var namespaceName = GetFirstAvailableNamespace();
+        var request = McpTestUtilities.CreateToolCallRequest(namespaceName, new Dictionary<string, object?> { ["learn"] = true });
+
+        var result = await loader.CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsError);
+        var tools = result.StructuredContent!.Value.GetProperty("tools").EnumerateArray().ToList();
+        Assert.NotEmpty(tools);
+        Assert.All(tools, t =>
+        {
+            Assert.True(t.TryGetProperty("arguments", out _));
+            Assert.False(t.TryGetProperty("inputSchema", out _));
+        });
+        var text = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+        Assert.StartsWith($"Here are the available commands for the '{namespaceName}' tool, each with a short description", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"inputSchema\"", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(int.MaxValue)]
+    [InlineData(0)]
+    public async Task CallToolHandler_CompactLearnWithUnknownCommand_ReportsItAndReturnsCatalog(int maxFullResponseLength)
+    {
+        var options = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration
+        {
+            Mode = ModeTypes.NamespaceProxy,
+            StructuredOutputMode = StructuredOutputMode.Compact,
+            MaxFullLearnResponseLength = maxFullResponseLength
+        });
+        var loader = new NamespaceToolLoader(new CommandContextAccessor(), _commandFactory, options, _logger);
+        var namespaceName = GetFirstAvailableNamespace();
+        var request = McpTestUtilities.CreateToolCallRequest(namespaceName, new Dictionary<string, object?>
+        {
+            ["learn"] = true,
+            ["command"] = "unknown",
+            ["intent"] = ""
+        });
+
+        var result = await loader.CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsError);
+        var catalog = result.StructuredContent!.Value;
+        Assert.Equal("tool-list", catalog.GetProperty("kind").GetString());
+        Assert.NotEmpty(catalog.GetProperty("tools").EnumerateArray());
+        var text = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+        Assert.Equal($"The command 'unknown' is not available for the '{namespaceName}' tool.", text);
     }
 
     [Fact]
@@ -1151,26 +1236,26 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task CallToolHandler_InvalidAppServiceCommand_IsMuchSmallerThanLearnAndIndependentOfCatalogDetails()
+    public async Task CallToolHandler_InvalidCommand_IsMuchSmallerThanLearnAndIndependentOfCatalogDetails()
     {
-        await using var loader = new NamespaceToolLoader(new CommandContextAccessor(), _commandFactory, _configuration, _logger);
+        string[] availableNames = ["catalog_get"];
+        var commands = availableNames.ToDictionary(
+            name => name, name => CreateRoutingCommand(name, descriptionRepeats: 200));
+        await using var loader = CreateRoutingLoader(commands, namespaceName: "catalog");
         var server = BaseToolLoaderTests.CreateSamplingServer(false);
-        var request = BaseToolLoaderTests.CreateCommandRequest(server, command: "appservice_webapp_list", toolName: "appservice");
-        var availableNames = _commandFactory.GroupCommands(["appservice"]).Keys.Order(StringComparer.Ordinal).ToArray();
-        Assert.Contains("appservice_webapp_get", availableNames);
-        Assert.DoesNotContain("appservice_webapp_list", availableNames);
+        var request = BaseToolLoaderTests.CreateCommandRequest(server, command: "catalog_list", toolName: "catalog");
 
         var result = await loader.CallToolHandler(request, TestContext.Current.CancellationToken);
         var learn = await loader.CallToolHandler(
-            BaseToolLoaderTests.CreateCommandRequest(server, learn: true, toolName: "appservice"),
+            BaseToolLoaderTests.CreateCommandRequest(server, learn: true, toolName: "catalog"),
             TestContext.Current.CancellationToken);
 
-        BaseToolLoaderTests.AssertUnknownCommandResult(result, "appservice", "appservice_webapp_list", availableNames);
+        BaseToolLoaderTests.AssertUnknownCommandResult(result, "catalog", "catalog_list", availableNames);
         Assert.False(learn.IsError);
         Assert.Contains("\"inputSchema\"", Assert.IsType<TextContentBlock>(Assert.Single(learn.Content)).Text);
         var errorBytes = JsonSerializer.SerializeToUtf8Bytes(result, ServerJsonContext.Default.CallToolResult);
         var learnBytes = JsonSerializer.SerializeToUtf8Bytes(learn, ServerJsonContext.Default.CallToolResult);
-        TestContext.Current.TestOutputHelper?.WriteLine($"App Service error: {errorBytes.Length} bytes; learn: {learnBytes.Length} bytes.");
+        TestContext.Current.TestOutputHelper?.WriteLine($"Catalog error: {errorBytes.Length} bytes; learn: {learnBytes.Length} bytes.");
         Assert.True(errorBytes.Length < learnBytes.Length / 4,
             $"Names-only error ({errorBytes.Length} bytes) should be much smaller than learn ({learnBytes.Length} bytes).");
 
@@ -1179,10 +1264,10 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
         {
             var syntheticCommands = availableNames.ToDictionary(
                 name => name, name => CreateRoutingCommand(name, descriptionRepeats: descriptionRepeats));
-            await using var syntheticLoader = CreateRoutingLoader(syntheticCommands, namespaceName: "appservice");
+            await using var syntheticLoader = CreateRoutingLoader(syntheticCommands, namespaceName: "catalog");
             var syntheticResult = await syntheticLoader.CallToolHandler(request, TestContext.Current.CancellationToken);
             var catalogSize = JsonSerializer.SerializeToUtf8Bytes(
-                syntheticLoader.GetChildToolList(request, "appservice"), ServerJsonContext.Default.IEnumerableTool).Length;
+                syntheticLoader.GetChildToolList(request, "catalog"), ServerJsonContext.Default.IEnumerableTool).Length;
 
             Assert.True(catalogSize > previousCatalogSize);
             previousCatalogSize = catalogSize;
@@ -1420,25 +1505,24 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
     [Fact]
     public async Task GetChildToolList_WithIsHttpOption_DoesNotReturnLocalRequiredTools()
     {
-        // Arrange
+        _commandFactory.AllCommands["storage_account_create"].Command.Metadata.Returns(
+            new ToolMetadata { Destructive = false, LocalRequired = true });
         var configuration = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration
         {
             Transport = TransportTypes.Http
         });
 
-        var loader = new NamespaceToolLoader(new CommandContextAccessor(), _commandFactory, configuration, _logger);
+        var stdioLoader = new NamespaceToolLoader(new CommandContextAccessor(), _commandFactory, _configuration, _logger);
+        var httpLoader = new NamespaceToolLoader(new CommandContextAccessor(), _commandFactory, configuration, _logger);
         var request = McpTestUtilities.CreateToolCallRequest("storage");
 
-        // Act
-        var tools = loader.GetChildToolList(request, "storage");
+        var stdioTools = stdioLoader.GetChildToolList(request, "storage");
+        var httpTools = httpLoader.GetChildToolList(request, "storage");
 
-        // Assert
-        Assert.NotNull(tools);
-        Assert.All(tools, tool =>
-        {
-            Assert.False(McpHelper.HasHint(tool, McpHelper.LocalRequiredHintMetaKey),
-                $"Tool '{tool.Name}' should have LocalRequiredHint = false when HTTP mode is enabled");
-        });
+        Assert.Contains(stdioTools, tool => tool.Name == "storage_account_create");
+        Assert.DoesNotContain(httpTools, tool => tool.Name == "storage_account_create");
+        Assert.Contains(httpTools, tool => tool.Name == "storage_account_get");
+        Assert.All(httpTools, tool => Assert.False(McpHelper.HasHint(tool, McpHelper.LocalRequiredHintMetaKey)));
     }
 
     // Telemetry tests

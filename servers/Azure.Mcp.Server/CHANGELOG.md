@@ -2,7 +2,7 @@
 
 The Azure MCP Server updates automatically by default whenever a new release comes out 🚀. We ship updates twice a week on Tuesdays and Thursdays 😊
 
-## 4.0.0-beta.10 (Unreleased)
+## 4.0.0-beta.15 (Unreleased)
 
 ### Features Added
 
@@ -11,6 +11,119 @@ The Azure MCP Server updates automatically by default whenever a new release com
 ### Bugs Fixed
 
 ### Other Changes
+
+## 4.0.0-beta.14 (2026-12-16)
+
+### Features Added
+
+- Added read-only Device Provisioning Service cohort onboarding status with bounded registration-state aggregation and expected-Hub comparison. [[#4310](https://github.com/microsoft/mcp/pull/4310)]
+- Added Azure Resiliency Agent tools for Azure Backup and Azure Site Recovery assessment and guidance, supported guided Azure Backup changes, and customer-run Azure Backup automation. [[#4246](https://github.com/microsoft/mcp/pull/4246)]
+- Added Azure Resiliency Agent tools for Stay Resilient drill and Recovery Plan assessment, readiness checks, guided creation, and confirmed configuration changes. [[#4246](https://github.com/microsoft/mcp/pull/4246)]
+- Added Azure Resiliency Agent tools for deployed zonal-posture assessment, enablement readiness, confirmed direct enablement, existing-resource remediation scripts or replacement scaffolds, and automatic application Discovery inspection, management, and confirmed Service Group plan execution. [[#4246](https://github.com/microsoft/mcp/pull/4246)]
+- Add configurable MCP Resource and Authorization Servers options for CIMD authentication, while preserving existing default auth configurations. `AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS` also enables metadata discovery for a configured Resource behind a TLS-terminating proxy. [[#4201](https://github.com/microsoft/mcp/pull/4201)]
+
+### Breaking Changes
+
+- ADME tools omit non-nullable result properties when the upstream service returns null. [[#4304](https://github.com/microsoft/mcp/pull/4304)]
+- Monitor-owned non-nullable result properties are omitted when their runtime values are null. [[#4300](https://github.com/microsoft/mcp/pull/4300)]
+- Removed the public ValidationResult.Errors collection; use GetErrorMessage(separator) for caller-facing validation errors. Validation errors also record specific telemetry-safe messages instead of a generic fallback. [[#4453](https://github.com/microsoft/mcp/pull/4453)]
+
+### Bugs Fixed
+
+- Fixed Grafana workspace results to retain false-valued truncation and identity flags. [[#4291](https://github.com/microsoft/mcp/pull/4291)]
+- Fixed Azure Backup `policy create` failing with `UserErrorInvalidRequestParameter` for hourly Azure Files (`AzureFileShare`) policies. The schedule is now sent as `SimpleSchedulePolicy` with an `hourlySchedule`, the shape the Recovery Services service accepts for Azure Files. [[#4261](https://github.com/microsoft/mcp/pull/4261)]
+- Azure Backup results now include non-nullable values that were previously omitted when they equaled their default, such as `alreadyRegistered: false` after registering a new container. Null values are still omitted. [[#4292](https://github.com/microsoft/mcp/pull/4292)]
+- Fixed IoT Operations instance list responses to include `areResultsTruncated` when false. [[#4289](https://github.com/microsoft/mcp/pull/4289)]
+- Foundry Extensions results now include zero-valued timestamps, indexes and token counts, and false model capability flags. [[#4284](https://github.com/microsoft/mcp/pull/4284)]
+- Fixed Kusto tools to reject `--cluster-uri` values with a query string, fragment, or user info so requests always reach the intended REST endpoint, and to escape quotes and backslashes in KQL string literals and bracketed identifiers with backslashes so those values are preserved. [[#4307](https://github.com/microsoft/mcp/pull/4307)]
+- Fixed SRE Agent tools to validate the data-plane endpoint and resolved request URI for memory uploads and all data-plane calls, redact secrets in string maps, arrays, and snake_case or header keys in connector responses, and require `https://` URIs for `--cluster-url` and HTTP MCP connector `--endpoint` values. [[#4306](https://github.com/microsoft/mcp/pull/4306)]
+- Device Registry namespace list results now retain areResultsTruncated when false while continuing to use camel-case property names and omit null namespace properties. [[#4271](https://github.com/microsoft/mcp/pull/4271)]
+- Resilience Management results now omit only null-valued properties instead of all default values, so `false` and `0` values such as `isValid`, `success`, and `orderId` are returned. Completion flags and Azure request payloads are unchanged. [[#4295](https://github.com/microsoft/mcp/pull/4295)]
+- Preserve non-null default values, including false and zero, in Storage tool JSON results while continuing to omit null properties. [[#4298](https://github.com/microsoft/mcp/pull/4298)]
+- Document KQL query safety restrictions in the Kusto and Monitor tool descriptions. [[#4344](https://github.com/microsoft/mcp/pull/4344)]
+- Fixed `pricing get` returning prices outside the requested `--sku`, `--service`, `--region`, `--service-family`, or `--price-type` when `--filter` contains `or`; the raw filter is now parenthesized before it is combined with the other filters. [[#4365](https://github.com/microsoft/mcp/pull/4365)]
+
+### Other Changes
+
+- Redis resource results now include `enabled: false` for disabled system-assigned identities. [[#4269](https://github.com/microsoft/mcp/pull/4269)]
+- Improved CI efficiency by narrowing test scopes and caching dependencies. [[#4377](https://github.com/microsoft/mcp/pull/4377)]
+- Isolated Azure Core unit tests from server and tool dependencies while preserving server integration coverage. [[#4367](https://github.com/microsoft/mcp/pull/4367)]
+- Added a shared authoritative terminal-response presentation contract, portable Azure Portal links in agent responses, and Backup-aware rendering for result tables, protection coverage, charts, and generated artifacts. [[#4246](https://github.com/microsoft/mcp/pull/4246)]
+- Added authoritative Stay Resilient complete-list artifact handling with portable Azure Portal links while preserving direct Azure Resilience Management execution tools. [[#4246](https://github.com/microsoft/mcp/pull/4246)]
+- AppLens diagnostic results now omit null-valued properties while retaining camel-case property names and empty collections. AppLens SignalR request serialization is unchanged. [[#4266](https://github.com/microsoft/mcp/pull/4266)]
+- Updated the Extension JSON serialization context to the standard camel-case and null-omission settings while preserving existing CLI and Azure Quick Review result payloads. [[#4263](https://github.com/microsoft/mcp/pull/4263)]
+- Standardized the Azure Terraform Best Practices JSON context to omit null properties while preserving normal guidance responses. [[#4285](https://github.com/microsoft/mcp/pull/4285)]
+- Standardized Well-Architected Framework result serialization to omit null properties while preserving camelCase names and non-null guidance arrays. [[#4273](https://github.com/microsoft/mcp/pull/4273)]
+
+#### Dependency Updates
+
+- Updated ModelContextProtocol and ModelContextProtocol.AspNetCore to 2.4.1, fixing discovery-to-initialize negotiation and annotated-content serialization. [[#4362](https://github.com/microsoft/mcp/pull/4362)]
+- Updated non-Azure production dependencies within their existing major versions, including ModelContextProtocol to 2.3.1 and Microsoft.Extensions.AI packages to 10.11.1, with support for optional external-server identity metadata. [[#4318](https://github.com/microsoft/mcp/pull/4318)]
+
+## 4.0.0-beta.13 (2026-12-03)
+
+### Bugs Fixed
+
+- Fixed ASR recovery plan resource inclusion rejecting requests without test-failover network parameters, aligning validation with Recovery Orchestration. [[#4238](https://github.com/microsoft/mcp/pull/4238)]
+- Fixed App Service Web App diagnostics to return the detector's table data and rendering settings. [[#4328](https://github.com/microsoft/mcp/pull/4328)]
+- Fixed Azure Backup `job get` omitting failure diagnostics for a single job. It now returns the job's error details (code, title, message, and recommendations), the dynamic error message, and failed tasks for Recovery Services and Backup vault jobs. [[#4260](https://github.com/microsoft/mcp/pull/4260)]
+- Fixed Azure Backup `vault get --expand security` reporting a stale Cross-Region Restore state for Recovery Services vaults. The state is now reconciled with the backup storage configuration, and any disagreement is explained. `vault update --redundancy` applies the same check before changing storage redundancy. [[#4260](https://github.com/microsoft/mcp/pull/4260)]
+
+### Other Changes
+
+- Reduced App Service live-test resource costs, isolated transport test results, corrected toolset filtering, and added a manual pipeline option to skip live tests. [[#4315](https://github.com/microsoft/mcp/pull/4315)]
+- Replaced bundled Azure MCP PyPI binaries with a small Python launcher that downloads the matching official GitHub Release, verifies archive and cached-file SHA-256 hashes, and supports offline reuse after the first download. Set AZURE_MCP_CACHE_DIR to customize the cache location. [[#4035](https://github.com/microsoft/mcp/pull/4035)]
+
+## 4.0.0-beta.12 (2026-12-01)
+
+### Bugs Fixed
+
+- Fixed Azure Backup `vault get` and `governance find-unprotected` returning HTTP 422 instead of an actionable 401 sign-in error when both Recovery Services and Backup vault listings fail to authenticate. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
+- Fixed Azure Backup `job get` failing when `--job` is the full backup job resource ID returned by job listings. Malformed job IDs are now rejected with a clear validation error. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
+- Fixed Azure Backup Recovery Services protected item listing failing entirely when a single item (for example, a classic VM with empty resource IDs) cannot be deserialized. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
+- Fixed Azure Backup `protecteditem get` and `recoverypoint get` rejecting friendly names (such as a VM name) passed as `--protected-item` or `--container`, and recovery point lookups failing for IaaS VMs when the container was auto-discovered. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
+- Fixed option validation failures being recorded in telemetry as generic tool errors instead of validation errors. [[#4150](https://github.com/microsoft/mcp/pull/4150)]
+
+## 4.0.0-beta.11 (2026-11-27)
+
+### Features Added
+
+- Added hierarchical blob browsing to storage_blob_get using --delimiter with cursor-based pagination. [[#4233](https://github.com/microsoft/mcp/pull/4233)]
+- Added Azure Resiliency Agent tools for zonal-resiliency goals, Standard Usage Plans, and ordinary Service Group inspection and management, with Portal-compatible Markdown artifacts and native MCP file delivery. [[#4177](https://github.com/microsoft/mcp/pull/4177)]
+- Added `netappfiles account create`, `netappfiles account get`, and `netappfiles account update` commands for creating, retrieving, and updating Azure NetApp Files accounts. [[#3708](https://github.com/microsoft/mcp/pull/3708)]
+- Added `netappfiles pool create`, `netappfiles pool get`, and `netappfiles pool update` commands for managing Azure NetApp Files capacity pools. [[#3721](https://github.com/microsoft/mcp/pull/3721)]
+
+### Breaking Changes
+
+- Standardized pagination using ICursorOption, opaque cursor input, and root nextCursor output for Marketplace product listing, ADME search and record listing, Storage blob and container listing, and Storage table listing. ADME result.cursor is replaced by nextCursor, and Marketplace uses cursor in place of next-cursor. Storage listings now return fixed pages of up to 100 items. Pass nextCursor unchanged as cursor with the original required parameters to continue. Blank cursors and mismatched continuation requests are rejected. ADME record listings can change limit between pages. Restart without a cursor if you have a raw service cursor from an older version. Specific blob and container lookups are unchanged and reject cursor. [[#4072](https://github.com/microsoft/mcp/pull/4072)]
+
+### Bugs Fixed
+
+- Fixed storage_blob_get listings to include user-defined blob metadata. [[#4233](https://github.com/microsoft/mcp/pull/4233)]
+- Improved diagnostics for remote HTTP tool failures: on-behalf-of (OBO) requests authenticated with application-only tokens now fail fast with an actionable 403 Forbidden error, MSAL failures record the Microsoft Entra ID AADSTS error code in telemetry, and tool calls rejected before execution record a sanitized failure reason and status code. [[#4179](https://github.com/microsoft/mcp/pull/4179)]
+- Fixed tools that ignored or did not resolve '--tenant': 'applicationinsights recommendation list' now authenticates Profiler requests against the requested tenant, 'azuremigrate platformlandingzone request' now honors '--tenant' for the 'check', 'generate', and 'download' actions, and the 'appservice webapp diagnostic' and 'adme' commands now accept tenant display names in addition to tenant IDs. [[#4212](https://github.com/microsoft/mcp/pull/4212)]
+- Fixed `azurebackup vault create --storage-type` and `azurebackup vault update --redundancy` for Recovery Services vaults to set storage redundancy through the vault API (`properties.redundancySettings`) instead of the legacy backup storage configuration API, which Azure rejects with `BMSUserErrorRedundancySettingsUseVaultApi`. The applied value is verified by read-back, Cross-Region Restore is preserved, LocallyRedundant/ZoneRedundant are rejected before any vault change while Cross-Region Restore is enabled, and `--redundancy` now accepts only GeoRedundant, LocallyRedundant, or ZoneRedundant. `vault create` returns the applied `storageRedundancy`. [[#4204](https://github.com/microsoft/mcp/pull/4204)]
+- Fixed `azurebackup policy create` and `azurebackup policy update` sending Azure VM instant recovery and retention values that Azure rejects with the unactionable `UserErrorInvalidRequestParameter` (`NO_PARAM`) error. Instant recovery retention is now validated as 1-5 days for Standard policies (exactly 5 for Standard Weekly) and 1-30 days for Enhanced policies (Enhanced Hourly: up to 17 days with 6 snapshots per day and 22 days with 4-5), never longer than daily retention, and VM daily retention as 7-9999 days. The `--instant-rp-retention-days` description for `policy create` previously listed the Standard and Enhanced limits reversed. [[#4204](https://github.com/microsoft/mcp/pull/4204)]
+
+### Other Changes
+
+- Updated Azure Resiliency Agent artifact materialization to group each completed result into a timestamped artifact-family folder and reject duplicate resolved filenames within one result instead of assigning suffixed names. [[#4177](https://github.com/microsoft/mcp/pull/4177)]
+- `azurebackup policy create`, `policy update`, `vault create`, and `vault update` now replace Azure's `UserErrorInvalidRequestParameter` messages with guidance that names the parameter when Azure provides it, lists the options that were supplied, and states the relevant limits. [[#4204](https://github.com/microsoft/mcp/pull/4204)]
+
+## 4.0.0-beta.10 (2026-11-20)
+
+### Features Added
+
+- Added `azmcp monitor healthmodels inspect`, a read-only tool for the entities of an Azure Monitor Health Model: their health state, signals with values and both evaluation rules, what drives an entity's state (`--walk Causes`), what it depends on or what depends on it, health state history, signal history and data annotations, now or at a past instant (`--timestamp`). [[#4077](https://github.com/microsoft/mcp/pull/4077)]
+
+### Other Changes
+
+- Updated MySQL tools to use the 'VerifyFull' SSL mode, which validates the server certificate and hostname when connecting to Azure Database for MySQL. [[#4205](https://github.com/microsoft/mcp/pull/4205)]
+- Added Azure resource type telemetry for `resourcehealth_availability-status_get`. Unsupported resource types now return success with an explanatory message and a link to supported resource types; other 422 responses remain errors. [[#4213](https://github.com/microsoft/mcp/pull/4213)]
+
+#### Dependency Updates
+
+- Updated `Azure.ResourceManager.CloudHealth` from 1.0.0-beta.3 to 1.0.0, `Azure.Core` from 1.61.0 to 1.64.0 and `System.ClientModel` from 1.15.0 to 1.16.0. [[#4077](https://github.com/microsoft/mcp/pull/4077)]
 
 ## 4.0.0-beta.9 (2026-11-17)
 

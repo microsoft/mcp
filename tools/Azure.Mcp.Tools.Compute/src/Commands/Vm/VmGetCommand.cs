@@ -39,13 +39,15 @@ public sealed class VmGetCommand(ILogger<VmGetCommand> logger, IComputeService c
         // Custom validation: If vm-name is specified, resource-group is required (can't get specific VM without resource-group)
         if (!string.IsNullOrEmpty(options.VmName) && string.IsNullOrEmpty(options.ResourceGroup))
         {
-            validationResult.Errors.Add("The --resource-group option is required when retrieving a specific VM with --vm-name.");
+            const string message = "The --resource-group option is required when retrieving a specific VM with --vm-name.";
+            validationResult.AddError(message, message);
         }
 
         // Custom validation: If instance-view is specified, vm-name is required
         if (options.InstanceView && string.IsNullOrEmpty(options.VmName))
         {
-            validationResult.Errors.Add("The --instance-view option is only available when retrieving a specific VM with --vm-name.");
+            const string message = "The --instance-view option is only available when retrieving a specific VM with --vm-name.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -115,7 +117,7 @@ public sealed class VmGetCommand(ILogger<VmGetCommand> logger, IComputeService c
     };
 
     public sealed record VmGetResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VmInfo? Vm,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VmInstanceView? InstanceView,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<VmInfo>? Vms);
+        [property: JsonPropertyName("Vm")] VmInfo? Vm,
+        [property: JsonPropertyName("InstanceView")] VmInstanceView? InstanceView,
+        [property: JsonPropertyName("Vms")] List<VmInfo>? Vms);
 }

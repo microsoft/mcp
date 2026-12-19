@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Compute.Models;
@@ -51,9 +52,12 @@ public sealed class DiskUpdateCommand(ILogger<DiskUpdateCommand> logger, IComput
             string.IsNullOrEmpty(options.EncryptionType) &&
             string.IsNullOrEmpty(options.DiskAccess) &&
             string.IsNullOrEmpty(options.Tier))
-            validationResult.Errors.Add("At least one update property must be provided (size-gb, sku, " +
+        {
+            const string message = "At least one update property must be provided (size-gb, sku, " +
                 "disk-iops-read-write, disk-mbps-read-write, max-shares, network-access-policy, enable-bursting, " +
-                "tags, disk-encryption-set, encryption-type, disk-access, or tier).");
+                "tags, disk-encryption-set, encryption-type, disk-access, or tier).";
+            validationResult.AddError(message, message);
+        }
     }
 
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, DiskUpdateOptions options, CancellationToken cancellationToken)
@@ -151,5 +155,5 @@ public sealed class DiskUpdateCommand(ILogger<DiskUpdateCommand> logger, IComput
     /// <summary>
     /// Result record for the disk update command.
     /// </summary>
-    public sealed record DiskUpdateCommandResult(DiskInfo Disk);
+    public sealed record DiskUpdateCommandResult([property: JsonPropertyName("Disk")] DiskInfo Disk);
 }

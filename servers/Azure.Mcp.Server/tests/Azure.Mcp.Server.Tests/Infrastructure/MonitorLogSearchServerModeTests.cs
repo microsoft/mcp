@@ -162,7 +162,11 @@ public sealed class MonitorLogSearchServerModeTests
 
             var client = await McpClient.CreateAsync(
                 transport,
-                new McpClientOptions { InitializationTimeout = Timeout },
+                new McpClientOptions
+                {
+                    InitializationTimeout = Timeout,
+                    DiscoverProbeTimeout = TimeSpan.FromSeconds(30)
+                },
                 cancellationToken: TestContext.Current.CancellationToken);
 
             return new ServerSession(client, arguments, standardError);
