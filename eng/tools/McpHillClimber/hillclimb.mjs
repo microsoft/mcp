@@ -33,7 +33,13 @@ function validateAcceptance(acceptance, name) {
     }
     const rate = acceptance.minimumMcpInvocationRate;
     assert(Number.isFinite(rate) && rate >= 0 && rate <= 1, `${name}.minimumMcpInvocationRate must be between 0 and 1.`);
+    const incumbent = acceptance.maximumIncumbentRegressionPoints;
+    assert(incumbent === undefined || (Number.isFinite(incumbent) && incumbent >= 0 && incumbent <= 100),
+        `${name}.maximumIncumbentRegressionPoints must be between 0 and 100.`);
 }
+
+// How far below the incumbent an accepted candidate's pass rate may fall: the spec's setting, or one trial flip.
+const incumbentTolerance = (spec, candidate) => spec.acceptance.maximumIncumbentRegressionPoints ?? 100 / candidate.count;
 
 export function validateSpec(spec) {
     assert(/^[a-z0-9][a-z0-9-]*$/.test(spec?.name ?? ""), "A lowercase experiment name is required.");
@@ -166,6 +172,11 @@ export function decide(baseline, incumbent, candidate, spec) {
         reasons.push(`Candidate has execution errors${candidate.judgeErrors ? ` (${candidate.judgeErrors} from the LLM judge after re-grading)` : ""}.`);
     }
     if (candidate.mcpInvocationRate < spec.acceptance.minimumMcpInvocationRate) reasons.push("MCP invocation rate is below its minimum.");
+    // An accepted candidate replaces the incumbent, so it must not fall below an earlier candidate by more than noise.
+    // Skipped when the incumbent is the baseline, which the baseline checks already cover.
+    const incumbentDrop = incumbent === baseline ? 0 : (incumbent.passRate - candidate.passRate) * 100;
+    const keepsIncumbent = incumbentDrop <= incumbentTolerance(spec, candidate) + 1e-9;
+    const incumbentReason = `Pass rate is ${incumbentDrop.toFixed(1)} points below the incumbent's, more than the ${incumbentTolerance(spec, candidate).toFixed(1)} allowed.`;
     const objective = spec.objective?.toolFailures;
     if (objective) {
         const [before, current, after] = [baseline.toolFailures, incumbent.toolFailures, candidate.toolFailures];
@@ -178,20 +189,27 @@ export function decide(baseline, incumbent, candidate, spec) {
             reasons.push("Pass rate regressed beyond the objective's guard.");
         }
         const reduction = before.failuresPerTrial ? (before.failuresPerTrial - after.failuresPerTrial) / before.failuresPerTrial * 100 : 0;
-        const accepted = !reasons.length && reduction + 1e-9 >= objective.minimumReductionPercent &&
+        const qualifies = !reasons.length && reduction + 1e-9 >= objective.minimumReductionPercent &&
             (candidate.passRate - baseline.passRate) * 100 + 1e-9 >= spec.acceptance.minimumPassRateImprovementPoints;
+        const accepted = qualifies && keepsIncumbent;
         const refined = !reasons.length && after.failuresPerTrial < current.failuresPerTrial - 1e-9 &&
             (incumbent.passRate - candidate.passRate) * 100 <= spec.refinement.maximumPassRateRegressionPoints + 1e-9;
+        if (qualifies && !keepsIncumbent) reasons.push(incumbentReason);
         if (!accepted && !refined && !reasons.length) reasons.push("Candidate did not reduce matching tool failures enough.");
         return { accepted, retained: accepted || refined, reasons, failureReductionPercent: reduction };
     }
-    const accepted = !reasons.length && (candidate.passRate - baseline.passRate) * 100 + 1e-9 >= spec.acceptance.minimumPassRateImprovementPoints;
+    const qualifies = !reasons.length && (candidate.passRate - baseline.passRate) * 100 + 1e-9 >= spec.acceptance.minimumPassRateImprovementPoints;
+    const accepted = qualifies && keepsIncumbent;
     const refined = !reasons.length &&
         (candidate.score - incumbent.score) * 100 + 1e-9 >= spec.refinement.minimumScoreImprovementPoints &&
         (incumbent.passRate - candidate.passRate) * 100 <= spec.refinement.maximumPassRateRegressionPoints + 1e-9;
+    if (qualifies && !keepsIncumbent) reasons.push(incumbentReason);
     if (!accepted && !refined && !reasons.length) reasons.push("Candidate did not make the required pass-rate or score progress.");
     return { accepted, retained: accepted || refined, reasons };
 }
+
+// Orders candidates best first: higher pass rate, then higher score. Ties keep their order.
+export const compareCandidates = (a, b) => b.summary.passRate - a.summary.passRate || b.summary.score - a.summary.score;
 
 // True when the incumbent still has something for the improvement agent to fix: a failed trial, a failed matching call,
 // an execution error, or an MCP invocation rate below the minimum. Otherwise the loop stops, because another round
@@ -347,15 +365,20 @@ export function saveReport(directory, report) {
         const before = heldOut.baseline.scenarios[name], after = heldOut.candidate.scenarios?.[name];
         return `| ${name} | ${percentage(before.passRate)} → ${after ? percentage(after.passRate) : "-"} |${hasObjective ? ` ${failures(before)} → ${failures(after)} |` : ""}`;
     }) : [];
+    const decisionText = decision => `**${decision.accepted ? "Accepted" : "Rejected"}**${decision.failureReductionPercent === undefined ? "" : ` (failure reduction ${decision.failureReductionPercent.toFixed(1)}%)`}${decision.reasons?.length ? `. ${cell(decision.reasons.join("; "))}` : ""}`;
+    // Older reports have one unlabeled held-out candidate.
+    const finalists = heldOut?.candidates ?? (heldOut ? [{ iteration: heldOut.iteration, summary: heldOut.candidate, decision: heldOut.decision }] : []);
     const heldOutSection = heldOut ? [
         "## Held-out check", "",
         `| Server | Pass rate | Score |${hasObjective ? " Failures/trial |" : ""}`, `| --- | --- | --- |${hasObjective ? " --- |" : ""}`,
-        heldOutRow("Baseline", heldOut.baseline), heldOutRow("Accepted candidate", heldOut.candidate), "",
+        heldOutRow("Baseline", heldOut.baseline),
+        ...finalists.map(item => heldOutRow(item.iteration ? `Iteration ${item.iteration}` : "Accepted candidate", item.summary)), "",
+        `Scenarios for ${heldOut.iteration ? `iteration ${heldOut.iteration}` : "the candidate"}:`, "",
         `| Scenario | Pass rate |${hasObjective ? " Failures/trial |" : ""}`, `| --- | --- |${hasObjective ? " --- |" : ""}`, ...heldOutScenarioRows, "",
-        `Decision: **${heldOut.decision.accepted ? "Accepted" : "Rejected"}**${heldOut.decision.failureReductionPercent === undefined ? "" : ` (failure reduction ${heldOut.decision.failureReductionPercent.toFixed(1)}%)`}${heldOut.decision.reasons?.length ? `. ${cell(heldOut.decision.reasons.join("; "))}` : ""}`, "",
+        ...finalists.map(item => `${item.iteration ? `Iteration ${item.iteration}` : "Decision"}: ${decisionText(item.decision)}`), "",
     ] : [];
     fs.writeFileSync(path.join(directory, "report.md"), [
-        `# ${report.name}`, "", `Status: **${report.status}**`, "",
+        `# ${report.name}`, "", `Status: **${report.status}**${report.acceptedIteration ? ` (iteration ${report.acceptedIteration})` : ""}`, "",
         ...(report.stopReason === "no-actionable-failures" ? [`Stopped early after ${report.iterations.length} iteration(s): the ${report.iterations.some(item => item.decision?.retained) ? "kept candidate" : "baseline"} had no failed trials, failed matching calls, or execution errors left to fix.`, ""] : []),
         `MCP baseline: \`${report.baselineCommit}\``, `Evaluations: \`${report.evaluationRoot}\` (sha256 \`${report.evaluationDigest}\`)`, "",
         `Skills: \`${report.skills ?? "all"}\`${report.skills === "none" ? " (no skills for the improvement agent; trials that load a skill fail the run)" : ""}`, "",
@@ -409,8 +432,9 @@ export async function runHillclimb(options, dependencies = {}) {
     const heldOutRepetitions = spec.experiment.heldOutRepetitions ?? spec.experiment.repetitions;
     const count = (items, property, repetitions = spec.experiment.repetitions) =>
         items.reduce((total, item) => total + (property ? item[property] : item.stimuli.length), 0) * repetitions * models.length;
+    // Held-out runs the baseline plus up to two finalists: the best and the last accepted candidates.
     const passes = property => count(development, property) * (1 + iterations) +
-        (iterations ? count(heldOut, property, heldOutRepetitions) * 2 : 0);
+        (iterations ? count(heldOut, property, heldOutRepetitions) * (1 + Math.min(2, iterations)) : 0);
     const plannedGenerations = passes();
     const plannedJudgeCalls = passes("judgeCalls");
     assert(plannedGenerations <= spec.limits.maxAnswerGenerations,
@@ -462,7 +486,8 @@ export async function runHillclimb(options, dependencies = {}) {
         writeJson(path.join(directory, "baseline-trials.json"), baselineTrials);
         report.baseline = summarize(baselineTrials);
         let incumbent = report.baseline, incumbentPatch, incumbentTrials = baselineTrials, feedbackTrials = baselineTrials;
-        let acceptedBinary, previous, outcome;
+        let previous, outcome;
+        const accepted = [];
         for (let iteration = 1; iteration <= iterations; iteration++) {
             if (!hasActionableFailures(incumbentTrials, spec)) {
                 report.stopReason = "no-actionable-failures";
@@ -538,10 +563,7 @@ export async function runHillclimb(options, dependencies = {}) {
                     incumbentPatch = patch;
                     incumbentTrials = trials;
                 }
-                if (entry.decision.accepted) {
-                    report.acceptedPatch = patch;
-                    acceptedBinary = binary;
-                }
+                if (entry.decision.accepted) accepted.push({ iteration, summary: entry.summary, patch, binary });
             } catch (error) {
                 if (Date.now() >= deadline) throw error;
                 entry.error = error.message;
@@ -553,13 +575,30 @@ export async function runHillclimb(options, dependencies = {}) {
                 : undefined;
             saveReport(directory, report);
         }
-        if (report.acceptedPatch && heldOut.length) {
+        // A later accepted candidate can score below an earlier one, so the finalists are the best by development pass rate
+        // then score, and the last accepted; held-out results pick between them.
+        const ranked = [...accepted].sort(compareCandidates);
+        const finalists = [...new Set([ranked[0], accepted.at(-1)])].filter(Boolean);
+        let chosen = finalists[0];
+        if (chosen && heldOut.length) {
             const before = summarize(await runEvaluation(baselineBinary, heldOut, "held-out-baseline", heldOutRepetitions));
-            const after = summarize(await runEvaluation(acceptedBinary, heldOut, "held-out-candidate", heldOutRepetitions));
-            const decision = decide(before, before, after, { ...spec, acceptance: spec.heldOutAcceptance ?? spec.acceptance });
-            report.heldOut = { baseline: before, candidate: after, decision };
-            if (!decision.accepted) report.acceptedPatch = null;
+            const acceptance = { ...spec, acceptance: spec.heldOutAcceptance ?? spec.acceptance };
+            const checked = [];
+            for (const finalist of finalists) {
+                const results = `held-out-iteration-${finalist.iteration}`;
+                const after = summarize(await runEvaluation(finalist.binary, heldOut, results, heldOutRepetitions));
+                checked.push({ finalist, iteration: finalist.iteration, results, summary: after, decision: decide(before, before, after, acceptance) });
+            }
+            const passing = checked.filter(item => item.decision.accepted).sort(compareCandidates);
+            const shown = passing[0] ?? checked[0];
+            chosen = passing[0]?.finalist;
+            report.heldOut = {
+                baseline: before, iteration: shown.iteration, candidate: shown.summary, decision: shown.decision,
+                candidates: checked.map(({ iteration, results, summary, decision }) => ({ iteration, results, summary, decision })),
+            };
         }
+        report.acceptedIteration = chosen?.iteration ?? null;
+        report.acceptedPatch = chosen?.patch ?? null;
         report.status = !iterations ? "baseline-completed" : report.acceptedPatch ? "accepted" : "rejected";
     } catch (error) {
         report.status = "failed";

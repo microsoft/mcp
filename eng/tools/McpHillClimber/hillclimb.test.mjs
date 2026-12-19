@@ -288,8 +288,8 @@ test("runHillclimb repairs failing unit tests, rejects weakened tests, and sizes
         { relative: "h.eval.yaml", stimuli: ["s"], judgeCalls: 1, heldOut: true },
     ];
     const plan = await runHillclimb({ spec: run, repo, dryRun: true }, { inspect });
-    // Development: 1 stimulus x 1 repetition x 3 passes; held-out: 1 stimulus x 3 repetitions x 2 servers.
-    assert.deepEqual([plan.plannedGenerations, plan.heldOutRepetitions], [3 + 6, 3]);
+    // Development: 1 stimulus x 1 repetition x 3 passes; held-out: 1 stimulus x 3 repetitions x 3 servers (baseline and two finalists).
+    assert.deepEqual([plan.plannedGenerations, plan.heldOutRepetitions], [3 + 9, 3]);
     const repetitions = [];
     let iteration = 0;
     const excerpts = [], previous = [];
@@ -391,6 +391,63 @@ test("runHillclimb stops once the incumbent has no actionable failures", async (
             evaluate: async () => [trial("e.eval.yaml", true), trial("e.eval.yaml", true)],
         });
         assert.deepEqual([saturated.status, saturated.stopReason, saturated.iterations.length], ["rejected", "no-actionable-failures", 0]);
+    } finally {
+        git(repo, ["worktree", "prune"]);
+        fs.rmSync(repo, { recursive: true, force: true });
+    }
+});
+
+test("decide accepts a candidate only within one trial flip of the incumbent unless the spec sets a limit", () => {
+    const passing = count => summarize(Array.from({ length: 4 }, (_, index) => trial("a", index < count)));
+    const [baseline, incumbent] = [passing(0), passing(3)];
+    assert.equal(decide(baseline, incumbent, passing(2), spec()).accepted, true);
+    const dropped = decide(baseline, incumbent, passing(1), spec());
+    assert.equal(dropped.accepted, false);
+    assert.match(dropped.reasons[0], /50\.0 points below the incumbent's, more than the 25\.0 allowed/);
+    const strict = { ...spec(), acceptance: { ...spec().acceptance, maximumIncumbentRegressionPoints: 0 } };
+    assert.equal(decide(baseline, incumbent, passing(2), strict).accepted, false);
+    assert.equal(decide(baseline, baseline, passing(2), strict).accepted, true);
+    assert.throws(() => validateSpec({ ...strict, acceptance: { ...strict.acceptance, maximumIncumbentRegressionPoints: 101 } }), /between 0 and 100/);
+});
+
+test("runHillclimb sends the best and last accepted candidates to held-out and keeps the better one", async () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-repo-"));
+    git(repo, ["init", "--quiet"]);
+    const tool = path.join("tools", "Azure.Mcp.Tools.Kusto");
+    fs.mkdirSync(path.join(repo, tool), { recursive: true });
+    fs.writeFileSync(path.join(repo, tool, "Tool.cs"), "v0\n");
+    fs.mkdirSync(path.join(repo, "evals"));
+    fs.writeFileSync(path.join(repo, "evals", "e.eval.yaml"), "stimuli: []\n");
+    fs.writeFileSync(path.join(repo, ".gitignore"), ".work/\n");
+    git(repo, ["add", "."]);
+    git(repo, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "init"]);
+    const run = {
+        ...spec(), evaluations: { root: "evals", development: ["e.eval.yaml"], heldOut: ["h.eval.yaml"] },
+        limits: { ...spec().limits, maxIterations: 2 },
+    };
+    const inspect = () => [
+        { relative: "e.eval.yaml", stimuli: ["s"], judgeCalls: 1, heldOut: false },
+        { relative: "h.eval.yaml", stimuli: ["s"], judgeCalls: 1, heldOut: true },
+    ];
+    // Iteration 1 is best on the development set; iteration 2 is one trial lower there but better on held-out.
+    const passes = { development: { v0: 0, v1: 3, v2: 2 }, heldOut: { v0: 2, v1: 1, v2: 3 } };
+    let version = 0;
+    try {
+        const report = await runHillclimb({ spec: run, repo }, {
+            inspect, build: async source => source, test: async () => {},
+            improve: async ({ source }) => { fs.writeFileSync(path.join(source, tool, "Tool.cs"), `v${++version}\n`); },
+            evaluate: async ({ binary, evaluations }) => {
+                const current = fs.readFileSync(path.join(binary, tool, "Tool.cs"), "utf8").trim();
+                const set = evaluations[0].heldOut ? "heldOut" : "development";
+                return Array.from({ length: 4 }, (_, index) => trial(evaluations[0].relative, index < passes[set][current]));
+            },
+        });
+        assert.equal(report.status, "accepted", report.error);
+        assert.deepEqual(report.iterations.map(item => item.decision.accepted), [true, true]);
+        assert.deepEqual(report.heldOut.candidates.map(item => [item.iteration, item.results, item.decision.accepted]),
+            [[1, "held-out-iteration-1", false], [2, "held-out-iteration-2", true]]);
+        assert.deepEqual([report.acceptedIteration, report.heldOut.iteration, report.acceptedPatch], [2, 2, report.iterations[1].patch]);
+        assert.match(fs.readFileSync(path.join(report.directory, "report.md"), "utf8"), /Status: \*\*accepted\*\* \(iteration 2\)[\s\S]*\| Iteration 1 \| 25\.0% [\s\S]*Iteration 2: \*\*Accepted\*\*/);
     } finally {
         git(repo, ["worktree", "prune"]);
         fs.rmSync(repo, { recursive: true, force: true });
