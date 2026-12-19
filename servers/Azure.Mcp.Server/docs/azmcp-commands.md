@@ -3635,7 +3635,9 @@ azmcp foundryextensions resource get \
 ### Azure Function App Operations
 
 ```bash
-# Get detailed properties of function apps
+# Get detailed properties of function apps, including kind, VNet integration subnet, and Flex Consumption
+# configuration (deployment storage, runtime, maximum instance count, instance memory). vnetRouteAllEnabled is
+# returned only for non-Flex plans because Flex Consumption routes all VNet-integrated outbound traffic through the VNet.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp functionapp get --subscription <subscription> \
                       [--resource-group <resource-group>] \

@@ -12,5 +12,9 @@ public record FunctionAppInfo(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? AppServicePlanName,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Status,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? DefaultHostName,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IDictionary<string, string>? Tags
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IDictionary<string, string>? Tags,
+    string? Kind = null,
+    string? VirtualNetworkSubnetId = null,
+    bool? VnetRouteAllEnabled = null,
+    FunctionAppFlexConsumptionInfo? FlexConsumption = null
 );
