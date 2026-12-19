@@ -119,6 +119,7 @@ internal static class CommandFactoryHelpers
                     definition.Options.Add(new Option<bool>("--enabled") { Description = "Enable the test setting." });
                     definition.Options.Add(new Option<string[]>("--tags") { Description = "Tags for the test." });
                     command.Name.Returns(commandName);
+                    command.NamespaceOperationName.Returns((string?)null);
                     command.Title.Returns($"Local {commandName} command");
                     var commandId = new Guid(SHA256.HashData(
                         Encoding.UTF8.GetBytes($"{name}_{subGroupName}_{commandName}")).AsSpan(0, 16)).ToString();
