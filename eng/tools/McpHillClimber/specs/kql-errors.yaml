@@ -78,6 +78,7 @@ refinement:
 
 limits:
   maxIterations: 3
-  maxAnswerGenerations: 80
-  maxJudgeCalls: 80
+  # Development 4 passes plus held-out on the baseline and up to two accepted finalists.
+  maxAnswerGenerations: 90
+  maxJudgeCalls: 90
   maxDurationMinutes: 360

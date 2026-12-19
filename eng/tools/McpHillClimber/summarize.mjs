@@ -49,7 +49,8 @@ function shortfall(evidence, limit = 320) {
 
 function readPhase(directory, plan) {
     if (!fs.existsSync(directory)) return undefined;
-    const call = plan.spec?.objective?.toolFailures?.call;
+    // Without a tool-failure objective, every MCP call counts, so the summary still shows which calls failed.
+    const call = plan.spec?.objective?.toolFailures?.call ?? ".";
     const scenarioOf = new Map(plan.evaluations.flatMap(evaluation => evaluation.stimuli.map(stimulus => [stimulus, evaluation.relative])));
     const trials = [];
     for (const task of fs.readdirSync(directory).sort()) {
@@ -59,8 +60,8 @@ function readPhase(directory, plan) {
             .filter(record => record.type === "trial-result");
         for (const record of records) {
             const stimulus = record.stimulus ?? record.trajectory?.stimulus?.name;
-            const calls = call ? matchingToolCalls(record.trajectory?.events ?? [], plan.serverName, call,
-                sessionToolErrors(path.dirname(file), record)).calls : [];
+            const calls = matchingToolCalls(record.trajectory?.events ?? [], plan.serverName, call,
+                sessionToolErrors(path.dirname(file), record)).calls;
             const error = record.status === "error" ? String(record.error ?? "execution error") : modelMismatch(record, record.model) ??
                 (hasGraderError(record.gradeResult) ? `LLM judge error after ${record.regradeAttempts ?? 0} re-grade(s)` : undefined);
             trials.push({
@@ -212,11 +213,15 @@ export function buildSummary(runDirectory, { linkPatch = iteration => path.join(
             .filter(Boolean),
         patchFacts: patchFacts(item.patch),
     }));
-    const heldOut = {
-        baseline: readPhase(path.join(runDirectory, "held-out-baseline"), plan),
-        candidate: readPhase(path.join(runDirectory, "held-out-candidate"), plan),
-    };
-    const accepted = iterations.findLast(item => item.decision?.accepted);
+    // Older runs saved one held-out candidate under held-out-candidate (always the last accepted iteration); newer ones
+    // save each finalist by iteration.
+    const lastAccepted = iterations.findLast(item => item.decision?.accepted)?.iteration;
+    const heldOutCandidates = (report.heldOut?.candidates ?? (report.heldOut
+        ? [{ iteration: report.heldOut.iteration ?? lastAccepted, results: "held-out-candidate", summary: report.heldOut.candidate, decision: report.heldOut.decision }] : []))
+        .map(item => ({ ...item, trials: readPhase(path.join(runDirectory, item.results), plan) }));
+    const heldOut = { baseline: readPhase(path.join(runDirectory, "held-out-baseline"), plan) };
+    const accepted = iterations.find(item => item.iteration === (report.acceptedIteration ?? report.heldOut?.iteration ?? lastAccepted));
+    const heldOutLabel = item => item.iteration ? `Held-out iteration ${item.iteration}` : "Held-out candidate";
     const models = [...new Set(iterations.flatMap(item => item.agents.map(agent => agent.model)).filter(Boolean))];
 
     const decisionText = item => item.error ? `Failed: ${item.error.split(/\r?\n/)[0].replace(/ See .+$/, "")}`
@@ -284,7 +289,9 @@ export function buildSummary(runDirectory, { linkPatch = iteration => path.join(
         steps.push([time(whole.start), `Iteration ${item.iteration}: ${item.error ? "change, build or tests failed" : results ? "change, build, tests and development set" : "change"}${item.repairs?.length ? `, ${item.repairs.length} repair attempt(s)` : ""}`, minutes(whole.start, end)]);
     }
     add("Held-out set on the baseline server", span(path.join(runDirectory, "held-out-baseline")));
-    add("Held-out set on the candidate server", span(path.join(runDirectory, "held-out-candidate")));
+    for (const item of heldOutCandidates) {
+        add(`Held-out set on the ${item.iteration ? `iteration ${item.iteration}` : "candidate"} server`, span(path.join(runDirectory, item.results)));
+    }
     const finished = fs.statSync(path.join(runDirectory, "report.json")).mtimeMs;
     steps.push([time(finished), `Run finished: ${report.status}`, `~${((finished - started) / 3600000).toFixed(1)} h total`]);
     out.push(table(["Time", "Phase", "Length"], steps), "");
@@ -296,9 +303,9 @@ export function buildSummary(runDirectory, { linkPatch = iteration => path.join(
     ]), "");
     const phases = [["Baseline", baselineTrials], ...iterations.filter(item => item.trials).map(item => [`Iteration ${item.iteration}`, item.trials])];
     if (heldOut.baseline) phases.push(["Held-out baseline", heldOut.baseline]);
-    if (heldOut.candidate) phases.push(["Held-out candidate", heldOut.candidate]);
-    const types = objective && failureTypes(phases);
-    if (types) out.push("## Failed calls by type", "", types, "");
+    for (const item of heldOutCandidates) if (item.trials) phases.push([heldOutLabel(item), item.trials]);
+    const types = failureTypes(phases);
+    if (types) out.push(objective ? "## Failed calls by type" : "## Failed MCP calls by type", "", types, "");
 
     out.push("## Baseline", "", trialGrid(baselineTrials), "", whyTrialsFailed(baselineTrials), "");
 
@@ -334,19 +341,27 @@ export function buildSummary(runDirectory, { linkPatch = iteration => path.join(
     }
 
     if (report.heldOut) {
-        out.push(`## Held-out check: iteration ${accepted?.iteration} vs. the baseline`, "");
-        out.push(table(["", "Pass rate", "Score", "Failed calls / trial", "Recovery on next call", "Turns to first success", "Input tokens to first success"], [
+        const names = heldOutCandidates.map(item => item.iteration ? `iteration ${item.iteration}` : "the candidate").join(" and ");
+        out.push(`## Held-out check: ${names} vs. the baseline`, "");
+        if (heldOutCandidates.length > 1) {
+            out.push(`The best accepted candidate by development pass rate and the last accepted one were both checked; ${report.acceptedIteration ? `iteration ${report.acceptedIteration} was kept` : "neither passed"}.`, "");
+        }
+        out.push(table(["", "Pass rate", "Score", "Failed calls / trial", "Recovery on next call", "Turns to first success", "Input tokens to first success", "az CLI trials / calls"], [
             metricsRow("Baseline", report.heldOut.baseline, undefined, []),
-            metricsRow("Candidate", report.heldOut.candidate, report.heldOut.baseline, []),
+            ...heldOutCandidates.map(item => metricsRow(item.iteration ? `Iteration ${item.iteration}` : "Candidate", item.summary, report.heldOut.baseline, [])),
         ]), "");
         const scenarios = Object.keys(report.heldOut.baseline.scenarios ?? {});
-        out.push(table(["Prompt file", "Pass rate", "Failed calls / trial"], scenarios.map(name => {
-            const before = report.heldOut.baseline.scenarios[name], after = report.heldOut.candidate.scenarios[name];
-            return [`\`${name}\``, `${percent(before.passRate)} → ${percent(after?.passRate)}`,
-                `${number(before.toolFailures?.failuresPerTrial)} → ${number(after?.toolFailures?.failuresPerTrial)}`];
-        })), "");
-        out.push(`Decision: **${report.heldOut.decision.accepted ? "accepted" : "rejected"}**. ${report.heldOut.decision.reasons.join(" ")}`, "");
-        for (const [label, trials] of [["Baseline server", heldOut.baseline], ["Candidate server", heldOut.candidate]]) {
+        for (const item of heldOutCandidates) {
+            if (heldOutCandidates.length > 1) out.push(`Iteration ${item.iteration} by prompt file:`, "");
+            out.push(table(["Prompt file", "Pass rate", "Failed calls / trial"], scenarios.map(name => {
+                const before = report.heldOut.baseline.scenarios[name], after = item.summary.scenarios[name];
+                return [`\`${name}\``, `${percent(before.passRate)} → ${percent(after?.passRate)}`,
+                    `${number(before.toolFailures?.failuresPerTrial)} → ${number(after?.toolFailures?.failuresPerTrial)}`];
+            })), "");
+            out.push(`Decision${heldOutCandidates.length > 1 ? ` for iteration ${item.iteration}` : ""}: **${item.decision.accepted ? "accepted" : "rejected"}**. ${item.decision.reasons.join(" ")}`, "");
+        }
+        for (const [label, trials] of [["Baseline server", heldOut.baseline],
+            ...heldOutCandidates.map(item => [item.iteration ? `Iteration ${item.iteration} server` : "Candidate server", item.trials])]) {
             if (trials) out.push(`### ${label}`, "", trialGrid(trials), "", whyTrialsFailed(trials), "");
         }
     } else {

@@ -54,7 +54,8 @@ flowchart TD
    3. The runner re-runs the dev evals and decides whether the candidate is accepted, kept as a
       refinement, or rejected (see [Acceptance](#acceptance)).
 4. **Confirm.** If a patch was accepted, the held-out evals (which the agent never sees) run once
-   against the baseline and the accepted patch. The patch must hold up there too.
+   against the baseline and up to two accepted candidates: the best by development pass rate, and the
+   last. The better one that holds up there is kept (see [Acceptance](#acceptance)).
 5. **Review.** You read the report and apply the patch with `git apply`.
 
 ### Loops
@@ -218,9 +219,9 @@ then run `git worktree prune`.
 - setup: models, the agent's actual model, and its credits and tokens;
 - a timeline and metrics per phase;
 - failed calls grouped by type, such as wrong command, unknown argument, missing option, or KQL
-  rejected by the service;
+  rejected by the service. Without an `objective`, every MCP call is counted;
 - each iteration's patch files, changelog text, agent sessions, and build or test failures;
-- trial grids with the judge's reasons, and the held-out check.
+- trial grids with the judge's reasons, and the held-out check for each finalist.
 
 Add your conclusions where its comment says to.
 
@@ -302,14 +303,25 @@ A candidate is **accepted** when all of these hold:
 - the pass rate improves by `minimumPassRateImprovementPoints`;
 - no scenario or model regresses beyond its tolerance;
 - there are no execution errors;
-- the MCP invocation rate meets `minimumMcpInvocationRate`.
+- the MCP invocation rate meets `minimumMcpInvocationRate`;
+- after an earlier candidate was accepted or refined, the pass rate is no more than
+  `maximumIncumbentRegressionPoints` below that candidate's. The default is one trial flip
+  (100 / trials), which is within run-to-run noise.
 
 A specific objective can replace the pass-rate goal (see
 [Reducing failed tool calls](#reducing-failed-tool-calls)).
 
 A **refinement**, such as a score-only improvement, isn't accepted. It is still kept as the next
-iteration's starting point. If held-out evals are configured, an accepted candidate must also pass
-`heldOutAcceptance` (default: `acceptance`) on them. If it doesn't, the acceptance is revoked.
+iteration's starting point.
+
+Because a later accepted candidate can still score a flip below an earlier one, the runner doesn't
+simply keep the last one. It ranks accepted candidates by development pass rate, then score. If
+held-out evals are configured, the best and the last accepted candidates (one run if they're the
+same) are checked against `heldOutAcceptance` (default: `acceptance`). The one that passes with the
+higher held-out pass rate, then score, is kept; if neither passes, nothing is accepted. Each finalist's
+results are in `held-out-iteration-N/` and `report.json`'s `heldOut.candidates`, and the kept iteration
+is `acceptedIteration`. Without held-out evals, the best accepted candidate is kept. The plan budgets
+held-out generations for the baseline and two finalists.
 
 `minimumPassRateImprovementPoints` may be 0, which accepts a tie. Use 0 in `heldOutAcceptance` to require
 only that the patch doesn't regress on unseen prompts. Avoid it in dev `acceptance` without an
@@ -400,6 +412,7 @@ acceptance:                      # percentage points, except the rate (0-1)
   maximumScenarioRegressionPoints: 0
   maximumModelRegressionPoints: 0
   minimumMcpInvocationRate: 0.5
+  maximumIncumbentRegressionPoints: 7 # optional; default one trial flip below an earlier kept candidate
 heldOutAcceptance: { ... }       # optional; same fields as acceptance; often 0 improvement (no regression)
 objective:                       # optional; see "Reducing failed tool calls"
   toolFailures:

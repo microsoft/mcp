@@ -1,6 +1,38 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
-import { classifyFailure, sanitize } from "./summarize.mjs";
+import { buildSummary, classifyFailure, sanitize } from "./summarize.mjs";
+
+test("buildSummary counts failed MCP calls even when the spec has no tool-failure objective", () => {
+    const run = fs.mkdtempSync(path.join(os.tmpdir(), "summarize-"));
+    const json = (file, value) => {
+        fs.mkdirSync(path.dirname(path.join(run, file)), { recursive: true });
+        fs.writeFileSync(path.join(run, file), typeof value === "string" ? value : JSON.stringify(value));
+    };
+    const summary = { passRate: 0, score: 0, count: 1, scenarios: {} };
+    json("plan.json", { serverName: "azmcp", iterations: 0, spec: {}, evaluations: [{ relative: "e.eval.yaml", stimuli: ["s"], heldOut: false }] });
+    json("report.json", { name: "n", status: "baseline-completed", models: ["m"], iterations: [], baseline: summary });
+    const call = (id, toolName, args) => ({ type: "tool_call", data: { toolCallId: id, toolName, arguments: args } });
+    json(path.join("baseline-results", "t", "trials.jsonl"), JSON.stringify({
+        type: "trial-result", stimulus: "s", model: "m", trialIndex: 0, status: "success", gradeResult: { passed: false, details: [] },
+        trajectory: { events: [
+            call("1", "azmcp-functionapp", { command: "functionapp_get" }),
+            { type: "tool_result", data: { toolCallId: "1", success: false, result: "Request rejected due to unknown arguments: resource-group" } },
+            call("2", "azmcp-monitor", { command: "monitor_activitylog_list" }),
+            { type: "tool_result", data: { toolCallId: "2", success: true, result: "{}" } },
+            call("3", "powershell", { command: "az account show" }),
+        ] },
+    }));
+    try {
+        const text = buildSummary(run);
+        assert.match(text, /## Failed MCP calls by type[\s\S]*\| Arguments that don't exist \| 1 \|/);
+        assert.match(text, /\| s \| Fail \| 1 \|/);
+    } finally {
+        fs.rmSync(run, { recursive: true, force: true });
+    }
+});
 
 test("classifyFailure groups MCP and service errors", () => {
     assert.deepEqual(classifyFailure("The command 'log query' is not available for the 'monitor' tool"),
