@@ -1,16 +1,68 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using Azure.Mcp.Server.Tests.CoreIntegration.Areas.Server;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Mcp.Core.Areas.Server;
+using Microsoft.Mcp.Core.Areas.Server.Commands.Discovery;
 using Microsoft.Mcp.Core.Areas.Server.Commands.ServerInstructions;
+using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
+using Microsoft.Mcp.Core.Areas.Server.Options;
+using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Configuration;
+using Microsoft.Mcp.Tests.Client.Helpers;
 using Xunit;
 
 namespace Azure.Mcp.Server.Tests.Infrastructure;
 
 public class ServiceRegistrationTests
 {
+    [Fact]
+    public async Task RelativeNames_AllRegisteredAzureNamespacesAreCollisionFree()
+    {
+        await using var provider = (ServiceProvider)CommandFactoryHelpers.CreateDefaultServiceProvider();
+        var factory = CommandFactoryHelpers.CreateCommandFactory(provider);
+        await using var loader = new NamespaceToolLoader(new CommandContextAccessor(), factory,
+            Options.Create(new ServerRuntimeConfiguration { Mode = ModeTypes.NamespaceProxy }),
+            NullLogger<NamespaceToolLoader>.Instance, useRelativeNames: true);
+        var overrides = new Dictionary<string, string>
+        {
+            ["deploy_app_logs_get"] = "app_logs_list",
+            ["managedlustre_fs_sku_get"] = "fs_sku_list",
+            ["pricing_get"] = "list",
+            ["iothub_device_show"] = "device_get",
+            ["workbooks_show"] = "get"
+        };
+        var actualOverrides = factory.AllCommands
+            .Where(item => item.Value.Command.NamespaceOperationName is not null)
+            .Select(item => item.Key).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(overrides.Keys.Order(StringComparer.Ordinal), actualOverrides);
+
+        foreach (var group in factory.RootGroup.SubGroup
+            .Where(group => !DiscoveryConstants.IgnoredCommandGroups.Contains(group.Name, StringComparer.OrdinalIgnoreCase)))
+        {
+            var registrations = factory.GroupCommands([group.Name]);
+            var catalog = NamespaceCommandCatalog.Create(group.Name, registrations, true);
+            Assert.Equal(registrations.Count, catalog.Commands.Count);
+            foreach (var (registeredName, registration) in registrations)
+            {
+                var route = Assert.IsType<NamespaceCommand>(catalog.Resolve(registeredName));
+                Assert.Same(registration.Command, route.Registration.Command);
+                Assert.Equal(registration.ToolNamespaceName, route.Registration.ToolNamespaceName);
+                var expected = overrides.TryGetValue(registeredName, out var overriddenName)
+                    ? overriddenName : registeredName[(group.Name.Length + 1)..];
+                Assert.Equal(expected, route.Name);
+            }
+        }
+
+        var request = McpTestUtilities.CreateToolCallRequest("appservice");
+        Assert.Contains(loader.GetChildToolList(request, "appservice"), tool => tool.Name == "webapp_get");
+        Assert.Contains(loader.GetChildToolList(request, "sql"), tool => tool.Name == "db_get");
+        Assert.Contains(loader.GetChildToolList(request, "acr"), tool => tool.Name == "registry_list");
+    }
+
     [Fact]
     public void ConfigureServices_OptsIntoRelativeNamespaceCommandNames()
     {

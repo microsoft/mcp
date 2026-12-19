@@ -584,6 +584,11 @@ public sealed class NamespaceToolLoader(
             activity?.SetTag(TagName.ToolArea, TagConstants.Unknown);
         }
 
+        if (!string.IsNullOrWhiteSpace(command))
+        {
+            command = ResolveAvailableTool(command, GetCommandCatalog(namespaceName), availableTools)?.Name ?? command;
+        }
+
         var learn = CreateLearnResponse(namespaceName, availableTools, command, _configuration.Value.MaxFullLearnResponseLength);
         var response = StructuredOutputHelper.CreateCallToolResult(
             _configuration.Value.StructuredOutputMode,

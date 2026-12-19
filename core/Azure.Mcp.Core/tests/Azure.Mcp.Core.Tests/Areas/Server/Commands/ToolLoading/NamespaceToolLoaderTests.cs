@@ -1635,47 +1635,6 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
         });
     }
 
-    [Fact]
-    public async Task RelativeNames_AllRegisteredAzureNamespacesAreCollisionFree()
-    {
-        await using var loader = new NamespaceToolLoader(new CommandContextAccessor(), _commandFactory, _configuration, _logger,
-            useRelativeNames: true);
-        var overrides = new Dictionary<string, string>
-        {
-            ["deploy_app_logs_get"] = "app_logs_list",
-            ["managedlustre_fs_sku_get"] = "fs_sku_list",
-            ["pricing_get"] = "list",
-            ["iothub_device_show"] = "device_get",
-            ["workbooks_show"] = "get"
-        };
-        var actualOverrides = _commandFactory.AllCommands
-            .Where(item => item.Value.Command.NamespaceOperationName is not null)
-            .Select(item => item.Key).Order(StringComparer.Ordinal).ToArray();
-        Assert.Equal(overrides.Keys.Order(StringComparer.Ordinal), actualOverrides);
-
-        foreach (var group in _commandFactory.RootGroup.SubGroup
-            .Where(group => !DiscoveryConstants.IgnoredCommandGroups.Contains(group.Name, StringComparer.OrdinalIgnoreCase)))
-        {
-            var registrations = _commandFactory.GroupCommands([group.Name]);
-            var catalog = NamespaceCommandCatalog.Create(group.Name, registrations, true);
-            Assert.Equal(registrations.Count, catalog.Commands.Count);
-            foreach (var (registeredName, registration) in registrations)
-            {
-                var route = Assert.IsType<NamespaceCommand>(catalog.Resolve(registeredName));
-                Assert.Same(registration.Command, route.Registration.Command);
-                Assert.Equal(registration.ToolNamespaceName, route.Registration.ToolNamespaceName);
-                var expected = overrides.TryGetValue(registeredName, out var overriddenName)
-                    ? overriddenName : registeredName[(group.Name.Length + 1)..];
-                Assert.Equal(expected, route.Name);
-            }
-        }
-
-        var request = BaseToolLoaderTests.CreateCommandRequest(BaseToolLoaderTests.CreateSamplingServer(false), toolName: "appservice");
-        Assert.Contains(loader.GetChildToolList(request, "appservice"), tool => tool.Name == "webapp_get");
-        Assert.Contains(loader.GetChildToolList(request, "sql"), tool => tool.Name == "db_get");
-        Assert.Contains(loader.GetChildToolList(request, "acr"), tool => tool.Name == "registry_list");
-    }
-
     [Theory]
     [InlineData("item_list", null)]
     [InlineData("ITEM_LIST", StructuredOutputMode.Compact)]
@@ -1772,6 +1731,28 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
 
         var error = await loader.CallToolHandler(BaseToolLoaderTests.CreateCommandRequest(server), TestContext.Current.CancellationToken);
         BaseToolLoaderTests.AssertUnknownCommandResult(error, "storage", "invalid_command", "item_list");
+    }
+
+    [Theory]
+    [InlineData("item_list")]
+    [InlineData("item_get")]
+    [InlineData("storage_item_get")]
+    public async Task RelativeNames_LearnWithCommandResolvesAliases(string requestedName)
+    {
+        var command = CreateRoutingCommand("get");
+        command.NamespaceOperationName.Returns("list");
+        await using var loader = CreateRoutingLoader(new() { ["storage_item_get"] = command }, useRelativeNames: true);
+        var server = BaseToolLoaderTests.CreateSamplingServer(false);
+
+        var result = await loader.CallToolHandler(
+            BaseToolLoaderTests.CreateCommandRequest(server, command: requestedName, learn: true, intent: ""),
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsError);
+        var text = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+        Assert.StartsWith("Here is the full description and input schema for the 'item_list' command", text, StringComparison.Ordinal);
+        Assert.Contains("\"inputSchema\"", text);
+        await command.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
