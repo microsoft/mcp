@@ -111,6 +111,25 @@ public class CommandFactoryTests
     }
 
     [Fact]
+    public void RootCommand_MissingCommand_RoutesHelpToStandardError_ExplicitHelpToStandardOutput()
+    {
+        var factory = new CommandFactory(
+            _serviceProvider,
+            [],
+            _telemetryService,
+            _configurationOptions,
+            _logger);
+        using var standardOutput = new StringWriter();
+        using var standardError = new StringWriter();
+
+        var missingCommand = factory.RootCommand.Parse([]);
+        var explicitHelp = factory.RootCommand.Parse(["--help"]);
+
+        Assert.Same(standardError, CustomHelpAction.GetOutputWriter(missingCommand, standardOutput, standardError));
+        Assert.Same(standardOutput, CustomHelpAction.GetOutputWriter(explicitHelp, standardOutput, standardError));
+    }
+
+    [Fact]
     public async Task RootCommand_ServerStartFailure_WritesResponseToStandardError()
     {
         // A file where the support log directory is expected makes the host fail to start.
