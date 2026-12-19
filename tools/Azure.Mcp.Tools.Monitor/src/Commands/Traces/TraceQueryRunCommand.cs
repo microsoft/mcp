@@ -111,7 +111,7 @@ public sealed class TraceQueryRunCommand(
         return true;
     }
 
-    private static DateTimeOffset? ParseUtc(string? value) =>
+    internal static DateTimeOffset? ParseUtc(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null :
         DateTimeOffset.Parse(value, CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
