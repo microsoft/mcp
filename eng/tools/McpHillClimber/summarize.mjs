@@ -5,25 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { changeUsage, usageTable } from "./credit.mjs";
 import { failureExcerpt, formatTokens, readAgentUsage, sumTokens } from "./hillclimb.mjs";
-import { hasGraderError, matchingToolCalls, modelMismatch, sessionToolErrors } from "./vally.mjs";
+import { classifyFailure, describeCall, hasGraderError, matchingToolCalls, modelMismatch, sessionToolErrors } from "./vally.mjs";
 
-// Groups a failed MCP call by why it failed. `detail` names what the agent got wrong, for the breakdown tables.
-export function classifyFailure(text) {
-    const status = Number(text.match(/"status"\s*:\s*(\d{3})/)?.[1]);
-    let match;
-    if ((match = text.match(/The command '([^']+)' is not available/))) return { type: "Wrong command name", detail: match[1] };
-    if ((match = text.match(/unknown arguments: ([^\r\n"]+)/))) return { type: "Arguments that don't exist", detail: match[1].trim() };
-    if ((match = text.match(/Missing Required options: ([^\r\n]+?)(?: - |\r|\n|$)/))) return { type: "Missing required option", detail: match[1].trim() };
-    if (status === 400 && /BadArgumentError|rejected the KQL query|SEM\d{4}|SYN\d{4}/.test(text)) return { type: "Query rejected by the service (400)" };
-    if (status === 400) return { type: "Rejected by input validation (400)" };
-    if (status === 401 || status === 403) return { type: `Authentication or authorization (${status})` };
-    if (status === 404) return { type: "Not found (404)" };
-    if (status === 429) return { type: "Throttled (429)" };
-    if (status >= 500) return { type: `Server error (${status})` };
-    if (/timed out|timeout/i.test(text)) return { type: "Timeout" };
-    return { type: "Other" };
-}
+export { classifyFailure };
 
 const percent = value => value === undefined || value === null ? "-" : `${(value * 100).toFixed(1)}%`;
 const number = (value, digits = 2) => value === undefined || value === null ? "-" : value.toFixed(digits);
@@ -60,8 +46,10 @@ function readPhase(directory, plan) {
             .filter(record => record.type === "trial-result");
         for (const record of records) {
             const stimulus = record.stimulus ?? record.trajectory?.stimulus?.name;
-            const calls = matchingToolCalls(record.trajectory?.events ?? [], plan.serverName, call,
-                sessionToolErrors(path.dirname(file), record)).calls;
+            const events = record.trajectory?.events ?? [];
+            const errors = sessionToolErrors(path.dirname(file), record);
+            const calls = matchingToolCalls(events, plan.serverName, call, errors).calls;
+            const allCalls = call === "." ? calls : matchingToolCalls(events, plan.serverName, ".", errors).calls;
             const error = record.status === "error" ? String(record.error ?? "execution error") : modelMismatch(record, record.model) ??
                 (hasGraderError(record.gradeResult) ? `LLM judge error after ${record.regradeAttempts ?? 0} re-grade(s)` : undefined);
             trials.push({
@@ -71,6 +59,7 @@ function readPhase(directory, plan) {
                 failedGraders: (record.gradeResult?.details ?? []).filter(detail => !detail.passed)
                     .map(detail => ({ name: `${detail.name ?? detail.graderType}${detail.label ? ` (${detail.label})` : ""}`, evidence: detail.evidence })),
                 failures: calls.filter(item => item.failed).map(item => classifyFailure(item.result)),
+                toolCalls: allCalls.map(item => describeCall(item, plan.serverName)),
             });
         }
     }
@@ -337,6 +326,14 @@ export function buildSummary(runDirectory, { linkPatch = iteration => path.join(
         if (item.error && logOf(item.error)) failure(attemptLabel(item.repairs?.length ?? 0), item.error, ", so the iteration was never evaluated");
         else if (item.error) out.push(`Error: ${item.error}`, "");
         if (item.trials) out.push(trialGrid(item.trials), "", whyTrialsFailed(item.trials), "");
+        if (item.trials && item.patchFacts.files.length) {
+            out.push("Did the development trials use the changed code? (Matched by toolset and command name; shared code counts any call to its toolset.)", "",
+                usageTable(changeUsage(item.patchFacts.files, item.trials)), "");
+        }
+        const heldOutTrials = heldOutCandidates.find(candidate => candidate.iteration === item.iteration)?.trials;
+        if (heldOutTrials && item.patchFacts.files.length) {
+            out.push("Did the held-out trials use the changed code?", "", usageTable(changeUsage(item.patchFacts.files, heldOutTrials)), "");
+        }
         if (item.decision?.accepted || item.decision?.retained) incumbent = `iteration ${item.iteration}`;
     }
 

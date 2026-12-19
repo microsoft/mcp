@@ -201,7 +201,8 @@ Each run writes to `.work/hillclimb/<name>-<timestamp>-<id>/`, which Git ignores
 | --- | --- |
 | `report.md`, `report.json` | Metrics per scenario and model, and decisions. `report.json` also records each agent session's AI credits, models, and tokens (input, output, cache read/write, reasoning); `report.md` sums credits and input/output tokens per iteration |
 | `evaluations/` | The eval snapshot; its SHA-256 is in the report |
-| `iteration-N/feedback.md` | The agent's input: why the last candidate wasn't kept (with build and test errors), then the trials that failed or had failed matching calls, worst first, each with sample failed calls, grader evidence, and an answer excerpt |
+| `iteration-N/feedback.md` | The agent's input: why the last candidate wasn't kept (with build and test errors); which of its changed commands the trials called; every failed MCP call grouped by tool and cause; then the trials that failed or had failed MCP calls, worst first and numbered, each with its MCP calls in order (tool, command, argument names, outcome), sample failed calls, grader evidence, and an answer excerpt |
+| `iteration-N/changes.md` | The agent's account of each change: files, the trial numbers and failed calls or grader evidence it addresses, and the cause it found |
 | `iteration-N/candidate.patch` | The candidate's changes |
 | `agent.jsonl` | Each agent session's CLI JSON event log, including token usage per call |
 | `agent-usage.json` | Each agent session's usage, from `copilot --usage-output-file` |
@@ -221,7 +222,13 @@ then run `git worktree prune`.
 - failed calls grouped by type, such as wrong command, unknown argument, missing option, or KQL
   rejected by the service. Without an `objective`, every MCP call is counted;
 - each iteration's patch files, changelog text, agent sessions, and build or test failures;
-- trial grids with the judge's reasons, and the held-out check for each finalist.
+- trial grids with the judge's reasons, and the held-out check for each finalist;
+- for each iteration, whether the development and held-out trials called the code its patch changed:
+  calls, failed calls, and the pass rate of trials that called it vs. didn't. Changes no trial called
+  are flagged, since they could not have affected the score. The match is by toolset and command
+  class name (`{Resource}{Operation}Command`); other toolset files count any call to that toolset,
+  and calls rejected for a wrong command name don't count. It can't tell whether a specific code path
+  inside a called command ran.
 
 Add your conclusions where its comment says to.
 
@@ -244,15 +251,19 @@ The agent is Copilot CLI in autopilot mode, working in the candidate worktree.
 - **Disabled:** every MCP server the CLI would load (user, workspace, plugin, and built-in).
 - **Usage:** credits aren't capped, but each session's credits and tokens are recorded.
 
-Every spec gets the same prompt: find each failure's cause and fix it where it lies. The fix goes in
-one of three places:
+Every spec gets the same prompt: find each failure's cause and fix it where it lies. The agent must
+work from evidence: each change has to address a failed MCP call or grader evidence in `feedback.md`,
+and it records the trial numbers and cause for each change in `changes.md`. It's told not to change
+code for failures it can't tie to a call (for example, the model's own reasoning) or for commands no
+trial called. The fix goes in one of three places:
 
 - the code, when it mishandles a valid request (preferred);
 - the tool's description or parameters, when the model picked or used the wrong tool;
 - the error message, when the caller's input is wrong.
 
 A spec's objective only changes the metric and acceptance rule the prompt states. If the previous
-candidate wasn't kept, the agent gets its patch and the reason so it can reuse the useful parts.
+candidate wasn't kept, the agent gets its patch and the reason so it can reuse the useful parts;
+`feedback.md` shows which of its changed commands the trials actually called.
 
 After the agent finishes, the runner:
 

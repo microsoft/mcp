@@ -7,6 +7,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { git, runProcess } from "./process.mjs";
+import { changeUsage, patchFiles, usageTable } from "./credit.mjs";
 import { compilePattern, evaluate, inspectEvaluations, parseYaml } from "./vally.mjs";
 
 const serverProject = path.join("servers", "Azure.Mcp.Server", "src", "Azure.Mcp.Server.csproj");
@@ -485,7 +486,7 @@ export async function runHillclimb(options, dependencies = {}) {
         const baselineTrials = await runEvaluation(baselineBinary, development, "baseline-results");
         writeJson(path.join(directory, "baseline-trials.json"), baselineTrials);
         report.baseline = summarize(baselineTrials);
-        let incumbent = report.baseline, incumbentPatch, incumbentTrials = baselineTrials, feedbackTrials = baselineTrials;
+        let incumbent = report.baseline, incumbentPatch, incumbentTrials = baselineTrials, feedbackTrials = baselineTrials, feedbackPatch;
         let previous, outcome;
         const accepted = [];
         for (let iteration = 1; iteration <= iterations; iteration++) {
@@ -508,7 +509,7 @@ export async function runHillclimb(options, dependencies = {}) {
             };
             try {
                 recordUsage("improve", await improve({
-                    source: candidate, artifacts, spec, model: improvementModel, feedback: { trials: feedbackTrials, outcome }, previous, skills, deadline,
+                    source: candidate, artifacts, spec, model: improvementModel, feedback: { trials: feedbackTrials, outcome, patch: feedbackPatch }, previous, skills, deadline,
                 }));
                 assert(git(candidate, ["rev-parse", "HEAD"]) === baselineCommit, "Improvement agent must not create commits.");
                 let files = changedFiles(candidate);
@@ -554,6 +555,7 @@ export async function runHillclimb(options, dependencies = {}) {
                 entry.summary = summarize(trials);
                 entry.decision = decide(report.baseline, incumbent, entry.summary, spec);
                 feedbackTrials = trials;
+                feedbackPatch = patch;
                 outcome = entry.decision.accepted ? undefined : {
                     retained: entry.decision.retained,
                     reasons: entry.decision.reasons.length ? entry.decision.reasons : ["It improved on the incumbent, but not enough to be accepted."],
@@ -610,30 +612,71 @@ export async function runHillclimb(options, dependencies = {}) {
     return report;
 }
 
-// The improvement agent's input: why the previous candidate was not kept, then only the trials that need attention,
-// worst first, with grader evidence and the answer the model gave.
-export function feedbackPacket(spec, trials, outcome) {
-    const failedCalls = trial => trial.toolFailures?.failures ?? 0;
+// The improvement agent's input: why the previous candidate was not kept, which of its changes the trials called, every
+// failed MCP call grouped by tool and cause, then the trials that need attention, worst first, with the MCP calls each
+// made, grader evidence and the answer the model gave. Trials are numbered so the agent can cite them.
+export function feedbackPacket(spec, trials, outcome, changedFiles) {
+    const objectiveFailures = trial => trial.toolFailures?.failures ?? 0;
+    const failedCalls = trial => (trial.toolCalls ?? []).filter(call => call.failed);
     const quote = text => text.split(/\r?\n/).map(line => `> ${line}`);
+    const callName = call => [call.tool, call.command].filter(Boolean).join(" ");
     const lines = ["# Development evaluation feedback", ""];
     if (outcome) {
         lines.push(outcome.retained ? "## Previous candidate kept as a refinement, but not accepted" : "## Previous candidate rejected", "",
             ...outcome.reasons.map(reason => `- ${reason}`), "");
         if (outcome.excerpt) lines.push("Failing tests and errors:", "", "```text", outcome.excerpt, "```", "");
     }
-    const attention = trials.filter(trial => !trial.passed || failedCalls(trial))
-        .sort((a, b) => failedCalls(b) - failedCalls(a) || a.score - b.score);
+    if (changedFiles?.length) {
+        lines.push("## Which changed code these trials called", "",
+            "These trials ran on the previous candidate. A change no trial called cannot have affected its score.", "",
+            usageTable(changeUsage(changedFiles, trials)), "");
+    }
+    const attention = trials.filter(trial => !trial.passed || objectiveFailures(trial) || failedCalls(trial).length)
+        .sort((a, b) => objectiveFailures(b) - objectiveFailures(a) || failedCalls(b).length - failedCalls(a).length || a.score - b.score);
+    const number = new Map(attention.map((trial, index) => [trial, index + 1]));
+
+    const groups = new Map();
+    for (const trial of attention) {
+        for (const call of failedCalls(trial)) {
+            const key = [callName(call), call.failure.type, call.failure.detail ?? ""].join("\u0000");
+            const group = groups.get(key) ?? { call, count: 0, trials: new Set() };
+            group.count++;
+            group.trials.add(number.get(trial));
+            groups.set(key, group);
+        }
+    }
+    const allCalls = trials.reduce((total, trial) => total + (trial.toolCalls?.length ?? 0), 0);
+    const allFailed = trials.reduce((total, trial) => total + failedCalls(trial).length, 0);
+    lines.push("## Failed MCP calls by tool and cause", "",
+        `${allFailed} of ${allCalls} MCP calls failed across ${trials.length} trials. Most frequent first; trial numbers refer to the section below.`, "");
+    const ranked = [...groups.values()].sort((a, b) => b.count - a.count || b.trials.size - a.trials.size);
+    for (const { call, count, trials: seen } of ranked.slice(0, 20)) {
+        lines.push(`### ${callName(call)}: ${call.failure.type}${call.failure.detail ? ` (${call.failure.detail})` : ""}`, "",
+            `- ${count} failed call(s) in trial(s) ${[...seen].join(", ")}`,
+            `- Argument names in one failed call: ${call.argumentNames.length ? call.argumentNames.map(name => `\`${name}\``).join(", ") : "none"}`, "",
+            "```text", call.error.slice(0, 300), "```", "");
+    }
+    if (ranked.length > 20) lines.push(`${ranked.length - 20} rarer failure group(s) are listed only under their trials.`, "");
+    if (!ranked.length) lines.push("No MCP call failed.", "");
+
     const objective = spec.objective?.toolFailures;
     const calls = trials.reduce((total, trial) => total + (trial.toolFailures?.calls ?? 0), 0);
-    const failures = trials.reduce((total, trial) => total + failedCalls(trial), 0);
+    const failures = trials.reduce((total, trial) => total + objectiveFailures(trial), 0);
     lines.push("## Trials needing attention", "",
-        `${attention.length} of ${trials.length} trials ${objective ? `failed or had failed matching calls; ${failures} of ${calls} matching calls failed overall` : "failed"}. Worst first.`, "");
+        `${attention.length} of ${trials.length} trials failed or had failed MCP calls${objective ? `; ${failures} of ${calls} calls matching the objective failed overall` : ""}. Worst first.`, "");
     for (const [index, trial] of attention.entries()) {
         const metrics = trial.toolFailures;
         lines.push(`### ${index + 1}. ${trial.scenario}: ${trial.stimulus}`, "",
             `- Model under test: \`${trial.model}\``,
             `- Result: ${trial.executionError ? "execution error" : trial.passed ? "passed" : "failed"}, score ${(trial.score * 100).toFixed(1)}%, MCP ${trial.mcpInvoked ? "used" : "not used"}`,
             ...(metrics?.calls ? [`- Matching calls: ${metrics.failures} of ${metrics.calls} failed, ${metrics.recovered} recovered on the next call`] : []), "");
+        if (trial.toolCalls) {
+            const shown = trial.toolCalls.slice(0, 40);
+            lines.push(trial.toolCalls.length ? "MCP calls, in order (tool, command, argument names):" : "MCP calls: none.", "",
+                ...shown.map((call, position) => `${position + 1}. ${callName(call)} (${call.argumentNames.join(", ")}): ${call.failed
+                    ? `failed, ${call.failure.type}${call.failure.detail ? `: ${call.failure.detail}` : ""}` : "ok"}`),
+                ...(trial.toolCalls.length > shown.length ? [`... and ${trial.toolCalls.length - shown.length} more`] : []), "");
+        }
         for (const sample of metrics?.samples ?? []) {
             lines.push("Failed call arguments:", "", "```json", JSON.stringify(sample.arguments ?? {}, null, 2), "```", "",
                 "Result:", "", "```text", sample.result, "```", "");
@@ -641,25 +684,36 @@ export function feedbackPacket(spec, trials, outcome) {
         if (trial.evidence) lines.push("Grader evidence:", "", ...quote(trial.evidence), "");
         if (trial.answer) lines.push("Answer excerpt:", "", ...quote(trial.answer), "");
     }
-    if (!attention.length) lines.push("No trial failed or had failed matching calls.", "");
+    if (!attention.length) lines.push("No trial failed or had failed MCP calls.", "");
     return `${lines.join("\n")}\n`;
 }
 
 async function improveCandidate({ source, artifacts, spec, model, feedback, previous, skills, deadline }) {
     const packet = path.join(artifacts, "feedback.md");
-    fs.writeFileSync(packet, feedbackPacket(spec, feedback.trials, feedback.outcome));
+    fs.writeFileSync(packet, feedbackPacket(spec, feedback.trials, feedback.outcome, feedback.patch && patchFiles(fs.readFileSync(feedback.patch, "utf8"))));
+    const changes = path.join(artifacts, "changes.md");
     const objective = spec.objective?.toolFailures;
     const prompt = [
         "Improve the Azure MCP server's code using this development-evaluation feedback.",
-        `Read ${packet} before making changes. It says why the previous candidate was not kept, if there was one, and lists`,
-        "the development trials that need attention, worst first.",
+        `Read ${packet} before making changes. It says why the previous candidate was not kept, if there was one, which`,
+        "changed code the trials called, every failed MCP call grouped by tool and cause, and the development trials that",
+        "need attention, worst first, with the MCP calls each made.",
         "Only edit these repository-relative files or directory prefixes:",
         ...spec.target.editablePaths,
-        "For each distinct failure in the feedback, find the cause from the trial evidence and the code involved, then fix it",
-        "where it lies:",
+        "Work from the evidence, not from guesses:",
+        "- Every change must fix a failure shown in the feedback: a failed MCP call, or grader evidence that a tool returned",
+        "  wrong, missing or misleading output. Find the cause in the code before changing it.",
+        "- Do not change code for a failure you cannot tie to a specific call or tool output. If a trial failed only because",
+        "  of the model's own reasoning, and every tool it called answered correctly, leave it.",
+        "- A change to a command no trial called cannot improve the score. Don't make one unless the evidence shows the model",
+        "  needed that command and could not find or use it.",
+        "- Prefer one focused fix for the failure that affects the most trials over several smaller ones.",
+        `- Before you finish, write ${changes}. For each change, list the files, the trial numbers and the failed call or`,
+        "  grader evidence it addresses (quote the error or argument names), and the cause you found in the code.",
+        "Fix each failure where it lies:",
         "- If our code mishandles a valid request, fix the code so the same request succeeds. Prefer this when it applies.",
-        "- If the model under test did not choose or use the right tool, or misread what a tool needs, improve that tool's",
-        "  description or parameters.",
+        "- If the model under test did not choose or use the right tool, or misread what a tool needs (for example wrong",
+        "  argument names), improve that tool's description or parameters.",
         "- If the caller's input is wrong and the code cannot know what was meant, make the error say what is wrong and how",
         "  to fix it.",
         "Never hide a failure, report a failed operation as successful, rename or split tools, or steer callers away from a tool.",
@@ -680,7 +734,11 @@ async function improveCandidate({ source, artifacts, spec, model, feedback, prev
         ...(previous ? [
             "The previous candidate was rejected; the feedback file says why.",
             `Its patch against the baseline commit is ${copyPrevious(previous.patch, artifacts)}; it may include changes already in`,
-            "this worktree. Reuse only the parts that helped; do not reapply it wholesale.",
+            "this worktree. Reuse only the parts the trials called and that reduced failures; do not reapply it wholesale.",
+        ] : []),
+        ...(feedback.patch && !previous ? [
+            "This worktree already holds the previous candidate's changes. If the feedback shows no trial called some of that",
+            "changed code, you may remove it, and must not build on it.",
         ] : []),
         ...commandGuidance,
         "The runner will build, run affected toolset unit tests, and evaluate your changes after you finish.",
