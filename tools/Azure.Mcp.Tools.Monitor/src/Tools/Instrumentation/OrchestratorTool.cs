@@ -6,6 +6,7 @@ using System.Text.Json;
 using Azure.Mcp.Tools.Monitor.Instrumentation.Generators;
 using Azure.Mcp.Tools.Monitor.Instrumentation.Pipeline;
 using Azure.Mcp.Tools.Monitor.Models.Instrumentation;
+using Microsoft.Mcp.Core.Services.Host;
 using static Azure.Mcp.Tools.Monitor.Models.Instrumentation.OnboardingConstants;
 
 namespace Azure.Mcp.Tools.Monitor.Tools.Instrumentation;
@@ -37,7 +38,7 @@ public class OrchestratorTool(WorkspaceAnalyzer analyzer)
         {
             spec = _analyzer.Analyze(workspacePath);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not UnauthorizedAccessException and not HostAccessDeniedException)
         {
             return Respond(new OrchestratorResponse
             {
