@@ -34,6 +34,7 @@ public class MonitorSetup : IAreaSetup
         services.AddSingleton<IMonitorService, MonitorService>();
         services.AddSingleton<IMonitorLogSearchService, MonitorLogSearchService>();
         services.AddSingleton<IMonitorHealthModelService, MonitorHealthModelService>();
+        services.AddSingleton<IMonitorHealthModelBuildService, MonitorHealthModelBuildService>();
         services.AddSingleton<IMonitorWebTestService, MonitorWebTestService>();
         services.AddSingleton<IResourceResolverService, ResourceResolverService>();
         services.AddSingleton<IMonitorMetricsService, MonitorMetricsService>();
@@ -88,6 +89,7 @@ public class MonitorSetup : IAreaSetup
         services.AddSingleton<HealthModelListCommand>();
         services.AddSingleton<HealthModelGetCommand>();
         services.AddSingleton<HealthModelInspectCommand>();
+        services.AddSingleton<HealthModelBuildCommand>();
 
         services.AddSingleton<MetricsQueryCommand>();
         services.AddSingleton<MetricsBatchQueryCommand>();
@@ -160,12 +162,13 @@ public class MonitorSetup : IAreaSetup
 
         monitorTableType.AddCommand<TableTypeListCommand>(serviceProvider);
 
-        var health = new CommandGroup("healthmodels", "Azure Monitor Health Models operations - Commands for listing and retrieving Azure Monitor Health Models (Microsoft.CloudHealth/healthmodels) and inspecting their entities, signals, dependencies and history.");
+        var health = new CommandGroup("healthmodels", "List and get Azure Monitor health models (Microsoft.CloudHealth/healthmodels). Inspect entities, signals, dependencies, and history. Build health models from CloudHealth API objects.");
         monitor.AddSubGroup(health);
 
         health.AddCommand<HealthModelListCommand>(serviceProvider);
         health.AddCommand<HealthModelGetCommand>(serviceProvider);
         health.AddCommand<HealthModelInspectCommand>(serviceProvider);
+        health.AddCommand<HealthModelBuildCommand>(serviceProvider);
 
         // Create Metrics command group and register commands
         var metrics = new CommandGroup("metrics", "Azure Monitor metrics operations - Commands for querying and analyzing Azure Monitor metrics.");
