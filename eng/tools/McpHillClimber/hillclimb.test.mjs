@@ -157,21 +157,36 @@ test("decide rejects per-scenario regressions despite overall gains", () => {
 
 test("feedbackPacket explains the previous rejection and lists only trials needing attention, worst first", () => {
     const failures = (failures, calls = 2) => ({ calls, failures, recovered: 0, samples: failures ? [{ arguments: { query: `q${failures}` }, result: "SEM0100" }] : [] });
+    const wrongName = { tool: "functionapp", command: "get", argumentNames: ["app", "resource-group"], failed: true,
+        failure: { type: "Arguments that don't exist", detail: "app" }, error: "Request rejected due to unknown arguments: app" };
     const trials = [
-        { ...trial("clean", true), stimulus: "s", toolFailures: failures(0) },
-        { ...trial("judged", false), stimulus: "s", evidence: "missed the root cause", answer: "It is DNS.", toolFailures: failures(0) },
+        { ...trial("clean", true), stimulus: "s", toolFailures: failures(0), toolCalls: [] },
+        { ...trial("judged", false), stimulus: "s", evidence: "missed the root cause", answer: "It is DNS.", toolFailures: failures(0),
+            toolCalls: [{ tool: "monitor", command: "activitylog_list", argumentNames: ["resource-group"], failed: false }] },
         { ...trial("one", true), stimulus: "s", toolFailures: failures(1) },
         { ...trial("two", false), stimulus: "s", toolFailures: failures(2) },
+        { ...trial("recovered", true), stimulus: "s", toolFailures: failures(0),
+            toolCalls: [wrongName, { ...wrongName, argumentNames: ["function-app"], failed: false, failure: undefined, error: undefined }] },
     ];
     const kql = loadSpec(specFile("kql-errors"));
     const packet = feedbackPacket(kql, trials, { reasons: ["Build failed. See build.log"], excerpt: "error CS1002" });
     assert.match(packet, /## Previous candidate rejected\n\n- Build failed\. See build\.log\n\nFailing tests and errors:\n\n```text\nerror CS1002\n```/);
     const order = [...packet.matchAll(/^### \d+\. (\w+):/gm)].map(match => match[1]);
-    assert.deepEqual(order, ["two", "one", "judged"]);
-    assert.match(packet, /3 of 4 trials failed or had failed matching calls; 3 of 8 matching calls failed/);
+    assert.deepEqual(order, ["two", "one", "recovered", "judged"]);
+    assert.match(packet, /4 of 5 trials failed or had failed MCP calls; 3 of 10 calls matching the objective failed overall/);
     assert.match(packet, /"query": "q2"/);
     assert.match(packet, /Grader evidence:\n\n> missed the root cause\n\nAnswer excerpt:\n\n> It is DNS\./);
+    // Failed calls are grouped by tool and cause with the trials they came from, even without an objective sample.
+    assert.match(packet, /1 of 3 MCP calls failed across 5 trials/);
+    assert.match(packet, /### functionapp get: Arguments that don't exist \(app\)\n\n- 1 failed call\(s\) in trial\(s\) 3\n- Argument names in one failed call: `app`, `resource-group`/);
+    assert.match(packet, /1\. functionapp get \(app, resource-group\): failed, Arguments that don't exist: app\n2\. functionapp get \(function-app\): ok/);
     assert.match(feedbackPacket(kql, trials, { retained: true, reasons: ["r"] }), /## Previous candidate kept as a refinement/);
+    const usage = feedbackPacket(kql, trials, undefined, [
+        "tools/Azure.Mcp.Tools.FunctionApp/src/Commands/FunctionApp/FunctionAppGetCommand.cs",
+        "tools/Azure.Mcp.Tools.AppService/src/Commands/Webapp/WebAppGetCommand.cs",
+    ]);
+    assert.match(usage, /\| FunctionApp FunctionAppGet \| 1 \| 1 of 5 \| 2 \| 1 \| 100\.0% \| 50\.0% \|/);
+    assert.match(usage, /No trial called: `AppService WebAppGet`/);
 });
 
 test("readTrials scores errored trials as failures and detects MCP calls by server name", () => {
@@ -194,6 +209,9 @@ test("readTrials scores errored trials as failures and detects MCP calls by serv
     const options = { scenario: "e", model: "m", stimuli: ["s"], repetitions: 3, serverName: "azmcp" };
     const [ok, failed, substituted] = readTrials(file, options);
     assert.deepEqual([ok.passed, ok.score, ok.mcpInvoked, ok.answer], [true, 0.8, true, "final answer"]);
+    // Every MCP call is listed without its argument values, even though this spec has no tool-failure objective.
+    assert.deepEqual(ok.toolCalls.map(call => [call.tool, call.argumentNames]), [["appservice", []]]);
+    assert.equal(ok.toolFailures, undefined);
     assert.deepEqual([ok.skills, failed.skills], [["azure-diagnostics", "azure-prepare"], []]);
     assert.deepEqual([ok.cliCalls, failed.cliCalls], [1, 0]);
     assert.deepEqual([failed.passed, failed.score, failed.executionError, failed.mcpInvoked, failed.evidence], [false, 0, true, false, "timeout"]);

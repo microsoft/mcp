@@ -113,6 +113,39 @@ export function matchingToolCalls(events, serverName, callPattern, errors = new 
     return { calls, turnsToSuccess, inputTokensToSuccess };
 }
 
+// Groups a failed MCP call by why it failed. `detail` names what the agent got wrong.
+export function classifyFailure(text) {
+    const status = Number(text.match(/"status"\s*:\s*(\d{3})/)?.[1]);
+    let match;
+    if ((match = text.match(/The command '([^']+)' is not available/))) return { type: "Wrong command name", detail: match[1] };
+    if ((match = text.match(/unknown arguments: ([^\r\n"(]+?)(?:\s*\(|\.\s|"|\r|\n|$)/))) return { type: "Arguments that don't exist", detail: match[1].trim() };
+    if ((match = text.match(/Missing Required options: ([^\r\n]+?)(?: - |\r|\n|$)/))) return { type: "Missing required option", detail: match[1].trim() };
+    if (status === 400 && /BadArgumentError|rejected the KQL query|SEM\d{4}|SYN\d{4}/.test(text)) return { type: "Query rejected by the service (400)" };
+    if (status === 400) return { type: "Rejected by input validation (400)" };
+    if (status === 401 || status === 403) return { type: `Authentication or authorization (${status})` };
+    if (status === 404) return { type: "Not found (404)" };
+    if (status === 429) return { type: "Throttled (429)" };
+    if (status >= 500) return { type: `Server error (${status})` };
+    if (/timed out|timeout/i.test(text)) return { type: "Timeout" };
+    return { type: "Other" };
+}
+
+// A compact view of one MCP call: the tool without the server prefix, the command (namespace and consolidated modes pass
+// it as an argument), the argument names the agent used, and, for a failed call, why it failed. Argument values are
+// left out so the view stays short and holds no resource names or IDs.
+export function describeCall(call, serverName) {
+    const args = call.args && typeof call.args === "object" ? call.args : {};
+    const parameters = args.parameters && typeof args.parameters === "object" ? args.parameters
+        : Object.fromEntries(Object.entries(args).filter(([key]) => !["command", "intent", "learn"].includes(key)));
+    return {
+        tool: call.name.startsWith(`${serverName}-`) ? call.name.slice(serverName.length + 1) : call.name,
+        ...(typeof args.command === "string" && { command: args.command }),
+        argumentNames: Object.keys(parameters),
+        failed: call.failed,
+        ...(call.failed && { failure: classifyFailure(call.result), error: call.result.slice(0, 600) }),
+    };
+}
+
 export function toolCallMetrics(events, serverName, callPattern, errors = new Map()) {
     const { calls, turnsToSuccess, inputTokensToSuccess } = matchingToolCalls(events, serverName, callPattern, errors);
     const failures = calls.filter(call => call.failed);
@@ -256,13 +289,17 @@ export function readTrials(file, { scenario, model, stimuli, repetitions, server
             !(event.data?.toolName ?? "").startsWith(`${serverName}-`) && typeof event.data?.arguments?.command === "string" &&
             /(?:^|[\s;|&(])azd?(?:\.cmd|\.exe)?(?=\s|$)/im.test(event.data.arguments.command)).length;
         const passed = !executionError && grade.passed;
+        const events = record.trajectory?.events ?? [];
+        const errors = sessionToolErrors(path.dirname(file), record);
         const toolFailures = objective?.toolFailures
-            ? toolCallMetrics(record.trajectory?.events ?? [], serverName, objective.toolFailures.call,
-                sessionToolErrors(path.dirname(file), record)) : undefined;
+            ? toolCallMetrics(events, serverName, objective.toolFailures.call, errors) : undefined;
+        // Every MCP call in order, whatever the objective, so the improvement agent sees what each trial did and which
+        // calls failed.
+        const toolCalls = matchingToolCalls(events, serverName, ".", errors).calls.map(call => describeCall(call, serverName));
         return {
             scenario, model, stimulus, passed,
             score: executionError ? 0 : grade.score ?? Number(grade.passed),
-            mcpInvoked, executionError, ...(judgeError && { judgeError }), skills, cliCalls, ...(toolFailures && { toolFailures }),
+            mcpInvoked, executionError, ...(judgeError && { judgeError }), skills, cliCalls, ...(toolFailures && { toolFailures }), toolCalls,
             evidence: [mismatch, record.error, judgeError && `LLM judge error after ${record.regradeAttempts ?? 0} re-grade(s): ${graderErrors(grade).join("; ")}`,
                 grade?.evidence, ...(grade?.details ?? []).filter(detail => !detail.passed).map(detail => detail.evidence)]
                 .filter(Boolean).join("\n").slice(0, 4000),
