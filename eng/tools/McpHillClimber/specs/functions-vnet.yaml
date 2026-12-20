@@ -51,13 +51,13 @@ mcp:
   serverName: azmcp
 
 experiment:
-  repetitions: 3
+  repetitions: 5
   heldOutRepetitions: 5
 
 acceptance:
   minimumPassRateImprovementPoints: 10
-  # 34 points allows one of three trials per development scenario to flip.
-  maximumScenarioRegressionPoints: 34
+  # 21 points allows one of five trials per development scenario to flip.
+  maximumScenarioRegressionPoints: 21
   maximumModelRegressionPoints: 0
   minimumMcpInvocationRate: 0.5
 
@@ -75,6 +75,6 @@ refinement:
 
 limits:
   maxIterations: 3
-  maxAnswerGenerations: 100
-  maxJudgeCalls: 100
-  maxDurationMinutes: 360
+  maxAnswerGenerations: 105
+  maxJudgeCalls: 105
+  maxDurationMinutes: 480
