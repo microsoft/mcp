@@ -505,6 +505,7 @@ These specs show the patterns above. Copy one as a starting point.
 | `appconfig-smoke.yaml` | App Configuration tool selection | A cheap setup check; needs only `az login` |
 | `functions-vnet.yaml` | Diagnosing Function App networking | Pass-rate objective with a [lab fixture](#functions-vnet-lab) |
 | `kql-errors.yaml` | Azure Monitor log queries | `toolFailures` objective with held-out evals ([details](#kql-errors)) |
+| `storage-network-acls.yaml` | Reporting a storage account's network rules | Pass-rate objective with a healthy control in held-out evals ([details](#storage-network-acls)) |
 
 ### kql-errors
 
@@ -578,6 +579,65 @@ subscription. Each post-deployment script ends by printing the `--param` values 
 hill-climber. Copy them: the resource group is `rg-<base-name>`, but subscription policy may add a prefix.
 Most of a lab's ongoing cost is the private endpoint, storage, and Log Analytics; the app has no
 always-ready instances.
+
+### storage-network-acls
+
+`specs/storage-network-acls.yaml` targets read-only reviews that must report a storage account's
+network rules as evidence: the default action, the trusted Azure services bypass, and public network
+access. The prompts are about storage accounts that Azure File Sync uses, and they run against the
+[StorageSync labs](#storagesync-lab).
+
+- **Development:** `evals/storage-network-acls/dev.eval.yaml` has a locked-down account (the
+  `storage-firewall` lab) and a healthy one (the `none` lab).
+- **Held out:** `held-out.eval.yaml` rewords both and adds an exposure review of the `missing-rbac` lab,
+  whose account allows all networks. Its healthy control accepts either `defaultAction` `Allow` or `Deny`
+  with the `AzureServices` bypass, so a patch can't win by always reporting a fault.
+
+```powershell
+node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/storage-network-acls.yaml `
+  --baseline <ref> --param SUBSCRIPTION=<subscription> `
+  --param STORAGESYNC_FIREWALL_RESOURCE_GROUP=<storage-firewall-lab> `
+  --param STORAGESYNC_RBAC_RESOURCE_GROUP=<missing-rbac-lab> `
+  --param STORAGESYNC_HEALTHY_RESOURCE_GROUP=<healthy-lab>
+```
+
+### StorageSync lab
+
+`fixtures/storagesync/` provisions an Azure File Sync lab with the repo's test-resources tooling:
+
+- `test-resources.bicep` creates a Storage Sync Service, a sync group, a storage account with an Azure
+  file share, the Reader and Data Access role assignment for the Microsoft.StorageSync service
+  principal, and a cloud endpoint. With `withServer` (default `true`) it also creates a Windows Server
+  VM with no inbound access, outbound through a NAT gateway, and a managed identity with Contributor on
+  the Storage Sync Service.
+- `test-resources-post.ps1` checks the healthy state. With a server, it installs the Azure File Sync
+  agent through run commands, registers the VM, creates a server endpoint, and waits up to 45 minutes
+  for a successful upload. It then injects the fault set by `faultMode`, writes new files, and waits up
+  to 45 more minutes. For a fault, it logs whether the fault shows up in the server endpoint's sync
+  status (`lastSyncResult`, health) and warns if it doesn't. For the healthy control, it fails if new
+  files don't sync.
+
+| `faultMode` | Lab state | Placeholder |
+| --- | --- | --- |
+| `storage-firewall` | Storage network rules deny by default with bypass `None`, so trusted Azure services can't reach the share | `STORAGESYNC_FIREWALL_RESOURCE_GROUP` |
+| `missing-rbac` | The Microsoft.StorageSync principal no longer has Reader and Data Access on the storage account | `STORAGESYNC_RBAC_RESOURCE_GROUP` |
+| `none` | No fault; the healthy control | `STORAGESYNC_HEALTHY_RESOURCE_GROUP` |
+
+With a server, each lab takes 30–90 minutes to deploy and costs about $2–3 a day (a `Standard_B2s`
+Windows VM, a NAT gateway, and a disk) until it's deleted. With `withServer = $false`, a lab takes a few
+minutes and costs little; faults then show up only in the cloud configuration, which is all
+`storage-network-acls` checks.
+
+```powershell
+$fixture = 'eng/tools/McpHillClimber/fixtures/storagesync'
+foreach ($mode in 'storage-firewall', 'missing-rbac', 'none') {
+  ./eng/common/TestResources/New-TestResources.ps1 -TestResourcesDirectory $fixture `
+    -BaseName "<prefix>$($mode.Substring(0, 4))" -Location eastus `
+    -AdditionalParameters @{ faultMode = $mode }
+}
+```
+
+Each post-deployment script ends by printing the `--param` values to pass to the hill-climber.
 
 ## Tests
 

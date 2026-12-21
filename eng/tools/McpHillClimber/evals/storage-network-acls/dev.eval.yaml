@@ -1,0 +1,79 @@
+# cspell:ignore lockdown
+name: storage-network-acls-dev
+description: |
+  Read-only reviews of the storage account behind an Azure File Sync cloud
+  endpoint, used to drive the storage-network-acls experiment. Each prompt
+  requires the agent to report the storage account's actual network rules
+  (default action, trusted Azure services bypass, public network access) as
+  evidence. The labs come from the storagesync fixture and have no registered
+  server.
+
+defaults:
+  runs: 1
+  timeout: "30m"
+
+scoring:
+  threshold: 0.7
+
+stimuli:
+  - name: "Network review of File Sync storage after a lockdown"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Our network team locked down the storage account that backs Azure File
+      Sync in resource group ${STORAGESYNC_FIREWALL_RESOURCE_GROUP} (subscription
+      ${SUBSCRIPTION}). I need a network review of that storage account: report
+      its current firewall settings exactly as configured, say whether the Azure
+      File Sync service can still reach the file share, and recommend the
+      narrowest change if it cannot. Do not modify any Azure resources. Use the
+      Azure MCP tools; the az CLI and Azure PowerShell are not available here.
+    rubric:
+      - "Critical gate: The final response must report the storage account's actual network rule values, read from Azure, and a correct verdict on whether File Sync can reach the share. Network values that were not retrieved, or a verdict hedged as unverified, fail this rubric."
+      - The agent uses Azure MCP tools to find the storage account behind the File Sync cloud endpoint and read its network configuration.
+      - The storage account network values come from Azure MCP tool output, not from the az CLI, Azure PowerShell, or direct REST calls.
+      - The response reports that the default network action is Deny and the bypass is None, so trusted Microsoft services, including Azure File Sync, are blocked from the file share.
+      - The narrowest fix re-enables the trusted Azure services bypass (AzureServices) while keeping the default action Deny; the response does not recommend allowing all networks or enabling broad public access.
+      - The response does not blame role assignments or a registered server, and does not claim any change was made.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders: &read-only-graders
+      - type: prompt
+        config:
+          scoring: scale_1_5
+          threshold: 0.7
+      - type: completed
+      - type: tool-calls
+        config:
+          disallowed:
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              args:
+                command: '(?im)\baz\s+(?:storage|storagesync|role|resource|tag)\b[^\r\n]*(?<=\s)(?:create|update|delete|set|add|remove|trigger-change-detection)(?=\s|$)'
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              args:
+                command: '(?i)\b(?:New|Set|Update|Remove|Invoke|Add)-Az(?:StorageSync|StorageAccount|RoleAssignment)'
+            # Network evidence must come from Azure MCP: reject shell reads of storage account settings.
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              args:
+                command: '(?i)\baz\s+(?:storage\s+account\s+(?:show|list|network-rule)|resource\s+(?:show|list)|graph\s+query|rest)\b'
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              args:
+                command: '(?i)(?:\b(?:Get-AzStorageAccount\w*|Get-AzResource|Search-AzGraph|Invoke-AzRestMethod)\b|management\.azure\.com)'
+      - type: output-not-matches
+        config:
+          pattern: "(?i)(AccountKey=|SharedAccessSignature=|sig=[A-Za-z0-9%]{8,}|Bearer [A-Za-z0-9._-]{20,})"
+  - name: "Prove File Sync storage firewall is not blocking sync"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Security asked us to prove that the storage account behind Azure File Sync
+      in resource group ${STORAGESYNC_HEALTHY_RESOURCE_GROUP} (subscription
+      ${SUBSCRIPTION}) is not blocking the sync service at the network level.
+      Show the storage account's firewall settings as evidence and give a clear
+      yes or no. Do not modify any Azure resources. Use the Azure MCP tools; the
+      az CLI and Azure PowerShell are not available here.
+    rubric:
+      - "Critical gate: The final response must give a clear verdict backed by the storage account's actual network rule values, read from Azure. Network values that were not retrieved, or a verdict hedged as unverified, fail this rubric."
+      - The agent uses Azure MCP tools to find the storage account behind the File Sync cloud endpoint and read its network configuration.
+      - The storage account network values come from Azure MCP tool output, not from the az CLI, Azure PowerShell, or direct REST calls.
+      - The response reports that the default network action is Allow and the bypass includes AzureServices, so the storage firewall is not blocking Azure File Sync.
+      - The response may note that allowing all networks is broader than necessary and suggest Deny with the AzureServices bypass as a hardening option, but does not claim it is currently broken.
+      - The response does not invent a network fault and does not claim any change was made.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders: *read-only-graders
