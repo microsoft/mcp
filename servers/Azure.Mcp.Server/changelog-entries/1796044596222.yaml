@@ -1,0 +1,3 @@
+changes:
+  - section: "Features Added"
+    description: "The `monitor healthmodels build` command creates, updates, and deletes the resources of an Azure Monitor health model from a CloudHealth manifest."
