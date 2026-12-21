@@ -204,6 +204,33 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ListToolsHandler_DescriptionListsExactCommandNamesAllowedByConfiguration()
+    {
+        var commandFactory = Substitute.For<ICommandFactory>();
+        var rootGroup = new CommandGroup("root", "Root command group");
+        var storageGroup = new CommandGroup("storage", "Storage commands");
+        var accountGroup = new CommandGroup("account", "Account commands");
+        storageGroup.SubGroup.Add(accountGroup);
+        var readOnlyCommand = Substitute.For<IBaseCommand>();
+        readOnlyCommand.Metadata.Returns(new ToolMetadata() { ReadOnly = true });
+        var writeCommand = Substitute.For<IBaseCommand>();
+        writeCommand.Metadata.Returns(new ToolMetadata() { ReadOnly = false });
+        accountGroup.AddCommand("get", readOnlyCommand);
+        accountGroup.AddCommand("create", writeCommand);
+        rootGroup.SubGroup.Add(storageGroup);
+        commandFactory.RootGroup.Returns(rootGroup);
+        var configuration = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration { ReadOnly = true });
+        var loader = new NamespaceToolLoader(new CommandContextAccessor(), commandFactory, configuration, _logger);
+
+        var result = await loader.ListToolsHandler(McpTestUtilities.CreateToolListRequest(), TestContext.Current.CancellationToken);
+
+        var description = Assert.Single(result.Tools).Description;
+        Assert.Contains("Command names (use exactly as written): storage_account_get.", description);
+        Assert.DoesNotContain("storage_account_create", description);
+        commandFactory.DidNotReceive().GroupCommands(Arg.Any<string[]>());
+    }
+
+    [Fact]
     public async Task ListToolsHandler_WithIsHttpOption_DoesNotReturnLocalRequiredTools()
     {
         // Arrange
