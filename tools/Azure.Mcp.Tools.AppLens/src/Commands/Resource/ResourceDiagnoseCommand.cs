@@ -37,8 +37,8 @@ public sealed class ResourceDiagnoseCommand(ILogger<ResourceDiagnoseCommand> log
     {
         try
         {
-            _logger.LogInformation("Diagnosing resource. Question: {Question}, Resource: {Resource}",
-                options.Question, options.Resource);
+            _logger.LogInformation("Diagnosing resource. Question length: {QuestionLength}, Resource: {Resource}",
+                options.Question.Length, options.Resource);
 
             var result = await _appLensService.DiagnoseResourceAsync(
                 options.Question,
