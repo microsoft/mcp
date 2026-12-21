@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Clarified that Azure best-practices guidance covers code generation and deployment, not operational troubleshooting."
