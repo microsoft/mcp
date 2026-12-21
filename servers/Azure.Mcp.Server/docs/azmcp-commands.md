@@ -1727,7 +1727,7 @@ azmcp azurebackup container list-available --subscription <subscription> \
 #### Recovery Point
 
 ```bash
-# Retrieves recovery point information for a protected item. When --recovery-point is specified, returns a single recovery point. When omitted, lists all available recovery points.
+# Retrieves recovery point information for a protected item. When --recovery-point is specified, returns a single recovery point. When omitted, lists recovery points for the protected item.
 # For Recovery Services vaults, --protected-item and --container also accept friendly names (for example, a VM or storage account name); they are resolved to the full names from the protected item list.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp azurebackup recoverypoint get --subscription <subscription> \
@@ -1738,6 +1738,13 @@ azmcp azurebackup recoverypoint get --subscription <subscription> \
                                     [--container <container>] \
                                     [--recovery-point <recovery-point>]
 ```
+
+For Recovery Services vaults, a list with unreadable entries includes `isComplete: false` and the warning code `RecoveryPointEnumerationIncomplete`.
+The `formatFailureCount` field counts parsing failures, which may affect more than one recovery point.
+The `stoppedEarly` field is true when three consecutive failures interrupted the read.
+An incomplete list cannot establish the newest or oldest recovery point.
+If parsing fails and no entries can be read, the command returns an error with the same code.
+A successful read with no entries still returns an empty `recoveryPoints` array.
 
 #### Governance
 

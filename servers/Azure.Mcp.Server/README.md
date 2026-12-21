@@ -1053,7 +1053,7 @@ Vault creation checks whether the requested Recovery Services vault or Backup va
 * "Update existing Enhanced Hourly VM policy 'myEnhancedPolicy' in Recovery Services vault 'myvault', resource group 'myRG', subscription 'my-subscription': set time zone to 'India Standard Time' and hourly window start to 08:00 local (converted to 02:30 UTC), preserving the interval and duration"
 * "List protectable items in my backup vault"
 * "Check backup status for my Azure resource in eastus"
-* "Get recovery points for a protected item"
+* "List recovery points for my file share in a Recovery Services vault and tell me if the list is incomplete"
 * "Find unprotected resources in my subscription"
 * "Configure soft delete to 'AlwaysOn' and immutability to 'Locked' on my vault"
 * "Enable cross-region restore on my vault"
