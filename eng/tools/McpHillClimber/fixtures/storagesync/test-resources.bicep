@@ -33,9 +33,11 @@ param vmAdminUsername string = 'hcadmin'
 @description('The local administrator password for the registered server VM. Nobody signs in to it; the post script uses run commands.')
 param vmAdminPassword string = 'Hc1!${newGuid()}'
 
-// Object ID of the Microsoft.StorageSync first-party service principal and the built-in
-// Reader and Data Access role it needs on the cloud endpoint's storage account.
-var storageSyncPrincipalId = '9469b9f5-6722-4481-a2b2-14ed560b706f'
+// The object ID differs per tenant; the application ID 9469b9f5-6722-4481-a2b2-14ed560b706f doesn't.
+@description('Object ID of the Microsoft.StorageSync service principal in this tenant: (Get-AzADServicePrincipal -ApplicationId 9469b9f5-6722-4481-a2b2-14ed560b706f).Id')
+param storageSyncPrincipalId string
+
+// Built-in Reader and Data Access role that the Microsoft.StorageSync principal needs on the storage account.
 var readerAndDataAccessRoleId = 'c12c1c16-33a1-487b-954d-41c89c60f349'
 var fileShareName = '${baseName}-share'
 

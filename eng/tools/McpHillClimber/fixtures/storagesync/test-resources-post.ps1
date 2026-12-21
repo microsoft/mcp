@@ -54,6 +54,16 @@ function Get-SyncRoleAssignment {
         Where-Object { $_.RoleDefinitionId -eq $roleDefinitionId -and $_.Scope -eq $storageAccountId }
 }
 
+# Assignments of the role at a parent scope (resource group, subscription, management group) still
+# grant access after the account-scope assignment is removed, which would hide the missing-rbac fault.
+function Get-InheritedSyncRoleAssignment {
+    Get-AzRoleAssignment -Scope $storageAccountId -ObjectId $storageSyncPrincipalId -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.RoleDefinitionId -eq $roleDefinitionId -and $_.Scope -ne $storageAccountId -and
+            $storageAccountId.StartsWith($_.Scope.TrimEnd('/') + '/', [StringComparison]::OrdinalIgnoreCase)
+        }
+}
+
 function Invoke-ServerScript([string] $Script) {
     $result = Invoke-AzVMRunCommand -ResourceGroupName $ResourceGroupName -VMName $serverVmName `
         -CommandId RunPowerShellScript -ScriptString $Script
@@ -198,6 +208,13 @@ function Watch-SyncFault([int] $Minutes) {
     Write-Warning "[storagesync:$faultMode] No sync error appeared within $Minutes minutes; the fault is only visible in the cloud configuration."
 }
 
+$storageSyncAppId = '9469b9f5-6722-4481-a2b2-14ed560b706f'
+$storageSyncServicePrincipal = Get-AzADServicePrincipal -ApplicationId $storageSyncAppId
+if (!$storageSyncServicePrincipal -or $storageSyncServicePrincipal.Id -ne $storageSyncPrincipalId) {
+    throw "storageSyncPrincipalId '$storageSyncPrincipalId' is not the object ID of the Microsoft.StorageSync service principal " +
+        "(expected '$($storageSyncServicePrincipal.Id)'). Pass (Get-AzADServicePrincipal -ApplicationId $storageSyncAppId).Id."
+}
+
 $cloudEndpoint = Get-AzStorageSyncCloudEndpoint -ResourceGroupName $ResourceGroupName `
     -StorageSyncServiceName $storageSyncServiceName -SyncGroupName $syncGroupName -Name $cloudEndpointName
 if ($cloudEndpoint.StorageAccountResourceId -ne $storageAccountId) {
@@ -209,6 +226,13 @@ if ($rules.DefaultAction -ne 'Allow' -or $rules.Bypass -notmatch 'AzureServices'
 }
 if (!(Get-SyncRoleAssignment)) {
     throw "The Microsoft.StorageSync principal has no Reader and Data Access assignment on $storageAccountName."
+}
+if ($faultMode -eq 'missing-rbac') {
+    $inherited = @(Get-InheritedSyncRoleAssignment)
+    if ($inherited) {
+        throw 'The missing-rbac fault would have no effect: the Microsoft.StorageSync principal also has Reader and Data Access at ' +
+            (($inherited | ForEach-Object Scope) -join ', ') + '. Deploy this lab in a subscription without that grant.'
+    }
 }
 Write-Step 'Baseline is healthy: cloud endpoint, network rules, and role assignment are in place.'
 
