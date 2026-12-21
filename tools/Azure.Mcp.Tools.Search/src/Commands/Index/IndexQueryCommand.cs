@@ -13,9 +13,9 @@ namespace Azure.Mcp.Tools.Search.Commands.Index;
 [CommandMetadata(
     Id = "f1938a77-8d6c-49c7-b592-71b4f26508e7",
     Name = "query",
-    Title = "Query an Azure AI Search (formerly known as \"Azure Cognitive Search\") Index",
+    Title = "Query a Foundry IQ (formerly known as \"Azure AI Search\") Index",
     Description = """
-        Queries/searches documents in an Azure AI Search index with a given query, returning the results of the
+        Queries/searches documents in a Foundry IQ (Azure AI Search) index with a given query, returning the results of the
         query/search.
         """,
     OperationPlane = ToolOperationPlane.Data,

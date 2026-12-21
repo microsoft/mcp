@@ -13,9 +13,9 @@ namespace Azure.Mcp.Tools.Search.Commands.Index;
 [CommandMetadata(
     Id = "471292d0-4f6d-49d8-bf29-cbcb7b27dedb",
     Name = "get",
-    Title = "Get Azure AI Search (formerly known as \"Azure Cognitive Search\") Index Details",
+    Title = "Get Foundry IQ (formerly known as \"Azure AI Search\") Index Details",
     Description = """
-        List/get/show Azure AI Search indexes in a Search service. Returns index properties such as fields,
+        List/get/show Foundry IQ (Azure AI Search) indexes in a Search service. Returns index properties such as fields,
         description, and more. If a specific index name is not provided, the command will return details for all
         indexes.
         """,

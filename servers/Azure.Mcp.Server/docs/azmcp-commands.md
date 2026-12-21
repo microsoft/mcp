@@ -808,47 +808,6 @@ azmcp advisor servicegroupintelligence get [--service-group <service-group>] \
                                            [--tenant <tenant>]
 ```
 
-### Azure AI Search Operations
-
-```bash
-
-# Get detailed properties of AI Search indexes
-# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp search index get --service <service> \
-                       [--index <index>]
-
-# Query AI Search index
-# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp search index query --service <service> \
-                         --index <index> \
-                         --query <query> \
-                         [--query-type <simple|full|semantic>] \
-                         [--semantic-configuration <semantic-configuration>]
-
-# Get AI Search knowledge bases (all or a specific one)
-# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp search knowledge base get --service <service>
-                                [--knowledge-base <knowledge-base>]
-
-# Run retrieval against an AI Search knowledge base
-# ❌ Destructive | ✅ Idempotent | ✅ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp search knowledge base retrieve --service <service> \
-                                     --knowledge-base <knowledge-base> \
-                                     [--query <query>] \
-                                     [--messages <messages>] \
-                                     [--include-reference-source-data <true|false>]
-
-# Get AI Search knowledge sources (all or a specific one)
-# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp search knowledge source get --service <service>
-                                  [--knowledge-source <knowledge-source>]
-
-# List AI Search accounts in a subscription
-# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp search service list --subscription <subscription> \
-                         [--resource-group <resource-group>]
-```
-
 ### Azure AI Services Speech Operations
 
 ```bash
@@ -3630,6 +3589,47 @@ azmcp foundryextensions resource get \
     --subscription <subscription> \
     [--resource-group <resource-group>] \
     [--resource-name <resource-name>]   # --resource-group required when --resource-name is provided
+```
+
+### Foundry IQ (Azure AI Search) Operations
+
+```bash
+
+# Get detailed properties of AI Search indexes
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp search index get --service <service> \
+                       [--index <index>]
+
+# Query AI Search index
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp search index query --service <service> \
+                         --index <index> \
+                         --query <query> \
+                         [--query-type <simple|full|semantic>] \
+                         [--semantic-configuration <semantic-configuration>]
+
+# Get AI Search knowledge bases (all or a specific one)
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp search knowledge base get --service <service>
+                                [--knowledge-base <knowledge-base>]
+
+# Run retrieval against an AI Search knowledge base
+# ❌ Destructive | ✅ Idempotent | ✅ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp search knowledge base retrieve --service <service> \
+                                     --knowledge-base <knowledge-base> \
+                                     [--query <query>] \
+                                     [--messages <messages>] \
+                                     [--include-reference-source-data <true|false>]
+
+# Get AI Search knowledge sources (all or a specific one)
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp search knowledge source get --service <service>
+                                  [--knowledge-source <knowledge-source>]
+
+# List AI Search accounts in a subscription
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp search service list --subscription <subscription> \
+                         [--resource-group <resource-group>]
 ```
 
 ### Azure Function App Operations
