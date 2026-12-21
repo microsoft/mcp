@@ -48,6 +48,30 @@ public class ResourceDiagnoseCommandTests : CommandUnitTestsBase<ResourceDiagnos
     }
 
     [Fact]
+    public async Task ExecuteAsync_DoesNotLogQuestion()
+    {
+        const string question = "Why does checkout fail for order 4711?";
+        Service.DiagnoseResourceAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns(new DiagnosticResult([], [], "resource-id", "Microsoft.Web/sites"));
+
+        await ExecuteCommandAsync("--question", question, "--resource", "myapp");
+
+        var logged = Logger.ReceivedCalls()
+            .Where(call => call.GetMethodInfo().Name == "Log")
+            .Select(call => call.GetArguments()[2]?.ToString() ?? "")
+            .ToList();
+        Assert.NotEmpty(logged);
+        Assert.DoesNotContain(logged, message => message.Contains(question));
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ReturnsDiagnosticResult_WhenAllParametersProvided()
     {
         // Arrange
