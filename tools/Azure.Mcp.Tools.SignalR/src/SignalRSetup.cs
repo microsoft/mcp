@@ -25,8 +25,7 @@ public class SignalRSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var signalr = new CommandGroup(Name,
-            "Azure SignalR operations - Commands for managing Azure SignalR Service resources. Includes " +
-            "operations for listing SignalR services.",
+            "Azure SignalR Service: list and get SignalR service resources.",
             Title);
 
         var runtime = new CommandGroup("runtime",

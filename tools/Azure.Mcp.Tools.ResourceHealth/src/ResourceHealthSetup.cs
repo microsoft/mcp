@@ -26,8 +26,8 @@ public class ResourceHealthSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var resourceHealth = new CommandGroup(Name,
-            "Resource Health operations - Commands to monitor and diagnose Azure resource health, including " +
-            "availability status and service health events for troubleshooting and monitoring purposes.",
+            "Azure Resource Health: get resource availability status and list service health events to diagnose resource " +
+            "issues.",
             Title);
 
         // Create availability-status subgroup

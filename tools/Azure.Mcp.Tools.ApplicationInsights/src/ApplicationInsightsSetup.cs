@@ -29,8 +29,8 @@ public class ApplicationInsightsSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var group = new CommandGroup(Name,
-        "Application Insights operations - Commands for listing and managing Application Insights components. " +
-        "These commands do not support querying metrics or logs. Use Azure Monitor querying tools for that purpose.",
+        "Application Insights: list profiler-based Code Optimization recommendations. For metrics and logs, use Azure " +
+        "Monitor query tools.",
          Title);
 
         var recommendation = new CommandGroup("recommendation", "Application Insights recommendation operations - list recommendation targets (components).");

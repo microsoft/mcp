@@ -40,10 +40,8 @@ public class SpeechSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var speech = new CommandGroup(Name,
-            "Speech operations - Commands to work with Azure AI Services Speech, including speech-to-text (STT) " +
-            "recognition, text-to-speech (TTS) synthesis, audio processing, and language detection. Uses a " +
-            "hierarchical MCP command model with command and parameters; set learn=true to discover sub-commands. " +
-            "Supports multiple audio formats, languages, and output options.",
+            "Azure AI Speech: transcribe audio, detect language, and synthesize supplied text to an audio file. Synthesis " +
+            "does not read text from an input file.",
             Title);
 
         var stt = new CommandGroup(

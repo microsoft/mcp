@@ -26,8 +26,7 @@ public sealed class QuotaSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var quota = new CommandGroup(Name,
-            "Quota commands for getting the available regions of specific Azure resource types " +
-            "or checking Azure resource quota and usage",
+            "Azure quotas: check resource quota and usage, and find regions where specific resource types are available.",
             Title);
 
         var usageGroup = new CommandGroup("usage", "Resource usage and quota operations");

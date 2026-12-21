@@ -35,9 +35,8 @@ public class KustoSetup : IAreaSetup
     {
         // Create Kusto command group
         var kusto = new CommandGroup(Name,
-            "Kusto operations - Commands for managing and querying Azure Data Explorer (Kusto) resources. " +
-            "Includes operations for listing clusters and databases, executing KQL queries, retrieving table " +
-            "schemas, and working with Kusto data analytics workloads.",
+            "Azure Data Explorer (Kusto): list and get clusters, list databases and tables, get table schemas, sample table " +
+            "data, and run KQL queries.",
             Title);
 
         // Create Kusto cluster subgroups

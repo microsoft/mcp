@@ -34,8 +34,7 @@ public class EventHubsSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var eventHubs = new CommandGroup(Name,
-            "Azure Event Hubs operations - Commands for managing Azure Event Hubs namespaces and event hubs. " +
-            "Includes CRUD operations Event Hubs service resources.",
+            "Azure Event Hubs: manage namespaces and event hubs; get, list, update, or delete consumer groups.",
             Title);
 
         var eventHubGroup = new CommandGroup("eventhub", "Event Hub operations");

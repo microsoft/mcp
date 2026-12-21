@@ -27,8 +27,7 @@ public class CommunicationSetup : IAreaSetup
     {
         // Create Communication command group
         var communication = new CommandGroup(Name,
-            "Communication services operations - Commands for managing Azure Communication Services - supports " +
-            "sending SMS",
+            "Azure Communication Services: send SMS and email messages.",
             Title);
         // Create SMS subgroup
         var sms = new CommandGroup("sms", "SMS messaging operations - sending SMS messages to one or more recipients using Azure Communication Services.");

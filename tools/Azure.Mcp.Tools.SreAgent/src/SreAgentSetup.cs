@@ -99,9 +99,9 @@ public sealed class SreAgentSetup : IAreaSetup
     {
         var sreAgent = new CommandGroup(
             Name,
-            "Azure SRE Agent operations - Commands for investigating, troubleshooting, and root-causing live-site issues and incidents with Azure SRE Agent, " +
-            "and for managing agents, skills, connectors, threads, hooks, scheduled tasks, incidents, knowledge memory, " +
-            "documentation, workflows, and architecture planning.",
+            "Azure SRE Agent: investigate, troubleshoot, and root-cause live-site issues and incidents, and manage agents, " +
+            "skills, connectors, threads, hooks, scheduled tasks, incidents, knowledge memory, documentation, workflows, " +
+            "and architecture planning.",
             Title);
 
         var agents = new CommandGroup(

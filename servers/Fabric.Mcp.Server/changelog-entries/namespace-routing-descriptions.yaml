@@ -1,0 +1,3 @@
+changes:
+  - section: "Other Changes"
+    description: "Clarified and shortened the Core and Jobs namespace descriptions for tool routing."

@@ -84,8 +84,11 @@ public class ResilienceManagementSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var resilienceManagement = new CommandGroup(Name,
-            "Azure Resilience Management operations - Commands for working with resilience goals, usage plans, " +
-            "recovery plans, and drills for Azure service groups.",
+            "Azure Resilience Management direct operations for service groups: manage resilience goal assignments, usage " +
+            "plans and enrollments, recovery plans (including validation, failover, reprotect, finalize), recovery jobs, " +
+            "and zone-down drills (create, run, start, end, delete). For analysis, comparisons, explanations, guided or " +
+            "multi-step setup, Service Group membership, and Backup or Site Recovery assessment, use the Resiliency Agent " +
+            "tools instead.",
             Title);
 
         // Create goal subgroup

@@ -25,9 +25,8 @@ public class BicepSchemaSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var bicepschema = new CommandGroup(Name,
-            "Bicep schema operations - Commands for working with Azure Bicep Infrastructure as Code (IaC) " +
-            "generation and schema management. Includes operations for retrieving Bicep schemas, templates, " +
-            "and resource definitions to support infrastructure deployment automation.",
+            "Bicep schema: retrieve Azure Bicep resource schemas, templates, and resource definitions for " +
+            "infrastructure-as-code generation.",
             Title);
 
         // Register Bicep Schema command

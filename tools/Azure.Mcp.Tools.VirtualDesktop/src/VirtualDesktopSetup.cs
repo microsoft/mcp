@@ -28,8 +28,7 @@ public class VirtualDesktopSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var desktop = new CommandGroup(Name,
-            "Azure Virtual Desktop operations - Commands for managing and accessing Azure Virtual Desktop " +
-            "resources. Includes operations for hostpools, session hosts, and user sessions.",
+            "Azure Virtual Desktop: list host pools, session hosts, and user sessions.",
             Title);
 
         // Create AVD subgroups

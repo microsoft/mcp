@@ -26,8 +26,8 @@ public sealed class PolicySetup : IAreaSetup
     {
         // Create Policy command group
         var policy = new CommandGroup(Name,
-            "Manage Azure Policy assignments and definitions using Azure CLI. Retrieve policy assignments, " +
-            "view enforcement modes, and analyze policy compliance across subscriptions.",
+            "Azure Policy: list policy assignments with their definitions and enforcement modes to analyze policy coverage " +
+            "across subscriptions.",
             Title);
 
         // Create Assignment subgroup

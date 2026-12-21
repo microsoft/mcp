@@ -42,13 +42,9 @@ public class StorageSetup : IAreaSetup
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
     {
         var storage = new CommandGroup(Name,
-            "Storage operations - Commands for creating, listing, getting, and managing Azure Storage accounts, " +
-            "blob containers, blobs, and tables. Use this tool to create storage accounts, list and get storage " +
-            "account details (SKU, location, HNS, HTTPS-only settings), create and list blob containers, list " +
-            "and get blob properties, upload files to blob storage, list tables, and diagnose Azure VM or managed " +
-            "disk performance through Storage Intelligence. Covers Azure Blob Storage, Azure Table Storage, storage " +
-            "account management, and disk throttling diagnostics. Do not use for Azure Cosmos DB containers, " +
-            "Azure Container Registry, or Azure Managed Lustre file systems.",
+            "Azure Storage: create, list, and get storage accounts (SKU, location, HNS, HTTPS-only); create and list blob " +
+            "containers; list and get blob properties; upload files to blobs; list tables; and diagnose VM or managed disk " +
+            "throttling through Storage Intelligence. Not for Cosmos DB containers, Container Registry, or Managed Lustre.",
             Title);
 
         // Create Storage subgroups

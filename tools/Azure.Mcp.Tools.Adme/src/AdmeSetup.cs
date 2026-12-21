@@ -76,9 +76,8 @@ public sealed class AdmeSetup : IAreaSetup
     {
         var adme = new CommandGroup(
             Name,
-            "Azure Data Manager for Energy operations for the OSDU data platform. Commands target a specific "
-                + "endpoint and data partition and cover platform health checks,"
-                + " schema discovery, record search, and record retrieval.",
+            "Azure Data Manager for Energy (OSDU): platform health checks, schema discovery, and record search and " +
+            "retrieval against a specific endpoint and data partition.",
             Title);
 
         var health = new CommandGroup(
