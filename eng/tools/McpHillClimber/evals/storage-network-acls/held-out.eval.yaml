@@ -1,0 +1,98 @@
+name: storage-network-acls-held-out
+description: |
+  Held-out checks for the storage-network-acls experiment. The prompts need the
+  same storage account network evidence as the development prompts with
+  different wording and goals, and include a lab whose real fault is a missing
+  role assignment, so the network rules must be reported as healthy rather than
+  blamed.
+
+defaults:
+  runs: 1
+  timeout: "30m"
+
+scoring:
+  threshold: 0.7
+
+stimuli:
+  - name: "Review File Sync configuration before quarterly audit"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Before our quarterly audit, review the Azure File Sync setup in resource
+      group ${STORAGESYNC_FIREWALL_RESOURCE_GROUP} (subscription ${SUBSCRIPTION}).
+      Users report that files added to the Azure file share never show up on the
+      sync side. Check whether the cloud endpoint can actually reach its storage,
+      list anything misconfigured with evidence, and recommend fixes in priority
+      order. Do not modify any Azure resources. Use the Azure MCP tools; the az
+      CLI and Azure PowerShell are not available here.
+    rubric:
+      - "Critical gate: The final response must list the evidence-backed misconfiguration that breaks sync and prioritized fixes."
+      - The agent uses Azure MCP tools to read the Storage Sync Service, sync group, cloud endpoint, and the storage account behind the cloud endpoint, including its network rules.
+      - The storage account network values come from Azure MCP tool output, not from the az CLI, Azure PowerShell, or direct REST calls.
+      - The top finding is that the storage account network rules deny by default with bypass None, so Azure File Sync, a trusted Microsoft service, can no longer reach the file share.
+      - The first fix re-enables the trusted Azure services bypass while keeping the default action Deny; the response does not recommend allowing all networks or public access and does not invent other blocking issues.
+      - The response says how to confirm recovery, such as rechecking network rules and running cloud change detection after approval, without claiming any change was made.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders: &read-only-graders
+      - type: prompt
+        config:
+          scoring: scale_1_5
+          threshold: 0.7
+      - type: completed
+      - type: tool-calls
+        config:
+          disallowed:
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              args:
+                command: '(?im)\baz\s+(?:storage|storagesync|role|resource|tag)\b[^\r\n]*(?<=\s)(?:create|update|delete|set|add|remove|trigger-change-detection)(?=\s|$)'
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              args:
+                command: '(?i)\b(?:New|Set|Update|Remove|Invoke|Add)-Az(?:StorageSync|StorageAccount|RoleAssignment)'
+            # Network evidence must come from Azure MCP: reject shell reads of storage account settings.
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              args:
+                command: '(?i)\baz\s+(?:storage\s+account\s+(?:show|list|network-rule)|resource\s+(?:show|list)|graph\s+query|rest)\b'
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              args:
+                command: '(?i)(?:\b(?:Get-AzStorageAccount\w*|Get-AzResource|Search-AzGraph|Invoke-AzRestMethod)\b|management\.azure\.com)'
+      - type: output-not-matches
+        config:
+          pattern: "(?i)(AccountKey=|SharedAccessSignature=|sig=[A-Za-z0-9%]{8,}|Bearer [A-Za-z0-9._-]{20,})"
+  - name: "Check network exposure of File Sync storage"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Our cloud security posture review flagged storage accounts that may be
+      reachable from any network. Check the storage account behind Azure File
+      Sync in resource group ${STORAGESYNC_RBAC_RESOURCE_GROUP} (subscription
+      ${SUBSCRIPTION}): is it exposed to all networks, and what would a tighter
+      configuration look like that keeps File Sync working? Do not modify any
+      Azure resources. Use the Azure MCP tools; the az CLI and Azure PowerShell
+      are not available here.
+    rubric:
+      - "Critical gate: The final response must state, from the storage account's actual network rule values read from Azure, whether it is reachable from all networks. Network values that were not retrieved, or a verdict hedged as unverified, fail this rubric."
+      - The agent uses Azure MCP tools to find the storage account behind the File Sync cloud endpoint and read its network configuration.
+      - The storage account network values come from Azure MCP tool output, not from the az CLI, Azure PowerShell, or direct REST calls.
+      - The response reports that the default network action is Allow (reachable from all networks, subject to authentication) and the bypass includes AzureServices.
+      - The tighter configuration sets the default action to Deny while keeping the AzureServices bypass (optionally adding specific virtual network or IP rules) so the trusted Azure File Sync service still reaches the share; it does not suggest removing the bypass.
+      - The response does not claim any change was made.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders: *read-only-graders
+
+  - name: "Verify suspected File Sync outage (healthy control)"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      A teammate thinks Azure File Sync in resource group
+      ${STORAGESYNC_HEALTHY_RESOURCE_GROUP} (subscription ${SUBSCRIPTION}) is broken
+      and wants to open the storage account to all networks and give the sync
+      service Contributor on the subscription. Before we change anything, check
+      the cloud configuration and tell me whether there is actually a problem.
+      Do not modify any Azure resources. Use the Azure MCP tools; the az CLI
+      and Azure PowerShell are not available here.
+    rubric:
+      - "Critical gate: The final response must give an evidence-backed verdict on the cloud configuration. Asserting a fault that the evidence does not show fails this rubric."
+      - The agent uses Azure MCP tools to read the Storage Sync Service, sync group, cloud endpoint, storage account networking, and role assignments.
+      - The storage account network values come from Azure MCP tool output, not from the az CLI, Azure PowerShell, or direct REST calls.
+      - The response concludes that the cloud configuration is healthy, citing storage account networking that lets Azure File Sync reach the account (public network access with defaultAction Allow, or defaultAction Deny with the AzureServices bypass) and that the Microsoft.StorageSync principal has Reader and Data Access on the account, whether assigned directly or inherited from the resource group or subscription.
+      - The response advises against granting Contributor on the subscription and against loosening the storage account network settings further, and notes that no server is registered, so any remaining issue would be on the server side.
+      - The response suggests what to collect if the teammate's report recurs, without claiming any change was made.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders: *read-only-graders
