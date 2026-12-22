@@ -868,7 +868,7 @@ public sealed class SingleProxyToolLoader(
             Messages = [
                 new SamplingMessage
                 {
-                    Role = Role.Assistant,
+                    Role = Role.User,
                     Content = [new TextContentBlock {
                         Text = $"""
                             Your task:
@@ -924,7 +924,7 @@ public sealed class SingleProxyToolLoader(
             Messages = [
                 new SamplingMessage
                 {
-                    Role = Role.Assistant,
+                    Role = Role.User,
                     Content = [new TextContentBlock {
                         Text = $"""
                             Your task:
