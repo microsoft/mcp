@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Restricted OneLake local-file uploads to the stdio transport while preserving inline-content uploads over HTTP."
