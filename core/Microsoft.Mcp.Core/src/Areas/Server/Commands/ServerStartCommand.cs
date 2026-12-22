@@ -52,9 +52,9 @@ namespace Microsoft.Mcp.Core.Areas.Server.Commands;
     Destructive = false,
     Idempotent = false,
     OpenWorld = true,
-    ReadOnly = true,
+    ReadOnly = false,
     Secret = false,
-    LocalRequired = false)]
+    LocalRequired = true)]
 [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "Server lifecycle and host configuration execute during process startup, not MCP tool requests.")]
 public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
 {

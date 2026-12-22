@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Hardened tools/call in CommandFactoryToolLoader and NamespaceToolLoader to reject hidden CLI-only commands (such as server_start and server_plugin-telemetry)."
