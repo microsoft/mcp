@@ -4665,6 +4665,15 @@ azmcp managedlustre fs blob import delete --subscription <subscription> \
 
 ### Azure Migrate Operations
 
+#### Inventory
+
+```bash
+# Create a new, empty Azure Catalyst server inventory
+# ❌ Destructive | ❌ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp azuremigrate inventory create --inventory-name <inventory-name> \
+                                    [--region <region>]
+```
+
 #### Platform Landing Zone Modification Guidance
 
 ```bash
