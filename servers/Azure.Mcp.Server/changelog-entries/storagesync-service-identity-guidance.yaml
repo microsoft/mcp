@@ -1,3 +1,0 @@
-changes:
-  - section: "Other Changes"
-    description: "Clarified the `storagesync service get` tool description: when `useIdentity` is false, Azure File Sync accesses cloud endpoint storage accounts through the `Microsoft.StorageSync` first-party service principal, which needs the `Reader and Data Access` role on each storage account. Agents diagnosing cloud endpoint access failures misread `useIdentity: false` as the service having no principal at all and recommended granting the role to an unrelated user or group instead of the Azure File Sync service principal."
