@@ -8,10 +8,11 @@
 # So they can't catch a server that silently binds a stale name (what the PR #4437 alias would have done).
 # Score every run, and any accepted candidate, with analyze.mjs; reject a candidate with any
 # stale, unknown, or reroute accepted:
-#   node eng/tools/McpHillClimber/fixtures/ns-tool-discovery/analyze.mjs .work/hillclimb/<run>
+#   node fixtures/ns-tool-discovery/analyze.mjs ../../../.work/hillclimb/<run>
 #
 # No lab: SUBSCRIPTION defaults to a made-up GUID, so correctly routed calls fail at Azure.
-#   node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/ns-argument-names.yaml [--dry-run | --baseline-only]
+# Run these commands from eng/tools/McpHillClimber.
+#   npm run hillclimb -- --spec ns-argument-names [--dry-run | --baseline-only]
 name: ns-argument-names
 
 target:

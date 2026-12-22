@@ -1,7 +1,7 @@
 # Hill-climbing experiment that reduces failed Azure Monitor log queries (KQL errors such as
 # SEM0100 "AppTraces not found" when agents query Application Insights tables at Function App scope).
-# Uses the functions-vnet labs (see the README), then run:
-#   node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/kql-errors.yaml \
+# Uses the functions-vnet labs (see docs/labs/functions-vnet.md), then, from eng/tools/McpHillClimber, run:
+#   npm run hillclimb -- --spec kql-errors \
 #     --param ROUTING_RESOURCE_GROUP=<route-blackhole lab> --param SNAT_RESOURCE_GROUP=<snat-pressure lab> \
 #     --param SUBSCRIPTION=<subscription> [--dry-run | --baseline-only]
 name: kql-errors

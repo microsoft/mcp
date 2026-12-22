@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { changeUsage, usageTable } from "./credit.mjs";
+import { resolveArgumentPath } from "./process.mjs";
 import { failureExcerpt, formatTokens, readAgentUsage, sumTokens } from "./hillclimb.mjs";
 import { classifyFailure, describeCall, hasGraderError, matchingToolCalls, modelMismatch, sessionToolErrors } from "./vally.mjs";
 
@@ -412,19 +413,19 @@ function main() {
     });
     if (values.help || !values.run) {
         console.log([
-            "Usage: node summarize.mjs --run <run directory> [--out <file>] [--export <directory> [--redact <text> ...]]",
+            "Usage: npm run summarize -- --run <run directory> [--out <file>] [--export <directory> [--redact <text> ...]]",
             "Writes <run>/detailed-summary.md (or --out). --export also writes a shareable copy of the summary, report,",
             "plan, iteration patches, and failing unit-test logs with local paths, GUIDs, and --redact values removed.",
         ].join("\n"));
         return;
     }
-    const runDirectory = path.resolve(values.run);
-    const out = path.resolve(values.out ?? path.join(runDirectory, "detailed-summary.md"));
+    const runDirectory = resolveArgumentPath(values.run);
+    const out = values.out ? resolveArgumentPath(values.out) : path.join(runDirectory, "detailed-summary.md");
     fs.writeFileSync(out, buildSummary(runDirectory));
     console.log(`Summary: ${out}`);
     if (values.export) {
         const repo = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
-        console.log(`Export: ${exportResults(runDirectory, path.resolve(values.export), { repo, redact: values.redact ?? [] })}`);
+        console.log(`Export: ${exportResults(runDirectory, resolveArgumentPath(values.export), { repo, redact: values.redact ?? [] })}`);
     }
 }
 

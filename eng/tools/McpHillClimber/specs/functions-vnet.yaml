@@ -1,8 +1,8 @@
 # Hill-climbing experiment for the Functions VNet diagnosis scenarios: raise the pass rate of read-only
 # Flex Consumption private-storage and outbound-connection diagnosis using Azure MCP evidence.
 # Deploy one lab per fault mode (route-blackhole, snat-pressure, none) with
-# eng/tools/McpHillClimber/fixtures/functions-vnet (see the README), then run:
-#   node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/functions-vnet.yaml \
+# eng/tools/McpHillClimber/fixtures/functions-vnet (see docs/labs/functions-vnet.md), then, from eng/tools/McpHillClimber, run:
+#   npm run hillclimb -- --spec functions-vnet \
 #     --param ROUTING_RESOURCE_GROUP=<route-blackhole lab> --param SNAT_RESOURCE_GROUP=<snat-pressure lab> \
 #     --param HEALTHY_RESOURCE_GROUP=<none lab> --param SUBSCRIPTION=<subscription> [--dry-run | --baseline-only]
 name: functions-vnet

@@ -1,12 +1,12 @@
 # Hill-climbing experiment for storage account network rules: raise the pass rate of read-only
 # reviews that must report a storage account's firewall settings (default action, trusted Azure
 # services bypass, public network access) as evidence. Reuses the storagesync labs
-# (eng/tools/McpHillClimber/fixtures/storagesync, see the README):
+# (eng/tools/McpHillClimber/fixtures/storagesync, see docs/labs/storagesync.md):
 #   - storage-firewall lab: default action Deny, bypass None (File Sync is blocked).
 #   - none and missing-rbac labs: default action Allow, bypass AzureServices.
 # Use a baseline that already includes the storagesync service identity guidance so the climb
-# isolates the network-rules gap, then run:
-#   node eng/tools/McpHillClimber/hillclimb.mjs --spec eng/tools/McpHillClimber/specs/storage-network-acls.yaml \
+# isolates the network-rules gap, then, from eng/tools/McpHillClimber, run:
+#   npm run hillclimb -- --spec storage-network-acls \
 #     --baseline <ref> \
 #     --param STORAGESYNC_FIREWALL_RESOURCE_GROUP=<storage-firewall lab> \
 #     --param STORAGESYNC_RBAC_RESOURCE_GROUP=<missing-rbac lab> \

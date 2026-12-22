@@ -6,7 +6,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { git, runProcess } from "./process.mjs";
+import { git, resolveArgumentPath, invocationDirectory, runProcess } from "./process.mjs";
 import { changeUsage, patchFiles, usageTable } from "./credit.mjs";
 import { compilePattern, evaluate, inspectEvaluations, parseYaml } from "./vally.mjs";
 
@@ -106,6 +106,14 @@ export function validateSpec(spec) {
 
 export function loadSpec(file) {
     return parseYaml(fs.readFileSync(file, "utf8"));
+}
+
+// A bare name such as "kql-errors" means specs/kql-errors.yaml; anything else is a path.
+export function resolveSpecPath(value) {
+    if (!/[\\/]/.test(value) && !/\.ya?ml$/i.test(value)) {
+        return fileURLToPath(new URL(`specs/${value}.yaml`, import.meta.url));
+    }
+    return resolveArgumentPath(value);
 }
 
 function summarizeToolFailures(trials) {
@@ -827,7 +835,7 @@ async function main() {
     const { values } = parseArgs({
         options: {
             spec: { type: "string" },
-            repo: { type: "string", default: git(process.cwd(), ["rev-parse", "--show-toplevel"]) },
+            repo: { type: "string", default: git(invocationDirectory(), ["rev-parse", "--show-toplevel"]) },
             baseline: { type: "string" }, param: { type: "string", multiple: true },
             "answer-model": { type: "string", multiple: true }, "judge-model": { type: "string" },
             "improvement-model": { type: "string" }, skills: { type: "string" }, "dry-run": { type: "boolean" },
@@ -836,15 +844,16 @@ async function main() {
     });
     if (values.help) {
         console.log([
-            "Usage: node hillclimb.mjs --spec <yaml> [--param KEY=VALUE ...] [--dry-run | --baseline-only]",
+            "Usage: npm run hillclimb -- --spec <name|yaml> [--param KEY=VALUE ...] [--dry-run | --baseline-only]",
             "       [--baseline <ref>] [--answer-model <id> ...] [--judge-model <id>] [--improvement-model <id>]",
             "       [--skills all|none]",
+            "--spec takes a spec name from specs/ (for example kql-errors) or a path to a spec file.",
             "Model and baseline flags override the spec; --param overrides evaluations.params.",
             "--skills none (default) gives the improvement agent no skills and fails the run if a trial loads one; all allows them.",
         ].join("\n"));
         return;
     }
-    assert(values.spec, "--spec is required, for example --spec eng/tools/McpHillClimber/specs/appconfig-smoke.yaml.");
+    assert(values.spec, "--spec is required, for example --spec appconfig-smoke.");
     const params = Object.fromEntries((values.param ?? []).map(entry => {
         const separator = entry.indexOf("=");
         assert(separator > 0, `--param must be KEY=VALUE: ${entry}`);
@@ -852,7 +861,7 @@ async function main() {
     }));
     assert(!("AGENT_ENVIRONMENT" in params), "AGENT_ENVIRONMENT is set by the runner.");
     const result = await runHillclimb({
-        spec: loadSpec(values.spec), repo: values.repo, baseline: values.baseline, params,
+        spec: loadSpec(resolveSpecPath(values.spec)), repo: values.repo, baseline: values.baseline, params,
         models: values["answer-model"], judgeModel: values["judge-model"], improvementModel: values["improvement-model"],
         skills: values.skills,
         dryRun: values["dry-run"], baselineOnly: values["baseline-only"],
