@@ -445,6 +445,7 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         // so an unauthenticated request gets a 401 with a WWW-Authenticate header that points
         // clients to the OAuth protected resource metadata document (RFC 9728). The MCP handler
         // also serves that metadata document; its contents are configured further below.
+        services.AddTransient<IOptionsFactory<MicrosoftIdentityApplicationOptions>, BindableMicrosoftIdentityApplicationOptionsFactory>();
         services
             .AddAuthentication(options =>
             {
@@ -453,7 +454,7 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
                 options.DefaultChallengeScheme = McpAuthenticationDefaults.AuthenticationScheme;
             })
             .AddMicrosoftIdentityWebApiAot(
-                options => azureAdSection.Bind(options),
+                options => BindableMicrosoftIdentityApplicationOptions.Bind(azureAdSection, options),
                 JwtBearerDefaults.AuthenticationScheme,
                 jwtOptions =>
                 {

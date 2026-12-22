@@ -2418,7 +2418,7 @@
     },
     {
       "name": "get_azure_ai_resources_details",
-      "description": "Get details about Azure AI Search (also known as Azure Cognitive Search) services, indexes, knowledge sources, and knowledge bases. List all Cognitive Search services in a subscription; list or get details of indexes in a search service; list or get details of knowledge sources in a search service; list or get details of knowledge bases in a search service; or query an Azure AI Search index for specific content.",
+      "description": "Get details about Foundry IQ (also known as Azure AI Search) services, indexes, knowledge sources, and knowledge bases. List all Foundry IQ services in a subscription; list or get details of indexes in a search service; list or get details of knowledge sources in a search service; list or get details of knowledge bases in a search service; or query a Foundry IQ index for specific content.",
       "toolMetadata": {
         "destructive": {
           "value": false,
@@ -2455,7 +2455,7 @@
     },
     {
       "name": "retrieve_azure_ai_knowledge_base_content",
-      "description": "Retrieve content from Azure AI Search knowledge bases using semantic search queries to find relevant information.",
+      "description": "Retrieve content from Foundry IQ (Azure AI Search) knowledge bases using semantic search queries to find relevant information.",
       "toolMetadata": {
         "destructive": {
           "value": false,
@@ -3356,6 +3356,39 @@
       },
       "mappedToolList": [
         "deviceprovisioning_service_get"
+      ]
+    },
+    {
+      "name": "diagnose_azure_device_provisioning_registration",
+      "description": "Diagnose the latest stored Azure Device Provisioning Service registration state for one device. Explains assigned, assigning, failed, disabled, unassigned, missing, unknown, and indeterminate states; reports stored errors, assigned and expected Hub evidence, journey-aware safety guidance, deterministic evidence confidence and unknowns, observed correlation identifiers, and a redacted escalation package. Optionally assesses an expected enrollment configuration and bounded customer retry observations without claiming DPS selected that enrollment or that retries were server-observed. Use this for one device that failed, is stuck, repeatedly retries, was disabled, or was assigned unexpectedly. Use onboarding status for cohorts and onboarding validate for detailed pre-provisioning attestation and certificate readiness. This read-only tool does not retry or register the device, modify enrollments, prove IoT Hub connectivity, inspect unrestricted device logs or internal telemetry, reconstruct attempt history, or claim an authoritative root cause. Present diagnosis.customerSummary exactly for a current device-diagnosis request.",
+      "toolMetadata": {
+        "destructive": {
+          "value": false,
+          "description": "This tool only reads and interprets stored DPS registration state."
+        },
+        "idempotent": {
+          "value": true,
+          "description": "Calling this tool repeatedly does not modify DPS registrations, devices, enrollments, or IoT Hubs."
+        },
+        "openWorld": {
+          "value": false,
+          "description": "This tool reads only the selected Azure DPS resource and one DPS service-plane registration record."
+        },
+        "readOnly": {
+          "value": true,
+          "description": "This tool performs read-only ARM and DPS service-plane operations."
+        },
+        "secret": {
+          "value": false,
+          "description": "This tool does not request or return DPS keys, symmetric keys, connection strings, or private keys."
+        },
+        "localRequired": {
+          "value": false,
+          "description": "This tool is available in both local and remote server modes."
+        }
+      },
+      "mappedToolList": [
+        "deviceprovisioning_device_diagnose"
       ]
     },
     {

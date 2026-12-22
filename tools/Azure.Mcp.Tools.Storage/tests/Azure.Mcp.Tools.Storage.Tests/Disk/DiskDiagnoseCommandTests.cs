@@ -134,8 +134,10 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task ExecuteAsync_FriendlySelectorUsesResolvedSubscription()
+    [Theory]
+    [InlineData("test-rg")]
+    [InlineData("rg-资源组")]
+    public async Task ExecuteAsync_FriendlySelectorForwardsResourceGroupWithResolvedSubscription(string resourceGroup)
     {
         _subscriptionResolver.ResolveSubscription(null).Returns(Subscription);
         Service.DiagnoseDiskAsync(
@@ -151,7 +153,7 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
             .Returns(CreateJsonElement("""{"status":"Healthy"}"""));
 
         var response = await ExecuteCommandAsync(
-            "--resource-group", "test-rg",
+            "--resource-group", resourceGroup,
             "--vm", "test-vm",
             "--disk", "test-disk");
 
@@ -159,7 +161,7 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
         await Service.Received(1).DiagnoseDiskAsync(
             null,
             Subscription,
-            "test-rg",
+            resourceGroup,
             "test-vm",
             Arg.Is<string[]?>(values => values != null && values.SequenceEqual(new[] { "test-disk" })),
             null,
@@ -225,6 +227,22 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
             "--vm", "test.vm");
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_FriendlySelectorRejectsSupplementaryPlaneResourceGroupName()
+    {
+        // Azure defines valid resource group letters with char.IsLetterOrDigit, which operates on UTF-16 code units,
+        // so a letter outside the Basic Multilingual Plane (a surrogate pair) is not a valid character.
+        var response = await ExecuteCommandAsync(
+            "--subscription", Subscription,
+            "--resource-group", "\U00020000rg",
+            "--vm", "test-vm");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("resource group", response.Message, StringComparison.OrdinalIgnoreCase);
+        await Service.DidNotReceiveWithAnyArgs().DiagnoseDiskAsync(
+            default, default, default, default, default, default, default, default, TestContext.Current.CancellationToken);
     }
 
     [Theory]

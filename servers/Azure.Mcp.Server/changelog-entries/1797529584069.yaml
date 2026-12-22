@@ -1,0 +1,3 @@
+changes:
+  - section: "Other Changes"
+    description: "Updated Search tool titles and descriptions to use Foundry IQ, the new name for Azure AI Search, and added knowledge bases to the Search toolset description."

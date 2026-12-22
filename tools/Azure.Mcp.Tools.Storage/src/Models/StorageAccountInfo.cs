@@ -17,4 +17,6 @@ public sealed record StorageAccountInfo(
     string? ProvisioningState,
     [property: JsonPropertyName("creationTime")] DateTimeOffset? CreatedOn,
     bool? AllowBlobPublicAccess,
-    bool? EnableHttpsTrafficOnly);
+    bool? EnableHttpsTrafficOnly,
+    string? PublicNetworkAccess = null,
+    StorageAccountNetworkRuleSet? NetworkAcls = null);

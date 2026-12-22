@@ -12,11 +12,11 @@ namespace Azure.Mcp.Tools.Search.Commands.Knowledge;
 [CommandMetadata(
     Id = "efc985cd-5381-4547-8ffb-89ffe992ea41",
     Name = "get",
-    Title = "Get Azure AI Search Knowledge Source Details",
+    Title = "Get Foundry IQ (Azure AI Search) Knowledge Source Details",
     Description = """
-        Gets the details of Azure AI Search knowledge sources. A knowledge source may point directly at an
-        existing Azure AI Search index, or may represent external data (e.g. a blob storage container) that has been
-        indexed in Azure AI Search internally. These knowledge sources are used by knowledge bases during retrieval.
+        Gets the details of Foundry IQ (Azure AI Search) knowledge sources. A knowledge source may point directly at an
+        existing Foundry IQ index, or may represent external data (e.g. a blob storage container) that has been
+        indexed in Foundry IQ internally. These knowledge sources are used by knowledge bases during retrieval.
         If a specific knowledge source name is not provided, the command will return details for all knowledge sources
         within the specified service.
 

@@ -77,8 +77,8 @@ public class CommunicationService(IAzureService azureService, ILogger<Communicat
                     HttpStatusCode: result.HttpStatusCode,
                     ErrorMessage: result.ErrorMessage));
 
-                _logger.LogInformation("SMS to {To}: Success={Success}, MessageId={MessageId}, Status={Status}",
-                    result.To, result.Successful, result.MessageId, result.HttpStatusCode);
+                _logger.LogInformation("SMS sent: Success={Success}, MessageId={MessageId}, Status={Status}",
+                    result.Successful, result.MessageId, result.HttpStatusCode);
             }
 
             return results;
