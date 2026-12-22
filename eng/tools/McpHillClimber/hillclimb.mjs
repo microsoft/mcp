@@ -362,7 +362,7 @@ export function saveReport(directory, report) {
     const percentage = value => `${(value * 100).toFixed(1)}%`;
     const failures = summary => summary?.toolFailures ? summary.toolFailures.failuresPerTrial.toFixed(2) : "-";
     const hasObjective = Boolean(report.baseline?.toolFailures);
-    const cell = text => String(text ?? "").replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
+    const cell = text => String(text ?? "").replace(/\r?\n/g, " ").replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
     const notes = item => cell(item.error ?? item.decision?.reasons?.join("; "));
     const credits = item => item.agentCredits === undefined || item.agentCredits === null ? "-" : item.agentCredits.toFixed(2);
     const cli = summary => summary?.cliCalls === undefined ? "-" : `${summary.cliTrials} / ${summary.cliCalls}`;

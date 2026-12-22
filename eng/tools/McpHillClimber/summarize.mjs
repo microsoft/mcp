@@ -15,7 +15,7 @@ export { classifyFailure };
 const percent = value => value === undefined || value === null ? "-" : `${(value * 100).toFixed(1)}%`;
 const number = (value, digits = 2) => value === undefined || value === null ? "-" : value.toFixed(digits);
 const tokens = value => value === undefined || value === null ? "-" : `~${Math.round(value / 1000)}K`;
-const cell = value => String(value ?? "").replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
+const cell = value => String(value ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
 const table = (header, rows) => [`| ${header.join(" | ")} |`, `| ${header.map(() => "---").join(" | ")} |`,
     ...rows.map(row => `| ${row.map(cell).join(" | ")} |`)].join("\n");
 const readJson = file => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined;

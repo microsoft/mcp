@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { agentEnvironment, agentSkillArguments, assertNoSkillsLoaded, assertScope, decide, failureExcerpt, feedbackPacket, hasActionableFailures, loadSpec, readAgentUsage, resolveSpecPath, runHillclimb, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
+import { agentEnvironment, agentSkillArguments, assertNoSkillsLoaded, assertScope, decide, failureExcerpt, feedbackPacket, hasActionableFailures, loadSpec, readAgentUsage, resolveSpecPath, runHillclimb, saveReport, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
 import { git, runProcess } from "./process.mjs";
 import { applyRegrades, inspectEvaluations, readTrials, toolCallMetrics, vallyConfig } from "./vally.mjs";
 
@@ -34,6 +34,17 @@ test("resolveSpecPath maps bare names to specs/ and resolves paths from the npm 
         if (previous === undefined) delete process.env.INIT_CWD;
         else process.env.INIT_CWD = previous;
         fs.rmSync(invokedFrom, { recursive: true, force: true });
+    }
+});
+
+test("saveReport escapes backslashes and pipes in Markdown table cells", () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-report-"));
+    try {
+        saveReport(directory, { name: "escape", status: "rejected", iterations: [{ iteration: 1, error: String.raw`C:\temp\a|b\|c` }] });
+        const markdown = fs.readFileSync(path.join(directory, "report.md"), "utf8");
+        assert.ok(markdown.includes(String.raw`| C:\\temp\\a\|b\\\|c |`), markdown);
+    } finally {
+        fs.rmSync(directory, { recursive: true, force: true });
     }
 });
 
