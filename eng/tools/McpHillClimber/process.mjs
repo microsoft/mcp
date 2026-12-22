@@ -2,7 +2,18 @@
 // Licensed under the MIT License.
 
 import fs from "node:fs";
+import path from "node:path";
 import { spawn, execFileSync } from "node:child_process";
+
+// `npm run` starts scripts in this package's directory and records where npm was invoked in INIT_CWD.
+export function invocationDirectory() {
+    return process.env.INIT_CWD || process.cwd();
+}
+
+// Resolves a path argument against the directory the user ran the command from.
+export function resolveArgumentPath(value) {
+    return path.resolve(invocationDirectory(), value);
+}
 
 export function git(directory, args) {
     // core.longpaths lets worktrees nested under .work check out the repo's deepest files on Windows.

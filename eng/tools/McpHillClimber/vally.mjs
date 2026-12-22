@@ -8,25 +8,25 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { runProcess } from "./process.mjs";
 
-// The repository pins vally in eng/common/scripts/eval; reuse it instead of a global install.
-const evalPackageDirectory = fileURLToPath(new URL("../../common/scripts/eval/", import.meta.url));
+// Dependencies are pinned in this directory's package.json; install them with `npm ci` here.
+const packageDirectory = fileURLToPath(new URL(".", import.meta.url));
 const environmentName = "mcp_hillclimb";
 const placeholderPattern = /\$\{([A-Za-z_]\w*)(=[^}]*)?\}/g;
 
-function resolveEvalDependency(specifier) {
+function resolveDependency(specifier) {
     try {
-        return createRequire(path.join(evalPackageDirectory, "package.json")).resolve(specifier);
+        return createRequire(import.meta.url).resolve(specifier);
     } catch {
-        throw new Error(`Missing evaluation dependencies. Run 'npm ci' in ${evalPackageDirectory}.`);
+        throw new Error(`Missing McpHillClimber dependencies. Run 'npm ci' in ${packageDirectory}.`);
     }
 }
 
 export function parseYaml(text) {
-    return createRequire(import.meta.url)(resolveEvalDependency("yaml")).parse(text);
+    return createRequire(import.meta.url)(resolveDependency("yaml")).parse(text);
 }
 
 function vallyCli() {
-    const manifestPath = resolveEvalDependency("@microsoft/vally-cli/package.json");
+    const manifestPath = resolveDependency("@microsoft/vally-cli/package.json");
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
     return path.resolve(path.dirname(manifestPath), typeof manifest.bin === "string" ? manifest.bin : manifest.bin.vally);
 }
