@@ -124,6 +124,9 @@ internal class CustomChainedCredential : TokenCredential
     private const string ClientIdEnvVarName = "AZURE_MCP_CLIENT_ID";
     private const string TokenCredentialsEnvVarName = "AZURE_TOKEN_CREDENTIALS";
 
+    // A pinned credential has no fallback, so allow a slow pwsh/Az.Accounts start-up more than the 10s SDK default.
+    internal static readonly TimeSpan PinnedPowerShellProcessTimeout = TimeSpan.FromSeconds(30);
+
     private static bool ShouldUseOnlyBrokerCredential() =>
         EnvironmentHelpers.GetEnvironmentVariableAsBool(OnlyUseBrokerCredentialEnvVarName);
 
@@ -337,7 +340,7 @@ internal class CustomChainedCredential : TokenCredential
                     break;
 
                 case "azurepowershellcredential":
-                    AddAzurePowerShellCredential(credentials, tenantId);
+                    AddAzurePowerShellCredential(credentials, tenantId, PinnedPowerShellProcessTimeout);
                     break;
 
                 case "azuredeveloperclicredential":
@@ -475,9 +478,13 @@ internal class CustomChainedCredential : TokenCredential
         credentials.Add(new SafeTokenCredential(new AzureCliCredential(cliOptions), "AzureCliCredential", normalizeScopes: true));
     }
 
-    private static void AddAzurePowerShellCredential(List<TokenCredential> credentials, string? tenantId)
+    private static void AddAzurePowerShellCredential(List<TokenCredential> credentials, string? tenantId, TimeSpan? processTimeout = null)
     {
         var psOptions = new AzurePowerShellCredentialOptions();
+        if (processTimeout is { } timeout)
+        {
+            psOptions.ProcessTimeout = timeout;
+        }
         if (!string.IsNullOrEmpty(tenantId))
         {
             psOptions.TenantId = tenantId;
