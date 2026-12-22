@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using Azure;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.AzureBackup.Commands;
 using Azure.Mcp.Tools.AzureBackup.Commands.Vault.PrivateEndpoint;
@@ -194,5 +195,48 @@ public class PrivateEndpointCreateCommandTests : SubscriptionCommandUnitTestsBas
 
         Assert.Equal(HttpStatusCode.BadRequest, response.Status);
         Assert.Contains("--group-id", response.Message);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task ExecuteAsync_VaultDetectionDenied_ReturnsAzureAuthStatus(HttpStatusCode status)
+    {
+        // Vault-type detection wraps the denied Azure probe; the command must report its 401/403, not a blanket 403.
+        Service.CreatePrivateEndpointAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>(),
+            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new UnauthorizedAccessException(
+                "Authorization failed for vault 'v'.",
+                new RequestFailedException((int)status, "denied")));
+
+        var response = await ExecuteCommandAsync(
+            "--subscription", "sub",
+            "--vault", "v",
+            "--resource-group", "rg",
+            "--private-endpoint-name", TestPeName,
+            "--vnet-subnet-id", TestSubnetId);
+
+        Assert.Equal(status, response.Status);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PlainUnauthorizedAccess_ReturnsForbidden()
+    {
+        Service.CreatePrivateEndpointAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>(),
+            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new UnauthorizedAccessException("denied"));
+
+        var response = await ExecuteCommandAsync(
+            "--subscription", "sub",
+            "--vault", "v",
+            "--resource-group", "rg",
+            "--private-endpoint-name", TestPeName,
+            "--vnet-subnet-id", TestSubnetId);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.Status);
     }
 }
