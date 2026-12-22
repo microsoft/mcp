@@ -1,3 +1,0 @@
-changes:
-  - section: "Bugs Fixed"
-    description: "Fixed `appservice webapp diagnostic diagnose` sending `--start-time`/`--end-time` with a 12-hour clock, without converting to UTC, and in the current culture, which could shift the analyzed window (for example, 00:30 became 12:30). Times are now sent as UTC in a 24-hour invariant format, and `--interval` is URL-encoded."

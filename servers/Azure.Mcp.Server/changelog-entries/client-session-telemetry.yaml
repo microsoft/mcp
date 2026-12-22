@@ -1,3 +1,0 @@
-changes:
-  - section: "Features Added"
-    description: "Added session ID telemetry for Copilot CLI and Claude Code stdio launch context and Codex request metadata."

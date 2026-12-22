@@ -1,3 +1,0 @@
-changes:
-  - section: "Bugs Fixed"
-    description: 'Fixed the IoT Hub tools accepting resource group names that Azure rejects, such as names containing letters outside the Basic Multilingual Plane. Resource group name validation is now shared from `Azure.Mcp.Core` by the IoT Hub and Storage toolsets and follows the documented Azure Resource Manager rules.'
