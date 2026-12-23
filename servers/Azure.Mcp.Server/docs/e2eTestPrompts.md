@@ -484,6 +484,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | azurebackup_recoverypoint_get | Get recovery points for protected item <item_name> in vault <vault_name> and resource group <resource_group> | investigation-required |
 | azurebackup_recoverypoint_get | List available recovery points for <item_name> in vault <vault_name> under resource group <resource_group> | investigation-required |
 | azurebackup_recoverypoint_get | List recovery points for virtual machine <vm_name> in Recovery Services vault <vault_name> and resource group <resource_group> | investigation-required |
+| azurebackup_recoverypoint_get | List recovery points for file share <share_name> in Recovery Services vault <vault_name> in resource group <resource_group> and tell me if the list is incomplete | investigation-required |
 | azurebackup_resourceguard_create | Create a Resource Guard named <resource_guard> in resource group <resource_group> in region \<location> | investigation-required |
 | azurebackup_resourceguard_create | Set up a new MUA Resource Guard called <resource_guard> in \<location> under resource group <resource_group> excluding operations deleteProtection,updatePolicy | investigation-required |
 | azurebackup_resourceguard_create | Create Resource Guard <resource_guard> in \<location> under resource group <resource_group> with tags env=prod,team=backup | investigation-required |

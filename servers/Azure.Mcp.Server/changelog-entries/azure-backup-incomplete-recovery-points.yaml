@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed Azure Backup recovery point lists that appeared complete after parsing failures in Recovery Services vaults."
