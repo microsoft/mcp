@@ -170,12 +170,21 @@ public sealed class ServiceBusService(IAzureService azureService)
         };
     }
 
-    public async Task<List<ServiceBusReceivedMessage>> PeekQueueMessages(
+    public Task<List<ServiceBusReceivedMessage>> PeekQueueMessages(
         string namespaceName,
         string queueName,
         int maxMessages,
         string? tenantId = null,
         CancellationToken cancellationToken = default)
+        => PeekQueueMessages(namespaceName, queueName, maxMessages, null, tenantId, cancellationToken);
+
+    public async Task<List<ServiceBusReceivedMessage>> PeekQueueMessages(
+        string namespaceName,
+        string queueName,
+        int maxMessages,
+        long? fromSequenceNumber,
+        string? tenantId,
+        CancellationToken cancellationToken)
     {
         namespaceName = GetValidatedNamespace(namespaceName);
         var credential = await GetCredential(tenantId, cancellationToken);
@@ -183,19 +192,29 @@ public sealed class ServiceBusService(IAzureService azureService)
         await using (var client = new ServiceBusClient(namespaceName, credential))
         await using (var receiver = client.CreateReceiver(queueName))
         {
-            var messages = await receiver.PeekMessagesAsync(maxMessages, cancellationToken: cancellationToken);
+            var messages = await receiver.PeekMessagesAsync(maxMessages, fromSequenceNumber, cancellationToken);
 
             return [.. messages];
         }
     }
 
-    public async Task<List<ServiceBusReceivedMessage>> PeekSubscriptionMessages(
+    public Task<List<ServiceBusReceivedMessage>> PeekSubscriptionMessages(
         string namespaceName,
         string topicName,
         string subscriptionName,
         int maxMessages,
         string? tenantId = null,
         CancellationToken cancellationToken = default)
+        => PeekSubscriptionMessages(namespaceName, topicName, subscriptionName, maxMessages, null, tenantId, cancellationToken);
+
+    public async Task<List<ServiceBusReceivedMessage>> PeekSubscriptionMessages(
+        string namespaceName,
+        string topicName,
+        string subscriptionName,
+        int maxMessages,
+        long? fromSequenceNumber,
+        string? tenantId,
+        CancellationToken cancellationToken)
     {
         namespaceName = GetValidatedNamespace(namespaceName);
         var credential = await GetCredential(tenantId, cancellationToken);
@@ -203,7 +222,7 @@ public sealed class ServiceBusService(IAzureService azureService)
         await using (var client = new ServiceBusClient(namespaceName, credential))
         await using (var receiver = client.CreateReceiver(topicName, subscriptionName))
         {
-            var messages = await receiver.PeekMessagesAsync(maxMessages, cancellationToken: cancellationToken);
+            var messages = await receiver.PeekMessagesAsync(maxMessages, fromSequenceNumber, cancellationToken);
 
             return [.. messages];
         }
