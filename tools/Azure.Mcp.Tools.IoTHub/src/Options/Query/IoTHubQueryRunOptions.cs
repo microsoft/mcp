@@ -6,7 +6,7 @@ using Microsoft.Mcp.Core.Options;
 
 namespace Azure.Mcp.Tools.IoTHub.Options.Query;
 
-public sealed class IoTHubQueryRunOptions : ISubscriptionOption
+public sealed class IoTHubQueryRunOptions : ISubscriptionOption, ICursorOption
 {
     [Option(Description = "The name of the IoT Hub.")]
     public required string HubName { get; set; }
@@ -31,6 +31,12 @@ public sealed class IoTHubQueryRunOptions : ISubscriptionOption
 
     [Option(Description = "The maximum total number of query items to return. The tool pages through IoT Hub internally and aggregates the results, so this caps the whole result set (not a single page). If more matching items exist than this cap, the tool returns an error indicating the max-count limit was hit. Omit it to return every matching item.")]
     public int? MaxCount { get; set; }
+
+    [Option(Description = "Opt into returning one service page with at most this many items. Keep this value on continuation calls. Cannot be combined with --max-count.")]
+    public int? PageSize { get; set; }
+
+    [Option(Description = ICursorOption.CursorDescription)]
+    public string? Cursor { get; set; }
 
     [Option(Description = OptionDescriptions.Subscription)]
     public string? Subscription { get; set; }

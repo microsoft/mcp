@@ -81,6 +81,94 @@ public class IoTHubQueryRunCommandTests : SubscriptionCommandUnitTestsBase<IoTHu
         Assert.NotEmpty(command.Description);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_ContinuesAnEmptyPageAndKeepsServiceDuplicates()
+    {
+        const string marker = "opaque+/=&next=value";
+        string[] args = ["--subscription", "sub123", "--resource-group", "rg1", "--hub-name", "hub1",
+            "--query", "SELECT deviceId FROM devices", "--page-size", "2"];
+        Service.RunQuery("SELECT deviceId FROM devices", "hub1", "rg1", "sub123", 2,
+            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(new IoTHubQueryPage([], marker),
+                new IoTHubQueryPage(Items("""{"deviceId":"device1"}""", """{"deviceId":"device1"}"""), null));
+
+        var first = ValidateAndDeserializeResponse(await ExecuteCommandAsync(args), IoTHubJsonContext.Default.IoTHubQueryRunResult);
+        Assert.Empty(first.Items);
+        Assert.True(first.HasMore);
+        Assert.NotNull(first.NextCursor);
+        await Service.Received(1).RunQuery("SELECT deviceId FROM devices", "hub1", "rg1", "sub123", 2, null,
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await Service.DidNotReceive().RunQuery("SELECT deviceId FROM devices", "hub1", "rg1", "sub123", 2, marker,
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
+
+        var last = ValidateAndDeserializeResponse(await ExecuteCommandAsync([.. args, "--cursor", first.NextCursor]),
+            IoTHubJsonContext.Default.IoTHubQueryRunResult);
+        Assert.Equal(2, last.Count);
+        Assert.False(last.HasMore);
+        Assert.Null(last.NextCursor);
+        await Service.Received(1).RunQuery("SELECT deviceId FROM devices", "hub1", "rg1", "sub123", 2, marker,
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
+
+        Service.ClearReceivedCalls();
+        args[5] = "other-hub";
+        var invalid = await ExecuteCommandAsync([.. args, "--cursor", first.NextCursor]);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.Status);
+        Assert.Empty(Service.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_RejectsInvalidFiltersCursorBeforeDiscovery()
+    {
+        var response = await ExecuteCommandAsync("--subscription", "sub123", "--resource-group", "rg1",
+            "--hub-name", "hub1", "--filters", """[{"scope":"tags","field":"site","operator":"equals","value":"east"}]""",
+            "--page-size", "2", "--cursor", "invalid");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Empty(Service.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ContinuesTheSameCompiledFilters()
+    {
+        const string compiled = "SELECT * FROM devices WHERE tags.site = 'east'";
+        const string marker = "page-2";
+        SetupDiscoverySample("""{"deviceId":"device1","tags":{"site":"east"}}""");
+        Service.RunQuery(compiled, "hub1", "rg1", "sub123", 2, null, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(new IoTHubQueryPage(ItemsRepeated(1), marker));
+        Service.RunQuery(compiled, "hub1", "rg1", "sub123", 2, marker, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(new IoTHubQueryPage(ItemsRepeated(1, 1), null));
+        string[] args = ["--subscription", "sub123", "--resource-group", "rg1", "--hub-name", "hub1",
+            "--filters", """[{"scope":"tags","field":"site","operator":"equals","value":"east"}]""", "--page-size", "2"];
+
+        var first = ValidateAndDeserializeResponse(await ExecuteCommandAsync(args), IoTHubJsonContext.Default.IoTHubQueryRunResult);
+        Assert.NotNull(first.NextCursor);
+        var last = ValidateAndDeserializeResponse(await ExecuteCommandAsync([.. args, "--cursor", first.NextCursor]),
+            IoTHubJsonContext.Default.IoTHubQueryRunResult);
+        Assert.Null(last.NextCursor);
+        await Service.Received(1).RunQuery(compiled, "hub1", "rg1", "sub123", 2, marker,
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
+
+        Service.ClearReceivedCalls();
+        args[7] = """[{"scope":"tags","field":"site","operator":"equals","value":"west"}]""";
+        var invalid = await ExecuteCommandAsync([.. args, "--cursor", first.NextCursor]);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.Status);
+        Assert.Empty(Service.ReceivedCalls());
+    }
+
+    [Theory]
+    [InlineData("--page-size", "0")]
+    [InlineData("--page-size", "100000")]
+    [InlineData("--cursor", "token")]
+    [InlineData("--page-size", "2", "--max-count", "3")]
+    public async Task ExecuteAsync_RejectsInvalidPaginationOptions(params string[] pagination)
+    {
+        var response = await ExecuteCommandAsync(["--subscription", "sub123", "--resource-group", "rg1",
+            "--hub-name", "hub1", .. pagination]);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Empty(Service.ReceivedCalls());
+    }
+
     [Theory]
     [InlineData("--subscription sub123 --resource-group rg1 --hub-name hub1 --query devices", true)]
     [InlineData("--subscription sub123 --resource-group rg1 --hub-name hub1", true)]
