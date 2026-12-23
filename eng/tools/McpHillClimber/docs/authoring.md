@@ -66,6 +66,13 @@ objective:                       # optional; see "Reducing failed tool calls"
 refinement:                      # keeps a score-only improvement as the next starting point
   minimumScoreImprovementPoints: 1
   maximumPassRateRegressionPoints: 0
+diagnosis:                       # optional; summary only, see "Failed trials by cause" below
+  evidence:                      # first rule whose stimulus matches a prompt's name applies
+    - stimulus: '(?i)healthy control'
+      evidence: '(?i)lastSyncResult\W{1,4}0\b'
+    - stimulus: '.'
+      evidence: '(?i)80C83096'
+      tools: '(?i)storagesync'   # optional; default any Azure MCP tool except documentation
 limits:                          # checked before any work starts, except duration
   maxIterations: 3
   maxAnswerGenerations: 100
@@ -74,6 +81,24 @@ limits:                          # checked before any work starts, except durati
 ```
 
 Review an accepted patch like any other PR, including docs, changelog entries, and recorded tests.
+
+#### Failed trials by cause
+
+`diagnosis.evidence` names, for each prompt, the fact a correct answer must read from Azure MCP output,
+such as the error code a fault produces. `summarize.mjs` uses it to sort each failed trial into one cause:
+
+| Cause | Meaning | Can an MCP change fix it? |
+| --- | --- | --- |
+| Reasoning | A successful Azure MCP call returned the evidence, and the answer was still wrong (for example a resource-instance rule instead of the trusted-services exception, or a fault reported on the healthy control) | No; fix the model's guidance or the prompt |
+| Sign-in or tenant error | Sign-in failed and no other Azure MCP call worked | No; fix the environment |
+| Tool use | Other trials of the same prompt got the evidence, this one didn't | Yes: descriptions, parameters, errors |
+| Tool gap | No trial of the prompt got the evidence | Yes: the tool must return it |
+
+Documentation and best-practice tools never count as evidence, since they can quote an error code without
+reading the resource. Keep evidence patterns specific: a broad pattern can match unrelated output. The
+section is only a report; acceptance still depends on pass rates, including the held-out set and its
+healthy controls. A useful MCP change should lower tool gaps or tool use, not just move failures into
+reasoning.
 
 ### Writing evaluations
 

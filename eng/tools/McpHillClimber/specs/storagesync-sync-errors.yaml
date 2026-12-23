@@ -3,10 +3,11 @@
 # diagnosis that must report the error code a server endpoint's last sync session hit (for example
 # 0x80C83096, ECS_E_MGMT_STORAGEACLSBYPASSNOTSET) and tie it to its cause. Uses the storage-firewall
 # StorageSync lab deployed with a server (withServer, the default; see docs/labs/storagesync.md), so a
-# server endpoint reports the failed sync session. From eng/tools/McpHillClimber, run:
+# server endpoint reports the failed sync session. The held-out set adds the healthy lab (none) as a control. From eng/tools/McpHillClimber, run:
 #   npm run hillclimb -- --spec storagesync-sync-errors \
 #     --baseline <ref> \
 #     --param STORAGESYNC_FIREWALL_RESOURCE_GROUP=<storage-firewall lab> \
+#     --param STORAGESYNC_HEALTHY_RESOURCE_GROUP=<healthy lab> \
 #     --param SUBSCRIPTION=<subscription> [--dry-run | --baseline-only]
 name: storagesync-sync-errors
 
@@ -40,6 +41,15 @@ improvementAgent:
 
 mcp:
   serverName: azmcp
+
+# summarize.mjs separates tool gaps from reasoning failures: each rule names the fact a prompt's diagnosis must
+# read from Azure MCP output (documentation tools don't count). The first matching rule applies.
+diagnosis:
+  evidence:
+    - stimulus: '(?i)healthy control'
+      evidence: '(?i)lastSyncResult\W{1,4}0\b'
+    - stimulus: '.'
+      evidence: '(?i)80C83096|-2134364010'
 
 experiment:
   repetitions: 3
