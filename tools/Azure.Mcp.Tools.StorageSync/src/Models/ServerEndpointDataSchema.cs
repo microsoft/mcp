@@ -69,7 +69,9 @@ public sealed record ServerEndpointSyncStatusSchema(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? TotalPersistentFilesNotSyncingCount = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? LastUpdatedOn = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointSyncActivityStatusSchema? UploadActivity = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointSyncActivityStatusSchema? DownloadActivity = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointSyncActivityStatusSchema? DownloadActivity = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointSyncSessionStatusSchema? UploadStatus = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ServerEndpointSyncSessionStatusSchema? DownloadStatus = null)
 {
     public static ServerEndpointSyncStatusSchema? FromSdkObject(Azure.ResourceManager.StorageSync.Models.ServerEndpointSyncStatus? sdkStatus)
     {
@@ -85,7 +87,9 @@ public sealed record ServerEndpointSyncStatusSchema(
             sdkStatus.TotalPersistentFilesNotSyncingCount,
             sdkStatus.LastUpdatedOn,
             ServerEndpointSyncActivityStatusSchema.FromSdkObject(sdkStatus.UploadActivity),
-            ServerEndpointSyncActivityStatusSchema.FromSdkObject(sdkStatus.DownloadActivity)
+            ServerEndpointSyncActivityStatusSchema.FromSdkObject(sdkStatus.DownloadActivity),
+            ServerEndpointSyncSessionStatusSchema.FromSdkObject(sdkStatus.UploadStatus),
+            ServerEndpointSyncSessionStatusSchema.FromSdkObject(sdkStatus.DownloadStatus)
         );
     }
 };
