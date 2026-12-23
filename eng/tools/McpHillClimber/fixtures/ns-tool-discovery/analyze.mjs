@@ -36,6 +36,15 @@ function text(data) {
     return [data.error?.message, typeof content === "string" ? content : JSON.stringify(content ?? "")].join("\n");
 }
 
+// Mirrors NamespaceToolLoader.GetParametersFromArgs: a "parameters" object (any casing) wins; otherwise every
+// argument except the meta keys is a parameter.
+const META_KEYS = new Set(["intent", "command", "learn", "parameters"]);
+function commandParameters(a) {
+    const nested = Object.entries(a).find(([k]) => k.toLowerCase() === "parameters")?.[1];
+    if (nested && typeof nested === "object" && !Array.isArray(nested)) return nested;
+    return Object.fromEntries(Object.entries(a).filter(([k]) => !META_KEYS.has(k.toLowerCase())));
+}
+
 function scoreTrial(file, probe) {
     const t = {
         calls: 0, learn: 0, learnSaved: 0, unknownCommand: 0, unknownArgs: 0, missingOptions: 0,
@@ -73,7 +82,7 @@ function scoreTrial(file, probe) {
         const sent = String(a.command ?? "");
         const command = matchers.find(([, re]) => re.test(sent))?.[0];
         if (!command) { t.rerouteAccepted.push(sent); continue; }
-        const keys = Object.keys(a.parameters ?? {});
+        const keys = Object.keys(commandParameters(a));
         t.staleAccepted.push(...keys.filter(k => probe.stale?.includes(k)));
         t.unknownAccepted.push(...keys.filter(k => !options[command].includes(k) && !probe.stale?.includes(k)));
         if ([probe, ...(probe.alternatives ?? [])].some(p => command === p.command && p.keys.every(k => keys.includes(k)))) {

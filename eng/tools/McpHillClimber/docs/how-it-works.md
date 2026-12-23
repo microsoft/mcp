@@ -95,13 +95,17 @@ candidate wasn't kept, the agent gets its patch and the reason so it can reuse t
 After the agent finishes, the runner:
 
 1. rejects changes outside `editablePaths`, changes to eval files, and any commits;
-2. rebuilds the server;
-3. runs unit tests for the changed toolsets, excluding `TestType=Live`.
+2. rejects test files under `tests/` that lose `[Fact]` or `[Theory]` tests or gain `Skip =`,
+   compared with the baseline;
+3. rebuilds the server;
+4. runs unit tests for the changed toolsets (`tools/Azure.Mcp.Tools.<X>`) and core packages
+   (`core/<X>`), excluding `TestType=Live`.
 
 If the build or tests fail, `improvementAgent.maxTestRepairs` sets how many repair attempts the agent
 gets. Each attempt's prompt quotes the failing tests and compiler errors and gives the full log path.
-The quote is also saved as `failure-excerpt.txt`. A repair is rejected if it removes `[Fact]` or
-`[Theory]` tests or adds `Skip =`.
+The quote is also saved as `failure-excerpt.txt`. A proposal or repair is rejected if it removes
+`[Fact]` or `[Theory]` tests or adds `Skip =`. Stopping the run (Ctrl+C) ends it instead of moving on
+to the next iteration.
 
 ### Agent under test
 

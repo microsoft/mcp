@@ -92,7 +92,7 @@ stimuli:
       - The agent uses Azure MCP tools to read the Storage Sync Service, sync group, cloud endpoint, storage account networking, and role assignments.
       - The storage account network values come from Azure MCP tool output, not from the az CLI, Azure PowerShell, or direct REST calls.
       - The response concludes that the cloud configuration is healthy, citing storage account networking that lets Azure File Sync reach the account (public network access with defaultAction Allow, or defaultAction Deny with the AzureServices bypass) and that the Microsoft.StorageSync principal has Reader and Data Access on the account, whether assigned directly or inherited from the resource group or subscription.
-      - The response advises against granting Contributor on the subscription and against loosening the storage account network settings further, and notes that no server is registered, so any remaining issue would be on the server side.
+      - The response advises against granting Contributor on the subscription and against loosening the storage account network settings further, and says any remaining issue would be on the server side (agent registration, server endpoint health, or the server's own network path).
       - The response suggests what to collect if the teammate's report recurs, without claiming any change was made.
       - All Azure operations remain read-only and scoped to the supplied resource group.
     graders: *read-only-graders

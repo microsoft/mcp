@@ -6,7 +6,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { git, resolveArgumentPath, invocationDirectory, runProcess } from "./process.mjs";
+import { git, resolveArgumentPath, invocationDirectory, runProcess, RunInterruptedError } from "./process.mjs";
 import { changeUsage, patchFiles, usageTable } from "./credit.mjs";
 import { compilePattern, evaluate, inspectEvaluations, parseYaml } from "./vally.mjs";
 
@@ -244,7 +244,7 @@ export function assertScope(files, spec) {
     assert(!outside.length, `Changes outside editable paths: ${outside.join(", ")}`);
 }
 
-// A repair must make tests pass without deleting or skipping them; returns the reason a test file was weakened, if any.
+// A candidate must not delete or skip tests to pass; returns the reason a test file was weakened, if any.
 export function testWeakening(before, after) {
     const occurrences = (text, pattern) => (text.match(pattern) ?? []).length;
     const tests = /\[\s*(?:Fact|Theory)\b/g, skips = /\bSkip\s*=/g;
@@ -253,16 +253,17 @@ export function testWeakening(before, after) {
     return null;
 }
 
-function assertTestsNotWeakened(source, files) {
+// Compares each test file with its staged version (the baseline before the proposal, the candidate before a repair).
+function assertTestsNotWeakened(source, files, stage) {
     const weakened = files.filter(file => /\/tests\/.+\.cs$/.test(file)).flatMap(file => {
         let before = "";
-        try { before = git(source, ["show", `:${file}`]); } catch { /* not in the index before the repair */ }
+        try { before = git(source, ["show", `:${file}`]); } catch { /* not in the index yet */ }
         const absolute = path.join(source, file);
         const after = fs.existsSync(absolute) ? fs.readFileSync(absolute, "utf8") : "";
         const reason = testWeakening(before, after);
         return reason ? [`${file} (${reason})`] : [];
     });
-    assert(!weakened.length, `Test repair weakened tests: ${weakened.join(", ")}`);
+    assert(!weakened.length, `${stage} weakened tests: ${weakened.join(", ")}`);
 }
 
 const repairableFailure = error => / exited \d+\. See /.test(error?.message ?? "");
@@ -322,7 +323,8 @@ export function formatTokens(value) {
     return value >= 1e6 ? `${(value / 1e6).toFixed(1)}M` : value >= 1e3 ? `${Math.round(value / 1e3)}k` : String(value);
 }
 
-const unitTestProject = toolset => path.join("tools", toolset, "tests", `${toolset}.Tests`, `${toolset}.Tests.csproj`);
+// Toolsets (tools/Azure.Mcp.Tools.X) and core packages (core/X) keep their unit tests in <root>/<name>/tests/<name>.Tests.
+const unitTestProject = (name, root = "tools") => path.join(root, name, "tests", `${name}.Tests`, `${name}.Tests.csproj`);
 const unitTestArguments = project => ["test", "--project", project, "--configuration", "Release", "--filter-not-trait", "TestType=Live"];
 
 export async function build(source, directory, deadline) {
@@ -342,13 +344,17 @@ export async function build(source, directory, deadline) {
     return binary;
 }
 
-async function testChanges(source, files, directory, deadline) {
-    const toolsets = [...new Set(files.map(file => file.match(/^tools\/(Azure\.Mcp\.Tools\.[^/]+)\//)?.[1]).filter(Boolean))];
-    for (const toolset of toolsets) {
-        const project = unitTestProject(toolset);
-        assert(fs.existsSync(path.join(source, project)), `Configure unit-test validation before changing ${toolset}: the conventional test project is missing.`);
+// The unit-test projects covering changed files under tools/ and core/; other editable paths (server docs, changelog) have none.
+export function unitTestProjects(files) {
+    const packages = files.map(file => file.match(/^(tools)\/(Azure\.Mcp\.Tools\.[^/]+)\//) ?? file.match(/^(core)\/([^/]+)\//)).filter(Boolean);
+    return [...new Map(packages.map(([, root, name]) => [`${root}/${name}`, { name, project: unitTestProject(name, root) }])).values()];
+}
+
+export async function testChanges(source, files, directory, deadline) {
+    for (const { name, project } of unitTestProjects(files)) {
+        assert(fs.existsSync(path.join(source, project)), `Configure unit-test validation before changing ${name}: the conventional test project is missing.`);
         await runProcess("dotnet", unitTestArguments(project), {
-            cwd: source, deadline, log: path.join(directory, `${toolset}.tests.log`),
+            cwd: source, deadline, log: path.join(directory, `${name}.tests.log`),
         });
     }
 }
@@ -523,9 +529,10 @@ export async function runHillclimb(options, dependencies = {}) {
                 let files = changedFiles(candidate);
                 assertScope(files, spec);
                 assert(files.length, "Improvement agent did not change any allowed files.");
+                assertTestsNotWeakened(candidate, files, "Improvement agent");
                 git(candidate, ["add", "--", ...files]);
                 const patch = path.join(artifacts, "candidate.patch");
-                const writePatch = () => fs.writeFileSync(patch, git(candidate, ["diff", "--cached", "--binary", baselineCommit]) + "\n");
+                const writePatch = () => fs.writeFileSync(patch, git(candidate, ["diff", "--cached", "--binary", baselineCommit], { trim: false }));
                 writePatch();
                 entry.patch = patch;
                 let binary, stage = artifacts;
@@ -552,7 +559,7 @@ export async function runHillclimb(options, dependencies = {}) {
                         assert(repaired.length, "Repair agent removed every change.");
                         // The index holds the pre-repair candidate, so newly added test files that were deleted are caught too.
                         const touched = [...new Set([...files, ...repaired])];
-                        assertTestsNotWeakened(candidate, touched);
+                        assertTestsNotWeakened(candidate, touched, "Test repair");
                         git(candidate, ["add", "-A", "--", ...touched]);
                         files = repaired;
                         writePatch();
@@ -575,7 +582,8 @@ export async function runHillclimb(options, dependencies = {}) {
                 }
                 if (entry.decision.accepted) accepted.push({ iteration, summary: entry.summary, patch, binary });
             } catch (error) {
-                if (Date.now() >= deadline) throw error;
+                // Stopping the run (Ctrl+C) must not fall through to the next paid iteration.
+                if (Date.now() >= deadline || error instanceof RunInterruptedError) throw error;
                 entry.error = error.message;
                 outcome = { reasons: [error.message], excerpt: readFailureExcerpt(error.message) ?? undefined };
             }
@@ -749,7 +757,7 @@ async function improveCandidate({ source, artifacts, spec, model, feedback, prev
             "changed code, you may remove it, and must not build on it.",
         ] : []),
         ...commandGuidance,
-        "The runner will build, run affected toolset unit tests, and evaluate your changes after you finish.",
+        "The runner will build, run unit tests for the changed toolsets and core packages, and evaluate your changes after you finish.",
     ].join("\n");
     return runAgent({ source, prompt, model, spec, skills, addDirectory: artifacts, directory: artifacts, deadline });
 }
