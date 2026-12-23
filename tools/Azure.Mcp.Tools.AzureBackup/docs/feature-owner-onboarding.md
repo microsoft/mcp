@@ -286,7 +286,7 @@ The `azurebackup` namespace exposes **34 tools** in 13 command groups plus the n
 | `azurebackup_protecteditem_get` | Get one protected item or backup instance, or list them | Both | RO | `get_azure_backup_details` |
 | `azurebackup_protecteditem_protect` | Enable protection for a VM, disk, file share, SQL/HANA database, or other datasource | Both | Destructive | `create_azure_backup_resources` |
 | `azurebackup_protecteditem_update-protection` | Change the policy or selective-disk configuration of a protected IaaS VM | RSV (IaaS VM) | Destructive | `update_azure_backup_settings` |
-| `azurebackup_protecteditem_undelete` | Restore a soft-deleted item to active protection | Both | Destructive | `update_azure_backup_settings` |
+| `azurebackup_protecteditem_undelete` | Recover a soft-deleted item and its recovery points. The item returns in *stop protection with retain data* state; scheduled backups **don't resume automatically**, so the datasource isn't protected again until backups are resumed | Both | Destructive | `update_azure_backup_settings` |
 
 ### Protectable item
 
@@ -335,7 +335,9 @@ The `azurebackup` namespace exposes **34 tools** in 13 command groups plus the n
 
 ### Not covered yet (good first contributions)
 
-- **Restore**, **on-demand backup (backup now)**, and **stop protection** have no tools.
+- **Restore**, **on-demand backup (backup now)**, **stop protection**, and **resume backup** have
+  no tools. Without resume, an item recovered by `protecteditem undelete` stays in *stop protection
+  with retain data* state (see [Recover a soft-deleted backup item](https://learn.microsoft.com/azure/backup/backup-azure-enhanced-soft-delete-configure-manage#recover-a-soft-deleted-backup-item)).
 - DPP support is missing for private endpoints, `policy update`, containers, protectable items,
   `operation get`, and `protecteditem update-protection`.
 
@@ -477,9 +479,18 @@ Read both. This section covers what is specific to Azure Backup.
   [`test-resources-pre.ps1`](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/tests/test-resources-pre.ps1)
   and [`test-resources-post.ps1`](https://github.com/microsoft/mcp/blob/main/tools/Azure.Mcp.Tools.AzureBackup/tests/test-resources-post.ps1)
   handle setup that Bicep can't do.
-- Deploy with `./eng/scripts/Deploy-TestResources.ps1 -Paths AzureBackup`. Because of the role
-  assignments, this needs the deploy permissions in [Section 1.1](#11-set-up-the-repository).
-  **Ask your lead first**, because it creates billable resources.
+- Deploy to your **test** subscription explicitly. Without `-SubscriptionId`, the script uses
+  whatever subscription your current Azure PowerShell context points to, so billable resources
+  can land in the wrong subscription:
+
+  ```powershell
+  Connect-AzAccount -Tenant <test-tenant-id>
+  ./eng/scripts/Deploy-TestResources.ps1 -Paths AzureBackup -SubscriptionId <test-subscription-id>
+  ```
+
+  Because of the role assignments, this needs the deploy permissions in
+  [Section 1.1](#11-set-up-the-repository). **Ask your lead first**, because it creates billable
+  resources.
 - Bicep `output` values become upper-case keys in the test settings (`output diskId` → `DISKID`).
   In recorded tests, read them with `RegisterOrRetrieveDeploymentOutputVariable("<name>", "<OUTPUTKEY>")`.
   **Don't index `Settings.DeploymentOutputs` directly**, because it's empty in playback.

@@ -71,9 +71,10 @@ Record these in the issue or PR before coding:
 - New resources go in `tests/test-resources.bicep` as Bicep `output`s (`output diskId` →
   `DISKID`). Read them with `RegisterOrRetrieveDeploymentOutputVariable("<name>", "<OUTPUTKEY>")`,
   never `Settings.DeploymentOutputs[...]` (empty in playback).
-- **Deploying** (`./eng/scripts/Deploy-TestResources.ps1 -Paths AzureBackup`) creates role
-  assignments, so it needs *Owner*, or *Contributor* plus *User Access Administrator* (or *Role
-  Based Access Control Administrator*).
+- **Deploying** (`./eng/scripts/Deploy-TestResources.ps1 -Paths AzureBackup -SubscriptionId <test-subscription-id>`)
+  creates role assignments, so it needs *Owner*, or *Contributor* plus *User Access Administrator*
+  (or *Role Based Access Control Administrator*). Always pass `-SubscriptionId`; otherwise the
+  script deploys billable resources to the current Azure PowerShell context's subscription.
 - **TestMode safety:** `Deploy-TestResources.ps1` writes `"TestMode": "Live"` to
   `.testsettings.json`. `-TestType` doesn't override it. Set `"Playback"` (or delete the file)
   before any offline run, or recorded backup tests will write to real vaults.
