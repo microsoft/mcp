@@ -1,0 +1,80 @@
+# Hill-climbing experiment for the Functions VNet diagnosis scenarios: raise the pass rate of read-only
+# Flex Consumption private-storage and outbound-connection diagnosis using Azure MCP evidence.
+# Deploy one lab per fault mode (route-blackhole, snat-pressure, none) with
+# eng/tools/McpHillClimber/fixtures/functions-vnet (see docs/labs/functions-vnet.md), then, from eng/tools/McpHillClimber, run:
+#   npm run hillclimb -- --spec functions-vnet \
+#     --param ROUTING_RESOURCE_GROUP=<route-blackhole lab> --param SNAT_RESOURCE_GROUP=<snat-pressure lab> \
+#     --param HEALTHY_RESOURCE_GROUP=<none lab> --param SUBSCRIPTION=<subscription> [--dry-run | --baseline-only]
+name: functions-vnet
+
+target:
+  baselineRef: HEAD
+  # Storage is editable so the improver can surface storage network rules and private endpoints;
+  # FunctionApp and AppService so it can surface VNet integration and outbound settings.
+  editablePaths:
+    - tools/Azure.Mcp.Tools.AppService/
+    - tools/Azure.Mcp.Tools.FunctionApp/
+    - tools/Azure.Mcp.Tools.Storage/
+    - tools/Azure.Mcp.Tools.AppLens/
+    - tools/Azure.Mcp.Tools.ApplicationInsights/
+    - tools/Azure.Mcp.Tools.Monitor/
+    - tools/Azure.Mcp.Tools.Kusto/
+    - servers/Azure.Mcp.Server/src/Resources/consolidated-tools.json
+    - servers/Azure.Mcp.Server/docs/azmcp-commands.md
+    - servers/Azure.Mcp.Server/docs/e2eTestPrompts.md
+    - servers/Azure.Mcp.Server/changelog-entries/
+
+evaluations:
+  root: eng/tools/McpHillClimber/evals
+  # Values for ${NAME} placeholders in the eval files; --param overrides these.
+  params: {}
+  development:
+    - functions-vnet/routing.eval.yaml
+    - functions-vnet/snat.eval.yaml
+  # Differently worded prompts for the same faults plus a healthy control, so a patch cannot win by
+  # always reporting a fault.
+  heldOut:
+    - functions-vnet/held-out.eval.yaml
+
+models:
+  answers:
+    - claude-sonnet-5
+  judges:
+    - claude-sonnet-5
+
+improvementAgent:
+  enabled: true
+  model: claude-opus-5.5
+  maxTestRepairs: 2
+
+mcp:
+  serverName: azmcp
+
+experiment:
+  repetitions: 5
+  heldOutRepetitions: 5
+
+acceptance:
+  minimumPassRateImprovementPoints: 10
+  # 21 points allows one of five trials per development scenario to flip.
+  maximumScenarioRegressionPoints: 21
+  maximumModelRegressionPoints: 0
+  minimumMcpInvocationRate: 0.5
+
+# Held-out confirms the patch doesn't regress: the pass rate must not drop. There is one held-out file, so the scenario
+# gate is the same as the overall pass rate.
+heldOutAcceptance:
+  minimumPassRateImprovementPoints: 0
+  maximumScenarioRegressionPoints: 0
+  maximumModelRegressionPoints: 0
+  minimumMcpInvocationRate: 0.5
+
+refinement:
+  minimumScoreImprovementPoints: 1
+  maximumPassRateRegressionPoints: 0
+
+limits:
+  maxIterations: 3
+  maxAnswerGenerations: 105
+  maxJudgeCalls: 105
+  maxDurationMinutes: 480
