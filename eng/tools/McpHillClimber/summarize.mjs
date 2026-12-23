@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { changeUsage, usageTable } from "./credit.mjs";
 import { resolveArgumentPath } from "./process.mjs";
-import { failureExcerpt, formatTokens, readAgentUsage, sumTokens } from "./hillclimb.mjs";
-import { classifyFailure, describeCall, hasGraderError, matchingToolCalls, modelMismatch, sessionToolErrors } from "./vally.mjs";
+import { failureExcerpt, formatTokens, loadSpec, readAgentUsage, resolveSpecPath, sumTokens, validateDiagnosis } from "./hillclimb.mjs";
+import { classifyFailure, compilePattern, describeCall, hasGraderError, matchingToolCalls, modelMismatch, sessionToolErrors } from "./vally.mjs";
 
 export { classifyFailure };
 
@@ -34,8 +34,26 @@ function shortfall(evidence, limit = 320) {
     return kept.length > limit ? `${kept.slice(0, limit).replace(/\s+\S*$/, "")}…` : kept;
 }
 
+// Documentation and guidance tools can quote an error code without reading the resource, so they never count as evidence.
+const guidanceTool = /documentation|bestpractices/i;
+const authError = /InvalidAuthenticationToken|AADSTS\d+|CredentialUnavailable|AuthenticationFailed|"status"\s*:\s*401\b/;
+
+// Whether a successful Azure MCP call returned the fact a diagnosis needs, per the spec's diagnosis.evidence rules.
+// Undefined when no rule covers the prompt.
+function evidenceFound(rules, stimulus, calls) {
+    const rule = rules.find(item => compilePattern(item.stimulus).test(stimulus ?? ""));
+    if (!rule) return undefined;
+    const evidence = compilePattern(rule.evidence);
+    const tools = rule.tools ? compilePattern(rule.tools) : undefined;
+    return calls.some(call => {
+        const name = `${call.name} ${typeof call.args?.command === "string" ? call.args.command : ""}`;
+        return !call.failed && (tools ? tools.test(name) : !guidanceTool.test(name)) && evidence.test(call.result);
+    });
+}
+
 function readPhase(directory, plan) {
     if (!fs.existsSync(directory)) return undefined;
+    const rules = plan.spec?.diagnosis?.evidence ?? [];
     // Without a tool-failure objective, every MCP call counts, so the summary still shows which calls failed.
     const call = plan.spec?.objective?.toolFailures?.call ?? ".";
     const scenarioOf = new Map(plan.evaluations.flatMap(evaluation => evaluation.stimuli.map(stimulus => [stimulus, evaluation.relative])));
@@ -61,6 +79,10 @@ function readPhase(directory, plan) {
                     .map(detail => ({ name: `${detail.name ?? detail.graderType}${detail.label ? ` (${detail.label})` : ""}`, evidence: detail.evidence })),
                 failures: calls.filter(item => item.failed).map(item => classifyFailure(item.result)),
                 toolCalls: allCalls.map(item => describeCall(item, plan.serverName)),
+                evidence: evidenceFound(rules, stimulus, allCalls),
+                // Only when sign-in failed and no other Azure MCP call worked; a tenant error on a side tool doesn't hide a tool gap.
+                authBlocked: allCalls.some(item => authError.test(item.result)) &&
+                    !allCalls.some(item => !item.failed && !guidanceTool.test(`${item.name} ${item.args?.command ?? ""}`)),
             });
         }
     }
@@ -145,12 +167,43 @@ function trialGrid(trials) {
     return table(["Prompt", ...Array.from({ length: width }, (_, index) => `t${index}`), "Failed calls per trial"], rows);
 }
 
+// Why a failed trial failed, when the spec says which fact each diagnosis needs: the tool never returned it, the agent
+// didn't get it although other trials of the same prompt did, sign-in blocked it, or the agent had it and still
+// reasoned wrongly. Only tool gaps and tool use are failures an MCP change can fix.
+export const causes = {
+    error: "Execution or judge error",
+    auth: "Sign-in or tenant error blocked every Azure MCP call",
+    gap: "Tool gap: no trial got the evidence from Azure MCP",
+    use: "Tool use: other trials got the evidence, this one didn't",
+    reasoning: "Reasoning: the evidence was in Azure MCP output",
+    unclassified: "Not classified: no diagnosis.evidence rule",
+};
+
+export function failureCause(trial, trials) {
+    if (trial.passed) return undefined;
+    if (trial.error) return causes.error;
+    if (trial.evidence === undefined) return causes.unclassified;
+    if (trial.evidence) return causes.reasoning;
+    if (trial.authBlocked) return causes.auth;
+    return trials.some(other => other.stimulus === trial.stimulus && other.evidence) ? causes.use : causes.gap;
+}
+
+function causeTable(phases) {
+    const labels = phases.map(([label]) => label);
+    const counts = phases.map(([, trials]) => trials.map(trial => failureCause(trial, trials)).filter(Boolean));
+    const rows = Object.values(causes).filter(cause => counts.some(list => list.includes(cause)))
+        .map(cause => [cause, ...counts.map(list => list.filter(item => item === cause).length)]);
+    return rows.length ? table(["Cause", ...labels], rows) : "No trial failed.";
+}
+
 function whyTrialsFailed(trials) {
     const stimuli = [...new Set(trials.map(trial => trial.stimulus))];
+    const classified = trials.some(trial => trial.evidence !== undefined);
     const lines = trials.filter(trial => !trial.passed).map(trial => {
         const reasons = trial.error ? [`execution error: ${shortfall(trial.error)}`]
             : trial.failedGraders.map(grader => `${grader.name}: ${shortfall(grader.evidence)}`);
-        return `- **${shortStimulus(trial.stimulus, stimuli)} t${trial.index}**: ${reasons.join(" ") || "no failing grader recorded"}`;
+        const cause = classified && !trial.error ? ` (${failureCause(trial, trials).split(":")[0].toLowerCase()})` : "";
+        return `- **${shortStimulus(trial.stimulus, stimuli)} t${trial.index}**${cause}: ${reasons.join(" ") || "no failing grader recorded"}`;
     });
     return lines.length ? ["Why trials failed:", "", ...lines].join("\n") : "Every trial passed.";
 }
@@ -182,10 +235,12 @@ function failureTypes(phases) {
 
 const sum = map => [...map.values()].reduce((total, value) => total + value, 0);
 
-export function buildSummary(runDirectory, { linkPatch = iteration => path.join(runDirectory, `iteration-${iteration}`, "candidate.patch") } = {}) {
+export function buildSummary(runDirectory, { linkPatch = iteration => path.join(runDirectory, `iteration-${iteration}`, "candidate.patch"), diagnosis } = {}) {
     const report = readJson(path.join(runDirectory, "report.json"));
-    const plan = readJson(path.join(runDirectory, "plan.json"));
-    if (!report || !plan) throw new Error(`${runDirectory} has no report.json and plan.json; is the run finished?`);
+    const saved = readJson(path.join(runDirectory, "plan.json"));
+    if (!report || !saved) throw new Error(`${runDirectory} has no report.json and plan.json; is the run finished?`);
+    // --spec lets a run that predates diagnosis.evidence, or one with different rules, be classified again.
+    const plan = diagnosis ? { ...saved, spec: { ...saved.spec, diagnosis } } : saved;
     const spec = plan.spec ?? {};
     const objective = spec.objective?.toolFailures;
     const started = fs.statSync(path.join(runDirectory, "plan.json")).birthtimeMs;
@@ -296,6 +351,11 @@ export function buildSummary(runDirectory, { linkPatch = iteration => path.join(
     for (const item of heldOutCandidates) if (item.trials) phases.push([heldOutLabel(item), item.trials]);
     const types = failureTypes(phases);
     if (types) out.push(objective ? "## Failed calls by type" : "## Failed MCP calls by type", "", types, "");
+    if (plan.spec?.diagnosis?.evidence?.length) {
+        out.push("## Failed trials by cause", "",
+            "Each failed trial is classified by whether a successful Azure MCP call returned the evidence its prompt needs (`diagnosis.evidence` in the spec; documentation tools don't count). An MCP change can only fix tool gaps and tool use; reasoning failures had the evidence and still answered wrongly.", "",
+            causeTable(phases), "");
+    }
 
     out.push("## Baseline", "", trialGrid(baselineTrials), "", whyTrialsFailed(baselineTrials), "");
 
@@ -383,7 +443,7 @@ export function sanitize(text, { runDirectory, repo, redact = [], replaceIds = t
     return replaceIds ? result.replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "<guid>") : result;
 }
 
-export function exportResults(runDirectory, target, { repo, redact = [] }) {
+export function exportResults(runDirectory, target, { repo, redact = [], diagnosis }) {
     fs.mkdirSync(target, { recursive: true });
     const options = { runDirectory, repo, redact };
     const write = (name, text, replaceIds = true) => fs.writeFileSync(path.join(target, name), sanitize(text, { ...options, replaceIds }));
@@ -400,7 +460,7 @@ export function exportResults(runDirectory, target, { repo, redact = [] }) {
         const log = logOf(item.error);
         if (log && fs.existsSync(log)) write(`iteration-${item.iteration}-unit-tests.log`, fs.readFileSync(log, "utf8"));
     }
-    write("detailed-summary.md", buildSummary(runDirectory, { linkPatch: iteration => `iteration-${iteration}.patch` }));
+    write("detailed-summary.md", buildSummary(runDirectory, { linkPatch: iteration => `iteration-${iteration}.patch`, diagnosis }));
     return target;
 }
 
@@ -408,24 +468,26 @@ function main() {
     const { values } = parseArgs({
         options: {
             run: { type: "string" }, out: { type: "string" }, export: { type: "string" },
-            redact: { type: "string", multiple: true }, help: { type: "boolean" },
+            redact: { type: "string", multiple: true }, spec: { type: "string" }, help: { type: "boolean" },
         },
     });
     if (values.help || !values.run) {
         console.log([
-            "Usage: npm run summarize -- --run <run directory> [--out <file>] [--export <directory> [--redact <text> ...]]",
+            "Usage: npm run summarize -- --run <run directory> [--spec <name or file>] [--out <file>] [--export <directory> [--redact <text> ...]]",
             "Writes <run>/detailed-summary.md (or --out). --export also writes a shareable copy of the summary, report,",
             "plan, iteration patches, and failing unit-test logs with local paths, GUIDs, and --redact values removed.",
+            "--spec classifies failed trials with that spec's diagnosis.evidence rules instead of the ones the run saved.",
         ].join("\n"));
         return;
     }
     const runDirectory = resolveArgumentPath(values.run);
     const out = values.out ? resolveArgumentPath(values.out) : path.join(runDirectory, "detailed-summary.md");
-    fs.writeFileSync(out, buildSummary(runDirectory));
+    const diagnosis = values.spec ? validateDiagnosis(loadSpec(resolveSpecPath(values.spec)).diagnosis) : undefined;
+    fs.writeFileSync(out, buildSummary(runDirectory, { diagnosis }));
     console.log(`Summary: ${out}`);
     if (values.export) {
         const repo = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
-        console.log(`Export: ${exportResults(runDirectory, resolveArgumentPath(values.export), { repo, redact: values.redact ?? [] })}`);
+        console.log(`Export: ${exportResults(runDirectory, resolveArgumentPath(values.export), { repo, redact: values.redact ?? [], diagnosis })}`);
     }
 }
 

@@ -101,7 +101,25 @@ export function validateSpec(spec) {
         assert(Number.isFinite(value) && value >= 0 && value <= 100, `refinement.${key} must be between 0 and 100.`);
     }
     assert(spec.refinement.minimumScoreImprovementPoints > 0, "refinement.minimumScoreImprovementPoints must require positive progress.");
+    if (spec.diagnosis !== undefined) validateDiagnosis(spec.diagnosis);
     return spec;
+}
+
+// diagnosis.evidence lists, per prompt, the fact a correct diagnosis must read from Azure MCP output; summarize.mjs uses
+// it to separate tool gaps from reasoning failures.
+export function validateDiagnosis(diagnosis) {
+    const rules = diagnosis?.evidence;
+    assert(Array.isArray(rules) && rules.length, "diagnosis.evidence must list at least one rule.");
+    for (const rule of rules) {
+        for (const key of ["stimulus", "evidence", "tools"]) {
+            const value = rule?.[key];
+            if (key === "tools" && value === undefined) continue;
+            let compiles = typeof value === "string" && value.trim();
+            try { if (compiles) compilePattern(value); } catch { compiles = false; }
+            assert(compiles, `diagnosis.evidence[].${key} must be a regular expression.`);
+        }
+    }
+    return diagnosis;
 }
 
 export function loadSpec(file) {

@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { changeTarget, changeUsage, usageTable } from "./credit.mjs";
-import { buildSummary, classifyFailure, sanitize } from "./summarize.mjs";
+import { validateDiagnosis } from "./hillclimb.mjs";
+import { buildSummary, causes, classifyFailure, failureCause, sanitize } from "./summarize.mjs";
 
 test("buildSummary counts failed MCP calls even when the spec has no tool-failure objective", () => {
     const run = fs.mkdtempSync(path.join(os.tmpdir(), "summarize-"));
@@ -34,6 +35,60 @@ test("buildSummary counts failed MCP calls even when the spec has no tool-failur
     } finally {
         fs.rmSync(run, { recursive: true, force: true });
     }
+});
+test("buildSummary separates tool gaps, tool use, sign-in and reasoning failures", () => {
+    const run = fs.mkdtempSync(path.join(os.tmpdir(), "summarize-"));
+    const json = (file, value) => {
+        fs.mkdirSync(path.dirname(path.join(run, file)), { recursive: true });
+        fs.writeFileSync(path.join(run, file), typeof value === "string" ? value : JSON.stringify(value));
+    };
+    const summary = { passRate: 0, score: 0, count: 6, scenarios: {} };
+    const diagnosis = { evidence: [{ stimulus: "^sync", evidence: "80C83096" }] };
+    json("plan.json", { serverName: "azmcp", iterations: 0, spec: { diagnosis },
+        evaluations: [{ relative: "e.eval.yaml", stimuli: ["sync", "sync-gap", "other"], heldOut: false }] });
+    json("report.json", { name: "n", status: "baseline-completed", models: ["m"], iterations: [], baseline: summary });
+    const trial = (stimulus, index, ...calls) => JSON.stringify({
+        type: "trial-result", stimulus, model: "m", trialIndex: index, status: "success", gradeResult: { passed: false, details: [] },
+        trajectory: { events: calls.flatMap(([tool, result, success = true], id) => [
+            { type: "tool_call", data: { toolCallId: String(id), toolName: tool, arguments: { command: "x" } } },
+            { type: "tool_result", data: { toolCallId: String(id), success, result } },
+        ]) },
+    });
+    const tenantError = '{"status":401,"message":"InvalidAuthenticationTokenTenant"}';
+    json(path.join("baseline-results", "t", "trials.jsonl"), [
+        trial("sync", 0, ["azmcp-storagesync", '{"lastSyncResultHex":"0x80C83096"}']),
+        trial("sync", 1, ["azmcp-storagesync", "{}"]),
+        trial("sync", 2, ["azmcp-arm", tenantError, false]),
+        // Documentation can quote the code without reading the resource, and a tenant error on a side tool doesn't
+        // explain a missing code when the File Sync call worked, so both are tool gaps.
+        trial("sync-gap", 0, ["azmcp-documentation", "0x80C83096 means the firewall blocks sync"]),
+        trial("sync-gap", 1, ["azmcp-storagesync", "{}"], ["azmcp-resourcehealth", tenantError, false]),
+        trial("other", 0, ["azmcp-storagesync", "{}"]),
+    ].join("\n"));
+    try {
+        const text = buildSummary(run);
+        const section = text.split("## Failed trials by cause")[1]?.split("\n## ")[0];
+        assert.ok(section, "missing cause section");
+        for (const [cause, count] of [[causes.reasoning, 1], [causes.use, 1], [causes.auth, 1], [causes.gap, 2], [causes.unclassified, 1]]) {
+            assert.ok(section.includes(`| ${cause} | ${count} |`), `expected ${count} trial(s) for ${cause}`);
+        }
+        assert.match(text, /\*\*sync t0\*\* \(reasoning\)/);
+        assert.doesNotMatch(buildSummary(run, { diagnosis: { evidence: [{ stimulus: "^nothing", evidence: "x" }] } }), /\| Tool gap/);
+    } finally {
+        fs.rmSync(run, { recursive: true, force: true });
+    }
+});
+
+test("failureCause skips passing trials and reports execution errors first", () => {
+    assert.equal(failureCause({ passed: true, evidence: false }, []), undefined);
+    assert.equal(failureCause({ passed: false, error: "timeout", evidence: true }, []), causes.error);
+});
+
+test("validateDiagnosis requires compilable evidence rules", () => {
+    assert.ok(validateDiagnosis({ evidence: [{ stimulus: "(?i)healthy", evidence: "lastSyncResult", tools: "storagesync" }] }));
+    assert.throws(() => validateDiagnosis({ evidence: [] }), /at least one rule/);
+    assert.throws(() => validateDiagnosis({ evidence: [{ stimulus: ".", evidence: "(" }] }), /evidence\[\]\.evidence/);
+    assert.throws(() => validateDiagnosis({ evidence: [{ evidence: "x" }] }), /evidence\[\]\.stimulus/);
 });
 
 test("changeUsage reports which changed commands the trials called", () => {

@@ -181,6 +181,9 @@ then run `git worktree prune`.
 - a timeline and metrics per phase;
 - failed calls grouped by type, such as wrong command, unknown argument, missing option, or KQL
   rejected by the service. Without an `objective`, every MCP call is counted;
+- with a spec `diagnosis` section, failed trials by cause: tool gap, tool use, sign-in, or reasoning
+  (see [Failed trials by cause](docs/authoring.md#failed-trials-by-cause)). Pass `--spec <name|yaml>`
+  to apply a spec's current rules to an older run;
 - each iteration's patch files, changelog text, agent sessions, and build or test failures;
 - trial grids with the judge's reasons, and the held-out check for each finalist;
 - for each iteration, whether the development and held-out trials called the code its patch changed:
