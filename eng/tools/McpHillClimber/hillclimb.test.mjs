@@ -7,8 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { agentEnvironment, agentSkillArguments, assertNoSkillsLoaded, assertScope, decide, failureExcerpt, feedbackPacket, hasActionableFailures, loadSpec, readAgentUsage, resolveSpecPath, runHillclimb, saveReport, summarize, testWeakening, validateSpec } from "./hillclimb.mjs";
-import { git, runProcess } from "./process.mjs";
+import { agentEnvironment, agentSkillArguments, assertNoSkillsLoaded, assertScope, decide, failureExcerpt, feedbackPacket, hasActionableFailures, loadSpec, readAgentUsage, resolveSpecPath, runHillclimb, saveReport, summarize, testWeakening, unitTestProjects, validateSpec } from "./hillclimb.mjs";
+import { git, runProcess, RunInterruptedError } from "./process.mjs";
 import { applyRegrades, inspectEvaluations, readTrials, toolCallMetrics, vallyConfig } from "./vally.mjs";
 
 const specFile = name => new URL(`specs/${name}.yaml`, import.meta.url);
@@ -147,6 +147,32 @@ test("runProcess forwards each argument separately through the Windows copilot s
     } finally {
         fs.rmSync(directory, { recursive: true, force: true });
     }
+});
+
+test("runProcess reports Ctrl+C as an interruption, separately from the deadline", async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-stop-"));
+    const wait = ["-e", "setTimeout(() => {}, 30000)"];
+    try {
+        const interrupted = runProcess(process.execPath, wait, { cwd: directory, log: path.join(directory, "a.log"), deadline: Date.now() + 60_000 });
+        setTimeout(() => process.emit("SIGINT"), 500);
+        await assert.rejects(interrupted, error => error instanceof RunInterruptedError && /Run interrupted/.test(error.message));
+        await assert.rejects(runProcess(process.execPath, wait, { cwd: directory, log: path.join(directory, "b.log"), deadline: Date.now() + 500 }),
+            error => !(error instanceof RunInterruptedError) && /deadline exceeded/.test(error.message));
+    } finally {
+        fs.rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test("unitTestProjects covers changed toolsets and core packages", () => {
+    const projects = unitTestProjects([
+        "tools/Azure.Mcp.Tools.Kusto/src/A.cs", "tools/Azure.Mcp.Tools.Kusto/tests/B.cs",
+        "core/Microsoft.Mcp.Core/src/Areas/Server/Commands/ToolLoading/X.cs",
+        "servers/Azure.Mcp.Server/changelog-entries/1.yaml", "servers/Azure.Mcp.Server/docs/azmcp-commands.md",
+    ]);
+    assert.deepEqual(projects.map(item => item.project.split(path.sep).join("/")), [
+        "tools/Azure.Mcp.Tools.Kusto/tests/Azure.Mcp.Tools.Kusto.Tests/Azure.Mcp.Tools.Kusto.Tests.csproj",
+        "core/Microsoft.Mcp.Core/tests/Microsoft.Mcp.Core.Tests/Microsoft.Mcp.Core.Tests.csproj",
+    ]);
 });
 
 test("assertScope rejects evaluation files even under editable prefixes", () => {
@@ -388,6 +414,52 @@ test("runHillclimb repairs failing unit tests, rejects weakened tests, and sizes
         fs.rmSync(repo, { recursive: true, force: true });
     }
 });
+
+test("runHillclimb reapplies patches ending in a blank line, rejects proposals that weaken tests, and stops on Ctrl+C", async () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "hillclimb-repo-"));
+    git(repo, ["init", "--quiet"]);
+    const tool = path.join("tools", "Azure.Mcp.Tools.Kusto");
+    fs.mkdirSync(path.join(repo, tool, "tests"), { recursive: true });
+    // The patch's last hunk line is the blank-line context " ", which trimming would drop.
+    fs.writeFileSync(path.join(repo, tool, "Tool.cs"), "old\n\n");
+    fs.writeFileSync(path.join(repo, tool, "tests", "ToolTests.cs"), "[Fact] A\n");
+    fs.mkdirSync(path.join(repo, "evals"));
+    fs.writeFileSync(path.join(repo, "evals", "e.eval.yaml"), "stimuli: []\n");
+    fs.writeFileSync(path.join(repo, ".gitignore"), ".work/\n");
+    git(repo, ["add", "."]);
+    git(repo, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "init"]);
+    const run = {
+        ...spec(), evaluations: { root: "evals", development: ["e.eval.yaml"] },
+        limits: { ...spec().limits, maxIterations: 4 },
+    };
+    let iteration = 0;
+    try {
+        const report = await runHillclimb({ spec: run, repo }, {
+            inspect: () => [{ relative: "e.eval.yaml", stimuli: ["s"], judgeCalls: 1, heldOut: false }],
+            build: async source => source,
+            test: async () => {},
+            improve: async ({ source }) => {
+                iteration++;
+                if (iteration === 1) fs.writeFileSync(path.join(source, tool, "Tool.cs"), "new\n\n");
+                if (iteration === 2) fs.writeFileSync(path.join(source, tool, "tests", "ToolTests.cs"), "");
+                if (iteration === 3) throw new RunInterruptedError("Run interrupted. See agent.log");
+            },
+            evaluate: async ({ binary }) => {
+                const fixed = fs.readFileSync(path.join(binary, tool, "Tool.cs"), "utf8").startsWith("new");
+                return [trial("e.eval.yaml", fixed), trial("e.eval.yaml", false)];
+            },
+        });
+        assert.equal(report.iterations[0].decision.accepted, true);
+        assert.match(fs.readFileSync(report.iterations[0].patch, "utf8"), /\n \n$/);
+        // Iteration 2 starts from the accepted patch, so it only gets this far if the patch applies.
+        assert.match(report.iterations[1].error, /Improvement agent weakened tests: .*ToolTests\.cs \(removed tests\)/);
+        assert.deepEqual([report.status, report.error, report.iterations.length, iteration], ["failed", "Run interrupted. See agent.log", 3, 3]);
+    } finally {
+        git(repo, ["worktree", "prune"]);
+        fs.rmSync(repo, { recursive: true, force: true });
+    }
+});
+
 test("acceptance allows a zero minimum so held-out checks can require only no regression", () => {
     const zero = { ...spec().acceptance, minimumPassRateImprovementPoints: 0 };
     assert.doesNotThrow(() => validateSpec({ ...spec(), acceptance: zero, heldOutAcceptance: zero }));

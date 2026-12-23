@@ -15,12 +15,17 @@ export function resolveArgumentPath(value) {
     return path.resolve(invocationDirectory(), value);
 }
 
-export function git(directory, args) {
+// Pass trim: false for patches: a final blank context line (" ") is part of the diff.
+export function git(directory, args, { trim = true } = {}) {
     // core.longpaths lets worktrees nested under .work check out the repo's deepest files on Windows.
-    return execFileSync("git", ["--no-pager", "-c", "core.longpaths=true", "-C", directory, ...args], {
+    const output = execFileSync("git", ["--no-pager", "-c", "core.longpaths=true", "-C", directory, ...args], {
         encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true,
-    }).trimEnd();
+    });
+    return trim ? output.trimEnd() : output;
 }
+
+// Thrown when the user stops the run (Ctrl+C or SIGTERM), so callers can stop instead of treating it as a failed step.
+export class RunInterruptedError extends Error {}
 
 function stopTree(child) {
     if (process.platform === "win32") {
@@ -60,24 +65,27 @@ export async function runProcess(command, args, { cwd, env = {}, log, stdin, std
                 cwd, env: { ...process.env, ...env }, stdio: [input, output, descriptor],
                 windowsHide: true, detached: process.platform !== "win32",
             });
-            let timedOut = false;
-            const terminate = () => {
-                timedOut = true;
+            let stopped;
+            const terminate = reason => {
+                stopped ??= reason;
                 try { stopTree(child); }
                 catch { child.kill("SIGKILL"); }
             };
-            const timer = setTimeout(terminate, Math.min(remaining, 2_147_483_647));
-            process.once("SIGINT", terminate);
-            process.once("SIGTERM", terminate);
+            const expire = () => terminate("deadline");
+            const interrupt = () => terminate("interrupted");
+            const timer = setTimeout(expire, Math.min(remaining, 2_147_483_647));
+            process.once("SIGINT", interrupt);
+            process.once("SIGTERM", interrupt);
             const cleanup = () => {
                 clearTimeout(timer);
-                process.removeListener("SIGINT", terminate);
-                process.removeListener("SIGTERM", terminate);
+                process.removeListener("SIGINT", interrupt);
+                process.removeListener("SIGTERM", interrupt);
             };
             child.once("error", error => { cleanup(); reject(error); });
             child.once("close", code => {
                 cleanup();
-                if (timedOut) reject(new Error(`Run interrupted or deadline exceeded. See ${log}`));
+                if (stopped === "interrupted") reject(new RunInterruptedError(`Run interrupted. See ${log}`));
+                else if (stopped) reject(new Error(`Run deadline exceeded. See ${log}`));
                 else if (code !== 0 && !allowFailure) reject(new Error(`${command} exited ${code}. See ${log}`));
                 else resolve();
             });
