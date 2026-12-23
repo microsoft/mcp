@@ -8,6 +8,7 @@ using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Fabric.Mcp.Tools.OneLake.Commands.File;
+using Fabric.Mcp.Tools.OneLake.Commands.Item;
 using Fabric.Mcp.Tools.OneLake.Commands.Security;
 using Fabric.Mcp.Tools.OneLake.Commands.Settings;
 using Fabric.Mcp.Tools.OneLake.Models;
@@ -41,6 +42,8 @@ public sealed class OneLakeJsonContextTests
         [typeof(ShortcutTarget)] = ["type"],
         [typeof(OneLakeShortcutTarget)] = ["connectionId"],
         [typeof(OneLakeDiagnosticSettings)] = ["destination"],
+        // The original DFS response had no cursor field. Keep it absent on the last page.
+        [typeof(OneLakeItemDataListCommand.OneLakeItemDataListCommandResult)] = ["nextCursor"],
     };
 
     private static void OmitPreviouslyIgnoredNulls(JsonTypeInfo typeInfo)
