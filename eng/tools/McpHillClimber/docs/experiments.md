@@ -1,5 +1,7 @@
 # Example experiments
 
+<!-- cspell:ignore STORAGEACLSBYPASSNOTSET -->
+
 These are the example specs with their own evals and labs. Run the commands from
 `eng/tools/McpHillClimber` after `npm ci` (see the [README](../README.md#setup)).
 
@@ -44,4 +46,31 @@ npm run hillclimb -- --spec storage-network-acls `
   --param STORAGESYNC_FIREWALL_RESOURCE_GROUP=<storage-firewall-lab> `
   --param STORAGESYNC_RBAC_RESOURCE_GROUP=<missing-rbac-lab> `
   --param STORAGESYNC_HEALTHY_RESOURCE_GROUP=<healthy-lab>
+```
+
+## storagesync-sync-errors
+
+`specs/storagesync-sync-errors.yaml` targets read-only diagnosis that must report the error code a File
+Sync server endpoint's last sync session hit, read from Azure MCP output, and tie it to its cause. It
+runs against the `storage-firewall` [StorageSync lab](labs/storagesync.md) deployed with a server (the
+default), whose uploads and downloads fail with `0x80C83096` (`ECS_E_MGMT_STORAGEACLSBYPASSNOTSET`)
+because the storage account doesn't allow the trusted Azure services bypass.
+
+- **Development:** `evals/storagesync-sync-errors/dev.eval.yaml` asks for the failing sessions' error
+  code, and for the last upload and download results. Its critical gate fails a code that appears in no
+  tool output, so an answer recalled from documentation doesn't pass.
+- **Held out:** `held-out.eval.yaml` asks why sync is stuck without naming the error code.
+- **Graders** reject shell reads of File Sync, storage, and resource data (`az storagesync`,
+  `az storage account`, `az resource`, `az graph query`, `az rest`, the matching `Get-Az*` cmdlets, and
+  calls to `management.azure.com`) as well as any writes, so the code has to come from the MCP tools.
+
+`storagesync serverendpoint get` before [microsoft/mcp#4534](https://github.com/microsoft/mcp/pull/4534)
+shows only the endpoint's health, not the sync session result, so the gate measures that gap. With
+`--baseline-only`, 5 repetitions, and `AZURE_TOKEN_CREDENTIALS=AzureCliCredential` (see the
+[README](../README.md#azure-sign-in)), `main` passed 1 of 10 trials and that PR passed 10 of 10.
+
+```powershell
+npm run hillclimb -- --spec storagesync-sync-errors `
+  --baseline <ref> --param SUBSCRIPTION=<subscription> `
+  --param STORAGESYNC_FIREWALL_RESOURCE_GROUP=<storage-firewall-lab> --baseline-only
 ```
