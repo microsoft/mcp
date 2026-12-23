@@ -149,7 +149,7 @@ Steps:
 | `--dry-run` | Print the plan and budget only |
 | `--baseline-only` | Build and evaluate the baseline, without the improvement agent |
 | `--answer-model <id>` | Repeatable; overrides `models.answers` |
-| `--judge-model <id>` | Overrides `models.judges` |
+| `--judge-model <id>` | Overrides `models.judges`. The judge must be from a different model family than every answer model, for example a GPT judge for Claude answers, because a judge tends to favor answers written by its own model family. |
 | `--improvement-model <id>` | Overrides `improvementAgent.model` |
 | `--skills none\|all` | `none` (default) keeps skills out of the run; `all` allows them. See [Skills](docs/how-it-works.md#skills-and-az-cli) |
 

@@ -42,6 +42,16 @@ function validateAcceptance(acceptance, name) {
 // How far below the incumbent an accepted candidate's pass rate may fall: the spec's setting, or one trial flip.
 const incumbentTolerance = (spec, candidate) => spec.acceptance.maximumIncumbentRegressionPoints ?? 100 / candidate.count;
 
+// A model's family is the first segment of its ID: "claude" for claude-sonnet-5, "gpt" for gpt-5.6-sol.
+export const modelFamily = model => model.trim().toLowerCase().split(/[-_.\s]/)[0];
+
+// An LLM judge tends to favor answers written by its own model family, so the judge must come from another family.
+export function assertJudgeFamily(answers, judge) {
+    const same = answers.filter(model => modelFamily(model) === modelFamily(judge));
+    assert(!same.length, `The judge model ${judge} is from the same family as the answer model(s) ${same.join(", ")}. ` +
+        "Use a judge from a different model family, for example a GPT judge for Claude answers.");
+}
+
 export function validateSpec(spec) {
     assert(/^[a-z0-9][a-z0-9-]*$/.test(spec?.name ?? ""), "A lowercase experiment name is required.");
     const editable = spec.target?.editablePaths;
@@ -64,6 +74,7 @@ export function validateSpec(spec) {
     "evaluations.params must map parameter names to strings and cannot set AGENT_ENVIRONMENT.");
     assert(uniqueStrings(spec.models?.answers), "models.answers must list unique answer models.");
     assert(uniqueStrings(spec.models?.judges) && spec.models.judges.length === 1, "models.judges must list exactly one judge model.");
+    assertJudgeFamily(spec.models.answers, spec.models.judges[0]);
     const agent = spec.improvementAgent ?? {};
     assert(agent.enabled === undefined || typeof agent.enabled === "boolean", "improvementAgent.enabled must be a boolean.");
     assert(agent.enabled === false || (typeof agent.model === "string" && agent.model.trim()), "improvementAgent.model is required.");
@@ -454,6 +465,7 @@ export async function runHillclimb(options, dependencies = {}) {
     assert(["all", "none"].includes(skills), "--skills must be 'all' or 'none'.");
     assert(new Set(models).size === models.length && models.every(model => typeof model === "string" && model.trim()), "Specify unique answer models.");
     assert(judgeModel?.trim(), "Specify a judge model.");
+    assertJudgeFamily(models, judgeModel);
     assert(!improvementEnabled || improvementModel?.trim(), "Specify an improvement model.");
     // Evaluations come from the working tree so they can be authored without committing; the run uses a snapshot.
     const evaluationSource = path.join(repo, spec.evaluations.root);
