@@ -13,9 +13,9 @@ namespace Azure.Mcp.Tools.Search.Commands.Knowledge;
 [CommandMetadata(
     Id = "dcd2952d-02af-4ffc-a7a2-3c6d04251f66",
     Name = "retrieve",
-    Title = "Execute retrieval using a knowledge base in Azure AI Search",
+    Title = "Execute retrieval using a knowledge base in Foundry IQ (Azure AI Search)",
     Description = """
-        Execute a retrieval operation using a specific Azure AI Search knowledge base, effectively searching and querying the underlying
+        Execute a retrieval operation using a specific Foundry IQ (Azure AI Search) knowledge base, effectively searching and querying the underlying
         data sources as needed to find relevant information. Provide either a --query for single-turn retrieval or one or more
         conversational --messages in role:content form (e.g. user:What policies apply?). Specifying both --query and --messages is not
         allowed.
@@ -43,11 +43,13 @@ public sealed class KnowledgeBaseRetrieveCommand(ILogger<KnowledgeBaseRetrieveCo
 
         if (string.IsNullOrEmpty(options.Query) && (options.Messages == null || options.Messages.Length == 0))
         {
-            validationResult.Errors.Add("Either --query or at least one --messages entry must be provided.");
+            const string message = "Either --query or at least one --messages entry must be provided.";
+            validationResult.AddError(message, message);
         }
         else if (!string.IsNullOrEmpty(options.Query) && options.Messages is { Length: > 0 })
         {
-            validationResult.Errors.Add("Specifying both --query and --messages is not allowed.");
+            const string message = "Specifying both --query and --messages is not allowed.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Messages is { Length: > 0 })
@@ -60,7 +62,9 @@ public sealed class KnowledgeBaseRetrieveCommand(ILogger<KnowledgeBaseRetrieveCo
                 }
                 catch (ArgumentException ex)
                 {
-                    validationResult.AddError($"Message {index}: {ex.Message}", "Invalid knowledge retrieval message.");
+                    validationResult.AddError(
+                        $"Message {index}: {ex.Message}",
+                        "Invalid knowledge retrieval message.");
                     continue;
                 }
             }

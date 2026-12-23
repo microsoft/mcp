@@ -11,6 +11,5 @@ namespace Azure.Mcp.Tools.BicepSchema.Services.ResourceProperties.Entities;
 [JsonDerivedType(typeof(ResourceTypeEntity), typeDiscriminator: "Resource")]
 public abstract class ComplexType
 {
-    [JsonPropertyName("name")]
     public required string Name { get; init; }
 }

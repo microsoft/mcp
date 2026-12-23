@@ -38,7 +38,8 @@ public sealed class ConnectorsCreateKustoCommand(ILogger<ConnectorsCreateKustoCo
         if (!string.IsNullOrWhiteSpace(options.ClusterUrl) &&
             !SreAgentCommandHelpers.IsValidHttpsUri(options.ClusterUrl, allowQueryAndFragment: false))
         {
-            validationResult.Errors.Add("The --cluster-url option must be an absolute https:// URL without embedded credentials, query string, or fragment.");
+            const string message = "The --cluster-url option must be an absolute https:// URL without embedded credentials, query string, or fragment.";
+            validationResult.AddError(message, message);
         }
     }
 

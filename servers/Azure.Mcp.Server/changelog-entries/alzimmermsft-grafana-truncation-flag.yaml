@@ -1,4 +1,0 @@
-pr: 4291
-changes:
-  - section: "Bugs Fixed"
-    description: "Fixed Grafana workspace results to retain false-valued truncation and identity flags."

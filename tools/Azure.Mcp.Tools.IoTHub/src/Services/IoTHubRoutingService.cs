@@ -10,6 +10,7 @@ using System.Xml;
 using Azure.Core;
 using Azure.Core.Pipeline;
 using Azure.Mcp.Core.Services.Azure;
+using Azure.Mcp.Core.Services.Azure.Helpers;
 using Azure.Mcp.Tools.IoTHub.Commands;
 using Azure.Mcp.Tools.IoTHub.Models;
 using Azure.Mcp.Tools.IoTHub.Routing;
@@ -1033,7 +1034,7 @@ public class IoTHubRoutingService(
         var descriptor = GetTargetDescriptor(endpoint.EndpointType);
         if (descriptor is null ||
             !Guid.TryParse(endpoint.SubscriptionId, out _) ||
-            !IoTHubValidation.IsValidResourceGroupName(endpoint.ResourceGroup) ||
+            !AzureResourceNameValidation.IsValidResourceGroupName(endpoint.ResourceGroup) ||
             !IsResourceNameSegment(endpoint.EndpointResourceName))
         {
             return null;

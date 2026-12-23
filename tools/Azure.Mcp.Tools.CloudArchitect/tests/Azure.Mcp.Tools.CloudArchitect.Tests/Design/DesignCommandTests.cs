@@ -235,8 +235,8 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
         var validationResult = Validate("--confidence-score", invalidScore.ToString());
 
         // Assert
-        Assert.NotEmpty(validationResult.Errors);
-        Assert.Contains("Confidence score must be between 0.0 and 1.0", validationResult.Errors);
+        Assert.False(validationResult.IsValid);
+        Assert.Contains("Confidence score must be between 0.0 and 1.0", validationResult.GetErrorMessage('\n'));
     }
 
     [Theory]
@@ -251,7 +251,7 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
         var validationResult = Validate("--confidence-score", validScore.ToString());
 
         // Assert
-        Assert.Empty(validationResult.Errors);
+        Assert.True(validationResult.IsValid);
     }
 
     [Theory]
@@ -264,8 +264,8 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
         var validationResult = Validate("--question-number", invalidQuestionNumber.ToString());
 
         // Assert
-        Assert.NotEmpty(validationResult.Errors);
-        Assert.Contains("Question number cannot be negative", validationResult.Errors);
+        Assert.False(validationResult.IsValid);
+        Assert.Contains("Question number cannot be negative", validationResult.GetErrorMessage('\n'));
     }
 
     [Theory]
@@ -279,7 +279,7 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
         var validationResult = Validate("--question-number", validQuestionNumber.ToString());
 
         // Assert
-        Assert.Empty(validationResult.Errors);
+        Assert.True(validationResult.IsValid);
     }
 
     [Theory]
@@ -292,8 +292,8 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
         var validationResult = Validate("--total-questions", invalidTotalQuestions.ToString());
 
         // Assert
-        Assert.NotEmpty(validationResult.Errors);
-        Assert.Contains("Total questions cannot be negative", validationResult.Errors);
+        Assert.False(validationResult.IsValid);
+        Assert.Contains("Total questions cannot be negative", validationResult.GetErrorMessage('\n'));
     }
 
     [Theory]
@@ -307,7 +307,7 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
         var validationResult = Validate("--total-questions", validTotalQuestions.ToString());
 
         // Assert
-        Assert.Empty(validationResult.Errors);
+        Assert.True(validationResult.IsValid);
     }
 
     [Theory]
@@ -321,7 +321,7 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
         var validationResult = Validate("--question-number", questionNumber.ToString(), "--total-questions", totalQuestions.ToString());
 
         // Assert
-        Assert.Empty(validationResult.Errors);
+        Assert.True(validationResult.IsValid);
     }
 
     [Fact]
@@ -331,9 +331,9 @@ public class DesignCommandTests : CommandUnitTestsBase<DesignCommand, object>
         var validationResult = Validate("--confidence-score", "1.5", "--question-number", "-1");
 
         // Assert
-        Assert.NotEmpty(validationResult.Errors);
+        Assert.False(validationResult.IsValid);
         // Should return the first validation error encountered
-        Assert.Contains("Confidence score must be between 0.0 and 1.0", validationResult.Errors);
+        Assert.Contains("Confidence score must be between 0.0 and 1.0", validationResult.GetErrorMessage('\n'));
     }
 
     [Fact]

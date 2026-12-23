@@ -46,8 +46,8 @@ public sealed class VaultUpdateCommand(ILogger<VaultUpdateCommand> logger, IAzur
 
         if (!hasUpdate)
         {
-            validationResult.Errors.Add(
-                "At least one update option must be provided: --redundancy, --soft-delete, --soft-delete-retention-days, --immutability-state, --identity-type, --user-assigned-identity, --public-network-access, or --tags.");
+            const string message = "At least one update option must be provided: --redundancy, --soft-delete, --soft-delete-retention-days, --immutability-state, --identity-type, --user-assigned-identity, --public-network-access, or --tags.";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrEmpty(options.Redundancy) &&
@@ -55,14 +55,16 @@ public sealed class VaultUpdateCommand(ILogger<VaultUpdateCommand> logger, IAzur
             !options.Redundancy.Equals("LocallyRedundant", StringComparison.OrdinalIgnoreCase) &&
             !options.Redundancy.Equals("ZoneRedundant", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--redundancy must be 'GeoRedundant', 'LocallyRedundant', or 'ZoneRedundant'.");
+            const string message = "--redundancy must be 'GeoRedundant', 'LocallyRedundant', or 'ZoneRedundant'.";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrEmpty(options.SoftDeleteRetentionDays))
         {
             if (!int.TryParse(options.SoftDeleteRetentionDays, out var retentionDays) || retentionDays < 14 || retentionDays > 180)
             {
-                validationResult.Errors.Add("--soft-delete-retention-days must be an integer between 14 and 180.");
+                const string message = "--soft-delete-retention-days must be an integer between 14 and 180.";
+                validationResult.AddError(message, message);
             }
         }
 
@@ -72,14 +74,16 @@ public sealed class VaultUpdateCommand(ILogger<VaultUpdateCommand> logger, IAzur
             !options.IdentityType.Equals("None", StringComparison.OrdinalIgnoreCase) &&
             !options.IdentityType.Equals("SystemAssigned,UserAssigned", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--identity-type must be 'SystemAssigned', 'UserAssigned', 'SystemAssigned,UserAssigned', or 'None'.");
+            const string message = "--identity-type must be 'SystemAssigned', 'UserAssigned', 'SystemAssigned,UserAssigned', or 'None'.";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrEmpty(options.PublicNetworkAccess) &&
             !options.PublicNetworkAccess.Equals("Enabled", StringComparison.OrdinalIgnoreCase) &&
             !options.PublicNetworkAccess.Equals("Disabled", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--public-network-access must be 'Enabled' or 'Disabled'.");
+            const string message = "--public-network-access must be 'Enabled' or 'Disabled'.";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrEmpty(options.UserAssignedIdentity) &&
@@ -87,7 +91,8 @@ public sealed class VaultUpdateCommand(ILogger<VaultUpdateCommand> logger, IAzur
              (!options.IdentityType.Equals("UserAssigned", StringComparison.OrdinalIgnoreCase) &&
               !options.IdentityType.Equals("SystemAssigned,UserAssigned", StringComparison.OrdinalIgnoreCase))))
         {
-            validationResult.Errors.Add("--user-assigned-identity requires --identity-type to be 'UserAssigned' or 'SystemAssigned,UserAssigned'.");
+            const string message = "--user-assigned-identity requires --identity-type to be 'UserAssigned' or 'SystemAssigned,UserAssigned'.";
+            validationResult.AddError(message, message);
         }
     }
 

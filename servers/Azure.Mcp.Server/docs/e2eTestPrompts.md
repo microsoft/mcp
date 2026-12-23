@@ -261,11 +261,12 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | advisor_servicegroupintelligence_get | Show me the tier 0 service groups that are in critical status | none |
 | advisor_servicegroupintelligence_get | Use Advisor servicegroupintelligence get to show the status and criticality of service group <Service-group-name> | none |
 
-## Azure AI Search
+## Foundry IQ (Azure AI Search)
 
 | Tool Name | Test Prompt | Interaction |
 |:----------|:------------|:------------|
 | search_knowledge_base_get | List all knowledge bases in the Azure AI Search service \<service-name> | none |
+| search_knowledge_base_get | List the knowledge bases in my Foundry IQ service \<service-name> | none |
 | search_knowledge_base_get | Show me the knowledge bases in the Azure AI Search service \<service-name> | none |
 | search_knowledge_base_get | List all knowledge bases in the search service \<service-name> | none |
 | search_knowledge_base_get | Show me the knowledge bases in the search service \<service-name> | none |
@@ -295,6 +296,8 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | search_index_query | Run a semantic query for \<search_term> against the index \<index-name> in Cognitive Search service \<service-name> | none |
 | search_index_query | Run a semantic query for \<search_term> against index \<index-name> in Cognitive Search service \<service-name> using semantic configuration \<semantic-configuration> | none |
 | search_service_list | List all Cognitive Search services in my subscription | none |
+| search_service_list | List my Foundry IQ resources | none |
+| search_service_list | List my Foundry IQ services in subscription \<subscription> | none |
 | search_service_list | Show me the Cognitive Search services in my subscription | none |
 | search_service_list | Show me my Cognitive Search services | none |
 
@@ -827,6 +830,12 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | deviceprovisioning_service_get | Get details for Device Provisioning Service <service_name> in resource group <resource_group_name> | none |
 | deviceprovisioning_service_get | Show the configuration of DPS instance <service_name> in subscription <subscription_id> | none |
 | deviceprovisioning_service_get | Retrieve the ID scope, allocation policy, endpoints, and linked IoT Hubs for DPS instance <service_name> | none |
+| deviceprovisioning_device_diagnose | Diagnose why registration <registration_id> failed in DPS <service_name> and explain the error code and recommended next actions | none |
+| deviceprovisioning_device_diagnose | Device <registration_id> is stuck assigning in DPS <service_name>; diagnose the current stored state without changing anything | none |
+| deviceprovisioning_device_diagnose | Diagnose whether registration <registration_id> in DPS <service_name> was assigned to the expected IoT Hub <iot_hub_hostname> | none |
+| deviceprovisioning_device_diagnose | Diagnose registration <registration_id> as an IoT Hub reconnect journey and avoid unnecessary DPS reprovisioning advice | none |
+| deviceprovisioning_device_diagnose | Diagnose registration <registration_id> and assess whether enrollment group <enrollment_group_id> is configuration-ready without claiming DPS selected it | none |
+| deviceprovisioning_device_diagnose | Build a redacted customer escalation package for failed DPS registration <registration_id> using the available stored evidence | none |
 | deviceprovisioning_onboarding_validate | Validate the existing DPS individual enrollment <registration_id> in service <service_name> and explain blockers or unverified conditions | none |
 | deviceprovisioning_onboarding_validate | Check whether enrollment group <enrollment_group_id> is consistently configured with the linked IoT Hubs in DPS <service_name> | none |
 | deviceprovisioning_onboarding_validate | Compare this public device certificate chain with the selected DPS enrollment and explain compatibility limitations | none |
@@ -951,6 +960,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | functionapp_get | Show function app details for <function_app_name> in <resource_group_name> | none |
 | functionapp_get | Show me the details for the function app <function_app_name> | none |
 | functionapp_get | Show plan and region for function app <function_app_name> | none |
+| functionapp_get | Show the VNet integration subnet and Flex Consumption settings for function app <function_app_name> in <resource_group_name> | none |
 | functionapp_get | What is the status of function app <function_app_name>? | none |
 | functionapp_get | List all function apps in my subscription | none |
 | functionapp_get | Show me my Azure function apps | none |
@@ -1788,6 +1798,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | storage_account_get | List all storage accounts in my subscription including their location and SKU | none |
 | storage_account_get | Show me my storage accounts with whether hierarchical namespace (HNS) is enabled | none |
 | storage_account_get | Show me the storage accounts in my subscription and include HTTPS-only and public blob access settings | none |
+| storage_account_get | Show me the network firewall rules (default action and bypass) for storage account \<account> | none |
 | storage_blob_container_create | Create the storage container mycontainer in storage account \<account> | none |
 | storage_blob_container_get | Show me the properties of the storage container \<container> in the storage account \<account> | none |
 | storage_blob_container_get | List all blob containers in the storage account \<account> | none |

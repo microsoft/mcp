@@ -42,7 +42,8 @@ public sealed class ShowWorkbooksCommand(ILogger<ShowWorkbooksCommand> logger, I
         base.ValidateOptions(options, validationResult);
         if (options.WorkbookIds == null || options.WorkbookIds.Length == 0)
         {
-            validationResult.Errors.Add("At least one workbook ID is required");
+            const string message = "At least one workbook ID is required";
+            validationResult.AddError(message, message);
         }
     }
 

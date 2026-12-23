@@ -37,13 +37,15 @@ public sealed class PostgresListCommand(IPostgresService postgresService, ILogge
         // Validate that --server is provided when --database is specified
         if (!string.IsNullOrEmpty(options.Database) && string.IsNullOrEmpty(options.Server))
         {
-            validationResult.Errors.Add("The --server parameter is required when --database is specified.");
+            const string message = "The --server parameter is required when --database is specified.";
+            validationResult.AddError(message, message);
         }
 
         // Validate that --user is provided when --server is specified
         if (!string.IsNullOrEmpty(options.Server) && string.IsNullOrEmpty(options.User))
         {
-            validationResult.Errors.Add("The --user parameter is required when --server is specified.");
+            const string message = "The --user parameter is required when --server is specified.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 
 namespace Microsoft.Mcp.Core.Areas.Server.Models;
 
@@ -14,6 +13,5 @@ public sealed class RegistryRoot : IRegistryRoot
     /// <summary>
     /// Gets the dictionary of server configurations, keyed by server name.
     /// </summary>
-    [JsonPropertyName("servers")]
     public Dictionary<string, RegistryServerInfo>? Servers { get; init; }
 }

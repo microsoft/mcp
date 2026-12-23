@@ -97,14 +97,13 @@
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.VectorData.Abstractions" Version="10.9.0" />
     <PackageVersion Include="Microsoft.HybridRow" Version="1.1.0-preview4" /> <!-- This hasn't been released since 2021 and is a preview, review further. -->
-    <PackageVersion Include="Microsoft.Identity.Abstractions" Version="11.2.0" />
+    <PackageVersion Include="Microsoft.Identity.Abstractions" Version="12.7.0" />
     <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.87.0" />
-    <PackageVersion Include="Microsoft.Identity.Web" Version="4.6.0" />
-    <PackageVersion Include="Microsoft.Identity.Web.Azure" Version="4.6.0" />
+    <PackageVersion Include="Microsoft.Identity.Web" Version="4.16.1" />
+    <PackageVersion Include="Microsoft.Identity.Web.Azure" Version="4.16.1" />
     <PackageVersion Include="Microsoft.Security.AntiSSRF" Version="1.0.1" />
-    <!-- Avoid 2.4.0 due to https://github.com/modelcontextprotocol/csharp-sdk/pull/2039. -->
-    <PackageVersion Include="ModelContextProtocol" Version="2.3.1" />
-    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.3.1" />
+    <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
+    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
     <PackageVersion Include="MySqlConnector" Version="2.6.2" />
     <PackageVersion Include="Npgsql" Version="10.0.4" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
@@ -120,6 +119,11 @@
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />
     <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
     <!-- Test Dependencies -->
+    <!-- Keep Roslyn compatible with the .NET 10 compiler and IDE analyzer hosts. -->
+    <PackageVersion Include="Microsoft.Build.Locator" Version="1.7.8" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.14.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="4.14.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.8.1" />
     <PackageVersion Include="NSubstitute" Version="6.1.0" />
     <PackageVersion Include="NSubstitute.Analyzers.CSharp" Version="1.0.17" />

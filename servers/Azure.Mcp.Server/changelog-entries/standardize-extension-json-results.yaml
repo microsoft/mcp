@@ -1,3 +1,0 @@
-changes:
-  - section: Other Changes
-    description: Updated the Extension JSON serialization context to the standard camel-case and null-omission settings while preserving existing CLI and Azure Quick Review result payloads.

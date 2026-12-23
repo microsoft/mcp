@@ -1,3 +1,0 @@
-changes:
-  - section: "Bugs Fixed"
-    description: "Fixed Kusto tools to reject `--cluster-uri` values with a query string, fragment, or user info so requests always reach the intended REST endpoint, and to escape quotes and backslashes in KQL string literals and bracketed identifiers with backslashes so those values are preserved."

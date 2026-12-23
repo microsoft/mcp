@@ -44,13 +44,15 @@ public sealed class DataAccessRoleListCommand(ILogger<DataAccessRoleListCommand>
 
         if (string.IsNullOrWhiteSpace(options.WorkspaceId) && string.IsNullOrWhiteSpace(options.Workspace))
         {
-            validationResult.Errors.Add("Workspace identifier is required. Provide --workspace or --workspace-id.");
+            const string message = "Workspace identifier is required. Provide --workspace or --workspace-id.";
+            validationResult.AddError(message, message);
         }
 
         var effectiveValue = !string.IsNullOrWhiteSpace(options.WorkspaceId) ? options.WorkspaceId : options.Workspace;
         if (!string.IsNullOrWhiteSpace(effectiveValue) && !Guid.TryParse(effectiveValue, out _))
         {
-            validationResult.Errors.Add("Workspace must be a valid GUID. Name-based resolution is not supported for this command.");
+            const string message = "Workspace must be a valid GUID. Name-based resolution is not supported for this command.";
+            validationResult.AddError(message, message);
         }
     }
 

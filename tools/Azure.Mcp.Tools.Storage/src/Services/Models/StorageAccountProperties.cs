@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.Json.Serialization;
+using Azure.Mcp.Tools.Storage.Models;
 
 namespace Azure.Mcp.Tools.Storage.Services.Models;
 
@@ -13,7 +14,6 @@ internal sealed class StorageAccountProperties
     /// <summary> Account HierarchicalNamespace enabled if sets to true. </summary>
     public bool? IsHnsEnabled { get; set; }
     /// <summary> Allow or disallow public access to all blobs or containers in the storage account. The default interpretation is false for this property. </summary>
-    [JsonPropertyName("allowBlobPublicAccess")]
     public bool? AllowBlobPublicAccess { get; set; }
     /// <summary> Allows https traffic only to storage service if sets to true. </summary>
     [JsonPropertyName("supportsHttpsTrafficOnly")]
@@ -29,4 +29,8 @@ internal sealed class StorageAccountProperties
     /// <summary>The minimum TLS version to be permitted on requests to storage.</summary>
     public string? MinimumTlsVersion { get; set; }
     public bool? AllowSharedKeyAccess { get; set; }
+    /// <summary> Whether public network access is Enabled, Disabled, or SecuredByPerimeter. </summary>
+    public string? PublicNetworkAccess { get; set; }
+    /// <summary> Network rule set (firewall) of the storage account. </summary>
+    public StorageAccountNetworkRuleSet? NetworkAcls { get; set; }
 }

@@ -118,7 +118,7 @@ public sealed class RecordGetCommandTests : CommandUnitTestsBase<RecordGetComman
 
         Assert.Contains(
             "--attributes cannot be empty or contain blank fields when specified.",
-            validationResult.Errors);
+            validationResult.GetErrorMessage('\n'));
     }
 
     [Fact]
@@ -137,6 +137,6 @@ public sealed class RecordGetCommandTests : CommandUnitTestsBase<RecordGetComman
 
         Assert.Contains(
             "--attributes cannot be empty or contain blank fields when specified.",
-            validationResult.Errors);
+            validationResult.GetErrorMessage('\n'));
     }
 }

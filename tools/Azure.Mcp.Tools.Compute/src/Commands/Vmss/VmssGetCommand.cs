@@ -39,13 +39,15 @@ public sealed class VmssGetCommand(ILogger<VmssGetCommand> logger, IComputeServi
         // Custom validation: If vmss-name is specified, resource-group is required (can't get specific VMSS without resource-group)
         if (!string.IsNullOrEmpty(options.VmssName) && string.IsNullOrEmpty(options.ResourceGroup))
         {
-            validationResult.Errors.Add("The --resource-group option is required when retrieving a specific VMSS with --vmss-name.");
+            const string message = "The --resource-group option is required when retrieving a specific VMSS with --vmss-name.";
+            validationResult.AddError(message, message);
         }
 
         // Custom validation: If instance-id is specified, vmss-name is required
         if (!string.IsNullOrEmpty(options.InstanceId) && string.IsNullOrEmpty(options.VmssName))
         {
-            validationResult.Errors.Add("When --instance-id is specified, --vmss-name is required.");
+            const string message = "When --instance-id is specified, --vmss-name is required.";
+            validationResult.AddError(message, message);
         }
     }
 

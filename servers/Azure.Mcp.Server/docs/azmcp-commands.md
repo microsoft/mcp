@@ -808,47 +808,6 @@ azmcp advisor servicegroupintelligence get [--service-group <service-group>] \
                                            [--tenant <tenant>]
 ```
 
-### Azure AI Search Operations
-
-```bash
-
-# Get detailed properties of AI Search indexes
-# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp search index get --service <service> \
-                       [--index <index>]
-
-# Query AI Search index
-# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp search index query --service <service> \
-                         --index <index> \
-                         --query <query> \
-                         [--query-type <simple|full|semantic>] \
-                         [--semantic-configuration <semantic-configuration>]
-
-# Get AI Search knowledge bases (all or a specific one)
-# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp search knowledge base get --service <service>
-                                [--knowledge-base <knowledge-base>]
-
-# Run retrieval against an AI Search knowledge base
-# ❌ Destructive | ✅ Idempotent | ✅ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp search knowledge base retrieve --service <service> \
-                                     --knowledge-base <knowledge-base> \
-                                     [--query <query>] \
-                                     [--messages <messages>] \
-                                     [--include-reference-source-data <true|false>]
-
-# Get AI Search knowledge sources (all or a specific one)
-# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp search knowledge source get --service <service>
-                                  [--knowledge-source <knowledge-source>]
-
-# List AI Search accounts in a subscription
-# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp search service list --subscription <subscription> \
-                         [--resource-group <resource-group>]
-```
-
 ### Azure AI Services Speech Operations
 
 ```bash
@@ -3276,6 +3235,26 @@ azmcp deviceprovisioning service get --subscription <subscription> \
                                         --resource-group <resource-group> \
                                         --service <device-provisioning-service-name>
 
+# Diagnose one device from its latest stored DPS registration state.
+# Reports current state, journey-aware guidance, expected-Hub and expected-enrollment evidence,
+# deterministic confidence and unknowns, observed correlation IDs, and an escalation package.
+# Customer retry observations are bounded and are not represented as server-observed history.
+# The command does not retry or register the device, inspect internal telemetry, prove IoT Hub
+# connectivity or matched-enrollment selection, or claim an authoritative root cause.
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp deviceprovisioning device diagnose --subscription <subscription> \
+                                        --resource-group <resource-group> \
+                                        --service <device-provisioning-service-name> \
+                                        --registration-id <device-registration-id> \
+                                        [--expected-hub <iot-hub-hostname>] \
+                                        [--expected-journey <firstProvisioning|reprovisioning|reconnect|unknown>] \
+                                        [--expected-enrollment-id <individual-enrollment-id>] \
+                                        [--expected-enrollment-group-id <enrollment-group-id>] \
+                                        [--observed-attempt-count <count>] \
+                                        [--first-observed-attempt-utc <timestamp>] \
+                                        [--last-observed-attempt-utc <timestamp>] \
+                                        [--observed-device-error <bounded-error-text>]
+
 # Get a point-in-time stored registration-state snapshot for one to 10 devices.
 # Reports cohort progress, assigned-Hub distribution, expected-Hub mismatches, and exceptional devices.
 # The command does not poll, register devices, prove IoT Hub connectivity, or infer matched enrollments or retries.
@@ -3612,10 +3591,53 @@ azmcp foundryextensions resource get \
     [--resource-name <resource-name>]   # --resource-group required when --resource-name is provided
 ```
 
+### Foundry IQ (Azure AI Search) Operations
+
+```bash
+
+# Get detailed properties of AI Search indexes
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp search index get --service <service> \
+                       [--index <index>]
+
+# Query AI Search index
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp search index query --service <service> \
+                         --index <index> \
+                         --query <query> \
+                         [--query-type <simple|full|semantic>] \
+                         [--semantic-configuration <semantic-configuration>]
+
+# Get AI Search knowledge bases (all or a specific one)
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp search knowledge base get --service <service>
+                                [--knowledge-base <knowledge-base>]
+
+# Run retrieval against an AI Search knowledge base
+# ❌ Destructive | ✅ Idempotent | ✅ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp search knowledge base retrieve --service <service> \
+                                     --knowledge-base <knowledge-base> \
+                                     [--query <query>] \
+                                     [--messages <messages>] \
+                                     [--include-reference-source-data <true|false>]
+
+# Get AI Search knowledge sources (all or a specific one)
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp search knowledge source get --service <service>
+                                  [--knowledge-source <knowledge-source>]
+
+# List AI Search accounts in a subscription
+# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
+azmcp search service list --subscription <subscription> \
+                         [--resource-group <resource-group>]
+```
+
 ### Azure Function App Operations
 
 ```bash
-# Get detailed properties of function apps
+# Get detailed properties of function apps, including kind, VNet integration subnet, and Flex Consumption
+# configuration (deployment storage, runtime, maximum instance count, instance memory). vnetRouteAllEnabled is
+# returned only for non-Flex plans because Flex Consumption routes all VNet-integrated outbound traffic through the VNet.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp functionapp get --subscription <subscription> \
                       [--resource-group <resource-group>] \
@@ -4078,11 +4100,12 @@ azmcp monitor workspace list --subscription <subscription> \
 # (e.g., 'or 1==1', 'or true') and management commands (.drop, .alter, .create,
 # .delete, .set, .append, .set-or-append, .set-or-replace, .ingest, .purge, .execute)
 # are rejected.
+# --table is required only when --query is a predefined query name ('recent' or 'errors').
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor resource log query --subscription <subscription> \
                                  --resource-id <resource-id> \
-                                 --table <table> \
                                  --query <kql-query> \
+                                 [--table <table>] \
                                  [--hours <hours>] \
                                  [--limit <limit>]
 
@@ -4091,11 +4114,17 @@ azmcp monitor resource log query --subscription <subscription> \
 # (e.g., 'or 1==1', 'or true') and management commands (.drop, .alter, .create,
 # .delete, .set, .append, .set-or-append, .set-or-replace, .ingest, .purge, .execute)
 # are rejected.
+# --table is required only when --query is a predefined query name ('recent' or 'errors').
+# --resource-group optionally narrows the workspace lookup.
+# If more than one workspace has the same name, specify --resource-group or pass the workspace ID (GUID) in --workspace.
+# Queries that use classic Application Insights table names (e.g., traces, exceptions) fail with an error that names
+# the equivalent App* table (e.g., traces -> AppTraces) and lists the Application Insights resources linked to the workspace.
 # ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ✅ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp monitor workspace log query --subscription <subscription> \
                                   --workspace <workspace> \
-                                  --table <table> \
                                   --query <kql-query> \
+                                  [--resource-group <resource-group>] \
+                                  [--table <table>] \
                                   [--hours <hours>] \
                                   [--limit <limit>]
 
@@ -4780,6 +4809,8 @@ azmcp datadog monitoredresources list --subscription <subscription> \
 ### Azure Quick Review CLI Operations
 
 These local-only commands are available when Azure Quick Review CLI (`azqr`) version 3.0.0 or later is installed and available on `PATH`.
+
+`--resource-group` must be a valid Azure resource group name: 1-90 characters consisting of letters, digits, underscores (`_`), hyphens (`-`), periods (`.`), and parentheses (`(`, `)`), not ending with a period. Invalid values are rejected before the scan starts. Each scan writes its XLSX and JSON reports to a uniquely named file in the system temp directory, named with the resolved subscription ID.
 
 ```bash
 # Scan a subscription for recommendations

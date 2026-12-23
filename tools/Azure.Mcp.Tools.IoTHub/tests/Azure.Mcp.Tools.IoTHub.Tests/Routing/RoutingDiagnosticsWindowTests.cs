@@ -65,7 +65,7 @@ public class RoutingDiagnosticsWindowTests
 
         RoutingDiagnosticsWindow.Validate(startTime, startTime.AddDays(2), "PT1M", validationResult);
 
-        var error = Assert.Single(validationResult.Errors);
+        var error = validationResult.GetErrorMessage('\n');
         Assert.Contains("produce 2880 buckets", error);
         Assert.Equal(RoutingDiagnosticsWindow.InvalidWindowTelemetryMessage, validationResult.TelemetrySafeMessage);
     }

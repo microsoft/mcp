@@ -488,7 +488,9 @@ public sealed class StorageService(IAzureService azureService)
             ProvisioningState: storageAccount.Properties?.StorageAccountProvisioningState,
             CreatedOn: storageAccount.Properties?.CreatedOn,
             AllowBlobPublicAccess: storageAccount.Properties?.AllowBlobPublicAccess,
-            EnableHttpsTrafficOnly: storageAccount.Properties?.EnableHttpsTrafficOnly);
+            EnableHttpsTrafficOnly: storageAccount.Properties?.EnableHttpsTrafficOnly,
+            PublicNetworkAccess: storageAccount.Properties?.PublicNetworkAccess,
+            NetworkAcls: storageAccount.Properties?.NetworkAcls);
     }
 
     private async Task<TableServiceClient> CreateTableServiceClient(

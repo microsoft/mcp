@@ -142,4 +142,37 @@ public class DeviceProvisioningCommandTests(
         var areResultsTruncated = payload.AssertProperty("areResultsTruncated");
         Assert.False(areResultsTruncated.GetBoolean());
     }
+
+    [Fact]
+    public async Task ShouldDiagnoseMissingRegistrationState()
+    {
+        var result = await CallToolAsync(
+            "deviceprovisioning_device_diagnose",
+            new()
+            {
+                { "service", Settings.ResourceBaseName },
+                { "resource-group", Settings.ResourceGroupName },
+                { "subscription", Settings.SubscriptionId },
+                { "tenant", Settings.TenantId },
+                { "registration-id", "missing-diagnosis-registration" },
+                { "expected-journey", "firstProvisioning" }
+            });
+
+        Assert.NotNull(result);
+
+        var payload = result.Value;
+        var diagnosis = payload.AssertProperty("diagnosis");
+        Assert.Equal(
+            "noStoredState",
+            diagnosis.AssertProperty("diagnosis").GetString());
+        Assert.Equal(
+            "noStoredRegistrationState",
+            diagnosis.AssertProperty("diagnosticCategory").GetString());
+        Assert.Equal(
+            "firstProvisioning",
+            diagnosis.AssertProperty("expectedJourney").GetString());
+
+        var areResultsTruncated = payload.AssertProperty("areResultsTruncated");
+        Assert.False(areResultsTruncated.GetBoolean());
+    }
 }

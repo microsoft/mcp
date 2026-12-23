@@ -67,14 +67,16 @@ public sealed class VaultGetCommand(ILogger<VaultGetCommand> logger, IAzureBacku
 
         if (!string.IsNullOrEmpty(options.Vault) && string.IsNullOrEmpty(options.ResourceGroup))
         {
-            validationResult.Errors.Add("--resource-group is required when --vault is specified.");
+            const string message = "--resource-group is required when --vault is specified.";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrEmpty(options.VaultType) &&
             !options.VaultType.Equals("rsv", StringComparison.OrdinalIgnoreCase) &&
             !options.VaultType.Equals("dpp", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--vault-type must be 'rsv' (Recovery Services vault) or 'dpp' (Backup vault).");
+            const string message = "--vault-type must be 'rsv' (Recovery Services vault) or 'dpp' (Backup vault).";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrEmpty(options.Expand))

@@ -22,6 +22,22 @@ public class RemediationServiceTests
     private const string FakeToken = "fake-arm-token";
 
     [Fact]
+    public void RemediationPackage_PreservesNestedWireNamesAndNullOmission()
+    {
+        var package = JsonSerializer.Deserialize(FullPackageJson, AdvisorJsonContext.Default.RemediationPackage);
+        Assert.NotNull(package);
+
+        using var expected = JsonDocument.Parse(FullPackageJson);
+        using var actual = JsonDocument.Parse(JsonSerializer.Serialize(package, AdvisorJsonContext.Default.RemediationPackage));
+        Assert.True(JsonElement.DeepEquals(expected.RootElement, actual.RootElement));
+
+        var minimal = JsonSerializer.Deserialize(MinimalPackageJson, AdvisorJsonContext.Default.RemediationPackage);
+        using var minimalExpected = JsonDocument.Parse(MinimalPackageJson);
+        using var minimalActual = JsonDocument.Parse(JsonSerializer.Serialize(minimal, AdvisorJsonContext.Default.RemediationPackage));
+        Assert.True(JsonElement.DeepEquals(minimalExpected.RootElement, minimalActual.RootElement));
+    }
+
+    [Fact]
     public async Task GetRemediationAsync_BuildsExpectedRequestUri()
     {
         var handler = new StubHttpMessageHandler(_ => JsonResponse(HttpStatusCode.OK, MinimalPackageJson));

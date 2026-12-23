@@ -51,8 +51,8 @@ public sealed class VmssUpdateCommand(ILogger<VmssUpdateCommand> logger, IComput
             string.IsNullOrEmpty(options.ScaleInPolicy) &&
             options.Tags == null)
         {
-            validationResult.Errors.Add(
-                "At least one update property must be specified: --upgrade-policy, --capacity, --vm-size, --overprovision, --enable-auto-os-upgrade, --scale-in-policy, or --tags.");
+            const string message = "At least one update property must be specified: --upgrade-policy, --capacity, --vm-size, --overprovision, --enable-auto-os-upgrade, --scale-in-policy, or --tags.";
+            validationResult.AddError(message, message);
         }
     }
 
