@@ -49,6 +49,8 @@ public interface IBaseCommand
     /// </summary>
     JsonTypeInfo? ResultTypeInfo => null;
 
+    internal ResponseFieldSelection? FieldSelection => null;
+
     /// <summary>
     /// Gets the command definition
     /// </summary>

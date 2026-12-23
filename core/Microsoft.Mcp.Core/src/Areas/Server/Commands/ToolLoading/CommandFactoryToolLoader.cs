@@ -330,7 +330,7 @@ public sealed class CommandFactoryToolLoader(
             : null;
         if (resultTypeInfo != null)
         {
-            var outputSchema = OptionSchemaGenerator.CreateOutputSchema(resultTypeInfo);
+            var outputSchema = OptionSchemaGenerator.CreateOutputSchema(resultTypeInfo, command.FieldSelection);
             tool.OutputSchema = JsonSerializer.SerializeToElement(outputSchema, ServerJsonContext.Default.JsonObject);
         }
 
