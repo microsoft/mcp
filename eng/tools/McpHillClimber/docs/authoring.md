@@ -39,7 +39,7 @@ evaluations:
   heldOut: [my-area/b.eval.yaml]         # optional; only confirm an accepted candidate
 models:
   answers: [claude-sonnet-5]     # every model is evaluated; none may regress
-  judges: [claude-sonnet-5]      # exactly one; used by prompt graders
+  judges: [gpt-5.6-sol]          # exactly one; used by prompt graders; must be from another model family than every answer model
 improvementAgent:
   enabled: true                  # false behaves like --baseline-only
   runner: copilot-cli            # optional (default); the only runner so far

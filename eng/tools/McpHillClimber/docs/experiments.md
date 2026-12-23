@@ -5,6 +5,10 @@
 These are the example specs with their own evals and labs. Run the commands from
 `eng/tools/McpHillClimber` after `npm ci` (see the [README](../README.md#setup)).
 
+The specs use Claude answer models and a GPT judge (`gpt-5.6-sol`). Earlier runs, including any results
+quoted below, used `claude-sonnet-5` as the judge, so compare their `prompt` grader results with newer runs
+only as a rough guide.
+
 ## kql-errors
 
 `specs/kql-errors.yaml` targets KQL errors from `monitor_resource_log_query` and

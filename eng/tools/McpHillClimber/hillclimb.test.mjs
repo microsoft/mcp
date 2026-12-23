@@ -16,9 +16,9 @@ const spec = () => loadSpec(specFile("functions-vnet"));
 const trial = (scenario, passed, model = "m") => ({ scenario, model, passed, score: Number(passed), mcpInvoked: true, executionError: false });
 
 test("bundled specs are valid", () => {
-    validateSpec(spec());
-    validateSpec(loadSpec(specFile("appconfig-smoke")));
-    validateSpec(loadSpec(specFile("kql-errors")));
+    for (const file of fs.readdirSync(new URL("specs/", import.meta.url)).filter(name => name.endsWith(".yaml"))) {
+        validateSpec(loadSpec(specFile(path.basename(file, ".yaml"))));
+    }
 });
 
 test("resolveSpecPath maps bare names to specs/ and resolves paths from the npm invocation directory", () => {
@@ -90,6 +90,8 @@ test("validateSpec rejects editable paths outside MCP sources or containing eval
     const evaluations = { ...spec().evaluations, root: "tools/Azure.Mcp.Tools.Kusto/tests" };
     assert.throws(() => validateSpec({ ...spec(), evaluations }), /must not contain evaluations.root/);
     assert.throws(() => validateSpec({ ...spec(), models: { answers: ["a"], judges: ["j1", "j2"] } }), /exactly one judge/);
+    assert.throws(() => validateSpec({ ...spec(), models: { answers: ["claude-sonnet-5", "gpt-5.6-sol"], judges: ["GPT-6-sol"] } }),
+        /judge model GPT-6-sol is from the same family as the answer model\(s\) gpt-5\.6-sol\./);
     assert.throws(() => validateSpec({ ...spec(), improvementAgent: { ...spec().improvementAgent, runner: "other" } }), /runner must be one of: copilot-cli/);
 });
 

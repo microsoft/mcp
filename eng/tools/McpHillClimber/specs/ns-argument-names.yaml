@@ -34,7 +34,7 @@ evaluations:
     - ns-argument-names/heldout.eval.yaml   # kusto (query, table schema), cosmos, servicebus, search, aks
 models:
   answers: [claude-sonnet-5]
-  judges: [claude-sonnet-5]   # required by the schema; these evals use only deterministic graders
+  judges: [gpt-5.6-sol]   # required by the schema; these evals use only deterministic graders
 
 improvementAgent:
   enabled: true
