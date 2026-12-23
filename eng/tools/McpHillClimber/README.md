@@ -225,6 +225,7 @@ point.
 | `functions-vnet.yaml` | Diagnosing Function App networking | Pass-rate objective with a [lab fixture](docs/labs/functions-vnet.md) |
 | `kql-errors.yaml` | Azure Monitor log queries | `toolFailures` objective with held-out evals ([details](docs/experiments.md#kql-errors)) |
 | `storage-network-acls.yaml` | Reporting a storage account's network rules | Pass-rate objective with a healthy control in held-out evals ([details](docs/experiments.md#storage-network-acls); [lab](docs/labs/storagesync.md)) |
+| `storagesync-sync-errors.yaml` | Reporting a File Sync server endpoint's sync error code | Pass-rate objective whose gate requires the code from MCP output ([details](docs/experiments.md#storagesync-sync-errors); [lab](docs/labs/storagesync.md)) |
 
 ## Documentation
 
@@ -232,7 +233,7 @@ point.
 | --- | --- |
 | [How the hill-climber works](docs/how-it-works.md) | The loops, how the improvement agent and agent under test are isolated, skills and az CLI, acceptance, and reducing failed tool calls |
 | [Authoring experiments](docs/authoring.md) | Adding an experiment, the spec reference, writing evaluations, and Azure resources for evals |
-| [Example experiments](docs/experiments.md) | The kql-errors and storage-network-acls experiments |
+| [Example experiments](docs/experiments.md) | The kql-errors, storage-network-acls, and storagesync-sync-errors experiments |
 | [Functions VNet lab](docs/labs/functions-vnet.md), [StorageSync lab](docs/labs/storagesync.md) | Deploying the lab fixtures the example evals run against |
 
 ## Tests
