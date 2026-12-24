@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "`pricing get` now matches `--sku` against both `armSkuName` and `skuName`, so SKUs such as App Service plans that only carry the SKU in `skuName` return their prices instead of an empty list"
