@@ -8,6 +8,7 @@ using Microsoft.Mcp.Tests.Attributes;
 using Microsoft.Mcp.Tests.Client;
 using Microsoft.Mcp.Tests.Client.Helpers;
 using Microsoft.Mcp.Tests.Generated.Models;
+using Microsoft.Mcp.Tests.Helpers;
 using Xunit;
 
 namespace Azure.Mcp.Tools.AzureBackup.Tests;
@@ -2829,14 +2830,38 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
             storageAccountName = storageAccountName[..24];
         }
 
-        // File share datasource ID format for RSV matching
-        var datasourceId = $"/subscriptions/{Settings.SubscriptionId}/resourceGroups/{Settings.ResourceGroupName}/providers/Microsoft.Storage/storageAccounts/{storageAccountName}/fileServices/default/shares/{Settings.ResourceBaseName}-share";
+        // Playback sanitizes the entire storage account and share names, including their suffixes.
+        var account = TestMode == TestMode.Playback ? Settings.ResourceBaseName : storageAccountName;
+        var shareName = TestMode == TestMode.Playback ? Settings.ResourceBaseName : $"{Settings.ResourceBaseName}-share";
+        var storageAccountId = $"/subscriptions/{Settings.SubscriptionId}/resourceGroups/{Settings.ResourceGroupName}/providers/Microsoft.Storage/storageAccounts/{account}";
+        var datasourceId = $"{storageAccountId}/fileServices/default/shares/{shareName}";
+
+        var listing = await CallToolAsync(
+            "azurebackup_protecteditem_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "tenant", Settings.TenantId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "vault-type", "rsv" }
+            });
+
+        var share = Assert.Single(listing.AssertProperty("protectedItems").EnumerateArray(), item =>
+            item.TryGetProperty("datasourceId", out var source) &&
+            string.Equals(source.GetString(), storageAccountId, StringComparison.OrdinalIgnoreCase) &&
+            item.AssertProperty("details").AssertProperty("friendlyName").GetString() == shareName);
+        var details = share.AssertProperty("details");
+        Assert.True(details.AssertProperty("isScheduledForDeferredDelete").GetBoolean());
+        Assert.True(details.AssertProperty("deferredDeletedOn").TryGetDateTimeOffset(out _));
+        Assert.NotEmpty(details.AssertProperty("deferredDeleteTimeRemaining").GetString()!);
 
         var result = await CallToolAsync(
             "azurebackup_protecteditem_undelete",
             new()
             {
                 { "subscription", Settings.SubscriptionId },
+                { "tenant", Settings.TenantId },
                 { "resource-group", Settings.ResourceGroupName },
                 { "vault", vaultName },
                 { "datasource-id", datasourceId },

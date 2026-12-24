@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.ClientModel.Primitives;
 using System.Reflection;
 
 using Azure;
@@ -145,6 +146,45 @@ public class ProtectedItemContractParityTests
         Assert.NotNull(mapped.Details);
         Assert.Equal(mapped.ProtectionStatus, mapped.Details!.ProtectionStatus);
         Assert.Equal(mapped.DatasourceType, mapped.Details.WorkloadType);
+    }
+
+    [Fact]
+    public void RsvFileShareMapper_MapsSoftDeleteState()
+    {
+        // Shape returned by the service for an Azure Files item after stop protection with delete data.
+        const string softDeletedFileShare = """
+            {
+              "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.RecoveryServices/vaults/vault1/backupFabrics/Azure/protectionContainers/StorageContainer;Storage;rg;sa1/protectedItems/AzureFileShare;A1E4C5711C165B29E17ACD5D45C78649226A9080743C533C76A59D7826414BF7",
+              "name": "AzureFileShare;A1E4C5711C165B29E17ACD5D45C78649226A9080743C533C76A59D7826414BF7",
+              "type": "Microsoft.RecoveryServices/vaults/backupFabrics/protectionContainers/protectedItems",
+              "properties": {
+                "protectedItemType": "AzureFileShareProtectedItem",
+                "backupManagementType": "AzureStorage",
+                "workloadType": "AzureFileShare",
+                "containerName": "StorageContainer;Storage;rg;sa1",
+                "friendlyName": "share1",
+                "protectionState": "ProtectionStopped",
+                "lastBackupStatus": "Completed",
+                "isScheduledForDeferredDelete": true,
+                "deferredDeleteTimeInUTC": "2026-12-01T12:52:17.074099Z",
+                "deferredDeleteTimeRemaining": "13.23:58:47.0195480",
+                "softDeleteRetentionPeriod": 14
+              }
+            }
+            """;
+
+        var data = ModelReaderWriter.Read<BackupProtectedItemData>(
+            BinaryData.FromString(softDeletedFileShare),
+            new ModelReaderWriterOptions("J"),
+            AzureResourceManagerRecoveryServicesBackupContext.Default);
+
+        var mapped = RsvBackupOperations.MapToProtectedItemInfo(data!);
+
+        Assert.NotNull(mapped.Details);
+        Assert.Equal("ProtectionStopped", mapped.Details!.ProtectionState);
+        Assert.True(mapped.Details.IsScheduledForDeferredDelete);
+        Assert.Equal(DateTimeOffset.Parse("2026-12-01T12:52:17.074099Z"), mapped.Details.DeferredDeletedOn);
+        Assert.Equal("13.23:58:47.0195480", mapped.Details.DeferredDeleteTimeRemaining);
     }
 
     [Fact]
