@@ -195,6 +195,15 @@ resource testFileShare 'Microsoft.Storage/storageAccounts/fileServices/shares@20
   }
 }
 
+// The post-deployment script soft-deletes the other share's backup for the undelete test.
+resource protectionTestShare 'Microsoft.Storage/storageAccounts/fileServices/shares@2023-05-01' = {
+  parent: testFileService
+  name: '${baseName}-protect'
+  properties: {
+    shareQuota: 1
+  }
+}
+
 // Storage Account Backup Contributor for the test app on the storage account
 resource storageBackupContributorRoleDef 'Microsoft.Authorization/roleDefinitions@2018-01-01-preview' existing = {
   scope: subscription()
@@ -214,6 +223,7 @@ resource appStorageBackupContributorRoleAssignment 'Microsoft.Authorization/role
 output storageAccountId string = testStorageAccount.id
 output storageAccountName string = testStorageAccount.name
 output fileShareName string = testFileShare.name
+output protectionTestShareName string = protectionTestShare.name
 
 // ─── Resources for CosmosDB Backup E2E Tests ───
 
