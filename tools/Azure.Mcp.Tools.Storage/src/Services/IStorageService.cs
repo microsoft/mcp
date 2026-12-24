@@ -72,4 +72,14 @@ public interface IStorageService
         string? cursor = null,
         string? tenant = null,
         CancellationToken cancellationToken = default);
+
+    Task<TableEntityQueryResult> QueryTableEntities(
+       string account,
+       string table,
+       string? filter = null,
+       string[]? select = null,
+       int top = 100,
+       string? continuationToken = null,
+       string? tenant = null,
+       CancellationToken cancellationToken = default);
 }

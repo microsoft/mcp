@@ -205,6 +205,16 @@ resource appTableRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04
   }
 }
 
+resource appTableContributorRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid('storage-table-data-contributor', testApplicationOid, storageAccount.id)
+  scope: storageAccount
+  properties: {
+    principalId: testApplicationOid
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3')
+    description: 'Table data access for entity query tests'
+  }
+}
+
 output vmName string = diskTestVm.name
 output vmResourceId string = diskTestVm.id
 output diskTestVmSize string = vmSize

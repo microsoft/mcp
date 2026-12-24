@@ -30,6 +30,8 @@ namespace Azure.Mcp.Tools.Storage.Commands;
 [JsonSerializable(typeof(StorageAccountInfo))]
 [JsonSerializable(typeof(StorageAccountNetworkRuleSet))]
 [JsonSerializable(typeof(StorageAccountResult))]
+[JsonSerializable(typeof(TableEntityQueryCommand.TableEntityQueryCommandResult))]
+[JsonSerializable(typeof(TableEntityQueryResult))]
 [JsonSerializable(typeof(TableListCommand.TableListCommandResult))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal sealed partial class StorageJsonContext : JsonSerializerContext

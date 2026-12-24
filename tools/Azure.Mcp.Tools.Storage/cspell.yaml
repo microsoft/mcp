@@ -7,12 +7,15 @@ version: "0.2"
 import:
   - ../../.vscode/cspell.json
 words:
+  - aqid
+  - Brien
   - existingaccount
   - existingcontainer
   - invalidaccess
   - maxresults
   - nonexistentaccount
   - nonexistentrg
+  - querytest
   - restype
   - tapansing
   - testacct
