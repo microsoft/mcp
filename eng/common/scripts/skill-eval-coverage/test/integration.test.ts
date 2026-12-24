@@ -177,7 +177,7 @@ test("write-enabled reporter uses only default-branch code, no PR artifacts or c
   assert.equal(checkout.with.ref, "${{ github.event.repository.default_branch }}");
   assert.equal(checkout.with["persist-credentials"], false);
   assert.equal(checkout.with["sparse-checkout-cone-mode"], false);
-  assert.equal(checkout.with["sparse-checkout"], "/.github/skill-eval-coverage.json\n/eng/common/scripts/skill-eval-coverage/\n");
+  assert.equal(checkout.with["sparse-checkout"], "/.github/skill-eval-coverage.json\n/package.json\n/eng/common/scripts/skill-eval-coverage/\n");
   assert.equal(workflow.concurrency["cancel-in-progress"], false);
   assert.ok(job.steps.some((step: WorkflowStep) => step.run?.endsWith("github.ts --post-comment")));
   assert.ok(job.steps.every((step: WorkflowStep) => !step.uses?.includes("download-artifact") && !step.run?.includes("vally eval")));
@@ -221,9 +221,10 @@ test("script tests have a separate read-only workflow and all checker installs u
   for (const [file, name] of [["skill-eval.yml", "skill-eval-coverage"], ["skill-eval-coverage-comment.yml", "comment"],
     ["skill-eval-coverage-tests.yml", "test"]]) {
     const workflow = parse(fs.readFileSync(path.join(repoRoot, ".github/workflows", file), "utf8"));
-    const install = workflow.jobs[name].steps.find((step: WorkflowStep) => step.run?.includes("pnpm.mjs"));
+    const steps = workflow.jobs[name].steps;
+    assert.ok(steps.some((step: WorkflowStep) => step.uses?.startsWith("pnpm/action-setup@")), file);
+    const install = steps.find((step: WorkflowStep) => step.run?.includes("--ignore-workspace install"));
     assert.ok(install, file);
-    assert.match(install.run, /pnpm@12\.6\.0/);
     assert.match(install.run, /--ignore-workspace install --pm-on-fail=ignore --frozen-lockfile --prod --ignore-scripts/);
     assert.equal(install.env, undefined, "checker dependency installs must not receive the GitHub token");
   }
