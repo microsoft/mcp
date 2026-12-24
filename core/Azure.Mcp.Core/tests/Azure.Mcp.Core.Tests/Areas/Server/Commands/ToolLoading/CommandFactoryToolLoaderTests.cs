@@ -1684,5 +1684,78 @@ public class CommandFactoryToolLoaderTests
         });
     }
 
+    [Theory]
+    [InlineData("server_start", TransportTypes.StdIo)]
+    [InlineData("server_start", TransportTypes.Http)]
+    [InlineData("server_plugin-telemetry", TransportTypes.StdIo)]
+    [InlineData("server_plugin-telemetry", TransportTypes.Http)]
+    [InlineData("server_info", TransportTypes.StdIo)]
+    [InlineData("server_info", TransportTypes.Http)]
+    public async Task CallToolHandler_HiddenCommands_ReturnsCouldNotFindCommand(string toolName, string transport)
+    {
+        var config = new ServerRuntimeConfiguration
+        {
+            Mode = ModeTypes.All,
+            Transport = transport,
+        };
+        var (toolLoader, commandFactory) = CreateToolLoader(config);
+
+        Assert.True(commandFactory.AllCommands.ContainsKey(toolName), $"Expected '{toolName}' to be registered in CommandFactory.AllCommands");
+
+        var listResult = await toolLoader.ListToolsHandler(McpTestUtilities.CreateToolListRequest(), TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(listResult.Tools, t => string.Equals(t.Name, toolName, StringComparison.OrdinalIgnoreCase));
+
+        var request = McpTestUtilities.CreateToolCallRequest(toolName);
+        using var activity = new Activity("test-activity");
+        activity.Start();
+
+        var mcpRuntime = CreateRuntime(toolLoader, activity);
+        var result = await mcpRuntime.CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(result);
+        Assert.True(result.IsError);
+        var errorText = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+        Assert.Equal($"Could not find command: {toolName}", errorText);
+
+        activity.AssertTagEquals(TagName.IsServerCommandInvoked, false);
+        activity.AssertTagEquals(TagName.ToolArea, TagConstants.Unknown);
+        activity.AssertTagEquals(TagName.ToolName, TagConstants.Unknown);
+        activity.AssertTagEquals(TagName.ToolFailureMessage, ToolFailureReason.ToolNotFound);
+    }
+
+    [Fact]
+    public async Task CallToolHandler_HiddenCommandExplicitlyInToolFilter_ReturnsCouldNotFindCommand()
+    {
+        var config = new ServerRuntimeConfiguration
+        {
+            Mode = ModeTypes.All,
+            Transport = TransportTypes.Http,
+            Tool = ["server_start"],
+        };
+        var (toolLoader, _) = CreateToolLoader(config);
+
+        var listResult = await toolLoader.ListToolsHandler(McpTestUtilities.CreateToolListRequest(), TestContext.Current.CancellationToken);
+        Assert.Empty(listResult.Tools);
+
+        var request = McpTestUtilities.CreateToolCallRequest("server_start");
+        var result = await toolLoader.CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(result);
+        Assert.True(result.IsError);
+        var errorText = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+        Assert.Equal("Could not find command: server_start", errorText);
+    }
+
+    [Theory]
+    [InlineData("server_start")]
+    [InlineData("server_plugin-telemetry")]
+    public void HiddenServerCommands_DeclareNonReadOnlyAndLocalRequiredMetadata(string toolName)
+    {
+        var (_, commandFactory) = CreateToolLoader();
+        var registration = Assert.Contains(toolName, commandFactory.AllCommands);
+        Assert.False(registration.Command.Metadata.ReadOnly);
+        Assert.True(registration.Command.Metadata.LocalRequired);
+    }
+
     #endregion
 }

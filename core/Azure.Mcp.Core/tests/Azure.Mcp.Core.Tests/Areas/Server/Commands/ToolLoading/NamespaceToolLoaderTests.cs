@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Mcp.Core.Areas.Server;
+using Microsoft.Mcp.Core.Areas.Server.Commands;
 using Microsoft.Mcp.Core.Areas.Server.Commands.Discovery;
 using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
 using Microsoft.Mcp.Core.Areas.Server.Options;
@@ -1765,6 +1766,54 @@ public sealed class NamespaceToolLoaderTests : IAsyncDisposable
             .ToList();
 
         return namespaces.FirstOrDefault() ?? "storage";
+    }
+
+    [Fact]
+    public async Task CallToolHandler_HiddenCommandInNamespace_RejectsCommand()
+    {
+        var visibleCommand = Substitute.For<IBaseCommand>();
+        visibleCommand.Id.Returns("visible-cmd-id");
+        visibleCommand.Name.Returns("list");
+        visibleCommand.Title.Returns("Visible Command");
+        visibleCommand.Description.Returns("A visible command");
+        visibleCommand.Metadata.Returns(new ToolMetadata { ReadOnly = true });
+        visibleCommand.GetCommand().Returns(new Command("list", "A visible command"));
+
+        var hiddenCommand = new ServerStartCommand();
+
+        var group = new CommandGroup("demo", "Demo namespace");
+        group.AddCommand("list", visibleCommand);
+        group.AddCommand("start", hiddenCommand);
+        var rootGroup = new CommandGroup("azmcp", "Root");
+        rootGroup.AddSubGroup(group);
+
+        var commandFactory = Substitute.For<ICommandFactory>();
+        commandFactory.RootGroup.Returns(rootGroup);
+        commandFactory.GroupCommands(Arg.Any<string[]>())
+            .Returns(new Dictionary<string, CommandRegistration>
+            {
+                ["demo_list"] = new CommandRegistration(visibleCommand, "demo"),
+                ["demo_start"] = new CommandRegistration(hiddenCommand, "demo"),
+            });
+
+        var options = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration
+        {
+            Mode = ModeTypes.NamespaceProxy,
+        });
+        var toolLoader = new NamespaceToolLoader(
+            new CommandContextAccessor(),
+            commandFactory,
+            options,
+            _logger);
+
+        var request = McpTestUtilities.CreateToolCallRequest("demo", new Dictionary<string, object?>
+        {
+            ["command"] = "demo_start",
+        });
+
+        var result = await toolLoader.CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        BaseToolLoaderTests.AssertUnknownCommandResult(result, "demo", "demo_start", "demo_list");
     }
 
     public async ValueTask DisposeAsync()

@@ -682,7 +682,7 @@ public sealed class NamespaceToolLoader(
                 return [];
             }
 
-            IReadOnlyList<Tool> list = namespaceCommands
+            IReadOnlyList<Tool> list = CommandFactory.GetVisibleCommands(namespaceCommands)
                 .Where(kvp => !configuration.Value.ReadOnly || kvp.Value.Command.Metadata.ReadOnly)
                 .Where(kvp => !configuration.Value.IsHttpMode || !kvp.Value.Command.Metadata.LocalRequired)
                 .Select(kvp => CreateToolFromCommand(kvp.Key, kvp.Value.Command))

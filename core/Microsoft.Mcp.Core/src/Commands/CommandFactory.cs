@@ -676,6 +676,12 @@ public class CommandFactory : ICommandFactory
         : currentPrefix + Separator + additional;
 
     /// <summary>
+    /// Determines whether the command's executable type is marked with <see cref="HiddenCommandAttribute"/>.
+    /// </summary>
+    internal static bool IsHiddenCommand(IBaseCommand command) =>
+        command.GetType().GetCustomAttribute<HiddenCommandAttribute>() != null;
+
+    /// <summary>
     /// Orders registrations by routing name and excludes commands marked as hidden.
     /// </summary>
     /// <param name="commands">The registrations to expose through discovery or learn responses.</param>
@@ -684,7 +690,7 @@ public class CommandFactory : ICommandFactory
     internal static IEnumerable<KeyValuePair<string, CommandRegistration>> GetVisibleCommands(IEnumerable<KeyValuePair<string, CommandRegistration>> commands)
     {
         return commands
-            .Where(kvp => kvp.Value.Command.GetType().GetCustomAttribute<HiddenCommandAttribute>() == null)
+            .Where(kvp => !IsHiddenCommand(kvp.Value.Command))
             .OrderBy(kvp => kvp.Key);
     }
 }

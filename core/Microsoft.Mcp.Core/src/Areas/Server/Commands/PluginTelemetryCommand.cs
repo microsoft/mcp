@@ -38,7 +38,7 @@ namespace Microsoft.Mcp.Core.Areas.Server.Commands;
     Idempotent = false,
     OpenWorld = false,
     ReadOnly = false,
-    LocalRequired = false,
+    LocalRequired = true,
     Secret = false)]
 public sealed class PluginTelemetryCommand(
     IPluginFileReferenceAllowlistProvider fileReferenceAllowlistProvider,
