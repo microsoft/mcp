@@ -121,7 +121,11 @@ public class PricingService(
 
         if (!string.IsNullOrEmpty(sku))
         {
-            filters.Add($"armSkuName eq '{EscapeODataValue(sku)}'");
+            // Some meters (for example App Service plans) have a blank armSkuName and carry the
+            // SKU in skuName instead, so match either field. Parenthesize the "or" so it stays
+            // grouped when the other filters are joined with "and".
+            var escapedSku = EscapeODataValue(sku);
+            filters.Add($"(armSkuName eq '{escapedSku}' or skuName eq '{escapedSku}')");
         }
 
         if (!string.IsNullOrEmpty(service))
