@@ -4,6 +4,7 @@
 using System.ClientModel.Primitives;
 using System.Net;
 using Azure.Core;
+using Azure.Identity;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tests.Helpers;
 using Azure.Mcp.Tools.AzureBackup.Services;
@@ -136,6 +137,7 @@ public class ProtectOperationIdExtractionTests
     [InlineData("other-account")]
     [InlineData("ambiguous")]
     [InlineData("denied")]
+    [InlineData("authentication-failed")]
     public async Task ProtectFileShare_UnresolvedNamePreservesAcceptedOperation(string scenario)
     {
         var items = scenario switch
@@ -148,8 +150,17 @@ public class ProtectOperationIdExtractionTests
         var requests = new List<(HttpMethod Method, string Path)>();
         using var handler = CreateRsvHandler(requests, items);
         using var client = new HttpClient(handler);
+        var service = CreateAzureService(client);
+        if (scenario == "authentication-failed")
+        {
+            var credential = await service.GetTokenCredentialAsync(null, TestContext.Current.CancellationToken);
+            credential.GetTokenAsync(Arg.Any<TokenRequestContext>(), Arg.Any<CancellationToken>())
+                .Returns(_ => requests.Any(r => r.Path.EndsWith("/backupJobs"))
+                    ? throw new AuthenticationFailedException("Could not acquire a token for the item lookup.")
+                    : new AccessToken("test-token", DateTimeOffset.UtcNow.AddHours(1)));
+        }
 
-        var result = await new RsvBackupOperations(CreateAzureService(client)).ProtectItemAsync(
+        var result = await new RsvBackupOperations(service).ProtectItemAsync(
             VaultName, ResourceGroup, Subscription, ShareId, "policy", Container, "afs", null, null,
             TestContext.Current.CancellationToken);
 

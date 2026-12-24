@@ -4,6 +4,7 @@
 using System.Net;
 using Azure.Core;
 using Azure.Core.Pipeline;
+using Azure.Identity;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.AzureBackup.Models;
 using Azure.ResourceManager;
@@ -322,7 +323,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
                     return outcome with { ProtectedItemName = name };
                 }
             }
-            catch (Exception ex) when (ex is RequestFailedException or HttpRequestException or IOException
+            catch (Exception ex) when (ex is AuthenticationFailedException or RequestFailedException or HttpRequestException or IOException
                 or InvalidDataException or System.Text.Json.JsonException ||
                 (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
             {
