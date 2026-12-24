@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using Azure;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
 using Azure.Mcp.Tools.AzureBackup.Options.Security;
@@ -141,6 +142,8 @@ public sealed class SecurityConfigureEncryptionCommand(ILogger<SecurityConfigure
 
     protected override HttpStatusCode GetStatusCode(Exception ex) => ex switch
     {
+        // Vault-type detection wraps the denied Azure probe; keep its 401/403.
+        UnauthorizedAccessException { InnerException: RequestFailedException { Status: 401 or 403 } innerRfEx } => (HttpStatusCode)innerRfEx.Status,
         UnauthorizedAccessException => HttpStatusCode.Forbidden,
         ArgumentException or FormatException => HttpStatusCode.BadRequest,
         RequestFailedException reqEx => (HttpStatusCode)reqEx.Status,
