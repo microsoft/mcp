@@ -3,6 +3,8 @@
 
 // cSpell:ignore advisorresources resourcecontainers isnotnull lookback leftouter todatetime strcmp Recomm tobool todouble tolower toreal
 
+using Microsoft.Mcp.Core.Helpers;
+
 namespace Azure.Mcp.Tools.Optimization.Services;
 
 /// <summary>
@@ -14,8 +16,6 @@ internal static class OptimizationKqlQueries
 {
     /// <summary>Advisor recommendation type id for "Review disks that are not attached to a VM".</summary>
     public const string UnattachedDiskRecommendationTypeId = "48eda464-1485-4dcf-a674-d0905df5054a";
-
-    private static string EscapeKql(string value) => value.Replace("'", "''", StringComparison.Ordinal);
 
     // Shared filters so the curated list and the unattached-disk summary hide the same recommendations.
     // Joined on stableId: suppressions (snoozed/dismissed) that have not yet expired.
@@ -52,7 +52,7 @@ advisorresources
     public static string BuildSubscriptionIdByNameQuery(string subscriptionName) =>
         "resourcecontainers " +
         "| where type =~ 'microsoft.resources/subscriptions' " +
-        $"| where name contains '{EscapeKql(subscriptionName)}' " +
+        $"| where name contains '{KqlSanitizer.EscapeStringValue(subscriptionName)}' " +
         "| project subscriptionId, tenantId, name";
 
     /// <summary>ARG query returning the alternative resize/SKU options for a compute resource.</summary>
@@ -60,7 +60,7 @@ advisorresources
         "advisorresources " +
         "| where type =~ 'microsoft.advisor/recommendations' " +
         "| where isempty(properties.serviceGroupId) " +
-        $"| where properties.resourceMetadata.resourceId =~ '{EscapeKql(resourceId)}' " +
+        $"| where properties.resourceMetadata.resourceId =~ '{KqlSanitizer.EscapeStringValue(resourceId)}' " +
         $"| where properties.category == 'Cost'" +
         "| extend alternatives = parse_json(properties.extendedProperties.alternatives) " +
         "| project alternatives";
@@ -70,7 +70,7 @@ advisorresources
         "advisorresources " +
         "| where type =~ 'microsoft.advisor/recommendations' " +
         "| where isempty(properties.serviceGroupId) " +
-        $"| where properties.resourceMetadata.resourceId == '{EscapeKql(resourceId)}' " +
+        $"| where properties.resourceMetadata.resourceId == '{KqlSanitizer.EscapeStringValue(resourceId)}' " +
         $"| where properties.category == 'Cost'" +
         "| project id, resourceGroup, subscriptionId,properties = bag_remove_keys(properties, dynamic(['impact']))";
 
