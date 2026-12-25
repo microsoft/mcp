@@ -707,7 +707,7 @@ var httpContext = _httpContextAccessor.HttpContext;
 The Azure MCP Server can proxy to external MCP servers via `registry.json`:
 
 ```json
-// core/Azure.Mcp.Core/src/Areas/Server/Resources/registry.json
+// servers/Azure.Mcp.Server/src/Resources/registry.json
 {
   "servers": {
     "documentation": {

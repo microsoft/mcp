@@ -111,7 +111,7 @@ A **namespace** is a top-level command group (e.g., `storage`, `keyvault`, `sql`
 1. **Create the toolset project** following the standard layout above
 2. **Implement `{Toolset}Setup.cs`** as an `IAreaSetup` — exposes `Name` (lowercase, no dashes), `Title`, registers services in `ConfigureServices`, builds command tree in `RegisterCommands`
 3. **Register in `Program.cs`** `RegisterAreas()` — keep alphabetically sorted
-4. **Add to solution files**: `eng/scripts/Update-Solutions.ps1 -All`
+4. **Add to solution files**: `eng/scripts/Update-Solution.ps1 -All`
 5. **Verify AOT compatibility**: `./eng/scripts/Build-Local.ps1 -IncludeNative`
 
 > For the full end-to-end workflow, invoke `/skills add-azure-mcp-tools` in Copilot Chat.
@@ -130,7 +130,7 @@ Commands follow the pattern: `azmcp <service> <resource> <operation>`
    This provides the complete phased workflow: scaffolding → implementation → testing → documentation → PR checklist.
 3. **Register the project** in solution files:
    ```powershell
-   eng/scripts/Update-Solutions.ps1 -All
+   eng/scripts/Update-Solution.ps1 -All
    ```
 4. **Update documentation**:
    - Add command to `servers/Azure.Mcp.Server/docs/azmcp-commands.md`
@@ -300,7 +300,7 @@ You can duplicate an existing configuration to debug your own new command.
 5. **Not running `Update-AzCommandsMetadata.ps1`** — CI will fail
 6. **Submitting multiple tools in one PR** — slows down review significantly
 7. **Using `CommandUnitTestsBase` for subscription commands** — use `SubscriptionCommandUnitTestsBase` instead
-8. **Skipping `eng/scripts/Update-Solutions.ps1 -All`** after adding a new project — solution files won't include it
+8. **Skipping `eng/scripts/Update-Solution.ps1 -All`** after adding a new project — solution files won't include it
 9. **Hardcoding cloud URLs** — use `AzureService.CloudConfiguration.CloudType` switch for sovereign cloud support
 
 ## Standard Commands Reference
@@ -314,7 +314,7 @@ You can duplicate an existing configuration to debug your own new command.
 | Spelling | `.\eng\common\spelling\Invoke-Cspell.ps1` |
 | Specific tests | `dotnet test --filter "FullyQualifiedName~{TestClass}"` |
 | Update metadata | `.\eng\scripts\Update-AzCommandsMetadata.ps1` |
-| Update solutions | `eng/scripts/Update-Solutions.ps1 -All` |
+| Update solutions | `eng/scripts/Update-Solution.ps1 -All` |
 | AOT build | `./eng/scripts/Build-Local.ps1 -IncludeNative` |
 | Install git hooks | `./eng/scripts/Install-GitHooks.ps1` |
 
