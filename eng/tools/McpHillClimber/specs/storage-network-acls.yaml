@@ -24,6 +24,8 @@ target:
 
 evaluations:
   root: eng/tools/McpHillClimber/evals
+  healthyControls:
+    - "Verify suspected File Sync outage (healthy control)"
   params: {}
   development:
     - storage-network-acls/dev.eval.yaml
