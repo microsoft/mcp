@@ -21,7 +21,7 @@
 - Follow the [contribution guidelines](https://github.com/microsoft/mcp/blob/main/CONTRIBUTING.md)
 - Include appropriate documentation
 - Include tests that cover your changes
-- Update CHANGELOG.md with your changes
+- Add a changelog entry file with your changes (see `docs/changelog-entries.md`)
 - Run `.\eng\common\spelling\Invoke-Cspell.ps1`
 - Create the auto-generated PR body as normal, but `copilot` should add an additional section after all of its regular PR body content. The contents should be:
   ```
