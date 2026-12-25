@@ -36,6 +36,7 @@ evaluations:
   root: eng/tools/McpHillClimber/evals   # repository-relative
   params: { RESOURCE_GROUP: my-lab-rg }  # optional ${NAME} values
   development: [my-area/a.eval.yaml]     # relative to root; drive improvement
+  healthyControls: ["Check a healthy system"]  # optional; exact stimulus names
   heldOut: [my-area/b.eval.yaml]         # optional; only confirm an accepted candidate
 models:
   answers: [claude-sonnet-5]     # every model is evaluated; none may regress
@@ -79,6 +80,11 @@ limits:                          # checked before any work starts, except durati
   maxJudgeCalls: 100
   maxDurationMinutes: 240
 ```
+
+Use `evaluations.healthyControls` for prompts where the correct answer is that nothing is wrong.
+Each name must match a stimulus in a development or held-out evaluation. For each matching prompt,
+the pass rate must stay at or above baseline for each evaluation file and answer model, even when
+other prompts improve. This also applies to refinements and to specs with `heldOutAcceptance`.
 
 Review an accepted patch like any other PR, including docs, changelog entries, and recorded tests.
 
