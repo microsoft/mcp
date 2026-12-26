@@ -1,3 +1,0 @@
-changes:
-  - section: "Features Added"
-    description: "`functionapp get` now returns each Function App's `kind`, VNet integration subnet resource ID (`virtualNetworkSubnetId`), and, for Flex Consumption apps, a `flexConsumption` block with deployment package storage (type, URL, authentication type), runtime, maximum instance count, and instance memory. `vnetRouteAllEnabled` is returned only for non-Flex plans, because Flex Consumption always routes VNet-integrated outbound traffic through the VNet."

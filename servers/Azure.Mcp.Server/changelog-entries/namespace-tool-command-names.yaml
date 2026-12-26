@@ -1,3 +1,0 @@
-changes:
-  - section: Other Changes
-    description: Namespace tool descriptions now list the exact command names they accept (for example `storage_account_get`), so agents no longer guess CLI-style names such as `account get` on their first call.
