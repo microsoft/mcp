@@ -6,6 +6,7 @@ using Azure.Mcp.Tools.Sql.Commands.Database;
 using Azure.Mcp.Tools.Sql.Commands.ElasticPool;
 using Azure.Mcp.Tools.Sql.Commands.EntraAdmin;
 using Azure.Mcp.Tools.Sql.Commands.FirewallRule;
+using Azure.Mcp.Tools.Sql.Commands.SensitivityLabel;
 using Azure.Mcp.Tools.Sql.Commands.Server;
 using Azure.Mcp.Tools.Sql.Models;
 using Azure.Mcp.Tools.Sql.Services.Models;
@@ -25,12 +26,14 @@ namespace Azure.Mcp.Tools.Sql.Commands;
 [JsonSerializable(typeof(FirewallRuleCreateCommand.FirewallRuleCreateResult))]
 [JsonSerializable(typeof(FirewallRuleDeleteCommand.FirewallRuleDeleteResult))]
 [JsonSerializable(typeof(FirewallRuleListCommand.FirewallRuleListResult))]
+[JsonSerializable(typeof(SensitivityLabelListCommand.SensitivityLabelListResult))]
 [JsonSerializable(typeof(ServerCreateCommand.ServerCreateResult))]
 [JsonSerializable(typeof(ServerDeleteCommand.ServerDeleteResult))]
 [JsonSerializable(typeof(ServerGetCommand.ServerGetCommandResult))]
 [JsonSerializable(typeof(SqlDatabase))]
 [JsonSerializable(typeof(SqlDatabaseData))]
 [JsonSerializable(typeof(SqlDatabaseProperties))]
+[JsonSerializable(typeof(SqlDatabaseSensitivityLabel))]
 [JsonSerializable(typeof(SqlElasticPool))]
 [JsonSerializable(typeof(SqlFirewallRuleData))]
 [JsonSerializable(typeof(SqlServer))]
