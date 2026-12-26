@@ -548,7 +548,8 @@ azmcp advisor recommendation list [--subscriptions <subscription1> [<subscriptio
                                   [--tracking-ids <tracking-id1> <tracking-id2> ...] \
                                   [--retirement-date <eq|lt|le|gt|ge>:<yyyy-MM-dd>] \
                                   [--show-prioritization-signals <true|false>] \
-                                  [--minimum-savings <amount>]
+                                  [--minimum-savings <amount>] \
+                                  [--tenant <tenant>]
 ```
 
 #### Recommendation list behavior
