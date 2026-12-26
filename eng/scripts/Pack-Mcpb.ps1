@@ -43,6 +43,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/../common/scripts/common.ps1"
+. "$PSScriptRoot/helpers/McpbHelpers.ps1"
 
 $RepoRoot = $RepoRoot.Path.Replace('\', '/')
 $ignoreMissingArtifacts = $env:TF_BUILD -ne 'true'
@@ -219,6 +220,8 @@ Processing MCPB packaging:
             $exitCode = 1
             continue
         }
+
+        Set-McpbEntryPointPermissions -Path $mcpbFilePath -EntryPoint $manifest.server.entry_point -OperatingSystem $platform.operatingSystem
 
         # Get file size for reporting
         $fileSize = (Get-Item $mcpbFilePath).Length

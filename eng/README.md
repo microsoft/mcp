@@ -248,6 +248,8 @@ Zip files for each server in a release are added to the GitHub release assets.
 
 MCPB files are signed MCP bundles that can be installed directly into Claude Desktop with a single click. Each platform (win-x64, linux-x64, osx-x64, osx-arm64) produces a separate `.mcpb` file containing trimmed server binaries. The bundles are signed using ESRP's Pkcs7DetachedSign operation and verified with the `mcpb verify` CLI.
 
+For macOS and Linux targets, `Pack-Mcpb.ps1` sets the execute bits on the manifest's entry point in the unsigned archive. This must happen before signing so that the installed server can start without a manual permission change.
+
 Signing pipeline scripts:
 - [`Stage-McpbForSigning.ps1`](https://github.com/microsoft/mcp/blob/main/eng/scripts/Stage-McpbForSigning.ps1) - Prepares files for ESRP signing
 - [`Apply-McpbSignatures.ps1`](https://github.com/microsoft/mcp/blob/main/eng/scripts/Apply-McpbSignatures.ps1) - Applies PKCS#7 signatures to MCPB files
