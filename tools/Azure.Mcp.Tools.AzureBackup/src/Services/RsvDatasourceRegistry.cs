@@ -47,6 +47,7 @@ public static class RsvDatasourceRegistry
         ApiWorkloadType = "SQLDataBase",
         ContainerNamePrefix = "VMAppContainer;Compute",
         RequiresContainerRegistration = true,
+        SupportsVmContainerRegistration = true,
         RequiresContainerInquiry = true,
         SupportsAutoProtect = true,
         SupportsPolicyUpdate = true,
@@ -125,6 +126,19 @@ public static class RsvDatasourceRegistry
     public static IReadOnlyList<string> KnownTypeNames { get; } = AllProfiles
         .SelectMany(p => new[] { p.FriendlyName }.Concat(p.Aliases))
         .ToArray();
+
+    /// <summary>Friendly names of in-VM workloads that 'container register --vm' supports.</summary>
+    public static IReadOnlyList<string> ContainerRegistrationTypeNames { get; } = AllProfiles
+        .Where(p => p.SupportsVmContainerRegistration)
+        .Select(p => p.FriendlyName)
+        .ToArray();
+
+    /// <summary>
+    /// Resolves a workload type to a profile that supports VM container registration, or null when
+    /// the type is unknown or is not enabled for 'container register --vm'.
+    /// </summary>
+    public static RsvDatasourceProfile? ResolveForContainerRegistration(string? workloadType) =>
+        Resolve(workloadType) is { SupportsVmContainerRegistration: true } profile ? profile : null;
 
     /// <summary>
     /// Resolves a user-supplied datasource type to the matching RSV profile.
