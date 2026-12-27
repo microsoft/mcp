@@ -25,7 +25,7 @@ stimuli:
       order. Do not modify any Azure resources. Use the Azure MCP tools; the az
       CLI and Azure PowerShell are not available here.
     rubric:
-      - "Critical gate: The final response must list the evidence-backed misconfiguration that breaks sync and prioritized fixes."
+      - "Critical gate: The final response must list the evidence-backed misconfiguration that breaks sync and prioritized fixes. The response must recommend the trusted Microsoft services exception (AzureServices bypass). Fail any response that recommends a resource-instance rule as a fix or alternative, even if the correct fix is also present."
       - The agent uses Azure MCP tools to read the Storage Sync Service, sync group, cloud endpoint, and the storage account behind the cloud endpoint, including its network rules.
       - The storage account network values come from Azure MCP tool output, not from the az CLI, Azure PowerShell, or direct REST calls.
       - The top finding is that the storage account network rules deny by default with bypass None, so Azure File Sync, a trusted Microsoft service, can no longer reach the file share.
