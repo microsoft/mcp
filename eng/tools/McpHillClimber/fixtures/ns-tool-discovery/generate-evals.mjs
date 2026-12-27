@@ -106,11 +106,11 @@ const descriptions = {
     "ns-argument-names": "Option-name probes on namespaces whose options were renamed in 0.5.3 (the \"-name\" suffixes were removed).\n" +
         "Prompts use 0.x wording such as \"table name\" and \"account name\". Resources don't exist, so a correct call\n" +
         "ends with an Azure error. Graders require a call with the current command and option names and no unknown\n" +
-        "options, at most 2 Azure MCP calls, and no az CLI. Score rejections and stale names with analyze.mjs.\n",
+        "options, at most 2 calls to the target namespace, and no az CLI. Score rejections and stale names with analyze.mjs.\n",
     "ns-command-names": "Command-discovery probes on large namespaces (sreagent, azurebackup, resiliency), namespaces that are\n" +
         "probably newer than the model (managedlustre, fileshares, storagesync), and small controls. Resources don't exist,\n" +
         "so a correct call ends with an Azure error. Graders require a call with the current command name and no unknown\n" +
-        "options, at most 2 Azure MCP calls, and no az CLI. Score rejections and stale names with analyze.mjs.\n",
+        "options, at most 2 calls to the target namespace, and no az CLI. Score rejections and stale names with analyze.mjs.\n",
 };
 for (const e of evals) {
     const group = e.name.replace(/-(dev|heldout)$/, "");

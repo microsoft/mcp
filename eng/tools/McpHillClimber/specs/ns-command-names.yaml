@@ -2,7 +2,7 @@
 # The agent guesses stale or differently formatted command names ("log query", "workspace_log_query")
 # and gets "The command 'X' is not available for the 'Y' tool."
 # Pass means the agent sends the current command (or a formatting variant of it) with no unknown options,
-# in at most 2 Azure MCP calls, without the az CLI.
+# in at most 2 calls to the target namespace, without the az CLI.
 #
 # Graders see only call arguments: vally drops the error text of failed calls, and every call here fails.
 # So they can't catch a server that silently runs an unrelated or fuzzy-matched command. Score every run,
