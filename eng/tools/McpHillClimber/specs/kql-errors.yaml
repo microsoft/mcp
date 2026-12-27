@@ -87,7 +87,7 @@ diagnosis:
   evidence:
     - stimulus: Query Function App
       tools: '(?i)monitor.*log[ _]query'
-      evidence: '^(?=.*\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?=(?:.*FlexVnetBlobRead|.*PartnerApiConnectionWindow)).*'
+      evidence: '^(?=[\s\S]*(?:FlexVnetBlobRead|PartnerApiConnectionWindow))(?=[\s\S]*(?:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}|\d{1,2}/\d{1,2}/\d{4}\s+\d{1,2}:\d{2}:\d{2}\s+\+00:00)).*'
     - stimulus: '(?i)create flex outbound diagnostic support bundle|diagnose flex function outbound connection pressure'
       evidence: 'EADDRNOTAVAIL'
     - stimulus: '(?i)diagnose flex function after overlapping maintenance|private storage timeout|route change'

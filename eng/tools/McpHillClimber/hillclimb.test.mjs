@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { agentEnvironment, agentSkillArguments, assertNoSkillsLoaded, assertScope, decide, failureExcerpt, feedbackPacket, hasActionableFailures, loadSpec, readAgentUsage, resolveSpecPath, runHillclimb, saveReport, summarize, testWeakening, unitTestProjects, validateSpec } from "./hillclimb.mjs";
 import { git, runProcess, RunInterruptedError } from "./process.mjs";
-import { applyRegrades, inspectEvaluations, readTrials, toolCallMetrics, vallyConfig } from "./vally.mjs";
+import { applyRegrades, compilePattern, inspectEvaluations, readTrials, toolCallMetrics, vallyConfig } from "./vally.mjs";
 
 const specFile = name => new URL(`specs/${name}.yaml`, import.meta.url);
 const spec = () => loadSpec(specFile("functions-vnet"));
@@ -19,6 +19,29 @@ test("bundled specs are valid", () => {
     for (const file of fs.readdirSync(new URL("specs/", import.meta.url)).filter(name => name.endsWith(".yaml"))) {
         validateSpec(loadSpec(specFile(path.basename(file, ".yaml"))));
     }
+});
+
+test("Verify suspected Flex private storage regression (healthy control)", () => {
+    const rule = spec().diagnosis.evidence
+        .find(rule => compilePattern(rule.stimulus).test("Verify suspected Flex private storage regression (healthy control)"));
+    const pattern = compilePattern(rule.evidence);
+    const row = { outcome: "success", id: 1, event: "FlexVnetBlobRead" };
+    const nested = JSON.stringify({ Message: JSON.stringify(row).replaceAll("\"", "\\u0022") });
+    assert.match(JSON.stringify(row), pattern);
+    assert.match(nested, pattern);
+    assert.doesNotMatch(JSON.stringify({ outcome: "failure", id: 1, event: "FlexVnetBlobRead" }), pattern);
+    assert.doesNotMatch(JSON.stringify([{ event: "FlexVnetBlobRead" }, { outcome: "success" }]), pattern);
+});
+
+test("Query Function App traces and exceptions (outbound lab)", () => {
+    const rule = loadSpec(specFile("kql-errors")).diagnosis.evidence
+        .find(rule => compilePattern(rule.stimulus).test("Query Function App traces and exceptions (outbound lab)"));
+    const pattern = compilePattern(rule.evidence);
+    const row = { Message: "PartnerApiConnectionWindow", TimeGenerated: "2026-12-27T05:00:00.000Z" };
+    assert.match(JSON.stringify(row), pattern);
+    assert.match(JSON.stringify({ Message: row.Message, TimeGenerated: "12/27/2026 05:00:00 +00:00" }), pattern);
+    assert.doesNotMatch(JSON.stringify({ TimeGenerated: row.TimeGenerated }), pattern);
+    assert.doesNotMatch(JSON.stringify({ Message: row.Message }), pattern);
 });
 
 test("resolveSpecPath maps bare names to specs/ and resolves paths from the npm invocation directory", () => {
