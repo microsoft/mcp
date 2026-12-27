@@ -64,3 +64,12 @@ limits:
   maxAnswerGenerations: 80
   maxJudgeCalls: 80
   maxDurationMinutes: 300
+
+diagnosis:
+  evidence:
+    - stimulus: '(?i)network review.*file sync storage|review file sync config'
+      evidence: '(?i)\{(?=[^{}]*"defaultAction"\W{1,6}"Deny")(?=[^{}]*"bypass"\W{1,6}"None")'
+    - stimulus: '(?i)prove file sync storage firewall is not blocking sync|network exposure of file sync'
+      evidence: '(?i)\{(?=[^{}]*"defaultAction"\W{1,6}"Allow")(?=[^{}]*"bypass"\W{1,6}"[^"]*AzureServices")'
+    - stimulus: '(?i)verify suspected file sync outage \(healthy control\)'
+      evidence: '(?i)\{(?=[^{}]*"defaultAction"\W{1,6}"Allow")(?=[^{}]*"bypass"\W{1,6}"[^"]*AzureServices")'
