@@ -191,7 +191,7 @@ internal class Program
         // stdio-transport-specific implementations of ICacheService.
         // The http-transport-specific implementations and configurations must be registered
         // within ServerStartCommand.ExecuteAsync().
-        services.AddHttpClientServices();
+        services.AddHttpClientServices(configureDefaults: true);
         services.AddSingleUserCliCacheService(disabled: true);
 
         foreach (var area in Areas)

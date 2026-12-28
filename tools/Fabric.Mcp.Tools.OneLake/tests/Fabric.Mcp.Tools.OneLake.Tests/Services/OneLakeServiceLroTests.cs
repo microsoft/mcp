@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Security;
 using System.Text;
 using System.Text.Json;
 using Fabric.Mcp.Tools.OneLake.Models;
@@ -47,6 +48,31 @@ public class OneLakeServiceLroTests
                 new { status = "Succeeded", result = new { path = "/Files", name = "lro-test-shortcut" } }
             }
         });
+
+    [Theory]
+    [InlineData("https://example.test/operations/123", false)]
+    [InlineData("http://api.fabric.microsoft.com/v1/operations/123", false)]
+    [InlineData("/v1/operations/123", false)]
+    [InlineData("https://api.fabric.microsoft.com:8443/v1/operations/123", true)]
+    public static async Task CreateOrUpdateShortcutsAsync_RejectsUntrustedLocation(string location, bool inPollingResponse)
+    {
+        int requests = 0;
+        using var client = new HttpClient(new CapturingHttpMessageHandler(_ =>
+        {
+            requests++;
+            var response = new HttpResponseMessage(requests == 1 ? HttpStatusCode.Accepted : HttpStatusCode.OK)
+            {
+                Content = new StringContent(SucceededStateJson, Encoding.UTF8, "application/json")
+            };
+            response.Headers.Location = new Uri(inPollingResponse && requests == 1 ? OperationUrl : location, UriKind.RelativeOrAbsolute);
+            return response;
+        }));
+        var service = new OneLakeService(client, new FakeTokenCredential());
+
+        await Assert.ThrowsAsync<SecurityException>(() => service.CreateOrUpdateShortcutsAsync(
+            WorkspaceId, ItemId, """{"createShortcutRequests":[]}""", cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(inPollingResponse ? 2 : 1, requests);
+    }
 
     /// <summary>
     /// Single-poll success: 202 → poll returns Succeeded → result fetched.
