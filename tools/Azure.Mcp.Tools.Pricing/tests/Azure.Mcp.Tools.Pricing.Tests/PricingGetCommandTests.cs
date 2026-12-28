@@ -217,4 +217,74 @@ public sealed class PricingGetCommandTests : CommandUnitTestsBase<PricingGetComm
         // Assert - all options should parse without error
         Assert.Empty(args.Errors);
     }
+
+    [Fact]
+    public async Task ExecuteAsync_SerializesTierMinimumUnitsIncludingZero()
+    {
+        // Arrange
+        var tieredPrices = new List<PriceItem>
+        {
+            new()
+            {
+                SkuName = "Private",
+                ProductName = "Azure DNS",
+                ServiceName = "Azure DNS",
+                Region = "Zone 1",
+                TierMinimumUnits = 0,
+                RetailPrice = 0.5,
+                UnitPrice = 0.5,
+                CurrencyCode = "USD",
+                UnitOfMeasure = "1",
+                PriceType = "Consumption",
+                MeterName = "Private Zone",
+                MeterId = "0b608a26-f611-4232-8192-ce81b6b5194"
+            },
+            new()
+            {
+                SkuName = "Private",
+                ProductName = "Azure DNS",
+                ServiceName = "Azure DNS",
+                Region = "Zone 1",
+                TierMinimumUnits = 25,
+                RetailPrice = 0.1,
+                UnitPrice = 0.1,
+                CurrencyCode = "USD",
+                UnitOfMeasure = "1",
+                PriceType = "Consumption",
+                MeterName = "Private Zone",
+                MeterId = "0b608a26-f611-4232-8192-ce81b6b5194"
+            }
+        };
+
+        Service.GetPricesAsync(
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<bool>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns(tieredPrices);
+
+        // Act
+        var response = await ExecuteCommandAsync("--filter \"meterName eq 'Private Zone'\"");
+
+        // Assert
+        Assert.NotNull(response.Results);
+        using var stream = new MemoryStream();
+        using (var writer = new System.Text.Json.Utf8JsonWriter(stream))
+        {
+            response.Results.Write(writer);
+        }
+
+        using var jsonDoc = System.Text.Json.JsonDocument.Parse(stream.ToArray());
+        var pricesJson = jsonDoc.RootElement.GetProperty("prices");
+        Assert.Equal(2, pricesJson.GetArrayLength());
+        Assert.True(pricesJson[0].TryGetProperty("tierMinimumUnits", out var firstTier));
+        Assert.Equal(0.0, firstTier.GetDouble());
+        Assert.True(pricesJson[1].TryGetProperty("tierMinimumUnits", out var secondTier));
+        Assert.Equal(25.0, secondTier.GetDouble());
+    }
 }

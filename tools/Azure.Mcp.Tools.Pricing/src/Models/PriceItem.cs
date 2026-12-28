@@ -44,6 +44,11 @@ public sealed class PriceItem
     public string? Location { get; set; }
 
     /// <summary>
+    /// Minimum units of consumption to avail this price tier.
+    /// </summary>
+    public double TierMinimumUnits { get; set; }
+
+    /// <summary>
     /// Retail price without discount.
     /// </summary>
     public double RetailPrice { get; set; }
