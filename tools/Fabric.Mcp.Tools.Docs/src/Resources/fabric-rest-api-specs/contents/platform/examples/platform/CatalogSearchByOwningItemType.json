@@ -1,0 +1,41 @@
+{
+    "parameters": {
+        "catalogQueryRequest": {
+            "search": "sales",
+            "filter": "Type eq 'Table' and Hierarchy/Item/Type eq 'Lakehouse'",
+            "pageSize": 10
+        }
+    },
+    "responses": {
+        "200": {
+            "body": {
+                "value": [
+                    {
+                        "id": "5e8f2a1b-9c3d-4e7f-b6a5-d4c3b2a1e0f9_Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFiY2RlZmdoaWo",
+                        "type": "Table",
+                        "catalogEntryType": "Object",
+                        "displayName": "FactSalesRevenue",
+                        "hierarchy": {
+                            "workspace": {
+                                "id": "a2b3c4d5-e6f7-4a8b-9c0d-1e2f3a4b5c6d",
+                                "displayName": "Finance Platform"
+                            },
+                            "item": {
+                                "id": "5e8f2a1b-9c3d-4e7f-b6a5-d4c3b2a1e0f9",
+                                "displayName": "Sales Revenue Lakehouse",
+                                "type": "Lakehouse"
+                            },
+                            "object": {
+                                "id": "5e8f2a1b-9c3d-4e7f-b6a5-d4c3b2a1e0f9_c2NoZW1hZGJvaGFzaHZhbHVlZXhhbXBsZTEyMzQ1Njc",
+                                "displayName": "dbo",
+                                "type": "Schema"
+                            }
+                        },
+                        "@search.score": 6.543210
+                    }
+                ],
+                "@search.approxCount": 1
+            }
+        }
+    }
+}

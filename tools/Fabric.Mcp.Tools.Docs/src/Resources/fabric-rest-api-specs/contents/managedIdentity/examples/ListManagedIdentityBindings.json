@@ -1,0 +1,31 @@
+{
+    "parameters": {
+        "workspaceId": "cfafbeb1-8037-4d0c-896e-a46fb27ff229",
+        "managedIdentityId": "5b218778-e7a5-4d73-8187-f10824047715",
+        "preview": true
+    },
+    "responses": {
+        "200": {
+            "body": {
+                "value": [
+                    {
+                        "item": {
+                            "referenceType": "ById",
+                            "workspaceId": "cfafbeb1-8037-4d0c-896e-a46fb27ff229",
+                            "itemId": "7a6e9c12-3d8b-4f5e-91a0-c4d2e6b3f1a8"
+                        },
+                        "itemDisplayName": "Sales pipeline – Daily ingest"
+                    },
+                    {
+                        "item": {
+                            "referenceType": "ById",
+                            "workspaceId": "8d1c2f34-5b7e-4a9c-bd3f-1e2a3b4c5d6e",
+                            "itemId": "b2e4f6a8-1c3d-4e5f-9a8b-7c6d5e4f3a2b"
+                        },
+                        "itemDisplayName": "Marketing notebook – Weekly refresh"
+                    }
+                ]
+            }
+        }
+    }
+}

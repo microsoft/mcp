@@ -1,0 +1,31 @@
+{
+  "title": "Get the next page of job instance lineage",
+  "parameters": {
+    "workspaceId": "8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30",
+    "lakehouseId": "3a1b9c7d-5e2f-4a8b-9d6c-1f0e7b2a4c58",
+    "jobInstanceId": "6d2f8a41-7c93-4b0e-8f15-2a9c6b3d1e07",
+    "continuationToken": "eyJwYWdlIjoyfQ=="
+  },
+  "responses": {
+    "200": {
+      "body": {
+        "value": [
+          {
+            "nodeType": "DeltaTable",
+            "fullyQualifiedName": "SalesWorkspace.SalesLakehouse.raw.ordersDelta",
+            "lakehouseReference": {
+              "referenceType": "ById",
+              "workspaceId": "8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30",
+              "itemId": "3a1b9c7d-5e2f-4a8b-9d6c-1f0e7b2a4c58"
+            },
+            "schemaName": "raw",
+            "name": "ordersDelta",
+            "upstream": [],
+            "matchesFilter": true,
+            "status": "Completed"
+          }
+        ]
+      }
+    }
+  }
+}

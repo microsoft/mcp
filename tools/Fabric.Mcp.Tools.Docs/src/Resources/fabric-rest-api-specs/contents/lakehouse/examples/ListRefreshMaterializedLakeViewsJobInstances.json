@@ -1,0 +1,86 @@
+{
+  "parameters": {
+    "workspaceId": "cfafbeb1-8037-4d0c-896e-a46fb27ff229",
+    "lakehouseId": "5b218778-e7a5-4d73-8187-f10824047715"
+  },
+  "responses": {
+    "200": {
+      "body": {
+        "value": [
+          {
+            "id": "4b218778-e7a5-4d73-8187-f10824047715",
+            "itemId": "5b218778-e7a5-4d73-8187-f10824047715",
+            "jobType": "RefreshMaterializedLakeViews",
+            "invokeType": "Scheduled",
+            "status": "Completed",
+            "rootActivityId": "8c2ee553-53a4-7edb-1128-0e7f2a6b1c3d",
+            "startTimeUtc": "2025-11-04T08:00:03.1270000",
+            "endTimeUtc": "2025-11-04T08:12:47.5530000",
+            "properties": {
+              "mlvExecutionDefinitionId": "e1f7a3c2-5b9d-4f60-8a2e-7c4d1b3f9a05",
+              "displayName": "Nightly sales refresh",
+              "settings": {
+                "environment": {
+                  "referenceType": "ById",
+                  "itemId": "b5e7c3a1-2d4f-4890-9a1b-3c5d7e9f0a2b",
+                  "workspaceId": "cfafbeb1-8037-4d0c-896e-a46fb27ff229"
+                },
+                "refreshMode": "Optimal"
+              },
+              "mlvSummary": {
+                "totalCount": 12,
+                "completedCount": 11,
+                "failedCount": 0,
+                "skippedCount": 1,
+                "cancelledCount": 0
+              }
+            }
+          },
+          {
+            "id": "6a4c1d2e-3f50-4b7a-9c8d-0e1f2a3b4c5d",
+            "itemId": "5b218778-e7a5-4d73-8187-f10824047715",
+            "jobType": "RefreshMaterializedLakeViews",
+            "invokeType": "Manual",
+            "status": "InProgress",
+            "rootActivityId": "2f9b7c1a-6d3e-4a58-b0c4-9e8d7f6a5b4c",
+            "startTimeUtc": "2025-11-04T10:15:21.0430000",
+            "properties": {
+              "mlvExecutionDefinitionId": "e1f7a3c2-5b9d-4f60-8a2e-7c4d1b3f9a05",
+              "displayName": "Nightly sales refresh",
+              "settings": {
+                "refreshMode": "Full"
+              }
+            }
+          },
+          {
+            "id": "9d8e7f6a-5b4c-4d3e-8f2a-1b0c9d8e7f6a",
+            "itemId": "5b218778-e7a5-4d73-8187-f10824047715",
+            "jobType": "RefreshMaterializedLakeViews",
+            "invokeType": "Manual",
+            "status": "Failed",
+            "rootActivityId": "7a6b5c4d-3e2f-4a1b-9c0d-8e7f6a5b4c3d",
+            "startTimeUtc": "2025-11-03T16:42:10.6610000",
+            "endTimeUtc": "2025-11-03T16:49:58.2040000",
+            "failureReason": {
+              "errorCode": "MLV_RUNTIME_ERROR",
+              "message": "Failed to execute materialized lake view."
+            },
+            "properties": {
+              "displayName": "SalesLakehouse",
+              "settings": {
+                "refreshMode": "Optimal"
+              },
+              "mlvSummary": {
+                "totalCount": 8,
+                "completedCount": 5,
+                "failedCount": 1,
+                "skippedCount": 2,
+                "cancelledCount": 0
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

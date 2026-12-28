@@ -1,0 +1,3 @@
+changes:
+  - section: "Other Changes"
+    description: "Updated bundled Fabric REST API specifications and examples, including new specifications for managed identities, workspace outbound IP firewall rules, materialized lake view refresh jobs, SQL database compute settings, and the warehouse connection mode. Updated the PostgreSQL database item definition documentation."

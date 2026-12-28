@@ -1,0 +1,35 @@
+{
+    "parameters": {
+        "workspaceId": "cfafbeb1-8037-4d0c-896e-a46fb27ff229"
+    },
+    "responses": {
+        "200": {
+            "body": {
+                "value": [
+                    {
+                        "id": "3546052c-ae64-4526-b1a8-52af7761426f",
+                        "displayName": "Analytics service identity",
+                        "description": "Identity used by the analytics ingestion pipeline to access external data stores.",
+                        "type": "ManagedIdentity",
+                        "workspaceId": "cfafbeb1-8037-4d0c-896e-a46fb27ff229",
+                        "properties": {
+                            "applicationId": "8e1b0f84-2c3a-4ad6-9c1f-22d6e7a3b1b9",
+                            "servicePrincipalId": "5ad2bb39-0a5c-4c83-9b81-95b7e2d3c4f7"
+                        }
+                    },
+                    {
+                        "id": "f697fb63-abd4-4399-9548-be7e3c3c0dac",
+                        "displayName": "Reporting workload identity",
+                        "description": "Identity used by the nightly reporting workload to read from finance Lakehouse.",
+                        "type": "ManagedIdentity",
+                        "workspaceId": "cfafbeb1-8037-4d0c-896e-a46fb27ff229",
+                        "properties": {
+                            "applicationId": "c4f8b1d2-7e9b-4ef3-8a2c-13f6e5b9c0a1",
+                            "servicePrincipalId": "9f2a4b6e-1c7d-4f5a-bd8e-23c4d5e6f7a8"
+                        }
+                    }
+                ]
+            }
+        }
+    }
+}

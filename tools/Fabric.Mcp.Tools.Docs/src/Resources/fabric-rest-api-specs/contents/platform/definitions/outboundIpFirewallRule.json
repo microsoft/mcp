@@ -1,0 +1,262 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "Outbound IP firewall rule data types",
+    "version": "v1"
+  },
+  "paths": {},
+  "definitions": {
+    "CreateOutboundIpFirewallRuleRequest": {
+      "description": "The request payload for creating an outbound IP firewall rule.",
+      "type": "object",
+      "required": [
+        "type",
+        "host",
+        "ports"
+      ],
+      "properties": {
+        "type": {
+          "description": "The type of destination host. The value is accepted case-insensitively.",
+          "$ref": "#/definitions/OutboundIpFirewallRuleType",
+          "readOnly": false
+        },
+        "host": {
+          "description": "The fully qualified domain name or single IPv4 address to allow. Classless inter-domain routing ranges, IPv6 addresses, and wildcards are not supported.",
+          "type": "string",
+          "readOnly": false
+        },
+        "ports": {
+          "description": "The destination ports to allow, specified as a single port, a port range, all ports using `*`, or a comma-separated combination. The service merges and sorts overlapping or adjacent ranges, and supports a maximum of 20 items after merging.",
+          "type": "string",
+          "readOnly": false
+        }
+      }
+    },
+    "CreateOutboundIpFirewallRulesRequest": {
+      "description": "The request payload for creating multiple outbound IP firewall rules.",
+      "type": "object",
+      "required": [
+        "rules"
+      ],
+      "properties": {
+        "rules": {
+          "description": "The outbound IP firewall rules to create in an all-or-nothing batch.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CreateOutboundIpFirewallRuleRequest"
+          },
+          "readOnly": false
+        }
+      }
+    },
+    "UpdateOutboundIpFirewallRuleRequest": {
+      "description": "The request payload for updating an outbound IP firewall rule. At least one of `host` or `ports` must be supplied. When `host` is supplied, `type` is also required and must match the host.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "The type of destination host. The value is accepted case-insensitively and is required when `host` is supplied.",
+          "$ref": "#/definitions/OutboundIpFirewallRuleType",
+          "readOnly": false
+        },
+        "host": {
+          "description": "The fully qualified domain name or single IPv4 address to allow. Classless inter-domain routing ranges, IPv6 addresses, and wildcards are not supported.",
+          "type": "string",
+          "readOnly": false
+        },
+        "ports": {
+          "description": "The destination ports to allow, specified as a single port, a port range, all ports using `*`, or a comma-separated combination. The service merges and sorts overlapping or adjacent ranges, and supports a maximum of 20 items after merging.",
+          "type": "string",
+          "readOnly": false
+        }
+      }
+    },
+    "OutboundIpFirewallRule": {
+      "description": "An outbound IP firewall rule configured on a workspace communication policy.",
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "host",
+        "ports"
+      ],
+      "properties": {
+        "id": {
+          "description": "The unique identifier of the outbound IP firewall rule.",
+          "type": "string",
+          "format": "uuid",
+          "readOnly": true
+        },
+        "type": {
+          "description": "The type of destination host.",
+          "$ref": "#/definitions/OutboundIpFirewallRuleType",
+          "readOnly": true
+        },
+        "host": {
+          "description": "The fully qualified domain name or single IPv4 address allowed by the rule.",
+          "type": "string",
+          "readOnly": true
+        },
+        "ports": {
+          "description": "The normalized destination port specification allowed by the rule.",
+          "type": "string",
+          "readOnly": true
+        },
+        "status": {
+          "description": "The enforcement status of the rule. This property is returned on read operations only when `include=Status` is supplied, and is always returned on write operations.",
+          "$ref": "#/definitions/OutboundIpFirewallRuleEnforcementStatus",
+          "readOnly": true
+        },
+        "enforcementErrorCode": {
+          "description": "The stable enforcement failure reason. This property is present only when `status` is `Failed`.",
+          "$ref": "#/definitions/OutboundIpFirewallRuleErrorCode",
+          "readOnly": true
+        }
+      }
+    },
+    "CreateOutboundIpFirewallRulesResult": {
+      "description": "The result of creating multiple outbound IP firewall rules.",
+      "type": "object",
+      "required": [
+        "value"
+      ],
+      "properties": {
+        "value": {
+          "description": "The outbound IP firewall rules created by the operation.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/OutboundIpFirewallRule"
+          },
+          "readOnly": true
+        }
+      }
+    },
+    "OutboundIpFirewallRules": {
+      "description": "A paginated list of outbound IP firewall rules.",
+      "type": "object",
+      "required": [
+        "value"
+      ],
+      "properties": {
+        "value": {
+          "description": "The outbound IP firewall rules on the current page.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/OutboundIpFirewallRule"
+          },
+          "readOnly": true
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "../../common/definitions.json#/definitions/PaginatedResponse"
+        }
+      ]
+    },
+    "OutboundIpFirewallRuleType": {
+      "description": "The type of destination host in an outbound IP firewall rule. Additional outbound IP firewall rule types may be added over time.",
+      "type": "string",
+      "enum": [
+        "Fqdn",
+        "Ipv4"
+      ],
+      "x-ms-enum": {
+        "name": "OutboundIpFirewallRuleType",
+        "modelAsString": true,
+        "values": [
+          {
+            "value": "Fqdn",
+            "description": "The host is a fully qualified domain name."
+          },
+          {
+            "value": "Ipv4",
+            "description": "The host is a single IPv4 address."
+          }
+        ]
+      }
+    },
+    "OutboundIpFirewallRuleEnforcementStatus": {
+      "description": "The enforcement status of an outbound IP firewall rule. Additional outbound IP firewall rule enforcement status types may be added over time.",
+      "type": "string",
+      "enum": [
+        "Pending",
+        "Active",
+        "Failed",
+        "Deleting"
+      ],
+      "x-ms-enum": {
+        "name": "OutboundIpFirewallRuleEnforcementStatus",
+        "modelAsString": true,
+        "values": [
+          {
+            "value": "Pending",
+            "description": "The rule is awaiting enforcement."
+          },
+          {
+            "value": "Active",
+            "description": "The rule is actively enforced."
+          },
+          {
+            "value": "Failed",
+            "description": "The rule could not be enforced."
+          },
+          {
+            "value": "Deleting",
+            "description": "The rule enforcement configuration is being removed."
+          }
+        ]
+      }
+    },
+    "OutboundIpFirewallRuleErrorCode": {
+      "description": "The stable failure reason for outbound IP firewall rule enforcement. Additional outbound IP firewall rule error code types may be added over time.",
+      "type": "string",
+      "enum": [
+        "DnsResolutionFailed",
+        "DnsForwardingNotReady",
+        "HostInsideReservedDomain",
+        "HostCapturesReservedDomain",
+        "HostInsideManagedPrivateEndpointDomain",
+        "HostCapturesManagedPrivateEndpointDomain",
+        "EnforcementUnavailable",
+        "EnforcementFailed"
+      ],
+      "x-ms-enum": {
+        "name": "OutboundIpFirewallRuleErrorCode",
+        "modelAsString": true,
+        "values": [
+          {
+            "value": "DnsResolutionFailed",
+            "description": "The host name could not be resolved."
+          },
+          {
+            "value": "DnsForwardingNotReady",
+            "description": "Domain name system forwarding is not ready."
+          },
+          {
+            "value": "HostInsideReservedDomain",
+            "description": "The host is inside a reserved domain."
+          },
+          {
+            "value": "HostCapturesReservedDomain",
+            "description": "The host captures a reserved domain."
+          },
+          {
+            "value": "HostInsideManagedPrivateEndpointDomain",
+            "description": "The host is inside a managed private endpoint domain."
+          },
+          {
+            "value": "HostCapturesManagedPrivateEndpointDomain",
+            "description": "The host captures a managed private endpoint domain."
+          },
+          {
+            "value": "EnforcementUnavailable",
+            "description": "The enforcement service is temporarily unavailable."
+          },
+          {
+            "value": "EnforcementFailed",
+            "description": "The enforcement service failed to apply the rule."
+          }
+        ]
+      }
+    }
+  }
+}

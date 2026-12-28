@@ -2,7 +2,7 @@
     "parameters": {
         "catalogQueryRequest": {
             "search": "revenue",
-            "filter": "(Type eq 'Report' or Type eq 'SemanticModel') and WorkspaceId eq '7f2c8a91-3b4d-4e5f-a6b7-c8d9e0f1a2b3'",
+            "filter": "(Type eq 'Report' or Type eq 'SemanticModel') and Hierarchy/Workspace/Id eq '7f2c8a91-3b4d-4e5f-a6b7-c8d9e0f1a2b3'",
             "pageSize": 2
         }
     },
@@ -21,7 +21,8 @@
                                 "id": "7f2c8a91-3b4d-4e5f-a6b7-c8d9e0f1a2b3",
                                 "displayName": "Sales Analytics"
                             }
-                        }
+                        },
+                        "@search.score": 9.876543
                     },
                     {
                         "id": "c41d9f2e-7b60-4a15-8d3c-2f6e9a0b7c48",
@@ -34,7 +35,8 @@
                                 "id": "7f2c8a91-3b4d-4e5f-a6b7-c8d9e0f1a2b3",
                                 "displayName": "Sales Analytics"
                             }
-                        }
+                        },
+                        "@search.score": 8.765432
                     }
                 ],
                 "continuationToken": "eyJza2lwIjoyLCJ0YWtl..."

@@ -1,7 +1,8 @@
 {
     "parameters": {
         "workspaceId": "f089354e-8366-4e18-aea3-4cb4a3a50b48",
-        "environmentId": "41ce06d1-d81b-4ea0-bc6d-2ce3dd2f8e87"
+        "environmentId": "41ce06d1-d81b-4ea0-bc6d-2ce3dd2f8e87",
+        "importExternalLibrariesRequest": "ZGVwZW5kZW5jaWVzOgogIC0gbWF0cGxvdGxpYj09MC4xMC4xCiAgLSBzY2lweT09MC4wLjEKICAtIHBpcDoKICAgICAgLSBmdXp6eXd1enp5PT0wLjE4LjAKICAgICAgLSBudW1weT09MC4xLjI4Cg=="
     },
     "responses": {
         "200": {
