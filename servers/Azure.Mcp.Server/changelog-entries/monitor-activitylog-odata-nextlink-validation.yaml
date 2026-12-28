@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Hardened `monitor activitylog list` by escaping single quotes in the OData `$filter` `resourceId`, URL-encoding the `subscriptionId` path segment, and validating initial and pagination `nextLink` URLs against the configured Azure cloud's ARM endpoint before attaching the bearer token."
