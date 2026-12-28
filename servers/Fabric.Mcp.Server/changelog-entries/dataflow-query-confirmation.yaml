@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Updated the Dataflow query tool to be unavailable in read-only mode and use the server's confirmation flow by default."
