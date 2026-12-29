@@ -91,7 +91,7 @@
       },
       "post": {
         "summary": "Creates a lakehouse in the specified workspace.",
-        "description": "This API supports [long running operations (LRO)](/rest/api/fabric/articles/long-running-operation).\n\n\n\n To create lakehouse with a public definition, refer to [Lakehouse definition](/rest/api/fabric/articles/item-management/definitions/lakehouse-definition) article.\n\n ## Permissions\n\n The caller must have a *contributor* workspace role.\n\n## Required Delegated Scopes \n\n Lakehouse.ReadWrite.All or Item.ReadWrite.All\n\n## Microsoft Entra supported identities\n\nThis API supports the Microsoft [identities](/rest/api/fabric/articles/identity-support) listed in this section.\n\n| Identity | Support |\n|-|-|\n| User | Yes |\n| [Service principal](/entra/identity-platform/app-objects-and-service-principals#service-principal-object) and [Managed identities](/entra/identity/managed-identities-azure-resources/overview) | Yes |\n\n## Interface",
+        "description": "This API supports [long running operations (LRO)](/rest/api/fabric/articles/long-running-operation).\n\n\n\n To create lakehouse with a public definition, refer to [Lakehouse definition](/rest/api/fabric/articles/item-management/definitions/lakehouse-definition) article. When creating an item with a definition, the combined size of all definition parts in a single request must not exceed 128 MB.\n\n ## Permissions\n\n The caller must have a *contributor* workspace role.\n\n## Required Delegated Scopes \n\n Lakehouse.ReadWrite.All or Item.ReadWrite.All\n\n## Microsoft Entra supported identities\n\nThis API supports the Microsoft [identities](/rest/api/fabric/articles/identity-support) listed in this section.\n\n| Identity | Support |\n|-|-|\n| User | Yes |\n| [Service principal](/entra/identity-platform/app-objects-and-service-principals#service-principal-object) and [Managed identities](/entra/identity/managed-identities-azure-resources/overview) | Yes |\n\n## Interface",
         "tags": [
           "Items"
         ],
@@ -1263,6 +1263,80 @@
       }
     },
     "/workspaces/{workspaceId}/lakehouses/{lakehouseId}/jobs/refreshMaterializedLakeViews/instances": {
+      "get": {
+        "summary": "Lists the refresh materialized lake views job instances for the specified lakehouse.",
+        "description": "> [!NOTE]\n> This API is part of a Preview release and is provided for evaluation and development purposes only. It may change based on feedback and is not recommended for production use.\n\nThis API supports [pagination](/rest/api/fabric/articles/pagination).\n\nEach job instance includes an optional `properties` object with materialized lake views run details, such as the execution definition, the display name, the settings the run executed with, and the materialized lake view outcome counts. The `properties` object is omitted when the run details aren't available.\n\n## Permissions\n\nThe caller must have *read* permissions for the lakehouse.\n\n## Required Delegated Scopes\n\nLakehouse.Read.All or Lakehouse.ReadWrite.All or Item.Read.All or Item.ReadWrite.All\n\n## Microsoft Entra supported identities\n\nThis API supports the Microsoft [identities](/rest/api/fabric/articles/identity-support) listed in this section.\n\n| Identity | Support |\n|-|-|\n| User | Yes |\n| [Service principal](/entra/identity-platform/app-objects-and-service-principals#service-principal-object) and [Managed identities](/entra/identity/managed-identities-azure-resources/overview) | Yes |\n\n## Interface",
+        "tags": [
+          "BackgroundJobs"
+        ],
+        "operationId": "BackgroundJobs_ListRefreshMaterializedLakeViewsJobInstances",
+        "x-ms-pageable": {
+          "nextLinkName": "continuationUri"
+        },
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspaceId",
+            "description": "The workspace ID.",
+            "type": "string",
+            "format": "uuid",
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "lakehouseId",
+            "description": "The lakehouse ID.",
+            "type": "string",
+            "format": "uuid",
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "continuationToken",
+            "description": "A token for retrieving the next page of results.",
+            "type": "string",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request completed successfully.",
+            "schema": {
+              "$ref": "./definitions.json#/definitions/RefreshMaterializedLakeViewsJobInstances"
+            }
+          },
+          "429": {
+            "description": "The service rate limit was exceeded. The server returns a `Retry-After` header indicating, in seconds, how long the client must wait before sending additional requests.",
+            "x-ms-error-response": true,
+            "headers": {
+              "Retry-After": {
+                "type": "integer",
+                "description": "The number of seconds to wait before retrying the request."
+              }
+            },
+            "schema": {
+              "$ref": "../common/definitions.json#/definitions/ErrorResponse"
+            }
+          },
+          "default": {
+            "description": "Common error codes:\n\n* InsufficientPrivileges - The caller does not have sufficient permissions to access the item.\n\n* ItemNotFound - Requested item ID not found.",
+            "schema": {
+              "$ref": "../common/definitions.json#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "x-ms-examples": {
+          "List refresh materialized lake views job instances example": {
+            "$ref": "./examples/ListRefreshMaterializedLakeViewsJobInstances.json"
+          },
+          "List refresh materialized lake views job instances with continuation example": {
+            "$ref": "./examples/ListRefreshMaterializedLakeViewsJobInstancesWithContinuation.json"
+          }
+        }
+      },
       "post": {
         "summary": "Run on-demand [Refresh MaterializedLakeViews](/fabric/data-engineering/materialized-lake-views/refresh-materialized-lake-view) job instance.",
         "description": "> [!NOTE]\n> The URL for this API has been updated to include the job type as part of the path, replacing the previous use of a query parameter. For backward compatibility, invocations using the query parameter are still supported.\n\n## Permissions\n\nThe caller must have a *contributor* or higher workspace role.\n\n## Required Delegated Scopes\n\nLakehouse.Execute.All or Item.Execute.All\n\n## Microsoft Entra supported identities\n\nThis API supports the Microsoft [identities](/rest/api/fabric/articles/identity-support) listed in this section.\n\n| Identity | Support |\n|-|-|\n| User | Yes |\n| [Service principal](/entra/identity-platform/app-objects-and-service-principals#service-principal-object) and [Managed identities](/entra/identity/managed-identities-azure-resources/overview) | Yes |\n\n## Interface",
@@ -1318,6 +1392,111 @@
         "x-ms-examples": {
           "Run RefreshMaterializedLakeViews with no request body.": {
             "$ref": "./examples/RunOnDemandRefreshMaterializedLakeViewsNoBody.json"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/lakehouses/{lakehouseId}/jobs/refreshMaterializedLakeViews/instances/{jobInstanceId}/lineage": {
+      "get": {
+        "summary": "Gets the lineage for the specified refresh materialized lake views job instance.",
+        "description": "> [!NOTE]\n> Get Job Instance Lineage is currently in Preview ([learn more](/fabric/fundamentals/preview)).\n\nThis API supports [pagination](/rest/api/fabric/articles/pagination).\n\nReturns the immutable dependency graph evaluated for the specified refresh materialized lake views job instance, with the latest available lightweight per-node execution details, as an authorization-filtered flat collection of nodes.\n\n## Permissions\n\nThe caller must have a *viewer* or higher workspace role and Read access to the lakehouse. Dependency nodes in other lakehouses require Read access to their containing lakehouse. Nodes the caller cannot access and their upstream references are omitted.\n\n## Required Delegated Scopes\n\nLakehouse.Read.All or Lakehouse.ReadWrite.All or Item.Read.All or Item.ReadWrite.All\n\n## Limitations\n\n- Pagination is service-controlled; a page size cannot be requested. Follow the continuation token until it is omitted, even if a page is empty. A node and its complete upstream array are never split across pages, but upstream references can identify nodes on another page.\n- Filter membership and ordering are fixed for a continuation chain, while execution details are read when each page is produced. Query options must not change while iterating; they may be omitted when using a continuation token.\n- Matching nodes include their visible upstream dependencies as context with matchesFilter set to false. Without a filter, every returned node has matchesFilter set to true.\n- The default order has no graph meaning and must not be used to infer execution or dependency order. Equal durations retain the service-defined order; nodes without a duration are returned last in either direction.\n- A queued run whose graph has not been evaluated returns an empty value array without continuation values. Unknown job instances and lineage removed by retention both return 404. A dependency outage returns 503 with Retry-After, never stale data or a fabricated empty graph.\n\n## Microsoft Entra supported identities\n\nThis API supports the Microsoft [identities](/rest/api/fabric/articles/identity-support) listed in this section.\n\n| Identity | Support |\n|-|-|\n| User | Yes |\n| [Service principal](/entra/identity-platform/app-objects-and-service-principals#service-principal-object) and [Managed identities](/entra/identity/managed-identities-azure-resources/overview) | Yes |\n\n## Interface",
+        "tags": [
+          "MaterializedLakeViews"
+        ],
+        "operationId": "MaterializedLakeViews_GetJobInstanceLineage",
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspaceId",
+            "description": "The workspace identifier.",
+            "type": "string",
+            "format": "uuid",
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "lakehouseId",
+            "description": "The lakehouse identifier.",
+            "type": "string",
+            "format": "uuid",
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "jobInstanceId",
+            "description": "The refresh materialized lake views job instance identifier.",
+            "type": "string",
+            "format": "uuid",
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "continuationToken",
+            "description": "An opaque token for retrieving the next page of results. Repeat both original filter and orderBy values, or omit both; changing the original query options returns 400.",
+            "type": "string",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "filter",
+            "description": "A restricted filter expression over `fullyQualifiedName` and `status`, evaluated before pagination. Use conditions such as `fullyQualifiedName contains 'orders'` or `status eq 'Failed'`. The fully qualified name supports `eq` (case-sensitive), `contains`, `startswith`, and `endswith` (case-insensitive); status supports `eq` with case-insensitive values. Join conditions with either `AND` or `OR`, not both. Escape a quote in a value by doubling it. Unsupported expressions, filters longer than 4096 characters, or more than 50 conditions return 400.",
+            "type": "string",
+            "maxLength": 4096,
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "orderBy",
+            "description": "The sort expression: `durationMs asc` or `durationMs desc`. When the direction is omitted, ascending order is used. Nodes without a duration are returned last in either direction. When this parameter is omitted, the service uses a stable order with no graph meaning. Unsupported properties or directions return 400.",
+            "type": "string",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request completed successfully.",
+            "schema": {
+              "$ref": "./definitions.json#/definitions/JobInstanceLineageNodes"
+            }
+          },
+          "429": {
+            "description": "The service rate limit was exceeded. The server returns a `Retry-After` header indicating, in seconds, how long the client must wait before sending additional requests.",
+            "x-ms-error-response": true,
+            "headers": {
+              "Retry-After": {
+                "type": "integer",
+                "description": "The number of seconds to wait before retrying the request."
+              }
+            },
+            "schema": {
+              "$ref": "../common/definitions.json#/definitions/ErrorResponse"
+            }
+          },
+          "default": {
+            "description": "Common error codes:\n\n* InvalidRequest - The request is invalid. Check the continuation token, filter, and orderBy values.\n\n* Unauthorized - Authentication is required or the provided token is invalid.\n\n* InsufficientPrivileges - The caller does not have permission to view this job instance lineage.\n\n* JobInstanceNotFound - The lakehouse or job instance was not found, or its lineage is no longer available.\n\n* ServiceUnavailable - Job instance lineage is temporarily unavailable (503). The service does not substitute stale data or an empty graph.\n\n---\n**Headers:**\n\n**Retry-After** `integer` - The number of seconds to wait before retrying a request that returns 503 Service Unavailable.",
+            "schema": {
+              "$ref": "../common/definitions.json#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "x-ms-pageable": {
+          "nextLinkName": "continuationUri"
+        },
+        "x-ms-examples": {
+          "Get filtered job instance lineage": {
+            "$ref": "./examples/GetJobInstanceLineage.json"
+          },
+          "Get a page of job instance lineage": {
+            "$ref": "./examples/GetJobInstanceLineageWithContinuation.json"
+          },
+          "Get the next page of job instance lineage": {
+            "$ref": "./examples/GetJobInstanceLineageNextPage.json"
+          },
+          "Get job instance lineage before graph evaluation": {
+            "$ref": "./examples/GetJobInstanceLineageEmpty.json"
           }
         }
       }
@@ -1563,7 +1742,7 @@
     "/workspaces/{workspaceId}/lakehouses/{lakehouseId}/updateDefinition": {
       "post": {
         "summary": "Overrides the definition for the specified lakehouse.",
-        "description": "This API supports [long running operations (LRO)](/rest/api/fabric/articles/long-running-operation).\n\nUpdating the lakehouse's definition does not affect its sensitivity label.\n\n## Permissions\n\nThe caller must have *read and write* permissions for the lakehouse. \n## Required Delegated Scopes\n\n Lakehouse.ReadWrite.All or Item.ReadWrite.All\n\n## Microsoft Entra supported identities\n\nThis API supports the Microsoft [identities](/rest/api/fabric/articles/identity-support) listed in this section.\n\n| Identity | Support |\n|-|-|\n| User | Yes |\n| [Service principal](/entra/identity-platform/app-objects-and-service-principals#service-principal-object) and [Managed identities](/entra/identity/managed-identities-azure-resources/overview) | Yes |\n\n## Interface",
+        "description": "This API supports [long running operations (LRO)](/rest/api/fabric/articles/long-running-operation).\n\nUpdating the lakehouse's definition does not affect its sensitivity label.\n\n## Permissions\n\nThe caller must have *read and write* permissions for the lakehouse. \n## Required Delegated Scopes\n\n Lakehouse.ReadWrite.All or Item.ReadWrite.All\n\n## Limitations:\n\n- The combined size of all definition parts in a single request must not exceed 128 MB.\n\n## Microsoft Entra supported identities\n\nThis API supports the Microsoft [identities](/rest/api/fabric/articles/identity-support) listed in this section.\n\n| Identity | Support |\n|-|-|\n| User | Yes |\n| [Service principal](/entra/identity-platform/app-objects-and-service-principals#service-principal-object) and [Managed identities](/entra/identity/managed-identities-azure-resources/overview) | Yes |\n\n## Interface",
         "tags": [
           "Items"
         ],
@@ -2018,6 +2197,86 @@
         "x-ms-examples": {
           "Delete a materialized lake views execution definition example": {
             "$ref": "./examples/DeleteExecutionDefinition.json"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/lakehouses/{lakehouseId}/jobs/refreshMaterializedLakeViews/instances/{jobInstanceId}/queryMaterializedLakeViewExecutionDetails": {
+      "post": {
+        "summary": "Queries execution details for a materialized lake view.",
+        "description": "> [!NOTE]\n> Get MLV Details is currently in Preview ([learn more](/fabric/fundamentals/preview)).\n\nReturns the latest available execution details for exactly one materialized lake view evaluated by the specified refreshMaterializedLakeViews job instance. This is a safe, idempotent read: it starts no work and modifies no state. Details may change while the run is active. The materialized lake view is identified by its owning lakehouse, schema, and name as recorded in the run, even if it was subsequently renamed or dropped. Schema and view names are matched case-insensitively. A view outside the run's evaluated graph returns 404.\n\n## Permissions\n\nThe caller must have *read* permission on the lakehouse in the URL and on the lakehouse that owns the materialized lake view when it differs. A *viewer* or higher workspace role or direct item permission grants read access. The associated notebook is not checked separately; only its item and workspace identifiers are returned, even when the caller cannot read the notebook.\n\n## Required Delegated Scopes\n\nLakehouse.Read.All or Lakehouse.ReadWrite.All or Item.Read.All or Item.ReadWrite.All\n\n## Limitations\n\nOnly one materialized lake view in one job instance is queried per request. Source code, data-quality results, and retry history are not returned. Optional properties without values are omitted, never returned as null. Row counts are returned together or omitted together when not measured. When live diagnostics are unavailable, the service returns 503 with Retry-After rather than stale or empty details.\n\n## Microsoft Entra supported identities\n\nThis API supports the Microsoft [identities](/rest/api/fabric/articles/identity-support) listed in this section.\n\n| Identity | Support |\n|-|-|\n| User | Yes |\n| [Service principal](/entra/identity-platform/app-objects-and-service-principals#service-principal-object) and [Managed identities](/entra/identity/managed-identities-azure-resources/overview) | Yes |\n\n## Interface",
+        "tags": ["BackgroundJobs"],
+        "operationId": "BackgroundJobs_QueryMaterializedLakeViewExecutionDetails",
+        "consumes": ["application/json"],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspaceId",
+            "description": "The workspace identifier.",
+            "type": "string",
+            "format": "uuid",
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "lakehouseId",
+            "description": "The identifier of the lakehouse that owns the job instance.",
+            "type": "string",
+            "format": "uuid",
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "jobInstanceId",
+            "description": "The refreshMaterializedLakeViews job instance identifier.",
+            "type": "string",
+            "format": "uuid",
+            "required": true
+          },
+          {
+            "in": "body",
+            "name": "queryMaterializedLakeViewExecutionDetailsRequest",
+            "description": "The request identifying the materialized lake view in the selected run.",
+            "required": true,
+            "schema": {
+              "$ref": "./definitions.json#/definitions/QueryMaterializedLakeViewExecutionDetailsRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved the materialized lake view execution details.",
+            "schema": {
+              "$ref": "./definitions.json#/definitions/MaterializedLakeViewExecutionDetails"
+            }
+          },
+          "429": {
+            "description": "The service rate limit was exceeded. The server returns a `Retry-After` header indicating, in seconds, how long the client must wait before sending additional requests.",
+            "x-ms-error-response": true,
+            "headers": {
+              "Retry-After": {
+                "type": "integer",
+                "description": "The number of seconds to wait before retrying the request."
+              }
+            },
+            "schema": {
+              "$ref": "../common/definitions.json#/definitions/ErrorResponse"
+            }
+          },
+          "default": {
+            "description": "Common error codes:\n\n* InsufficientScopes - The caller doesn't have the delegated scopes required to call the API.\n\n* ItemNotFound - The requested lakehouse was not found.\n\n---\n**Headers:**\n\n**Retry-After** `integer` - On 503 responses, the number of seconds to wait before retrying the request.",
+            "schema": {
+              "$ref": "../common/definitions.json#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "x-ms-examples": {
+          "Completed execution with row metrics": {
+            "$ref": "./examples/QueryMaterializedLakeViewExecutionDetails.json"
+          },
+          "Failed execution in another lakehouse": {
+            "$ref": "./examples/QueryMaterializedLakeViewExecutionDetailsFailed.json"
           }
         }
       }

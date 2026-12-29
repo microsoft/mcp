@@ -9,21 +9,24 @@
                         "displayName": "F4 Capacity",
                         "sku": "F4",
                         "region": "West Central US",
-                        "state": "Active"
+                        "state": "Active",
+                        "azureResourceId": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/myResourceGroup/providers/Microsoft.Fabric/capacities/f4Capacity"
                     },
                     {
                         "id": "0b9a4952-b5e7-4a55-8739-3e7251a2fd43",
                         "displayName": "F8 Capacity",
                         "sku": "F8",
                         "region": "West Central US",
-                        "state": "Inactive"
+                        "state": "Inactive",
+                        "azureResourceId": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/myResourceGroup/providers/Microsoft.Fabric/capacities/f8Capacity"
                     },
                     {
                         "id": "af196b7b-0bf8-4430-b383-ad48d14f4edf",
                         "displayName": "F16 Capacity",
                         "sku": "F16",
                         "region": "West Central US",
-                        "state": "Active"
+                        "state": "Active",
+                        "azureResourceId": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/myResourceGroup/providers/Microsoft.Fabric/capacities/f16Capacity"
                     }
                 ],
                 "continuationToken": "LDEsMTAwMDAwLDA%3D",

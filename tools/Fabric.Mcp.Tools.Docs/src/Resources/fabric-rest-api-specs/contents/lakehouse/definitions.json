@@ -942,6 +942,672 @@
         ]
       }
     },
+    "QueryMaterializedLakeViewExecutionDetailsRequest": {
+      "description": "The request for execution details of one materialized lake view in a job instance.",
+      "type": "object",
+      "required": ["materializedLakeView"],
+      "properties": {
+        "materializedLakeView": {
+          "description": "The materialized lake view to query in the selected run.",
+          "$ref": "#/definitions/MaterializedLakeViewReference",
+          "readOnly": false
+        }
+      }
+    },
+    "MaterializedLakeViewReference": {
+      "description": "A reference to a materialized lake view using its owning lakehouse, schema, and name.",
+      "type": "object",
+      "required": ["lakehouse", "schemaName", "name"],
+      "properties": {
+        "lakehouse": {
+          "description": "The lakehouse that owns the materialized lake view, which may differ from the lakehouse in the URL.",
+          "$ref": "../common/definitions.json#/definitions/ItemReferenceById",
+          "readOnly": false
+        },
+        "schemaName": {
+          "description": "The schema name recorded in the selected run's evaluated graph, matched case-insensitively.",
+          "type": "string",
+          "readOnly": false
+        },
+        "name": {
+          "description": "The view name recorded in the selected run's evaluated graph, matched case-insensitively even if the view was subsequently renamed or dropped.",
+          "type": "string",
+          "readOnly": false
+        }
+      }
+    },
+    "MaterializedLakeViewExecutionDetails": {
+      "description": "The execution details of one materialized lake view in a refresh job instance, discriminated by status. Properties without values are omitted, never null. For an unrecognized status, read only the base properties.",
+      "type": "object",
+      "required": ["status", "kind", "refreshType"],
+      "discriminator": "status",
+      "properties": {
+        "status": {
+          "description": "The execution status that selects the response subtype.",
+          "$ref": "#/definitions/MaterializedLakeViewExecutionStatus",
+          "readOnly": true
+        },
+        "kind": {
+          "description": "The implementation language of the materialized lake view.",
+          "$ref": "#/definitions/MaterializedLakeViewKind",
+          "readOnly": true
+        },
+        "refreshType": {
+          "description": "The refresh mechanism used during the execution.",
+          "$ref": "#/definitions/MaterializedLakeViewRefreshType",
+          "readOnly": true
+        },
+        "notebookReference": {
+          "description": "The notebook that defines the view, including its workspace identifier. Returned in any execution state when associated; omitted otherwise. Only identifiers are exposed, even if the caller cannot read the notebook or its workspace.",
+          "$ref": "../common/definitions.json#/definitions/ItemReference",
+          "readOnly": true
+        }
+      }
+    },
+    "NotStartedMaterializedLakeViewExecutionDetails": {
+      "description": "The details of a materialized lake view whose execution has not begun.",
+      "type": "object",
+      "x-ms-discriminator-value": "NotStarted",
+      "allOf": [
+        { "$ref": "#/definitions/MaterializedLakeViewExecutionDetails" }
+      ]
+    },
+    "InProgressMaterializedLakeViewExecutionDetails": {
+      "description": "The details of a materialized lake view that is executing, including while cancellation is being processed.",
+      "type": "object",
+      "x-ms-discriminator-value": "InProgress",
+      "allOf": [
+        { "$ref": "#/definitions/MaterializedLakeViewExecutionDetails" }
+      ],
+      "required": ["startedDateTime"],
+      "properties": {
+        "startedDateTime": {
+          "description": "The time execution began in UTC, using the YYYY-MM-DDTHH:mm:ssZ format.",
+          "type": "string",
+          "readOnly": true
+        },
+        "livyId": {
+          "description": "The identifier of the associated Livy session or batch. Omitted when none is associated.",
+          "type": "string",
+          "format": "uuid",
+          "readOnly": true
+        },
+        "applicationId": {
+          "description": "The external Spark application identifier. Omitted when none is associated.",
+          "type": "string",
+          "readOnly": true
+        }
+      }
+    },
+    "CompletedMaterializedLakeViewExecutionDetails": {
+      "description": "The details of a successfully refreshed materialized lake view. Row counts are returned together when measured and omitted together otherwise.",
+      "type": "object",
+      "x-ms-discriminator-value": "Completed",
+      "allOf": [
+        { "$ref": "#/definitions/MaterializedLakeViewExecutionDetails" }
+      ],
+      "required": ["startedDateTime", "endedDateTime", "durationMs"],
+      "properties": {
+        "startedDateTime": {
+          "description": "The time execution began in UTC, using the YYYY-MM-DDTHH:mm:ssZ format.",
+          "type": "string",
+          "readOnly": true
+        },
+        "endedDateTime": {
+          "description": "The time execution finished in UTC, using the YYYY-MM-DDTHH:mm:ssZ format.",
+          "type": "string",
+          "readOnly": true
+        },
+        "durationMs": {
+          "description": "The non-negative execution time in milliseconds between startedDateTime and endedDateTime.",
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "readOnly": true
+        },
+        "livyId": {
+          "description": "The identifier of the associated Livy session or batch. Omitted when none is associated.",
+          "type": "string",
+          "format": "uuid",
+          "readOnly": true
+        },
+        "applicationId": {
+          "description": "The external Spark application identifier. Omitted when none is associated.",
+          "type": "string",
+          "readOnly": true
+        },
+        "addedRowsCount": {
+          "description": "The number of evaluated rows written to the view, equal to totalRowsProcessed minus droppedRowsCount. Returned together with the other row counts, or omitted together when not measured.",
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "readOnly": true
+        },
+        "droppedRowsCount": {
+          "description": "The number of evaluated rows discarded for violating a data-quality constraint with the drop action. Zero when no rows were dropped. Returned together with the other row counts, or omitted together when not measured.",
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "readOnly": true
+        },
+        "totalRowsProcessed": {
+          "description": "The number of rows evaluated for this view, counted once per refresh regardless of internal stages. Equals addedRowsCount plus droppedRowsCount. Returned together with the other row counts, or omitted together when not measured.",
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "readOnly": true
+        }
+      }
+    },
+    "FailedMaterializedLakeViewExecutionDetails": {
+      "description": "The details of a materialized lake view whose refresh failed. Row counts cover only rows evaluated before the failure and are returned together when measured, or omitted together otherwise.",
+      "type": "object",
+      "x-ms-discriminator-value": "Failed",
+      "allOf": [
+        { "$ref": "#/definitions/MaterializedLakeViewExecutionDetails" }
+      ],
+      "required": ["startedDateTime", "endedDateTime", "durationMs", "error"],
+      "properties": {
+        "startedDateTime": {
+          "description": "The time execution began in UTC, using the YYYY-MM-DDTHH:mm:ssZ format.",
+          "type": "string",
+          "readOnly": true
+        },
+        "endedDateTime": {
+          "description": "The time execution failed in UTC, using the YYYY-MM-DDTHH:mm:ssZ format.",
+          "type": "string",
+          "readOnly": true
+        },
+        "durationMs": {
+          "description": "The non-negative execution time in milliseconds between startedDateTime and endedDateTime.",
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "readOnly": true
+        },
+        "livyId": {
+          "description": "The identifier of the associated Livy session or batch. Omitted when none is associated.",
+          "type": "string",
+          "format": "uuid",
+          "readOnly": true
+        },
+        "applicationId": {
+          "description": "The external Spark application identifier. Omitted when none is associated.",
+          "type": "string",
+          "readOnly": true
+        },
+        "error": {
+          "description": "The diagnostics of the failed execution. Present only for Failed status.",
+          "$ref": "#/definitions/MaterializedLakeViewExecutionError",
+          "readOnly": true
+        },
+        "addedRowsCount": {
+          "description": "The number of evaluated rows written before the failure, equal to totalRowsProcessed minus droppedRowsCount. Returned together with the other row counts, or omitted together when not measured.",
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "readOnly": true
+        },
+        "droppedRowsCount": {
+          "description": "The number of rows discarded before the failure for violating a data-quality constraint with the drop action. Returned together with the other row counts, or omitted together when not measured.",
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "readOnly": true
+        },
+        "totalRowsProcessed": {
+          "description": "The number of rows evaluated before the failure, counted once per refresh regardless of internal stages. Equals addedRowsCount plus droppedRowsCount. Returned together with the other row counts, or omitted together when not measured.",
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "readOnly": true
+        }
+      }
+    },
+    "CancelledMaterializedLakeViewExecutionDetails": {
+      "description": "The details of a cancelled materialized lake view execution. Start time and duration are omitted when cancellation occurred before execution began.",
+      "type": "object",
+      "x-ms-discriminator-value": "Cancelled",
+      "allOf": [
+        { "$ref": "#/definitions/MaterializedLakeViewExecutionDetails" }
+      ],
+      "required": ["endedDateTime"],
+      "properties": {
+        "startedDateTime": {
+          "description": "The time execution began, present only if execution started before cancellation, in UTC, using the YYYY-MM-DDTHH:mm:ssZ format.",
+          "type": "string",
+          "readOnly": true
+        },
+        "endedDateTime": {
+          "description": "The time cancellation took effect in UTC, using the YYYY-MM-DDTHH:mm:ssZ format.",
+          "type": "string",
+          "readOnly": true
+        },
+        "durationMs": {
+          "description": "The non-negative execution time in milliseconds between startedDateTime and endedDateTime. Present if and only if execution began before cancellation.",
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "readOnly": true
+        },
+        "livyId": {
+          "description": "The identifier of the associated Livy session or batch. Omitted when none is associated.",
+          "type": "string",
+          "format": "uuid",
+          "readOnly": true
+        },
+        "applicationId": {
+          "description": "The external Spark application identifier. Omitted when none is associated.",
+          "type": "string",
+          "readOnly": true
+        }
+      }
+    },
+    "SkippedMaterializedLakeViewExecutionDetails": {
+      "description": "The details of a materialized lake view intentionally not refreshed in this run. Start time, duration, Spark identifiers, and row metrics are omitted because no execution took place.",
+      "type": "object",
+      "x-ms-discriminator-value": "Skipped",
+      "allOf": [
+        { "$ref": "#/definitions/MaterializedLakeViewExecutionDetails" }
+      ],
+      "required": ["endedDateTime"],
+      "properties": {
+        "endedDateTime": {
+          "description": "The time of the skip decision in UTC, using the YYYY-MM-DDTHH:mm:ssZ format.",
+          "type": "string",
+          "readOnly": true
+        }
+      }
+    },
+    "MaterializedLakeViewExecutionError": {
+      "description": "The diagnostics of a failed materialized lake view execution.",
+      "type": "object",
+      "required": ["errorSource", "errorCode", "errorMessage"],
+      "properties": {
+        "errorSource": {
+          "description": "The classification of the execution failure.",
+          "$ref": "#/definitions/MaterializedLakeViewErrorSource",
+          "readOnly": true
+        },
+        "errorCode": {
+          "description": "The workload or system error code identifying the failure.",
+          "type": "string",
+          "readOnly": true
+        },
+        "errorMessage": {
+          "description": "The human-readable description of the failure.",
+          "type": "string",
+          "readOnly": true
+        }
+      }
+    },
+    "MaterializedLakeViewErrorSource": {
+      "description": "The execution failure classification. Additional `MaterializedLakeViewErrorSource` types may be added over time.",
+      "type": "string",
+      "enum": ["User", "System"],
+      "x-ms-enum": {
+        "name": "MaterializedLakeViewErrorSource",
+        "modelAsString": true,
+        "values": [
+          { "value": "User", "description": "The definition, data, permissions, or capacity caused the failure. Correct the cause and run again." },
+          { "value": "System", "description": "The service or an unclassified internal error caused the failure. Retry and contact support if it persists." }
+        ]
+      }
+    },
+    "MaterializedLakeViewKind": {
+      "description": "The implementation language of a materialized lake view. Additional `MaterializedLakeViewKind` types may be added over time.",
+      "type": "string",
+      "enum": ["Sql", "PySpark"],
+      "x-ms-enum": {
+        "name": "MaterializedLakeViewKind",
+        "modelAsString": true,
+        "values": [
+          { "value": "Sql", "description": "The materialized lake view is defined using SQL." },
+          { "value": "PySpark", "description": "The materialized lake view is defined using PySpark." }
+        ]
+      }
+    },
+    "MaterializedLakeViewExecutionStatus": {
+      "description": "The per-view execution status. Additional `MaterializedLakeViewExecutionStatus` types may be added over time.",
+      "type": "string",
+      "enum": ["NotStarted", "InProgress", "Completed", "Failed", "Cancelled", "Skipped"],
+      "x-ms-enum": {
+        "name": "MaterializedLakeViewExecutionStatus",
+        "modelAsString": true,
+        "values": [
+          { "value": "NotStarted", "description": "The view is in the evaluated graph but its execution has not begun." },
+          { "value": "InProgress", "description": "The view is executing, including while cancellation is being processed." },
+          { "value": "Completed", "description": "The view refresh finished successfully. Skipped views are not reported as completed." },
+          { "value": "Failed", "description": "The view refresh ended with an error." },
+          { "value": "Cancelled", "description": "The view refresh was cancelled before completing and is not reported as failed." },
+          { "value": "Skipped", "description": "The view was intentionally not refreshed, for example because a dependency failed or no refresh was needed." }
+        ]
+      }
+    },
+    "MaterializedLakeViewRefreshType": {
+      "description": "The refresh mechanism used for a materialized lake view. Additional `MaterializedLakeViewRefreshType` types may be added over time.",
+      "type": "string",
+      "enum": ["Optimal", "Full"],
+      "x-ms-enum": {
+        "name": "MaterializedLakeViewRefreshType",
+        "modelAsString": true,
+        "values": [
+          { "value": "Optimal", "description": "Chooses incremental, full, or no recompute to maximize performance." },
+          { "value": "Full", "description": "Enforces a full recompute." }
+        ]
+      }
+    },
+    "JobInstanceLineageNodes": {
+      "description": "A page of the authorization-filtered lineage graph evaluated for a refresh materialized lake views job instance. Continuation values are omitted on the last page.",
+      "type": "object",
+      "required": ["value"],
+      "allOf": [
+        {
+          "$ref": "../common/definitions.json#/definitions/PaginatedResponse"
+        }
+      ],
+      "properties": {
+        "value": {
+          "description": "The lineage nodes in this page. A node and its complete upstream array are never split across pages, but an upstream reference can identify a node on another page.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/JobInstanceLineageNode"
+          },
+          "readOnly": true
+        }
+      }
+    },
+    "JobInstanceLineageNode": {
+      "description": "A node in the graph evaluated for a refresh materialized lake views job instance. Optional properties with no value are omitted, not returned as null.",
+      "type": "object",
+      "required": [
+        "nodeType",
+        "fullyQualifiedName",
+        "upstream",
+        "matchesFilter",
+        "status"
+      ],
+      "discriminator": "nodeType",
+      "properties": {
+        "nodeType": {
+          "description": "The type of the lineage node.",
+          "$ref": "#/definitions/JobInstanceLineageNodeType",
+          "readOnly": true
+        },
+        "fullyQualifiedName": {
+          "description": "The canonical node identity in the `workspaceName.lakehouseName.schemaName.name` format, used by upstream references.",
+          "type": "string",
+          "readOnly": true
+        },
+        "upstream": {
+          "description": "The immediate visible upstream dependencies. Dependencies the caller cannot access are omitted; the array is empty when none are visible.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/JobInstanceLineageNodeReference"
+          },
+          "readOnly": true
+        },
+        "matchesFilter": {
+          "description": "Indicates whether the node directly matched the request filter. False identifies a node included only as upstream context. Without a filter, every returned node has this value set to true.",
+          "type": "boolean",
+          "readOnly": true
+        },
+        "status": {
+          "description": "The execution status within the selected run. Delta table and shortcut nodes are not refreshed by the run and always report Completed.",
+          "$ref": "#/definitions/JobInstanceLineageNodeStatus",
+          "readOnly": true
+        }
+      }
+    },
+    "MaterializedLakeViewLineageNode": {
+      "description": "A materialized lake view node with the latest lightweight execution details for the selected run.",
+      "type": "object",
+      "x-ms-discriminator-value": "MaterializedLakeView",
+      "allOf": [
+        {
+          "$ref": "#/definitions/JobInstanceLineageNode"
+        }
+      ],
+      "required": [
+        "lakehouseReference",
+        "schemaName",
+        "name",
+        "authoringLanguage"
+      ],
+      "properties": {
+        "lakehouseReference": {
+          "description": "A reference to the lakehouse that owns the node.",
+          "$ref": "../common/definitions.json#/definitions/ItemReference",
+          "readOnly": true
+        },
+        "schemaName": {
+          "description": "The schema that contains the materialized lake view.",
+          "type": "string",
+          "readOnly": true
+        },
+        "name": {
+          "description": "The materialized lake view name within its schema.",
+          "type": "string",
+          "readOnly": true
+        },
+        "authoringLanguage": {
+          "description": "The language used to author the materialized lake view.",
+          "$ref": "#/definitions/JobInstanceLineageAuthoringLanguage",
+          "readOnly": true
+        },
+        "notebookReference": {
+          "description": "A reference to the Fabric notebook that defines the materialized lake view. Omitted when unavailable.",
+          "$ref": "../common/definitions.json#/definitions/ItemReference",
+          "readOnly": true
+        },
+        "startedDateTime": {
+          "description": "The node start time, omitted when the node did not start, in UTC, using the YYYY-MM-DDTHH:mm:ssZ format.",
+          "type": "string",
+          "readOnly": true
+        },
+        "endedDateTime": {
+          "description": "The terminal time, omitted before the node reaches a terminal state, in UTC, using the YYYY-MM-DDTHH:mm:ssZ format.",
+          "type": "string",
+          "readOnly": true
+        },
+        "durationMs": {
+          "description": "The non-negative execution duration in milliseconds. Omitted when unavailable.",
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "readOnly": true
+        },
+        "errorSource": {
+          "description": "The source of the node execution error. Omitted when there is no error.",
+          "$ref": "#/definitions/JobInstanceLineageErrorSource",
+          "readOnly": true
+        },
+        "errorCode": {
+          "description": "The workload or system error code. Omitted when there is no error.",
+          "type": "string",
+          "readOnly": true
+        },
+        "errorMessage": {
+          "description": "The error description. Omitted when there is no error.",
+          "type": "string",
+          "readOnly": true
+        }
+      }
+    },
+    "DeltaTableLineageNode": {
+      "description": "A managed Delta table source node. Its status is always Completed and it has no execution timing or error fields.",
+      "type": "object",
+      "x-ms-discriminator-value": "DeltaTable",
+      "allOf": [
+        {
+          "$ref": "#/definitions/JobInstanceLineageNode"
+        }
+      ],
+      "required": ["lakehouseReference", "schemaName", "name"],
+      "properties": {
+        "lakehouseReference": {
+          "description": "A reference to the lakehouse that owns the node.",
+          "$ref": "../common/definitions.json#/definitions/ItemReference",
+          "readOnly": true
+        },
+        "schemaName": {
+          "description": "The schema that contains the Delta table.",
+          "type": "string",
+          "readOnly": true
+        },
+        "name": {
+          "description": "The Delta table name within its schema.",
+          "type": "string",
+          "readOnly": true
+        }
+      }
+    },
+    "ShortcutLineageNode": {
+      "description": "A shortcut source node. Its status is always Completed and it has no execution timing or error fields.",
+      "type": "object",
+      "x-ms-discriminator-value": "Shortcut",
+      "allOf": [
+        {
+          "$ref": "#/definitions/JobInstanceLineageNode"
+        }
+      ],
+      "required": ["lakehouseReference", "schemaName", "name"],
+      "properties": {
+        "lakehouseReference": {
+          "description": "A reference to the lakehouse that owns the node.",
+          "$ref": "../common/definitions.json#/definitions/ItemReference",
+          "readOnly": true
+        },
+        "schemaName": {
+          "description": "The schema that contains the shortcut.",
+          "type": "string",
+          "readOnly": true
+        },
+        "name": {
+          "description": "The shortcut name within its schema.",
+          "type": "string",
+          "readOnly": true
+        }
+      }
+    },
+    "JobInstanceLineageNodeReference": {
+      "description": "A reference to an immediate visible upstream dependency, identified by its fully qualified name and owning lakehouse.",
+      "type": "object",
+      "required": ["nodeType", "fullyQualifiedName", "lakehouseReference"],
+      "properties": {
+        "nodeType": {
+          "description": "The type of the referenced node.",
+          "$ref": "#/definitions/JobInstanceLineageNodeType",
+          "readOnly": true
+        },
+        "fullyQualifiedName": {
+          "description": "The fully qualified name of the referenced node, which can appear on another page.",
+          "type": "string",
+          "readOnly": true
+        },
+        "lakehouseReference": {
+          "description": "A reference to the lakehouse that owns the referenced node.",
+          "$ref": "../common/definitions.json#/definitions/ItemReference",
+          "readOnly": true
+        }
+      }
+    },
+    "JobInstanceLineageNodeType": {
+      "description": "The type of a job instance lineage node. Additional `JobInstanceLineageNodeType` types may be added over time.",
+      "type": "string",
+      "enum": ["MaterializedLakeView", "DeltaTable", "Shortcut"],
+      "x-ms-enum": {
+        "name": "JobInstanceLineageNodeType",
+        "modelAsString": true,
+        "values": [
+          {
+            "value": "MaterializedLakeView",
+            "description": "The node is a materialized lake view."
+          },
+          {
+            "value": "DeltaTable",
+            "description": "The node is a managed Delta table source."
+          },
+          {
+            "value": "Shortcut",
+            "description": "The node is a shortcut source."
+          }
+        ]
+      }
+    },
+    "JobInstanceLineageErrorSource": {
+      "description": "The source of a job instance lineage error. Additional `JobInstanceLineageErrorSource` types may be added over time.",
+      "type": "string",
+      "enum": ["User", "System"],
+      "x-ms-enum": {
+        "name": "JobInstanceLineageErrorSource",
+        "modelAsString": true,
+        "values": [
+          {
+            "value": "User",
+            "description": "The failure was caused by user-controlled definitions, data, or configuration."
+          },
+          {
+            "value": "System",
+            "description": "The failure was caused by the service or platform."
+          }
+        ]
+      }
+    },
+    "JobInstanceLineageNodeStatus": {
+      "description": "The execution status of a node within the selected run. Additional `JobInstanceLineageNodeStatus` types may be added over time.",
+      "type": "string",
+      "enum": ["NotStarted", "InProgress", "Completed", "Failed", "Cancelled", "Skipped"],
+      "x-ms-enum": {
+        "name": "JobInstanceLineageNodeStatus",
+        "modelAsString": true,
+        "values": [
+          {
+            "value": "NotStarted",
+            "description": "The node has not started and may still execute."
+          },
+          {
+            "value": "InProgress",
+            "description": "The node is currently executing."
+          },
+          {
+            "value": "Completed",
+            "description": "The node completed successfully. Source nodes always report this status."
+          },
+          {
+            "value": "Failed",
+            "description": "The node execution failed."
+          },
+          {
+            "value": "Cancelled",
+            "description": "The node execution was cancelled."
+          },
+          {
+            "value": "Skipped",
+            "description": "The service decided not to execute the node, for example because an upstream dependency failed or no refresh was needed."
+          }
+        ]
+      }
+    },
+    "JobInstanceLineageAuthoringLanguage": {
+      "description": "The authoring language of a materialized lake view. Additional `JobInstanceLineageAuthoringLanguage` types may be added over time.",
+      "type": "string",
+      "enum": ["Sql", "PySpark"],
+      "x-ms-enum": {
+        "name": "JobInstanceLineageAuthoringLanguage",
+        "modelAsString": true,
+        "values": [
+          {
+            "value": "Sql",
+            "description": "The materialized lake view is authored using SQL."
+          },
+          {
+            "value": "PySpark",
+            "description": "The materialized lake view is authored using PySpark."
+          }
+        ]
+      }
+    },
     "RefreshMaterializedLakeViewsExecutionData": {
       "description": "The execution data for the refresh materialized lake views.",
       "type": "object",
@@ -950,6 +1616,127 @@
           "type": "string",
           "format": "uuid",
           "description": "The MLV Execution Definition Id."
+        }
+      }
+    },
+    "RefreshMaterializedLakeViewsJobInstances": {
+      "description": "A list of refresh materialized lake views job instances.",
+      "type": "object",
+      "required": ["value"],
+      "properties": {
+        "value": {
+          "description": "A list of refresh materialized lake views job instances.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RefreshMaterializedLakeViewsJobInstance"
+          },
+          "readOnly": true
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "../common/definitions.json#/definitions/PaginatedResponse"
+        }
+      ]
+    },
+    "RefreshMaterializedLakeViewsJobInstance": {
+      "description": "A refresh materialized lake views job instance.",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "../platform/definitions/platform.json#/definitions/ItemJobInstance"
+        }
+      ],
+      "properties": {
+        "properties": {
+          "description": "The materialized lake views run details of the job instance. Omitted when the run details aren't available.",
+          "$ref": "#/definitions/RefreshMaterializedLakeViewsJobInstanceProperties",
+          "readOnly": true
+        }
+      }
+    },
+    "RefreshMaterializedLakeViewsJobInstanceProperties": {
+      "description": "The materialized lake views run details of a refresh materialized lake views job instance. Each property is omitted when its value isn't available.",
+      "type": "object",
+      "properties": {
+        "mlvExecutionDefinitionId": {
+          "description": "The ID of the materialized lake views execution definition the run used. Omitted when the run isn't associated with an execution definition.",
+          "type": "string",
+          "format": "uuid",
+          "readOnly": true
+        },
+        "displayName": {
+          "description": "The display name recorded when the run was submitted. For a run associated with an execution definition, it's the execution definition name at submission time. Otherwise, it's the lakehouse name, or the lakehouse ID when the name couldn't be resolved. Later renames aren't reflected. This value isn't an identifier.",
+          "type": "string",
+          "readOnly": true
+        },
+        "owner": {
+          "description": "The principal that submitted the run. Only the principal ID and type are returned.",
+          "$ref": "../common/definitions.json#/definitions/Principal",
+          "readOnly": true
+        },
+        "settings": {
+          "description": "The settings the run executed with. Omitted until the run starts executing.",
+          "$ref": "#/definitions/RefreshMaterializedLakeViewsJobSettings",
+          "readOnly": true
+        },
+        "mlvSummary": {
+          "description": "The materialized lake view outcome counts of the run. Available only when the job instance reaches a terminal status, such as `Completed`, `Failed`, or `Cancelled`. Omitted while the run is in progress.",
+          "$ref": "#/definitions/RefreshMaterializedLakeViewsMlvSummary",
+          "readOnly": true
+        }
+      }
+    },
+    "RefreshMaterializedLakeViewsJobSettings": {
+      "description": "The settings a refresh materialized lake views job instance executed with.",
+      "type": "object",
+      "properties": {
+        "environment": {
+          "description": "The Spark environment the run executed with. Omitted when the run used the workspace default environment.",
+          "$ref": "../common/definitions.json#/definitions/ItemReference",
+          "readOnly": true
+        },
+        "refreshMode": {
+          "description": "The refresh mode the run executed with.",
+          "$ref": "#/definitions/RefreshMode",
+          "readOnly": true
+        }
+      }
+    },
+    "RefreshMaterializedLakeViewsMlvSummary": {
+      "description": "The materialized lake view outcome counts of a refresh materialized lake views job instance. Only materialized lake views are counted; source tables aren't included.",
+      "type": "object",
+      "required": ["totalCount"],
+      "properties": {
+        "totalCount": {
+          "description": "The number of materialized lake views that entered execution in the run. It can be greater than the sum of the outcome counts, because materialized lake views without a final outcome aren't included in any outcome count.",
+          "type": "integer",
+          "format": "int32",
+          "readOnly": true
+        },
+        "completedCount": {
+          "description": "The number of materialized lake views that completed successfully.",
+          "type": "integer",
+          "format": "int32",
+          "readOnly": true
+        },
+        "failedCount": {
+          "description": "The number of materialized lake views that failed.",
+          "type": "integer",
+          "format": "int32",
+          "readOnly": true
+        },
+        "skippedCount": {
+          "description": "The number of materialized lake views that were skipped.",
+          "type": "integer",
+          "format": "int32",
+          "readOnly": true
+        },
+        "cancelledCount": {
+          "description": "The number of materialized lake views that were cancelled.",
+          "type": "integer",
+          "format": "int32",
+          "readOnly": true
         }
       }
     }

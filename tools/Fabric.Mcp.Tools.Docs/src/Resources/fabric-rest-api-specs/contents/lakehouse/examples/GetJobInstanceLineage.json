@@ -1,0 +1,115 @@
+{
+  "title": "Get filtered job instance lineage",
+  "parameters": {
+    "workspaceId": "8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30",
+    "lakehouseId": "3a1b9c7d-5e2f-4a8b-9d6c-1f0e7b2a4c58",
+    "jobInstanceId": "6d2f8a41-7c93-4b0e-8f15-2a9c6b3d1e07",
+    "filter": "fullyQualifiedName eq 'SalesWorkspace.SalesLakehouse.sales.dailyRevenue'"
+  },
+  "responses": {
+    "200": {
+      "body": {
+        "value": [
+          {
+            "nodeType": "MaterializedLakeView",
+            "fullyQualifiedName": "SalesWorkspace.SalesLakehouse.sales.dailyRevenue",
+            "lakehouseReference": {
+              "referenceType": "ById",
+              "workspaceId": "8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30",
+              "itemId": "3a1b9c7d-5e2f-4a8b-9d6c-1f0e7b2a4c58"
+            },
+            "schemaName": "sales",
+            "name": "dailyRevenue",
+            "upstream": [
+              {
+                "nodeType": "MaterializedLakeView",
+                "fullyQualifiedName": "SalesWorkspace.SalesLakehouse.sales.orders",
+                "lakehouseReference": {
+                  "referenceType": "ById",
+                  "workspaceId": "8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30",
+                  "itemId": "3a1b9c7d-5e2f-4a8b-9d6c-1f0e7b2a4c58"
+                }
+              }
+            ],
+            "authoringLanguage": "Sql",
+            "matchesFilter": true,
+            "status": "Skipped"
+          },
+          {
+            "nodeType": "MaterializedLakeView",
+            "fullyQualifiedName": "SalesWorkspace.SalesLakehouse.sales.orders",
+            "lakehouseReference": {
+              "referenceType": "ById",
+              "workspaceId": "8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30",
+              "itemId": "3a1b9c7d-5e2f-4a8b-9d6c-1f0e7b2a4c58"
+            },
+            "schemaName": "sales",
+            "name": "orders",
+            "upstream": [
+              {
+                "nodeType": "DeltaTable",
+                "fullyQualifiedName": "SalesWorkspace.SalesLakehouse.raw.ordersDelta",
+                "lakehouseReference": {
+                  "referenceType": "ById",
+                  "workspaceId": "8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30",
+                  "itemId": "3a1b9c7d-5e2f-4a8b-9d6c-1f0e7b2a4c58"
+                }
+              },
+              {
+                "nodeType": "Shortcut",
+                "fullyQualifiedName": "SalesWorkspace.SalesLakehouse.raw.customerShortcut",
+                "lakehouseReference": {
+                  "referenceType": "ById",
+                  "workspaceId": "8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30",
+                  "itemId": "3a1b9c7d-5e2f-4a8b-9d6c-1f0e7b2a4c58"
+                }
+              }
+            ],
+            "authoringLanguage": "PySpark",
+            "notebookReference": {
+              "referenceType": "ById",
+              "workspaceId": "8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30",
+              "itemId": "b75d8b7a-2ff1-48f6-9fe1-f4c9186bbd30"
+            },
+            "matchesFilter": false,
+            "status": "Failed",
+            "startedDateTime": "2026-08-13T09:15:22Z",
+            "endedDateTime": "2026-08-13T09:15:58Z",
+            "durationMs": 36000,
+            "errorSource": "System",
+            "errorCode": "RefreshFailed",
+            "errorMessage": "Source table scan failed for partition 2026-08-12."
+          },
+          {
+            "nodeType": "DeltaTable",
+            "fullyQualifiedName": "SalesWorkspace.SalesLakehouse.raw.ordersDelta",
+            "lakehouseReference": {
+              "referenceType": "ById",
+              "workspaceId": "8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30",
+              "itemId": "3a1b9c7d-5e2f-4a8b-9d6c-1f0e7b2a4c58"
+            },
+            "schemaName": "raw",
+            "name": "ordersDelta",
+            "upstream": [],
+            "matchesFilter": false,
+            "status": "Completed"
+          },
+          {
+            "nodeType": "Shortcut",
+            "fullyQualifiedName": "SalesWorkspace.SalesLakehouse.raw.customerShortcut",
+            "lakehouseReference": {
+              "referenceType": "ById",
+              "workspaceId": "8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30",
+              "itemId": "3a1b9c7d-5e2f-4a8b-9d6c-1f0e7b2a4c58"
+            },
+            "schemaName": "raw",
+            "name": "customerShortcut",
+            "upstream": [],
+            "matchesFilter": false,
+            "status": "Completed"
+          }
+        ]
+      }
+    }
+  }
+}

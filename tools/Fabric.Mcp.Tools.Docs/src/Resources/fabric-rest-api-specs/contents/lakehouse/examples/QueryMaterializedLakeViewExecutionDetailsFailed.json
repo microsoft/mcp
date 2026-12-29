@@ -1,0 +1,35 @@
+{
+  "parameters": {
+    "workspaceId": "8f3d2a1b-6c5e-4d7f-9a0b-2345678901bc",
+    "lakehouseId": "5b218778-e7a5-4d73-8187-f10824047715",
+    "jobInstanceId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+    "queryMaterializedLakeViewExecutionDetailsRequest": {
+      "materializedLakeView": {
+        "lakehouse": {
+          "referenceType": "ById",
+          "workspaceId": "9e621f80-b73c-46c2-930b-c3ef6231cc31",
+          "itemId": "2653a0e9-4184-48b4-9c65-e843263fcd2a"
+        },
+        "schemaName": "sales",
+        "name": "dailyRevenue"
+      }
+    }
+  },
+  "responses": {
+    "200": {
+      "body": {
+        "kind": "PySpark",
+        "refreshType": "Full",
+        "status": "Failed",
+        "startedDateTime": "2026-08-13T11:02:10Z",
+        "endedDateTime": "2026-08-13T11:02:18Z",
+        "durationMs": 8000,
+        "error": {
+          "errorSource": "User",
+          "errorCode": "MLV_SOURCE_ENTITY_NOT_FOUND",
+          "errorMessage": "The source table 'sales.orders' was not found."
+        }
+      }
+    }
+  }
+}

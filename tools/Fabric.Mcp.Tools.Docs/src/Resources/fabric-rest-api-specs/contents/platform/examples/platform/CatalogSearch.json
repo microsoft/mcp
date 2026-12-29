@@ -2,8 +2,8 @@
     "parameters": {
         "catalogQueryRequest": {
             "search": "sales",
-            "pageSize": 4,
-            "filter": "Type eq 'Report' or Type eq 'Lakehouse' or Type eq 'Workspace' or Type eq 'Table'"
+            "pageSize": 5,
+            "filter": "Type eq 'Report' or Type eq 'Lakehouse' or Type eq 'Workspace' or Type eq 'WorkspaceApp' or Type eq 'Table'"
         }
     },
     "responses": {
@@ -20,8 +20,24 @@
                             "workspace": {
                                 "id": "7f2c8a91-3b4d-4e5f-a6b7-c8d9e0f1a2b3",
                                 "displayName": "Sales Analytics"
+                            },
+                            "workspaceApp": {
+                                "id": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+                                "displayName": "Sales Reporting App"
                             }
-                        }
+                        },
+                        "endorsement": {
+                            "status": "Certified"
+                        },
+                        "sensitivityLabel": {
+                            "id": "b7e2c4a1-9d3f-4e6a-a1b2-c3d4e5f60718",
+                            "displayName": "Finance",
+                            "parent": {
+                                "id": "e3a1f6c2-7b4d-4c8e-9f0a-1b2c3d4e5f60",
+                                "displayName": "Confidential"
+                            }
+                        },
+                        "@search.score": 12.418734
                     },
                     {
                         "id": "5e8f2a1b-9c3d-4e7f-b6a5-d4c3b2a1e0f9",
@@ -34,14 +50,32 @@
                                 "id": "a2b3c4d5-e6f7-4a8b-9c0d-1e2f3a4b5c6d",
                                 "displayName": "Finance Platform"
                             }
-                        }
+                        },
+                        "@search.score": 9.205617
                     },
                     {
                         "id": "7f2c8a91-3b4d-4e5f-a6b7-c8d9e0f1a2b3",
                         "type": "Workspace",
                         "catalogEntryType": "Workspace",
                         "displayName": "Sales Analytics",
-                        "description": "Workspace for the sales analytics team."
+                        "description": "Workspace for the sales analytics team.",
+                        "@search.score": 8.123456
+                    },
+                    {
+                        "id": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+                        "type": "WorkspaceApp",
+                        "catalogEntryType": "WorkspaceApp",
+                        "displayName": "Sales Reporting App",
+                        "hierarchy": {
+                            "workspace": {
+                                "id": "7f2c8a91-3b4d-4e5f-a6b7-c8d9e0f1a2b3",
+                                "displayName": "Sales Analytics"
+                            }
+                        },
+                        "endorsement": {
+                            "status": "Promoted"
+                        },
+                        "@search.score": 7.654321
                     },
                     {
                         "id": "5e8f2a1b-9c3d-4e7f-b6a5-d4c3b2a1e0f9_Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFiY2RlZmdoaWo",
@@ -50,10 +84,12 @@
                         "displayName": "FactSalesRevenue",
                         "hierarchy": {
                             "workspace": {
-                                "id": "a2b3c4d5-e6f7-4a8b-9c0d-1e2f3a4b5c6d"
+                                "id": "a2b3c4d5-e6f7-4a8b-9c0d-1e2f3a4b5c6d",
+                                "displayName": "Finance Platform"
                             },
                             "item": {
                                 "id": "5e8f2a1b-9c3d-4e7f-b6a5-d4c3b2a1e0f9",
+                                "displayName": "Sales Revenue Lakehouse",
                                 "type": "Lakehouse"
                             },
                             "object": {
@@ -61,10 +97,12 @@
                                 "displayName": "dbo",
                                 "type": "Schema"
                             }
-                        }
+                        },
+                        "@search.score": 6.543210
                     }
                 ],
-                "continuationToken": "eyJza2lwIjozLCJ0YWtl..."
+                "continuationToken": "eyJza2lwIjo1LCJ0YWtl...",
+                "@search.approxCount": 17
             }
         }
     }

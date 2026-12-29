@@ -27,19 +27,19 @@ The Base64-decoded payload of the `definition.pgschema` part is a ZIP archive wi
 |--|--|--|--|
 | `manifest.json` | Manifest (JSON) | true | Identifies the definition format and version. See [Manifest](#manifest). |
 | `main.sql` | SQL | true | The entry script, which includes the other SQL files of the definition. See [main.sql](#mainsql). |
-| `types/*.sql` | SQL | false | User-defined type declarations. |
-| `domains/*.sql` | SQL | false | Domain declarations. |
-| `sequences/*.sql` | SQL | false | Sequence declarations. |
-| `functions/*.sql` | SQL | false | Function declarations and source. |
-| `procedures/*.sql` | SQL | false | Stored procedure declarations and source. |
-| `aggregates/*.sql` | SQL | false | Aggregate declarations. |
-| `tables/*.sql` | SQL | false | Table declarations, with their constraints, indexes, and triggers. |
-| `views/*.sql` | SQL | false | View declarations. |
-| `materialized_views/*.sql` | SQL | false | Materialized view declarations, with their indexes and comments. |
-| `privileges/*.sql` | SQL | false | Object and column `GRANT` and `REVOKE` statements. |
-| `default_privileges/*.sql` | SQL | false | Schema-scoped default `GRANT` and `REVOKE` statements. |
+| `<schema>/types/*.sql` | SQL | false | User-defined type declarations. |
+| `<schema>/domains/*.sql` | SQL | false | Domain declarations. |
+| `<schema>/sequences/*.sql` | SQL | false | Sequence declarations. |
+| `<schema>/functions/*.sql` | SQL | false | Function declarations and source. |
+| `<schema>/procedures/*.sql` | SQL | false | Stored procedure declarations and source. |
+| `<schema>/aggregates/*.sql` | SQL | false | Aggregate declarations. |
+| `<schema>/tables/*.sql` | SQL | false | Table declarations, with their constraints, indexes, and triggers. |
+| `<schema>/views/*.sql` | SQL | false | View declarations. |
+| `<schema>/materialized_views/*.sql` | SQL | false | Materialized view declarations, with their indexes and comments. |
+| `<schema>/privileges/*.sql` | SQL | false | Object and column `GRANT` and `REVOKE` statements. |
+| `<schema>/default_privileges/*.sql` | SQL | false | Schema-scoped default `GRANT` and `REVOKE` statements. |
 
-The folders in this table are the layout that's returned when you get a definition, with one file per database object. When you create a database with a definition or update a definition, you can use other relative paths for SQL files, as long as `main.sql` includes them.
+`manifest.json` and `main.sql` are at the archive root. Every other SQL file starts with its PostgreSQL schema name, for example `public/tables/orders.sql` for a table in the `public` schema. Get Definition returns the layout in the table, with one file per database object. When you create or update a definition, include each SQL file by its exact archive-relative path in `main.sql`.
 
 The archive must follow these rules:
 
@@ -71,21 +71,17 @@ The archive must follow these rules:
 
 ## main.sql
 
-`main.sql` is the entry script of the definition. It can contain SQL statements, and it includes other SQL files from the archive with `\i` directives, one directive per line:
+`main.sql` contains only blank lines, `--` comments, and `\i` directives. Include each SQL file exactly once, one directive per line, using its full path relative to the archive root. A directive must point to a file, not a directory. Don't put include directives in the other SQL files.
 
-- `\i tables/orders.sql` includes a single file.
-- `\i tables/` includes every `.sql` file in the folder and its subfolders, in alphabetical order.
-
-Included files can also include other files. Include paths are relative to the file that contains the directive, and can't point outside the archive. Circular includes aren't allowed.
+Don't put `CREATE SCHEMA` or other SQL statements in `main.sql`. The service creates missing managed schemas.
 
 Include files in dependency order. For example, include a table before the views that reference it. When you get a definition, the returned `main.sql` includes each object file in dependency order.
 
 ### main.sql example
 
 ```sql
-CREATE SCHEMA IF NOT EXISTS sales;
-\i tables/orders.sql
-\i views/order_totals.sql
+\i sales/tables/orders.sql
+\i sales/views/order_totals.sql
 ```
 
 ### Platform file example
@@ -109,7 +105,7 @@ CREATE SCHEMA IF NOT EXISTS sales;
 
 This example defines a `sales` schema with an `orders` table and an `order_totals` view. Besides `manifest.json` and `main.sql` from the earlier examples, the archive contains the following files.
 
-`tables/orders.sql`:
+`sales/tables/orders.sql`:
 
 ```sql
 CREATE TABLE sales.orders (
@@ -119,7 +115,7 @@ CREATE TABLE sales.orders (
 );
 ```
 
-`views/order_totals.sql`:
+`sales/views/order_totals.sql`:
 
 ```sql
 CREATE VIEW sales.order_totals AS
@@ -136,7 +132,7 @@ The definition contains the Base64-encoded archive in the `definition.pgschema` 
   "parts": [
     {
       "path": "definition.pgschema",
-      "payload": "UEsDBBQAAAAAAAAAISgN3c61pgAAAKYAAAANAAAAbWFuaWZlc3QuanNvbnsiJHNjaGVtYSI6Imh0dHBzOi8vZGV2ZWxvcGVyLm1pY3Jvc29mdC5jb20vanNvbi1zY2hlbWFzL2ZhYnJpYy9pdGVtL3Bvc3RncmVTUUxEYXRhYmFzZS9kZWZpbml0aW9uL21hbmlmZXN0LzEuMC4wL3NjaGVtYS5qc29uIiwiZm9ybWF0IjoicGdzY2hlbWEiLCJ2ZXJzaW9uIjoiMS4wLjAifQpQSwMEFAAAAAAAAAAhKABjSJNSAAAAUgAAAAgAAABtYWluLnNxbENSRUFURSBTQ0hFTUEgSUYgTk9UIEVYSVNUUyBzYWxlczsKXGkgdGFibGVzL29yZGVycy5zcWwKXGkgdmlld3Mvb3JkZXJfdG90YWxzLnNxbApQSwMEFAAAAAAAAAAhKJvoLSGkAAAApAAAABEAAAB0YWJsZXMvb3JkZXJzLnNxbENSRUFURSBUQUJMRSBzYWxlcy5vcmRlcnMgKAogICAgb3JkZXJfaWQgYmlnaW50IFBSSU1BUlkgS0VZLAogICAgY3VzdG9tZXJfaWQgYmlnaW50IE5PVCBOVUxMLAogICAgdG90YWxfYW1vdW50IG51bWVyaWMoMTIsIDIpIE5PVCBOVUxMIENIRUNLICh0b3RhbF9hbW91bnQgPj0gMCkKKTsKUEsDBBQAAAAAAAAAISijct55gAAAAIAAAAAWAAAAdmlld3Mvb3JkZXJfdG90YWxzLnNxbENSRUFURSBWSUVXIHNhbGVzLm9yZGVyX3RvdGFscyBBUwpTRUxFQ1QgY3VzdG9tZXJfaWQsIHN1bSh0b3RhbF9hbW91bnQpIEFTIHRvdGFsX2Ftb3VudApGUk9NIHNhbGVzLm9yZGVycwpHUk9VUCBCWSBjdXN0b21lcl9pZDsKUEsBAhQAFAAAAAAAAAAhKA3dzrWmAAAApgAAAA0AAAAAAAAAAAAAAAAAAAAAAG1hbmlmZXN0Lmpzb25QSwECFAAUAAAAAAAAACEoAGNIk1IAAABSAAAACAAAAAAAAAAAAAAAAADRAAAAbWFpbi5zcWxQSwECFAAUAAAAAAAAACEom+gtIaQAAACkAAAAEQAAAAAAAAAAAAAAAABJAQAAdGFibGVzL29yZGVycy5zcWxQSwECFAAUAAAAAAAAACEoo3LeeYAAAACAAAAAFgAAAAAAAAAAAAAAAAAcAgAAdmlld3Mvb3JkZXJfdG90YWxzLnNxbFBLBQYAAAAABAAEAPQAAADQAgAAAAA=",
+      "payload": "UEsDBBQAAAAAAAAAISgN3c61pgAAAKYAAAANAAAAbWFuaWZlc3QuanNvbnsiJHNjaGVtYSI6Imh0dHBzOi8vZGV2ZWxvcGVyLm1pY3Jvc29mdC5jb20vanNvbi1zY2hlbWFzL2ZhYnJpYy9pdGVtL3Bvc3RncmVTUUxEYXRhYmFzZS9kZWZpbml0aW9uL21hbmlmZXN0LzEuMC4wL3NjaGVtYS5qc29uIiwiZm9ybWF0IjoicGdzY2hlbWEiLCJ2ZXJzaW9uIjoiMS4wLjAifQpQSwMEFAAAAAAAAAAhKG2W9BY7AAAAOwAAAAgAAABtYWluLnNxbFxpIHNhbGVzL3RhYmxlcy9vcmRlcnMuc3FsClxpIHNhbGVzL3ZpZXdzL29yZGVyX3RvdGFscy5zcWwKUEsDBBQAAAAAAAAAISib6C0hpAAAAKQAAAAXAAAAc2FsZXMvdGFibGVzL29yZGVycy5zcWxDUkVBVEUgVEFCTEUgc2FsZXMub3JkZXJzICgKICAgIG9yZGVyX2lkIGJpZ2ludCBQUklNQVJZIEtFWSwKICAgIGN1c3RvbWVyX2lkIGJpZ2ludCBOT1QgTlVMTCwKICAgIHRvdGFsX2Ftb3VudCBudW1lcmljKDEyLCAyKSBOT1QgTlVMTCBDSEVDSyAodG90YWxfYW1vdW50ID49IDApCik7ClBLAwQUAAAAAAAAACEoo3LeeYAAAACAAAAAHAAAAHNhbGVzL3ZpZXdzL29yZGVyX3RvdGFscy5zcWxDUkVBVEUgVklFVyBzYWxlcy5vcmRlcl90b3RhbHMgQVMKU0VMRUNUIGN1c3RvbWVyX2lkLCBzdW0odG90YWxfYW1vdW50KSBBUyB0b3RhbF9hbW91bnQKRlJPTSBzYWxlcy5vcmRlcnMKR1JPVVAgQlkgY3VzdG9tZXJfaWQ7ClBLAQIUABQAAAAAAAAAISgN3c61pgAAAKYAAAANAAAAAAAAAAAAAAAAAAAAAABtYW5pZmVzdC5qc29uUEsBAhQAFAAAAAAAAAAhKG2W9BY7AAAAOwAAAAgAAAAAAAAAAAAAAAAA0QAAAG1haW4uc3FsUEsBAhQAFAAAAAAAAAAhKJvoLSGkAAAApAAAABcAAAAAAAAAAAAAAAAAMgEAAHNhbGVzL3RhYmxlcy9vcmRlcnMuc3FsUEsBAhQAFAAAAAAAAAAhKKNy3nmAAAAAgAAAABwAAAAAAAAAAAAAAAAACwIAAHNhbGVzL3ZpZXdzL29yZGVyX3RvdGFscy5zcWxQSwUGAAAAAAQABAAAAQAAxQIAAAAA",
       "payloadType": "InlineBase64"
     },
     {

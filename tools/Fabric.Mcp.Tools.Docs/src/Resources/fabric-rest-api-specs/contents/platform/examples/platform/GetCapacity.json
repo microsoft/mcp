@@ -9,7 +9,8 @@
                 "displayName": "F4 Capacity",
                 "sku": "F4",
                 "region": "West Central US",
-                "state": "Active"
+                "state": "Active",
+                "azureResourceId": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/myResourceGroup/providers/Microsoft.Fabric/capacities/myCapacity"
             }
         }
     }

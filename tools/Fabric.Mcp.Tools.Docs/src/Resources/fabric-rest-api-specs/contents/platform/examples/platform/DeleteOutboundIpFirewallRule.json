@@ -1,0 +1,9 @@
+{
+  "parameters": {
+    "workspaceId": "47482db6-4583-4672-86dd-999d0f8f4d7a",
+    "ipFirewallRuleId": "6f8b6f3a-1e2b-4c9d-8a7f-0b1c2d3e4f5a"
+  },
+  "responses": {
+    "200": {}
+  }
+}
