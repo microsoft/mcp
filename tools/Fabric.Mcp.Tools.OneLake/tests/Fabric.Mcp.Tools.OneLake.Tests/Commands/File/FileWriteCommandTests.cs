@@ -321,7 +321,7 @@ public class FileWriteCommandTests : CommandUnitTestsBase<FileWriteCommand, IOne
                 : await ExecuteCommandAsync(args.ToArray());
 
             Assert.Equal(HttpStatusCode.BadRequest, response.Status);
-            Assert.Contains("Local file input is only supported with the stdio transport.", response.Message);
+            Assert.Contains("The --local-file-path option is only supported with the stdio transport.", response.Message);
             Assert.DoesNotContain(localPath, response.Message);
             Assert.Empty(Service.ReceivedCalls());
         }

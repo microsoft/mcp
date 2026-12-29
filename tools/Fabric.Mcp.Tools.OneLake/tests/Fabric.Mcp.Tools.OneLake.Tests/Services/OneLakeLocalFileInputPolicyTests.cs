@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 
 using Fabric.Mcp.Tools.OneLake.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Areas.Server.Options;
 using Xunit;
@@ -11,6 +13,34 @@ namespace Fabric.Mcp.Tools.OneLake.Tests.Services;
 
 public sealed class OneLakeLocalFileInputPolicyTests()
 {
+    [Fact]
+    public void Resolve_RejectsMissingRuntimeOptionsRegistration()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<OneLakeLocalFileInputPolicy>();
+        using var provider = services.BuildServiceProvider();
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            provider.GetRequiredService<OneLakeLocalFileInputPolicy>());
+
+        Assert.Contains(nameof(ServerRuntimeConfiguration), error.Message);
+    }
+
+    [Fact]
+    public void Validate_UsesStdioDefaultWhenOptionsAreRegisteredWithoutConfiguration()
+    {
+        var services = new ServiceCollection();
+        services.AddOptions();
+        services.AddSingleton<OneLakeLocalFileInputPolicy>();
+        using var provider = services.BuildServiceProvider();
+
+        var policy = provider.GetRequiredService<OneLakeLocalFileInputPolicy>();
+        var configuration = provider.GetRequiredService<IOptions<ServerRuntimeConfiguration>>().Value;
+
+        Assert.Equal(TransportTypes.StdIo, configuration.Transport);
+        policy.Validate("local-file.txt");
+    }
+
     [Theory]
     [InlineData(TransportTypes.Http)]
     [InlineData("")]
@@ -25,7 +55,7 @@ public sealed class OneLakeLocalFileInputPolicyTests()
         {
             var error = Assert.Throws<ArgumentException>(() => policy.Validate(path));
 
-            Assert.Equal("Local file input is only supported with the stdio transport. Use --content instead.", error.Message);
+            Assert.Equal("The --local-file-path option is only supported with the stdio transport. Use --content instead.", error.Message);
         }
     }
 
