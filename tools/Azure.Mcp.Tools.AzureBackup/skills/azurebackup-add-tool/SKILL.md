@@ -340,7 +340,7 @@ Before creating the PR, verify:
 - [ ] **Command registered** in `AzureBackupSetup.cs`
 - [ ] **JSON context registered** for AOT safety
 - [ ] **Telemetry tags added** via `AzureBackupTelemetryTags`
-- [ ] **Documentation updated** (commands.md, e2eTestPrompts.md, changelog, README.md, eng/vscode/README.md)
+- [ ] **Documentation updated** (commands.md, e2eTestPrompts.md, changelog entry, tools/Azure.Mcp.Tools.AzureBackup/README.md, servers/Azure.Mcp.Server/README.md)
 - [ ] **Commands metadata regenerated** via `Update-AzCommandsMetadata.ps1`
 - [ ] **AOT/native build passes** (`Build-Local.ps1 -IncludeNative`)
 - [ ] **One tool per PR** (don't bundle unrelated changes)
@@ -348,7 +348,7 @@ Before creating the PR, verify:
 #### Create the PR
 
 ```powershell
-git add tools/Azure.Mcp.Tools.AzureBackup/ servers/Azure.Mcp.Server/ README.md eng/vscode/README.md
+git add tools/Azure.Mcp.Tools.AzureBackup/ servers/Azure.Mcp.Server/ README.md
 git commit -m "feat(azurebackup): Add <group> <operation> command
 
 <description of what the command does>"
@@ -390,5 +390,5 @@ Study these existing implementations as templates:
 - **Simple get/list:** `Commands/Vault/VaultGetCommand.cs`
 - **Create with validation:** `Commands/Policy/PolicyCreateCommand.cs`
 - **Governance toggle:** `Commands/Governance/GovernanceSoftDeleteCommand.cs`
-- **Security command:** `Commands/Security/SecurityConfigureMuaCommand.cs`
+- **Security command:** `Commands/Security/SecurityEnableMuaCommand.cs`
 - **Unit tests:** `tests/Azure.Mcp.Tools.AzureBackup.Tests/Policy/PolicyCreateCommandTests.cs`
