@@ -17,7 +17,7 @@ namespace Fabric.Mcp.Tools.OneLake.Commands.File;
     Id = "ca454f68-3c44-47e3-bd88-6596a1d2c368",
     Name = "write",
     Title = "Write OneLake File",
-    Description = "Write content to a file in OneLake storage. Can write text content directly or upload from a local file.",
+    Description = "Write content to a file in OneLake storage. Can write text content directly or upload from a local file. Local file uploads are only supported with the stdio transport.",
     OperationPlane = ToolOperationPlane.Data,
     Destructive = true,
     Idempotent = false,

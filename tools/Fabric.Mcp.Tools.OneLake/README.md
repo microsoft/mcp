@@ -205,7 +205,7 @@ dotnet run -- onelake file read --workspace-id "47242da5-ff3b-46fb-a94f-977909b7
 
 #### Write File
 
-Writes content to a file in OneLake storage. Can write text content directly or upload from a local file.
+Writes content to a file in OneLake storage. Can write text content directly or upload from a local file. Local file uploads are only supported with the stdio transport.
 
 **Write text content directly:**
 ```bash

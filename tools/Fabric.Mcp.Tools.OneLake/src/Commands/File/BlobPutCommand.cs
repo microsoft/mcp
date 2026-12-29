@@ -17,7 +17,7 @@ namespace Fabric.Mcp.Tools.OneLake.Commands.File;
     Id = "f6b3249d-6481-4e80-9d34-0d6867718dd7",
     Name = "upload-file",
     Title = "Upload OneLake File",
-    Description = "Uploads a file to OneLake storage from inline content or local file path. Use this when the user needs to store data in OneLake. Supports overwrite control and content type specification.",
+    Description = "Uploads a file to OneLake storage from inline content or local file path. Local file paths are only supported with the stdio transport; use inline content over HTTP. Use this when the user needs to store data in OneLake. Supports overwrite control and content type specification.",
     OperationPlane = ToolOperationPlane.Data,
     Destructive = true,
     Idempotent = false,
