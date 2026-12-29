@@ -1,4 +1,5 @@
 # Azure MCP CLI Command Reference
+<!-- cspell:ignore mynamespace DPAPI deadletter subqueue -->
 
 > [!IMPORTANT]
 > The Azure MCP Server has two modes: MCP Server mode and CLI mode.  When you start the MCP Server with `azmcp server start` that will expose an endpoint for MCP Client communication. The `azmcp` CLI also exposes all of the tools via a command line interface, i.e. `azmcp subscription list`.  In this document, "command" refers to CLI commands (e.g., `azmcp storage account list`), while "tool" refers to MCP server tools that can be invoked by MCP clients.

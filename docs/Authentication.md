@@ -40,6 +40,21 @@ flowchart TD
 > [!NOTE]
 > You can skip the chain and pin a specific credential by setting the `AZURE_TOKEN_CREDENTIALS` environment variable to the credential name. For example, to use only Azure CLI: `AZURE_TOKEN_CREDENTIALS=AzureCliCredential`.
 
+If Azure CLI starts slowly, set `AZURE_MCP_CLI_AUTH_TIMEOUT_SECONDS=60` in the
+server's environment to allow up to 60 seconds for each CLI token request.
+The value must be an integer from 1 through 300. When unset, the Azure Identity
+default remains unchanged. This adjusts the process deadline only: it does not
+change the selected account, tenant, credential order, permissions, or caller
+cancellation. Apply the same setting to live-test processes that use the shared
+credential.
+
+The explicit test
+`Azure.Mcp.Core.Tests.Services.Azure.Authentication.CustomChainedCredentialTests.AzureCliAuthentication_AcquiresLiveTokensWithinConfiguredTimeout`
+checks Graph and Service Bus token acquisition without creating resources or
+sending messages. Run it explicitly with the timeout setting, `AZURE_TENANT_ID`,
+and `AZURE_MCP_TEST_PRINCIPAL_ID` set to the intended signed-in user's object ID.
+It verifies both token identities without logging or storing tokens.
+
 > [!TIP]
 > In VS Code, run **Azure: Sign In** from the Command Palette (ctrl+shift+p) to authenticate quickly.
 
@@ -86,6 +101,52 @@ The task provides `AZURESUBSCRIPTION_TENANT_ID`, `AZURESUBSCRIPTION_CLIENT_ID`, 
 When `AZURE_TOKEN_CREDENTIALS=prod`, Azure MCP adds `AzurePipelinesCredential` after `EnvironmentCredential` only when all four variables are available, then preserves the `WorkloadIdentityCredential` and `ManagedIdentityCredential` fallbacks. The service connection identity must have the Azure RBAC permissions required by the commands being run.
 
 ---
+
+## Continuation key storage
+
+<!-- cspell:ignore DPAPI -->
+
+The host uses ASP.NET Core Data Protection keys for protected continuation and
+confirmation state. Set `AZURE_MCP_DATA_PROTECTION_KEY_DIRECTORY` to an absolute
+directory to select persistent file storage. Restrict its permissions to the
+host identity. A container-local directory disappears when the container is
+replaced; selecting a directory does not create a persistent or shared volume.
+
+On Windows, the host applies current-user DPAPI encryption when it configures
+that file repository. Those keys are not a cross-machine sharing profile.
+On Linux, this directory setting does not configure XML key encryption.
+Configuring a repository independently also disables the framework's default
+encryption selection. Configure encryption separately when the deployment
+requires encrypted key XML; do not assume that persistence implies encryption.
+
+Custom hosts can configure the existing Data Protection builder before the
+continuation service is resolved:
+
+```csharp
+services.AddDataProtection()
+    .PersistKeysToFileSystem(sharedKeyDirectory)
+    .ProtectKeysWithCertificate(certificate)
+    .SetApplicationName("MyServiceBusMcpHost");
+```
+
+`sharedKeyDirectory` is a `DirectoryInfo` for restricted persistent storage;
+`certificate` is an `X509Certificate2` with its private key available to each
+authorized host. Provision and protect those resources through the deployment's
+credential and storage mechanisms. The packaged CLI's directory setting does
+not load a certificate or configure this custom-host profile.
+
+Replicas must use the same persistent repository, decryption capability, and
+stable application name. Different application names remain isolated even when
+they share a repository. Retain the old decryption certificates while their
+protected keys are needed. Continuation expiry remains capped by the issuing
+credential and protection key; rotation does not extend an existing token.
+Revocation and unavailable key storage do not fall back to process-local keys.
+
+The `ContinuationProtectorTests` process cases issue state in one process,
+exit, redeem it in another, then revoke and reject it through fresh processes.
+They cover Windows DPAPI and certificate-protected storage on Windows and
+Linux. These checks do not certify a deployed volume, certificate distribution,
+or a cloud provider.
 
 ## Remote Authentication (HTTP Transport)
 

@@ -24,6 +24,7 @@ internal static class StructuredOutputHelper
     internal const string ToolResultKind = "tool-result";
 
     internal const string CompactContentMessage = "Response successful. See structuredContent for details.";
+    internal const string StructuredOnlyContentMessage = "See structuredContent for the command outcome.";
 
     internal static bool IsObjectRoot(JsonObject schema) =>
         schema["type"] is JsonValue typeValue
@@ -55,11 +56,26 @@ internal static class StructuredOutputHelper
         Func<string> contentFactory,
         Func<JsonElement?>? structuredContentFactory = null,
         bool? isError = null,
-        string? compactContentText = null)
+        string? compactContentText = null,
+        bool structuredOnly = false)
     {
-        var structuredContent = mode is not null && isError != true
+        var structuredContent = mode is not null && (isError != true || structuredOnly)
             ? structuredContentFactory?.Invoke()
             : null;
+        if (structuredOnly)
+        {
+            if (mode != StructuredOutputMode.Compact || !structuredContent.HasValue)
+            {
+                throw new InvalidOperationException("Structured-only results require compact output and a structured payload.");
+            }
+
+            return new CallToolResult
+            {
+                Content = [new TextContentBlock { Text = StructuredOnlyContentMessage }],
+                StructuredContent = structuredContent,
+                IsError = isError
+            };
+        }
         var contentText = structuredContent.HasValue && mode == StructuredOutputMode.Compact
             ? compactContentText ?? CompactContentMessage
             : contentFactory();

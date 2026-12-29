@@ -147,6 +147,13 @@ public sealed class CommandFactoryToolLoader(
 
         IBaseCommand command = registration.Command;
         var serviceArea = _commandFactory.GetServiceArea(toolName);
+        var requirementsResult = command is IStructuredContentCommand
+            ? StructuredContentPolicy.Validate(request, command, _configuration.Value)
+            : null;
+        if (requirementsResult != null)
+        {
+            return requirementsResult;
+        }
 
         // serviceArea shouldn't be null here, but safe guard just in case.
         activity?.SetTag(TagName.ToolArea, serviceArea ?? TagConstants.Unknown)
@@ -192,25 +199,22 @@ public sealed class CommandFactoryToolLoader(
         var commandContext = new CommandContext(activity)
         {
             McpServer = request.Server,
+            User = request.User,
             ProgressToken = request.Params.ProgressToken,
             ToolNamespaceName = registration.ToolNamespaceName
         };
 
-        // Check if this tool requires elicitation for sensitive or destructive operations
-        var elicitationResult = await HandleElicitationAsync(
-            request,
-            toolName,
-            command,
-            _configuration.Value.DangerouslyDisableElicitation,
-            _logger,
-            cancellationToken);
-
-        if (elicitationResult != null)
+        var realCommand = command.GetCommand();
+        if (command is not IStructuredContentCommand)
         {
-            return elicitationResult;
+            var elicitationResult = await HandleElicitationAsync(request, toolName, command,
+                _configuration.Value.DangerouslyDisableElicitation, _logger, cancellationToken);
+            if (elicitationResult != null)
+            {
+                return elicitationResult;
+            }
         }
 
-        var realCommand = command.GetCommand();
         ParseResult? commandOptions = null;
 
         var effectiveOptions = realCommand.Options
@@ -226,6 +230,12 @@ public sealed class CommandFactoryToolLoader(
             if (!realCommand.TryParseFromDictionary(request.Params.Arguments, out commandOptions, out var parseErrors))
             {
                 RecordToolFailure(activity, ToolFailureReason.InvalidArguments);
+                if (command is IStructuredContentCommand)
+                {
+                    return StructuredContentPolicy.Failure(command, "InvalidArguments", "validation",
+                        "The command arguments are invalid.", "validation");
+                }
+
                 return new CallToolResult
                 {
                     Content =
@@ -245,13 +255,29 @@ public sealed class CommandFactoryToolLoader(
 
         try
         {
-            activity?.SetTag(TagName.IsServerCommandInvoked, true);
             CommandResponse commandResponse;
             using (_contextAccessor.BeginScope(commandContext))
             {
+                if (command is IStructuredContentCommand)
+                {
+                    var elicitationResult = await HandleElicitationAsync(request, toolName, command,
+                        _configuration.Value.DangerouslyDisableElicitation, _logger, cancellationToken,
+                        commandContext, commandOptions);
+                    if (elicitationResult != null)
+                    {
+                        return elicitationResult;
+                    }
+                }
+
+                activity?.SetTag(TagName.IsServerCommandInvoked, true);
                 commandResponse = await command.ExecuteAsync(commandContext, commandOptions!, cancellationToken);
             }
             RecordCommandResponseFailure(activity, commandResponse);
+            if (command is IStructuredContentCommand)
+            {
+                return StructuredContentPolicy.CreateResult(command, commandResponse);
+            }
+
             var isError = commandResponse.Status < HttpStatusCode.OK || commandResponse.Status >= HttpStatusCode.Ambiguous;
 
             var callToolResult = StructuredOutputHelper.CreateCallToolResult(
@@ -272,8 +298,18 @@ public sealed class CommandFactoryToolLoader(
 
             return McpHelper.InjectToolIdMetadata(callToolResult, command.Id);
         }
+        catch (InputRequiredException) when (command is IStructuredContentCommand)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            if (command is IStructuredContentCommand)
+            {
+                return StructuredContentPolicy.Failure(command, "CommandFailed", "internal",
+                    "The command could not produce an outcome.", "execution");
+            }
+
             _logger.LogError(ex, "An exception occurred running '{Tool}'. ", realCommand.Name);
             throw;
         }
@@ -331,6 +367,11 @@ public sealed class CommandFactoryToolLoader(
         if (resultTypeInfo != null)
         {
             var outputSchema = OptionSchemaGenerator.CreateOutputSchema(resultTypeInfo);
+            if (command is IStructuredContentCommand)
+            {
+                outputSchema = StructuredContentPolicy.IncludeErrorSchema(outputSchema);
+            }
+
             tool.OutputSchema = JsonSerializer.SerializeToElement(outputSchema, ServerJsonContext.Default.JsonObject);
         }
 

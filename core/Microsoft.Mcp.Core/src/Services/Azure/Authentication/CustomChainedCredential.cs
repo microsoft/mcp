@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text;
 using Azure.Core;
 using Azure.Identity;
@@ -120,6 +121,7 @@ internal class CustomChainedCredential : TokenCredential
 
     private const string AuthenticationRecordEnvVarName = "AZURE_MCP_AUTHENTICATION_RECORD";
     private const string BrowserAuthenticationTimeoutEnvVarName = "AZURE_MCP_BROWSER_AUTH_TIMEOUT_SECONDS";
+    internal const string AzureCliAuthenticationTimeoutEnvVarName = "AZURE_MCP_CLI_AUTH_TIMEOUT_SECONDS";
     private const string OnlyUseBrokerCredentialEnvVarName = "AZURE_MCP_ONLY_USE_BROKER_CREDENTIAL";
     private const string ClientIdEnvVarName = "AZURE_MCP_CLIENT_ID";
     private const string TokenCredentialsEnvVarName = "AZURE_TOKEN_CREDENTIALS";
@@ -463,7 +465,25 @@ internal class CustomChainedCredential : TokenCredential
 
     private static void AddAzureCliCredential(List<TokenCredential> credentials, string? tenantId)
     {
+        credentials.Add(new SafeTokenCredential(
+            new AzureCliCredential(CreateAzureCliCredentialOptions(tenantId)),
+            "AzureCliCredential", normalizeScopes: true));
+    }
+
+    internal static AzureCliCredentialOptions CreateAzureCliCredentialOptions(string? tenantId)
+    {
         var cliOptions = new AzureCliCredentialOptions();
+        string? timeoutValue = Environment.GetEnvironmentVariable(AzureCliAuthenticationTimeoutEnvVarName);
+        if (timeoutValue != null)
+        {
+            if (!int.TryParse(timeoutValue, NumberStyles.None, CultureInfo.InvariantCulture, out int timeoutSeconds) ||
+                timeoutSeconds is < 1 or > 300)
+            {
+                throw new CredentialUnavailableException(
+                    $"{AzureCliAuthenticationTimeoutEnvVarName} must be an integer from 1 through 300 seconds.");
+            }
+            cliOptions.ProcessTimeout = TimeSpan.FromSeconds(timeoutSeconds);
+        }
         if (!string.IsNullOrEmpty(tenantId))
         {
             cliOptions.TenantId = tenantId;
@@ -472,7 +492,7 @@ internal class CustomChainedCredential : TokenCredential
         {
             cliOptions.AuthorityHost = CloudConfiguration.AuthorityHost;
         }
-        credentials.Add(new SafeTokenCredential(new AzureCliCredential(cliOptions), "AzureCliCredential", normalizeScopes: true));
+        return cliOptions;
     }
 
     private static void AddAzurePowerShellCredential(List<TokenCredential> credentials, string? tenantId)

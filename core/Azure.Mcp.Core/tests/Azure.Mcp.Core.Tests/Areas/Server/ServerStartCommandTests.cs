@@ -3,14 +3,20 @@
 
 using System.Diagnostics;
 using System.Net;
+using System.Reflection;
+using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Mcp.Core.Areas.Server.Commands;
+using Microsoft.Mcp.Core.Areas.Server.Commands.ServerInstructions;
 using Microsoft.Mcp.Core.Areas.Server.Options;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Helpers;
+using Microsoft.Mcp.Core.Models;
 using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Core.Services.Telemetry;
 using Microsoft.Mcp.Tests;
@@ -693,6 +699,64 @@ public class ServerStartCommandTests
 
         // Assert
         Assert.Equal(Path.GetFullPath(AppContext.BaseDirectory), Path.GetFullPath(options.ContentRootPath!));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HostRegistration_SuppliesContinuationAdapterWithoutStartingHost(bool http)
+    {
+        var options = new ServerStartOptions
+        {
+            Transport = http ? TransportTypes.Http : TransportTypes.StdIo,
+            Mode = "all",
+            DisableProxyTools = true
+        };
+        var keyDirectory = Path.Combine(Path.GetTempPath(), $"mcp-host-protection-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(keyDirectory);
+        var originalConfigure = ServerStartCommand.ConfigureServices;
+        ServerStartCommand.ConfigureServices = services =>
+        {
+            originalConfigure(services);
+            services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
+            var factory = Substitute.For<ICommandFactory>();
+            factory.AllCommands.Returns(new Dictionary<string, CommandRegistration>());
+            services.AddSingleton(factory);
+            services.AddSingleton(Substitute.For<ITelemetryService>());
+            services.AddSingleton(Substitute.For<IServerInstructionsProvider>());
+        };
+        try
+        {
+            IHost host;
+            if (http)
+            {
+                var create = typeof(ServerStartCommand).GetMethod("CreateHttpHost", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.NotNull(create);
+                host = Assert.IsAssignableFrom<IHost>(create.Invoke(_command, [options]));
+            }
+            else
+            {
+                host = ServerStartCommand.CreateStdioHost(options);
+            }
+            using (host)
+            {
+                var registrations = host.Services.GetRequiredService<IServiceProviderIsService>();
+                Assert.True(registrations.IsService(typeof(IKeyManager)));
+                Assert.True(registrations.IsService(typeof(IContinuationProtector)));
+                var protector = host.Services.GetRequiredService<IContinuationProtector>();
+                Assert.Empty(Directory.EnumerateFiles(keyDirectory));
+                using var state = JsonDocument.Parse("""{"position":1}""");
+                var binding = new ContinuationBinding("host-registration.v1", null, "test-scope");
+                var issued = protector.Protect(state.RootElement, binding, DateTimeOffset.UtcNow.AddMinutes(2));
+                Assert.Equal(1, protector.Unprotect(issued.Token, binding).GetProperty("position").GetInt32());
+                Assert.Single(Directory.EnumerateFiles(keyDirectory));
+            }
+        }
+        finally
+        {
+            ServerStartCommand.ConfigureServices = originalConfigure;
+            Directory.Delete(keyDirectory, recursive: true);
+        }
     }
 
     private static string[] CreateArgsWithTransport(string transport) => ["--transport", transport, "--mode", "all", "--read-only"];

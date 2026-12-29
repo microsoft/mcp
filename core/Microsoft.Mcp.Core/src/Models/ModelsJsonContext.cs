@@ -13,6 +13,7 @@ namespace Microsoft.Mcp.Core.Models;
 [JsonSerializable(typeof(ETag), TypeInfoPropertyName = "McpETag")]
 [JsonSerializable(typeof(List<CommandInfo>))]
 [JsonSerializable(typeof(List<string>))]
+[JsonSerializable(typeof(NormalizedError))]
 [JsonSerializable(typeof(ToolMetadata))]
 [JsonSerializable(typeof(ToolsListCommand.ToolsListResult))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]

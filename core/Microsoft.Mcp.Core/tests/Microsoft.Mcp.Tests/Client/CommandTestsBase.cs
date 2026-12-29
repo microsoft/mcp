@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Mcp.Tests.Attributes;
 using Microsoft.Mcp.Tests.Client.Helpers;
 using Microsoft.Mcp.Tests.Helpers;
+using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Xunit;
@@ -28,6 +29,7 @@ public abstract class CommandTestsBase(ITestOutputHelper output, LiveServerFixtu
 
     public string[]? CustomArguments;
     public TestMode TestMode = TestMode.Live;
+    public McpClientOptions? ClientOptions { get; set; }
 
     /// <summary>
     /// Sets custom arguments for the MCP server. Call this before InitializeAsync().
@@ -168,10 +170,22 @@ public abstract class CommandTestsBase(ITestOutputHelper output, LiveServerFixtu
         LiveServerFixture.Arguments = arguments;
         LiveServerFixture.Output = Output;
         LiveServerFixture.Settings = Settings;
+        LiveServerFixture.ClientOptions = ClientOptions;
 
         await LiveServerFixture.EnsureStartedAsync();
         Client = LiveServerFixture.GetMcpClient();
     }
+
+    /// <summary>
+    /// Calls a tool without logging arguments, parsing text, or logging potentially sensitive outcomes.
+    /// Use explicit server arguments to enable compact output and retain elicitation for protected commands.
+    /// </summary>
+    protected ValueTask<CallToolResult> CallToolRawAsync(
+        string command,
+        Dictionary<string, object?> parameters,
+        RequestOptions? requestOptions = null,
+        CancellationToken cancellationToken = default) =>
+        Client.CallToolAsync(command, parameters, options: requestOptions, cancellationToken: cancellationToken);
 
     /// <summary>
     /// Calls <see cref="McpClient.CallToolAsync(string, IReadOnlyDictionary{string, object?}?, IProgress{ModelContextProtocol.ProgressNotificationValue}?, ModelContextProtocol.RequestOptions?, CancellationToken)"/>

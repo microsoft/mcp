@@ -2,14 +2,22 @@
 // Licensed under the MIT License.
 
 using System.CommandLine;
+using System.Net;
 using System.Security;
+using System.Security.Claims;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Azure.Core.Pipeline;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Core.Tests.Services.Azure;
 using Azure.ResourceManager;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Areas;
 using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Areas.Server.Commands;
@@ -22,6 +30,7 @@ using Microsoft.Mcp.Core.Configuration;
 using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Core.Services.Telemetry;
 using Microsoft.Mcp.Tests.Client.Helpers;
+using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using NSubstitute;
@@ -31,6 +40,172 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands.ToolLoading;
 
 public sealed class CommandExecutionContextTests
 {
+    [Theory]
+    [InlineData("all", "authenticated")]
+    [InlineData("namespace", "authenticated")]
+    [InlineData("single", "authenticated")]
+    [InlineData("consolidated", "authenticated")]
+    [InlineData("all", "anonymous")]
+    [InlineData("namespace", "anonymous")]
+    [InlineData("single", "anonymous")]
+    [InlineData("consolidated", "anonymous")]
+    [InlineData("all", "missing")]
+    [InlineData("namespace", "missing")]
+    [InlineData("single", "missing")]
+    [InlineData("consolidated", "missing")]
+    public async Task RequestPrincipal_FlowsToCommandWithoutManufacturingIdentity(string mode, string identity)
+    {
+        IBaseCommand command = CreateCommand();
+        await using ServiceProvider provider = CreateProvider(command, mode, "http");
+        ICommandContextAccessor accessor = provider.GetRequiredService<ICommandContextAccessor>();
+        ClaimsPrincipal? principal = identity switch
+        {
+            "authenticated" => new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim(ClaimTypes.NameIdentifier, "server-test-caller")], "server-test")),
+            "anonymous" => new ClaimsPrincipal(new ClaimsIdentity()),
+            _ => null
+        };
+        RequestContext<CallToolRequestParams> request = CreateRequest(mode);
+        request.User = principal;
+        command.ExecuteAsync(Arg.Any<CommandContext>(), Arg.Any<ParseResult>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                CommandContext context = call.Arg<CommandContext>();
+                Assert.Same(principal, context.User);
+                Assert.Same(context, accessor.CurrentContext);
+                await Task.Yield();
+                Assert.Same(principal, accessor.CurrentContext?.User);
+                Assert.Equal(identity == "authenticated", context.User?.Identity?.IsAuthenticated == true);
+                return context.Response;
+            });
+
+        CallToolResult result = await provider.GetRequiredService<IToolLoader>()
+            .CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsError is true);
+        await command.Received(1).ExecuteAsync(Arg.Any<CommandContext>(), Arg.Any<ParseResult>(), Arg.Any<CancellationToken>());
+        Assert.Null(accessor.CurrentContext);
+    }
+
+    [Theory]
+    [InlineData("all")]
+    [InlineData("namespace")]
+    [InlineData("single")]
+    [InlineData("consolidated")]
+    public async Task StatelessHttp_IsolatesMiddlewareCallersAndIgnoresClientIdentityMetadata(string mode)
+    {
+        IBaseCommand command = CreateCommand();
+        await using ServiceProvider provider = CreateProvider(command, mode, "http",
+            structuredOutputMode: StructuredOutputMode.Compact);
+        ICommandContextAccessor accessor = provider.GetRequiredService<ICommandContextAccessor>();
+        IToolLoader loader = provider.GetRequiredService<IToolLoader>();
+        var bothEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int entered = 0;
+        command.ExecuteAsync(Arg.Any<CommandContext>(), Arg.Any<ParseResult>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                CommandContext context = call.Arg<CommandContext>();
+                string caller = Assert.Single(context.User!.FindAll(ClaimTypes.NameIdentifier)).Value;
+                Assert.Equal("test-middleware", context.User.Identity?.AuthenticationType);
+                Assert.Same(context, accessor.CurrentContext);
+                if (Interlocked.Increment(ref entered) == 2)
+                {
+                    bothEntered.SetResult();
+                }
+
+                await bothEntered.Task.WaitAsync(call.Arg<CancellationToken>());
+                Assert.Equal(caller, accessor.CurrentContext?.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value);
+                context.Response.Results = ResponseResult.Create(
+                    new JsonObject { ["caller"] = caller }, ServerJsonContext.Default.JsonObject);
+                return context.Response;
+            });
+
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [] });
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
+        builder.Services.AddMcpServer(options =>
+        {
+            options.ServerInfo = new Implementation { Name = "caller-context-test", Version = "1.0" };
+            options.Handlers = new McpServerHandlers
+            {
+                CallToolHandler = loader.CallToolHandler,
+                ListToolsHandler = loader.ListToolsHandler
+            };
+        }).WithHttpTransport();
+        await using var app = builder.Build();
+        app.Use(async (context, next) =>
+        {
+            // Test middleware supplies identities; this does not validate Entra tokens.
+            context.User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim(ClaimTypes.NameIdentifier, context.Request.Headers["X-Test-Caller"].ToString())],
+                "test-middleware"));
+            await next(context);
+        });
+        app.MapMcp("/mcp");
+        await app.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            var address = app.Services.GetRequiredService<IServer>()
+                .Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+            using var http = new HttpClient { BaseAddress = new Uri(address) };
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+
+            async Task<string> InvokeAsync(string caller)
+            {
+                var call = CreateRequest(mode).Params!;
+                var parameters = JsonSerializer.SerializeToNode(call, McpJsonUtilities.DefaultOptions)!;
+                parameters["_meta"] = new JsonObject
+                {
+                    ["io.modelcontextprotocol/protocolVersion"] = "2026-07-28",
+                    ["io.modelcontextprotocol/clientInfo"] = new JsonObject { ["name"] = "forged-caller", ["version"] = "1.0" },
+                    ["io.modelcontextprotocol/clientCapabilities"] = new JsonObject(),
+                    ["user"] = new JsonObject { ["nameIdentifier"] = "forged-caller" }
+                };
+                var payload = new JsonObject
+                {
+                    ["jsonrpc"] = "2.0", ["id"] = caller, ["method"] = RequestMethods.ToolsCall, ["params"] = parameters
+                };
+                using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
+                request.Headers.Accept.ParseAdd("application/json");
+                request.Headers.Accept.ParseAdd("text/event-stream");
+                request.Headers.Add("MCP-Protocol-Version", "2026-07-28");
+                request.Headers.Add("Mcp-Method", RequestMethods.ToolsCall);
+                request.Headers.Add("Mcp-Name", call.Name);
+                request.Headers.Add("X-Test-Caller", caller);
+                request.Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
+                using var response = await http.SendAsync(request, timeout.Token);
+                string body = await response.Content.ReadAsStringAsync(timeout.Token);
+                Assert.True(response.StatusCode == HttpStatusCode.OK, $"HTTP {response.StatusCode}: {body}");
+                Assert.False(response.Headers.Contains("Mcp-Session-Id"));
+                string json = response.Content.Headers.ContentType?.MediaType == "text/event-stream"
+                    ? body.Split('\n').Last(line => line.StartsWith("data: ", StringComparison.Ordinal))["data: ".Length..]
+                    : body;
+                using var document = JsonDocument.Parse(json);
+                var result = document.RootElement.GetProperty("result").Deserialize<CallToolResult>(McpJsonUtilities.DefaultOptions)!;
+                Assert.False(result.IsError is true);
+                if (mode is "all" or "single")
+                {
+                    var text = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
+                    using var legacy = JsonDocument.Parse(text.Text);
+                    return legacy.RootElement.GetProperty("results").GetProperty("caller").GetString()!;
+                }
+
+                JsonElement content = Assert.IsType<JsonElement>(result.StructuredContent);
+                return content.GetProperty("result").GetProperty("caller").GetString()!;
+            }
+
+            string[] callers = await Task.WhenAll(InvokeAsync("caller-one"), InvokeAsync("caller-two"));
+            Assert.Equal(["caller-one", "caller-two"], callers);
+            await command.Received(2).ExecuteAsync(Arg.Any<CommandContext>(), Arg.Any<ParseResult>(), Arg.Any<CancellationToken>());
+            Assert.Null(accessor.CurrentContext);
+        }
+        finally
+        {
+            await app.StopAsync(CancellationToken.None);
+        }
+    }
+
     [Theory]
     [InlineData("all", "stdio")]
     [InlineData("namespace", "stdio")]
@@ -318,7 +493,8 @@ public sealed class CommandExecutionContextTests
         ICommandContextAccessor? accessor = null,
         bool readOnly = false,
         bool disableElicitation = true,
-        CommandRegistration? registration = null)
+        CommandRegistration? registration = null,
+        StructuredOutputMode? structuredOutputMode = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -357,7 +533,8 @@ public sealed class CommandExecutionContextTests
             Transport = transport,
             DisableProxyTools = true,
             ReadOnly = readOnly,
-            DangerouslyDisableElicitation = disableElicitation
+            DangerouslyDisableElicitation = disableElicitation,
+            StructuredOutputMode = structuredOutputMode
         });
         return services.BuildServiceProvider();
     }

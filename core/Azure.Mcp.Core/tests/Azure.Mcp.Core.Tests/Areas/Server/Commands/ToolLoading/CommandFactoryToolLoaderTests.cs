@@ -4,22 +4,38 @@
 using System.CommandLine;
 using System.Diagnostics;
 using System.Net;
+using System.Runtime.CompilerServices;
+using System.Security.Claims;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Azure.Core;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Areas.Server;
+using Microsoft.Mcp.Core.Areas.Server.Commands.Discovery;
 using Microsoft.Mcp.Core.Areas.Server.Commands.Runtime;
 using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
 using Microsoft.Mcp.Core.Areas.Server.Options;
 using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Configuration;
+using Microsoft.Mcp.Core.Extensions;
 using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Models;
 using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Core.Options;
 using Microsoft.Mcp.Core.Services.Telemetry;
+using Microsoft.Mcp.Core.Services.Azure.Authentication;
 using Microsoft.Mcp.Tests;
 using Microsoft.Mcp.Tests.Client.Helpers;
+using ModelContextProtocol;
+using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using NSubstitute;
@@ -29,6 +45,766 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands.ToolLoading;
 
 public class CommandFactoryToolLoaderTests
 {
+    private const string StdioFixtureEnvironmentVariable = "MCP_CORE_PROTECTED_STDIO_FIXTURE";
+
+    // The existing test executable doubles as a stdio fixture only in the explicitly launched
+    // child process. This exercises StdioClientTransport without another project or production tool.
+    [ModuleInitializer]
+    internal static void StartProtectedStdioFixture()
+    {
+        var route = Environment.GetEnvironmentVariable(StdioFixtureEnvironmentVariable);
+        if (route == null)
+        {
+            return;
+        }
+
+        RunProtectedStdioFixtureAsync(route).GetAwaiter().GetResult();
+        Environment.Exit(0);
+    }
+
+    private static async Task RunProtectedStdioFixtureAsync(string route)
+    {
+        var payload = JsonSerializer.SerializeToElement(new JsonObject
+        {
+            ["untrustedContent"] = "transport-test-message-body",
+            ["outcome"] = "sent"
+        }, ServerJsonContext.Default.JsonObject);
+        var command = CreateProtectedCommand(new()
+        {
+            Results = ResponseResult.Create(payload, ServerJsonContext.Default.JsonElement),
+            Message = "transport-test-message-body",
+            McpContent = [new TextContentBlock { Text = "transport-test-message-body" }]
+        });
+        await using var loader = CreateProtectedLoader(route, command);
+        await using var server = McpServer.Create(new StdioServerTransport("protected-stdio-fixture"),
+            CreateTransportServerOptions(loader));
+        await server.RunAsync(CancellationToken.None);
+    }
+
+    [Theory]
+    [InlineData("direct", "2026-07-28", "accept")]
+    [InlineData("namespace", "2026-07-28", "accept")]
+    [InlineData("consolidated", "2026-07-28", "accept")]
+    [InlineData("single", "2026-07-28", "accept")]
+    [InlineData("direct", "2025-11-25", "accept")]
+    [InlineData("namespace", "2025-11-25", "accept")]
+    [InlineData("direct", "2026-07-28", "decline")]
+    [InlineData("direct", "2026-07-28", "missing")]
+    public async Task StructuredTransport_StdioUsesRealClientConfirmationWithoutPlaintext(
+        string route, string protocolVersion, string decision)
+    {
+        var extensionSettings = new Dictionary<string, object>
+        {
+            ["com.microsoft/azure-servicebus"] = JsonSerializer.SerializeToElement(new { structuredContentVersion = 1 })
+        };
+        int confirmations = 0;
+        var options = new McpClientOptions
+        {
+            ProtocolVersion = protocolVersion,
+            DiscoverProbeTimeout = TimeSpan.FromSeconds(30),
+            Capabilities = new ClientCapabilities
+            {
+                Extensions = protocolVersion == "2026-07-28" ? extensionSettings : null,
+                Experimental = protocolVersion == "2025-11-25" ? extensionSettings : null
+            },
+            Handlers = new McpClientHandlers
+            {
+                ElicitationHandler = (request, cancellationToken) =>
+                {
+                    Interlocked.Increment(ref confirmations);
+                    return ValueTask.FromResult(new ElicitResult
+                    {
+                        Action = decision == "decline" ? "decline" : "accept",
+                        Content = decision == "missing" ? null : new Dictionary<string, JsonElement>
+                        {
+                            ["decision"] = JsonSerializer.SerializeToElement("accept")
+                        }
+                    });
+                }
+            }
+        };
+        await using var client = await McpClient.CreateAsync(new StdioClientTransport(new()
+        {
+            Command = "dotnet",
+            Arguments = [typeof(CommandFactoryToolLoaderTests).Assembly.Location],
+            EnvironmentVariables = new Dictionary<string, string?> { [StdioFixtureEnvironmentVariable] = route }
+        }), options, cancellationToken: TestContext.Current.CancellationToken);
+        var call = CreateProtectedRequest(route).Params!;
+
+        var result = await client.CallToolAsync(call.Name,
+            call.Arguments!.ToDictionary(item => item.Key, item => (object?)item.Value),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        var structured = McpTestUtilities.GetStructuredContent(result, expectedIsError: decision != "accept");
+        Assert.Equal(protocolVersion, client.NegotiatedProtocolVersion);
+        Assert.Equal(1, confirmations);
+        if (decision == "accept")
+        {
+            Assert.Contains("transport-test-message-body", structured.GetRawText(), StringComparison.Ordinal);
+        }
+        else
+        {
+            AssertProtectedError(result, "ConfirmationDeclined");
+            Assert.DoesNotContain("transport-test-message-body", structured.GetRawText(), StringComparison.Ordinal);
+        }
+        Assert.DoesNotContain("transport-test-message-body", GetTextContent(result), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("direct", "valid")]
+    [InlineData("namespace", "valid")]
+    [InlineData("consolidated", "valid")]
+    [InlineData("single", "valid")]
+    [InlineData("direct", "missing")]
+    [InlineData("namespace", "missing")]
+    [InlineData("consolidated", "missing")]
+    [InlineData("single", "missing")]
+    [InlineData("direct", "invalid")]
+    [InlineData("namespace", "invalid")]
+    [InlineData("consolidated", "invalid")]
+    [InlineData("single", "invalid")]
+    [InlineData("direct", "forged")]
+    [InlineData("namespace", "forged")]
+    [InlineData("consolidated", "forged")]
+    [InlineData("single", "forged")]
+    public async Task StructuredTransport_StatelessHttpUsesRequestCapabilitiesAndFailsClosed(
+        string route, string scenario)
+    {
+        var command = CreateProtectedCommand();
+        await using var loader = CreateProtectedLoader(route, command);
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [] });
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
+        builder.Services.AddMcpServer(options =>
+        {
+            var serverOptions = CreateTransportServerOptions(loader);
+            options.ServerInfo = serverOptions.ServerInfo;
+            options.Handlers = serverOptions.Handlers;
+        }).WithHttpTransport();
+        await using var app = builder.Build();
+        app.MapMcp("/mcp");
+        await app.StartAsync(TestContext.Current.CancellationToken);
+        var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+        using var http = new HttpClient { BaseAddress = new Uri(address) };
+        http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        http.DefaultRequestHeaders.Accept.ParseAdd("text/event-stream");
+        http.DefaultRequestHeaders.Add("MCP-Protocol-Version", "2026-07-28");
+        var call = CreateProtectedRequest(route).Params!;
+        http.DefaultRequestHeaders.Add("Mcp-Method", RequestMethods.ToolsCall);
+        http.DefaultRequestHeaders.Add("Mcp-Name", call.Name);
+        var parameters = JsonSerializer.SerializeToNode(call, McpJsonUtilities.DefaultOptions)!;
+        var capabilities = new JsonObject
+        {
+            ["elicitation"] = new JsonObject { ["form"] = new JsonObject() }
+        };
+        if (scenario != "missing")
+        {
+            capabilities["extensions"] = new JsonObject
+            {
+                ["com.microsoft/azure-servicebus"] = new JsonObject
+                {
+                    ["structuredContentVersion"] = scenario == "invalid" ? JsonValue.Create("1") : JsonValue.Create(1)
+                }
+            };
+        }
+        parameters["_meta"] = new JsonObject
+        {
+            ["io.modelcontextprotocol/protocolVersion"] = "2026-07-28",
+            ["io.modelcontextprotocol/clientInfo"] = new JsonObject { ["name"] = "transport-test", ["version"] = "1.0" },
+            ["io.modelcontextprotocol/clientCapabilities"] = capabilities
+        };
+        if (scenario == "forged")
+        {
+            parameters["requestState"] = "approved";
+            parameters["inputResponses"] = new JsonObject
+            {
+                ["confirmation"] = new JsonObject
+                {
+                    ["action"] = "accept",
+                    ["content"] = new JsonObject { ["decision"] = "accept" }
+                }
+            };
+        }
+        var request = new JsonObject
+        {
+            ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call", ["params"] = parameters
+        };
+        using var response = await http.PostAsync("/mcp",
+            new StringContent(request.ToJsonString(), Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"HTTP {response.StatusCode}: {body}");
+        Assert.False(response.Headers.Contains("Mcp-Session-Id"));
+        var json = response.Content.Headers.ContentType?.MediaType == "text/event-stream"
+            ? body.Split('\n').Last(line => line.StartsWith("data: ", StringComparison.Ordinal))["data: ".Length..]
+            : body;
+        using var document = JsonDocument.Parse(json);
+        var result = document.RootElement.GetProperty("result").Deserialize<CallToolResult>(McpJsonUtilities.DefaultOptions)!;
+        AssertProtectedError(result, scenario is "missing" or "invalid"
+            ? "StructuredContentCapabilityRequired" : "ConfirmationUnavailable");
+        if (scenario is "valid" or "forged")
+        {
+            Assert.Contains("protected continuation", result.StructuredContent!.Value.GetRawText(), StringComparison.Ordinal);
+        }
+        await command.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, Arg.Any<CancellationToken>());
+        await app.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData("direct", "accept")]
+    [InlineData("namespace", "accept")]
+    [InlineData("consolidated", "accept")]
+    [InlineData("single", "accept")]
+    [InlineData("direct", "reject")]
+    [InlineData("namespace", "reject")]
+    [InlineData("consolidated", "reject")]
+    [InlineData("single", "reject")]
+    [InlineData("direct", "missing-decision")]
+    [InlineData("direct", "decline")]
+    [InlineData("direct", "changed-caller")]
+    [InlineData("direct", "changed-tenant")]
+    [InlineData("direct", "changed-target")]
+    [InlineData("direct", "forged-state")]
+    [InlineData("direct", "wrong-input-id")]
+    [InlineData("direct", "expired")]
+    [InlineData("direct", "anonymous")]
+    [InlineData("direct", "unavailable-protector")]
+    public async Task StructuredTransport_StatelessHttpBindsNativeConfirmationBeforeDispatch(
+        string route, string scenario)
+    {
+        const string tenant = "11111111-1111-1111-1111-111111111111";
+        const string caller = "22222222-2222-2222-2222-222222222222";
+        var now = DateTimeOffset.UtcNow;
+        var deadline = now.AddMinutes(1);
+        var clock = Substitute.For<TimeProvider>();
+        clock.GetUtcNow().Returns(_ => now);
+        var tokenCredential = Substitute.For<TokenCredential>();
+        tokenCredential.GetTokenAsync(Arg.Any<TokenRequestContext>(), Arg.Any<CancellationToken>())
+            .Returns(ValueTask.FromResult(new AccessToken("test-token-not-an-Entra-token", deadline)));
+        var credentialProvider = Substitute.For<IAzureTokenCredentialProvider>();
+        credentialProvider.GetTokenCredentialAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(tokenCredential));
+        var accessor = new CommandContextAccessor();
+        var payload = JsonSerializer.SerializeToElement(new JsonObject
+        {
+            ["outcome"] = "sent", ["untrustedContent"] = "native-confirmation-test-body"
+        }, ServerJsonContext.Default.JsonObject);
+        var command = CreateProtectedCommand(new()
+        {
+            Results = ResponseResult.Create(payload, ServerJsonContext.Default.JsonElement)
+        });
+        var targetOption = new Option<string>("--target") { DefaultValueFactory = _ => "queue-default" };
+        var definition = new Command("protected_send");
+        definition.Options.Add(targetOption);
+        command.GetCommand().Returns(definition);
+
+        async Task<CommandConfirmation?> PrepareAsync(CommandContext context, ParseResult parsed, CancellationToken token)
+        {
+            Assert.Same(context, accessor.CurrentContext);
+            string target = parsed.GetValue(targetOption)!;
+            var credential = await credentialProvider.GetTokenCredentialAsync(tenant, token);
+            var accessToken = await credential.GetTokenAsync(
+                new TokenRequestContext(["https://servicebus.azure.net/.default"]), token);
+            return new CommandConfirmation($"Confirm send to '{target}'?", $"target={target}", accessToken.ExpiresOn);
+        }
+
+        ((IStructuredContentCommand)command).PrepareConfirmationAsync(
+            Arg.Any<CommandContext>(), Arg.Any<ParseResult>(), Arg.Any<CancellationToken>())
+            .Returns(call => new ValueTask<CommandConfirmation?>(PrepareAsync(
+                call.Arg<CommandContext>(), call.Arg<ParseResult>(), call.Arg<CancellationToken>())));
+        await using var loader = CreateProtectedLoader(route, command, accessor: accessor);
+        string directory = Path.Combine(Path.GetTempPath(), $"mcp-native-confirmation-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [] });
+            builder.Logging.ClearProviders();
+            builder.WebHost.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
+            builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(directory));
+            builder.Services.AddSingleton(clock);
+            if (scenario == "unavailable-protector")
+            {
+                builder.Services.AddSingleton<IContinuationProtector>(_ =>
+                    throw new InvalidOperationException("test-protection-configuration-detail"));
+            }
+            builder.Services.AddProtectedContinuations();
+            builder.Services.AddMcpServer(options =>
+            {
+                var serverOptions = CreateTransportServerOptions(loader);
+                options.ServerInfo = serverOptions.ServerInfo;
+                options.Handlers = serverOptions.Handlers;
+            }).WithHttpTransport();
+            await using var app = builder.Build();
+            app.Services.GetRequiredService<IKeyManager>().CreateNewKey(now.AddMinutes(-1), now.AddHours(1));
+            app.Use(async (context, next) =>
+            {
+                // This middleware tests trusted identity propagation, not Entra token validation.
+                context.User = new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim("tid", context.Request.Headers["X-Test-Tenant"].ToString()),
+                     new Claim("oid", context.Request.Headers["X-Test-Caller"].ToString())],
+                    scenario == "anonymous" ? null : "test-middleware"));
+                await next(context);
+            });
+            app.MapMcp("/mcp");
+            await app.StartAsync(TestContext.Current.CancellationToken);
+            try
+            {
+                var address = app.Services.GetRequiredService<IServer>()
+                    .Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+                using var http = new HttpClient { BaseAddress = new Uri(address) };
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+                timeout.CancelAfter(TimeSpan.FromSeconds(30));
+                var call = CreateProtectedRequest(route).Params!;
+
+                async Task<JsonElement> InvokeAsync(string objectId = caller, string tenantId = tenant)
+                {
+                    var parameters = JsonSerializer.SerializeToNode(call, McpJsonUtilities.DefaultOptions)!;
+                    parameters["_meta"] = new JsonObject
+                    {
+                        ["io.modelcontextprotocol/protocolVersion"] = "2026-07-28",
+                        ["io.modelcontextprotocol/clientInfo"] = new JsonObject { ["name"] = "forged-client-identity", ["version"] = "1.0" },
+                        ["io.modelcontextprotocol/clientCapabilities"] = new JsonObject
+                        {
+                            ["elicitation"] = new JsonObject { ["form"] = new JsonObject() },
+                            ["extensions"] = new JsonObject
+                            {
+                                ["com.microsoft/azure-servicebus"] = new JsonObject { ["structuredContentVersion"] = 1 }
+                            }
+                        }
+                    };
+                    var requestPayload = new JsonObject
+                    {
+                        ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = RequestMethods.ToolsCall, ["params"] = parameters
+                    };
+                    using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
+                    request.Headers.Accept.ParseAdd("application/json");
+                    request.Headers.Accept.ParseAdd("text/event-stream");
+                    request.Headers.Add("MCP-Protocol-Version", "2026-07-28");
+                    request.Headers.Add("Mcp-Method", RequestMethods.ToolsCall);
+                    request.Headers.Add("Mcp-Name", call.Name);
+                    request.Headers.Add("X-Test-Caller", objectId);
+                    request.Headers.Add("X-Test-Tenant", tenantId);
+                    request.Content = new StringContent(requestPayload.ToJsonString(), Encoding.UTF8, "application/json");
+                    using var response = await http.SendAsync(request, timeout.Token);
+                    string body = await response.Content.ReadAsStringAsync(timeout.Token);
+                    Assert.True(response.StatusCode == HttpStatusCode.OK, $"HTTP {response.StatusCode}: {body}");
+                    Assert.False(response.Headers.Contains("Mcp-Session-Id"));
+                    string json = response.Content.Headers.ContentType?.MediaType == "text/event-stream"
+                        ? body.Split('\n').Last(line => line.StartsWith("data: ", StringComparison.Ordinal))["data: ".Length..]
+                        : body;
+                    using var document = JsonDocument.Parse(json);
+                    return document.RootElement.GetProperty("result").Clone();
+                }
+
+                var first = await InvokeAsync();
+                await command.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, Arg.Any<CancellationToken>());
+                Assert.Null(accessor.CurrentContext);
+                if (scenario is "anonymous" or "unavailable-protector")
+                {
+                    AssertProtectedError(first.Deserialize<CallToolResult>(McpJsonUtilities.DefaultOptions)!,
+                        "ConfirmationUnavailable", category: scenario == "anonymous" ? "authentication" : "authorization");
+                    if (scenario == "unavailable-protector")
+                    {
+                        Assert.DoesNotContain("test-protection-configuration-detail", first.GetRawText(), StringComparison.Ordinal);
+                        await credentialProvider.DidNotReceive().GetTokenCredentialAsync(
+                            Arg.Any<string?>(), Arg.Any<CancellationToken>());
+                    }
+                    return;
+                }
+
+                var challenge = first.Deserialize<InputRequiredResult>(McpJsonUtilities.DefaultOptions)!;
+                Assert.Equal("input_required", challenge.ResultType);
+                string inputId = Assert.Single(challenge.InputRequests!).Key;
+                Assert.Equal("Confirm send to 'queue-default'?", challenge.InputRequests![inputId].ElicitationParams!.Message);
+                Assert.NotNull(challenge.RequestState);
+                call.RequestState = scenario == "forged-state" ? "approved" : challenge.RequestState;
+                call.InputResponses = new Dictionary<string, InputResponse>
+                {
+                    [scenario == "wrong-input-id" ? "forged-input-id" : inputId] = InputResponse.FromElicitResult(new ElicitResult
+                    {
+                        Action = scenario == "decline" ? "decline" : "accept",
+                        Content = scenario == "missing-decision" ? null : new Dictionary<string, JsonElement>
+                        {
+                            ["decision"] = JsonSerializer.SerializeToElement(scenario == "reject" ? "reject" : "accept")
+                        }
+                    })
+                };
+                if (scenario == "changed-target")
+                {
+                    call.Arguments!["target"] = JsonSerializer.SerializeToElement("another-queue");
+                }
+                if (scenario == "expired")
+                {
+                    now = deadline;
+                }
+
+                var final = await InvokeAsync(
+                    scenario == "changed-caller" ? "33333333-3333-3333-3333-333333333333" : caller,
+                    scenario == "changed-tenant" ? "44444444-4444-4444-4444-444444444444" : tenant);
+                var result = final.Deserialize<CallToolResult>(McpJsonUtilities.DefaultOptions)!;
+                if (scenario == "accept")
+                {
+                    var content = McpTestUtilities.GetStructuredContent(result, expectedIsError: false);
+                    Assert.Contains("native-confirmation-test-body", content.GetRawText(), StringComparison.Ordinal);
+                    Assert.DoesNotContain("native-confirmation-test-body", GetTextContent(result), StringComparison.Ordinal);
+                    await command.Received(1).ExecuteAsync(Arg.Any<CommandContext>(), Arg.Any<ParseResult>(), Arg.Any<CancellationToken>());
+                }
+                else
+                {
+                    AssertProtectedError(result, scenario is "reject" or "decline" or "missing-decision"
+                        ? "ConfirmationDeclined" : "ConfirmationUnavailable");
+                    await command.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, Arg.Any<CancellationToken>());
+                }
+                Assert.Null(accessor.CurrentContext);
+            }
+            finally
+            {
+                await app.StopAsync(CancellationToken.None);
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static McpServerOptions CreateTransportServerOptions(IToolLoader loader) => new()
+    {
+        ServerInfo = new Implementation { Name = "protected-transport-fixture", Version = "1.0" },
+        Handlers = new McpServerHandlers
+        {
+            CallToolHandler = loader.CallToolHandler,
+            ListToolsHandler = loader.ListToolsHandler
+        }
+    };
+
+    [Theory]
+    [InlineData("direct", null)]
+    [InlineData("namespace", null)]
+    [InlineData("consolidated", null)]
+    [InlineData("single", null)]
+    [InlineData("direct", StructuredOutputMode.Duplicated)]
+    [InlineData("namespace", StructuredOutputMode.Duplicated)]
+    [InlineData("consolidated", StructuredOutputMode.Duplicated)]
+    [InlineData("single", StructuredOutputMode.Duplicated)]
+    public async Task StructuredOnly_RejectsNonCompactOutputBeforeDispatch(string route, StructuredOutputMode? mode)
+    {
+        var command = CreateProtectedCommand();
+        var loader = CreateProtectedLoader(route, command, new() { StructuredOutputMode = mode });
+        var request = CreateProtectedRequest(route);
+
+        var result = await loader.CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        AssertProtectedError(result, "CompactOutputRequired");
+        await command.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("direct", null)]
+    [InlineData("namespace", "{}")]
+    [InlineData("consolidated", "{\"structuredContentVersion\":\"1\"}")]
+    [InlineData("single", "{\"structuredContentVersion\":2}")]
+    [InlineData("direct", "{\"structuredContentVersion\":true}")]
+    [InlineData("namespace", "{\"structuredContentVersion\":null}")]
+    [InlineData("consolidated", "{\"structuredContentVersion\":1.5}")]
+    [InlineData("single", "[]")]
+    public async Task StructuredOnly_RejectsMissingOrInvalidCapabilityBeforeDispatch(string route, string? capability)
+    {
+        var command = CreateProtectedCommand();
+        var loader = CreateProtectedLoader(route, command);
+        var request = CreateProtectedRequest(route, capability: capability);
+
+        var result = await loader.CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        AssertProtectedError(result, "StructuredContentCapabilityRequired");
+        await command.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, Arg.Any<CancellationToken>());
+        await request.Server.DidNotReceiveWithAnyArgs().SendRequestAsync(default!, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("direct", "disabled")]
+    [InlineData("namespace", "disabled")]
+    [InlineData("consolidated", "disabled")]
+    [InlineData("single", "disabled")]
+    [InlineData("direct", "unsupported")]
+    [InlineData("namespace", "unsupported")]
+    [InlineData("consolidated", "unsupported")]
+    [InlineData("single", "unsupported")]
+    [InlineData("direct", "missing")]
+    [InlineData("namespace", "missing")]
+    [InlineData("consolidated", "missing")]
+    [InlineData("single", "missing")]
+    [InlineData("direct", "decline")]
+    [InlineData("namespace", "decline")]
+    [InlineData("consolidated", "decline")]
+    [InlineData("single", "decline")]
+    [InlineData("direct", "reject")]
+    [InlineData("namespace", "reject")]
+    [InlineData("consolidated", "reject")]
+    [InlineData("single", "reject")]
+    public async Task StructuredOnly_RequiresExplicitConfirmationBeforeDispatch(string route, string confirmation)
+    {
+        var command = CreateProtectedCommand();
+        var loader = CreateProtectedLoader(route, command, new()
+        {
+            StructuredOutputMode = StructuredOutputMode.Compact,
+            DangerouslyDisableElicitation = confirmation == "disabled"
+        });
+        var request = CreateProtectedRequest(route, confirmation: confirmation);
+
+        var result = await loader.CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        AssertProtectedError(result, confirmation is "disabled" or "unsupported"
+            ? "ConfirmationUnavailable" : "ConfirmationDeclined");
+        await command.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("direct", false, false)]
+    [InlineData("namespace", false, false)]
+    [InlineData("consolidated", false, false)]
+    [InlineData("single", false, false)]
+    [InlineData("direct", true, false)]
+    [InlineData("namespace", true, false)]
+    [InlineData("consolidated", true, false)]
+    [InlineData("single", true, false)]
+    [InlineData("direct", true, true)]
+    [InlineData("namespace", true, true)]
+    [InlineData("consolidated", true, true)]
+    [InlineData("single", true, true)]
+    public async Task StructuredOnly_PreservesOutcomesWithoutPlaintext(string route, bool isError, bool legacy)
+    {
+        const string fixtureBody = "untrusted-message-body";
+        var payload = JsonSerializer.SerializeToElement(new JsonObject
+        {
+            ["untrustedContent"] = fixtureBody,
+            ["outcome"] = isError ? "ambiguous" : "sent",
+            ["error"] = isError ? JsonSerializer.SerializeToNode(
+                new NormalizedError("SendOutcomeUnknown", "ambiguous", false,
+                    "The send outcome is unknown.", Guid.NewGuid().ToString("D"), "send"),
+                ModelsJsonContext.Default.NormalizedError) : null
+        }, ServerJsonContext.Default.JsonObject);
+        var command = CreateProtectedCommand(new()
+        {
+            Status = isError ? HttpStatusCode.InternalServerError : HttpStatusCode.OK,
+            Results = ResponseResult.Create(payload, ServerJsonContext.Default.JsonElement),
+            Message = fixtureBody,
+            McpContent = [new TextContentBlock { Text = fixtureBody }]
+        });
+        var loader = CreateProtectedLoader(route, command);
+        var request = CreateProtectedRequest(route, legacy: legacy);
+
+        var result = await loader.CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        var structured = McpTestUtilities.GetStructuredContent(result, isError);
+        Assert.Contains(fixtureBody, structured.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain(fixtureBody, GetTextContent(result), StringComparison.Ordinal);
+        await command.Received(1).ExecuteAsync(Arg.Any<CommandContext>(), Arg.Any<ParseResult>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task StructuredOnly_ModernRequestsDoNotUseLegacyExperimentalCapability()
+    {
+        var command = CreateProtectedCommand();
+        var request = CreateProtectedRequest("direct", legacy: true);
+        request.JsonRpcRequest.Context!.ProtocolVersion = "2026-07-28";
+        var result = await CreateProtectedLoader("direct", command).CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        AssertProtectedError(result, "StructuredContentCapabilityRequired");
+        await command.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task StructuredOnly_DoesNotReuseCapabilityFromPreviousRequest()
+    {
+        var command = CreateProtectedCommand(new()
+        {
+            Results = ResponseResult.Create(JsonSerializer.SerializeToElement(new JsonObject(), ServerJsonContext.Default.JsonObject),
+                ServerJsonContext.Default.JsonElement)
+        });
+        var loader = CreateProtectedLoader("direct", command);
+        await loader.CallToolHandler(CreateProtectedRequest("direct"), TestContext.Current.CancellationToken);
+        var result = await loader.CallToolHandler(CreateProtectedRequest("direct", capability: null), TestContext.Current.CancellationToken);
+
+        AssertProtectedError(result, "StructuredContentCapabilityRequired");
+        await command.Received(1).ExecuteAsync(Arg.Any<CommandContext>(), Arg.Any<ParseResult>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("direct")]
+    [InlineData("namespace")]
+    [InlineData("consolidated")]
+    [InlineData("single")]
+    public async Task StructuredOnly_PreservesSdkInputRequiredWithoutDispatch(string route)
+    {
+        var command = CreateProtectedCommand();
+        var request = CreateProtectedRequest(route);
+        request.Server.SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>())
+            .Returns<JsonRpcResponse>(_ => throw new InputRequiredException(
+                inputRequests: new Dictionary<string, InputRequest>
+                {
+                    ["confirmation"] = InputRequest.ForElicitation(new ElicitRequestParams { Message = "Confirm operation" })
+                },
+                requestState: "sdk-state"));
+
+        await Assert.ThrowsAsync<InputRequiredException>(async () =>
+            await CreateProtectedLoader(route, command).CallToolHandler(request, TestContext.Current.CancellationToken));
+        await command.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("direct")]
+    [InlineData("namespace")]
+    [InlineData("consolidated")]
+    [InlineData("single")]
+    public async Task StructuredOnly_NormalizesUnexpectedFailureWithoutLeakingText(string route)
+    {
+        var command = CreateProtectedCommand();
+        command.ExecuteAsync(Arg.Any<CommandContext>(), Arg.Any<ParseResult>(), Arg.Any<CancellationToken>())
+            .Returns<Task<CommandResponse>>(_ => throw new InvalidOperationException("untrusted-message-body"));
+        var result = await CreateProtectedLoader(route, command).CallToolHandler(
+            CreateProtectedRequest(route), TestContext.Current.CancellationToken);
+
+        var structured = McpTestUtilities.GetStructuredContent(result, expectedIsError: true);
+        Assert.DoesNotContain("untrusted-message-body", structured.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain("untrusted-message-body", GetTextContent(result), StringComparison.Ordinal);
+        if (structured.TryGetProperty("result", out var nested))
+        {
+            structured = nested;
+        }
+        Assert.Equal("CommandFailed", structured.GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal("internal", structured.GetProperty("error").GetProperty("category").GetString());
+    }
+
+    [Fact]
+    public void StructuredOnly_ErrorNeverCallsTextContentFactory()
+    {
+        var payload = JsonSerializer.SerializeToElement(new JsonObject { ["error"] = "safe" }, ServerJsonContext.Default.JsonObject);
+        var result = StructuredOutputHelper.CreateCallToolResult(StructuredOutputMode.Compact,
+            () => throw new InvalidOperationException("untrusted text"), () => payload, isError: true, structuredOnly: true);
+
+        Assert.True(result.IsError);
+        Assert.Equal(payload.GetRawText(), McpTestUtilities.GetStructuredContent(result, expectedIsError: true).GetRawText());
+    }
+
+    private static IBaseCommand CreateProtectedCommand(CommandResponse? response = null)
+    {
+        var command = Substitute.For<IBaseCommand, IStructuredContentCommand>();
+        ((IStructuredContentCommand)command).RequiredExtension.Returns("com.microsoft/azure-servicebus");
+        ((IStructuredContentCommand)command).StructuredContentVersion.Returns(1);
+        command.GetCommand().Returns(new Command("protected_send", "Protected message command"));
+        command.Id.Returns("35265a37-80e5-4105-af70-d948406a7f84");
+        command.Metadata.Returns(new ToolMetadata { Secret = true, Destructive = true });
+        command.ResultTypeInfo.Returns(ServerJsonContext.Default.JsonElement);
+        command.ExecuteAsync(default!, default!, default!).ReturnsForAnyArgs(response ?? new CommandResponse());
+        return command;
+    }
+
+    private static IToolLoader CreateProtectedLoader(
+        string route, IBaseCommand command, ServerRuntimeConfiguration? configuration = null,
+        ICommandContextAccessor? accessor = null)
+    {
+        accessor ??= new CommandContextAccessor();
+        configuration ??= new() { StructuredOutputMode = StructuredOutputMode.Compact };
+        var groupName = route == "consolidated" ? "messages" : "protected";
+        var registration = new CommandRegistration(command, "protected");
+        var commands = new Dictionary<string, CommandRegistration> { ["protected_send"] = registration };
+        var group = new CommandGroup(groupName, "Protected commands");
+        group.AddCommand("protected_send", registration);
+        var root = new CommandGroup("root", "Root");
+        root.AddSubGroup(group);
+        var factory = Substitute.For<ICommandFactory>();
+        factory.AllCommands.Returns(commands);
+        factory.RootGroup.Returns(root);
+        factory.GroupCommands(Arg.Any<string[]>()).Returns(commands);
+        var options = Microsoft.Extensions.Options.Options.Create(configuration);
+        return route switch
+        {
+            "direct" => new CommandFactoryToolLoader(accessor, factory, options,
+                Substitute.For<ILogger<CommandFactoryToolLoader>>()),
+            "single" => new SingleProxyToolLoader(accessor, factory,
+                Substitute.For<ILogger<SingleProxyToolLoader>>(), options,
+                Microsoft.Extensions.Options.Options.Create(new McpServerConfiguration
+                {
+                    Name = "test", ShortName = "azure", RootCommandGroupName = "root",
+                    DisplayName = "Test MCP", Version = "1.0.0", Description = "Test server"
+                }), Substitute.For<IMcpDiscoveryStrategy>()),
+            _ => new NamespaceToolLoader(accessor, factory, options,
+                Substitute.For<ILogger<NamespaceToolLoader>>(), applyFilter: route != "consolidated")
+        };
+    }
+
+    private static RequestContext<CallToolRequestParams> CreateProtectedRequest(
+        string route,
+        string? capability = "{\"structuredContentVersion\":1}",
+        string confirmation = "accept",
+        bool legacy = false)
+    {
+        var server = Substitute.For<McpServer>();
+        var extensions = new Dictionary<string, object>();
+        if (capability != null)
+        {
+            using var document = JsonDocument.Parse(capability);
+            extensions["com.microsoft/azure-servicebus"] = document.RootElement.Clone();
+        }
+        server.ClientCapabilities.Returns(new ClientCapabilities
+        {
+            Extensions = legacy ? null : extensions,
+            Experimental = legacy ? extensions : null,
+            Elicitation = confirmation == "unsupported" ? null : new ElicitationCapability { Form = new() }
+        });
+        server.SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>()).Returns(new JsonRpcResponse
+        {
+            Id = new RequestId(1),
+            Result = JsonSerializer.SerializeToNode(new ElicitResult
+            {
+                Action = confirmation == "decline" ? "decline" : "accept",
+                Content = confirmation == "missing" ? null : new Dictionary<string, JsonElement>
+                {
+                    ["decision"] = JsonSerializer.SerializeToElement(confirmation == "reject" ? "reject" : "accept")
+                }
+            })
+        });
+        var arguments = new Dictionary<string, object?>();
+        if (route != "direct")
+        {
+            arguments["command"] = "protected_send";
+            arguments["parameters"] = new Dictionary<string, object?>();
+            arguments["intent"] = "";
+            if (route == "single")
+            {
+                arguments["tool"] = "protected";
+            }
+        }
+        var request = McpTestUtilities.CreateToolCallRequest(new CallToolRequestParams
+        {
+            Name = route switch { "direct" => "protected_send", "single" => "azure", "consolidated" => "messages", _ => "protected" },
+            Arguments = arguments.ToDictionary(item => item.Key, item => JsonSerializer.SerializeToElement(item.Value))
+        }, server);
+        request.JsonRpcRequest.Context = new JsonRpcMessageContext
+        {
+            ProtocolVersion = legacy ? "2025-11-25" : "2026-07-28",
+            ClientCapabilities = legacy ? null : server.ClientCapabilities
+        };
+        return request;
+    }
+
+    private static void AssertProtectedError(CallToolResult result, string code, string? category = null)
+    {
+        var content = McpTestUtilities.GetStructuredContent(result, expectedIsError: true);
+        if (content.TryGetProperty("result", out var nested))
+        {
+            content = nested;
+        }
+        var error = content.GetProperty("error");
+        Assert.Equal(code, error.GetProperty("code").GetString());
+        Assert.Equal(category ?? ("capability" == error.GetProperty("stage").GetString() ? "validation" : "authorization"),
+            error.GetProperty("category").GetString());
+        Assert.False(error.GetProperty("retryable").GetBoolean());
+        Assert.NotEmpty(error.GetProperty("message").GetString()!);
+        Assert.True(Guid.TryParse(error.GetProperty("correlationId").GetString(), out _));
+        Assert.NotEmpty(error.GetProperty("stage").GetString()!);
+    }
+
     private static (CommandFactoryToolLoader toolLoader, ICommandFactory commandFactory) CreateToolLoader(ServerRuntimeConfiguration? configuration = null)
     {
         var serviceProvider = CommandFactoryHelpers.CreateDefaultServiceProvider();

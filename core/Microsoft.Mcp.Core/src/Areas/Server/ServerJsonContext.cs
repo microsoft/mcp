@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.Mcp.Core.Areas.Server.Models;
 using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Models;
 using Microsoft.Mcp.Core.Models.Metadata;
 using ModelContextProtocol.Protocol;
 
@@ -13,6 +14,7 @@ namespace Microsoft.Mcp.Core.Areas.Server;
 
 [JsonSerializable(typeof(CallToolResult))]
 [JsonSerializable(typeof(ConsolidatedToolDefinition))]
+[JsonSerializable(typeof(ContinuationBinding))]
 [JsonSerializable(typeof(Dictionary<string, RegistryServerInfo>))]
 [JsonSerializable(typeof(Dictionary<string, object?>))]
 [JsonSerializable(typeof(IEnumerable<Tool>))]
@@ -21,6 +23,7 @@ namespace Microsoft.Mcp.Core.Areas.Server;
 [JsonSerializable(typeof(JsonObject))]
 [JsonSerializable(typeof(List<ConsolidatedToolDefinition>))]
 [JsonSerializable(typeof(MetadataDefinition))]
+[JsonSerializable(typeof(ProtectedContinuationPayload))]
 [JsonSerializable(typeof(RegistryRoot))]
 [JsonSerializable(typeof(RegistryServerInfo))]
 [JsonSerializable(typeof(Tool))]

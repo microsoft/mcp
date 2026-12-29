@@ -15,11 +15,14 @@ public sealed class LiveServerFixture() : IAsyncLifetime
     private McpClient? _mcpClient;
     private string? _serverUrl;
     private bool _started;
+    private string? _protectionKeyDirectory;
 
     public Dictionary<string, string?> EnvironmentVariables { get; set; } = new();
+    public bool UseIsolatedProtectionKeys { get; set; }
     public List<string> Arguments { get; set; } = [];
     public ITestOutputHelper? Output { get; set; }
     public LiveTestSettings? Settings { get; set; }
+    public McpClientOptions? ClientOptions { get; set; }
 
     public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
@@ -37,6 +40,18 @@ public sealed class LiveServerFixture() : IAsyncLifetime
                 return;
             }
 
+            if (UseIsolatedProtectionKeys && !string.IsNullOrEmpty(Settings?.TestPackage))
+            {
+                throw new InvalidOperationException("Isolated protection-key testing requires the local server build.");
+            }
+
+            if (UseIsolatedProtectionKeys)
+            {
+                _protectionKeyDirectory ??= Path.Combine(Path.GetTempPath(), $"mcp-live-keys-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(_protectionKeyDirectory);
+                EnvironmentVariables["AZURE_MCP_DATA_PROTECTION_KEY_DIRECTORY"] = _protectionKeyDirectory;
+            }
+
             bool useNpx = !string.IsNullOrEmpty(Settings?.TestPackage) &&
                 !string.Equals(Environment.GetEnvironmentVariable("MCP_TEST_TRANSPORT"), "http", StringComparison.OrdinalIgnoreCase);
             string executablePath = useNpx ? "npx" : McpTestUtilities.GetAzMcpExecutablePath();
@@ -48,7 +63,8 @@ public sealed class LiveServerFixture() : IAsyncLifetime
                 process => _httpServerProcess = process,
                 Output,
                 Settings?.TestPackage,
-                Settings?.SettingsDirectory);
+                Settings?.SettingsDirectory,
+                clientOptions: ClientOptions);
 
             _mcpClient = client;
             _serverUrl = serverUrl;
@@ -104,6 +120,12 @@ public sealed class LiveServerFixture() : IAsyncLifetime
 
             _httpServerProcess.Dispose();
             _httpServerProcess = null;
+        }
+
+        if (_protectionKeyDirectory is not null)
+        {
+            Directory.Delete(_protectionKeyDirectory, recursive: true);
+            _protectionKeyDirectory = null;
         }
     }
 }

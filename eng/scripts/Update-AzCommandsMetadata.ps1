@@ -6,6 +6,7 @@
     This script executes 'azmcp tools list', extracts metadata for each tool,
     and updates the azmcp-commands.md file by adding metadata information above
     each tool command. Maintains the existing format, schema, and order.
+    Supports CLI examples and MCP-only paragraphs introduced by a backticked tool name.
     
 .PARAMETER AzmcpPath
     Path to the azmcp.exe executable. Default: ..\..\servers\Azure.Mcp.Server\src\bin\Debug\net10.0\azmcp.exe
@@ -123,9 +124,11 @@ try {
 # Build a dictionary of command -> metadata
 Write-Host "Building command metadata dictionary..." -ForegroundColor Yellow
 $commandMetadata = @{}
+$mcpCommandMetadata = @{}
 foreach ($tool in $toolsData.results) {
     if ($tool.command -and $tool.metadata) {
         $commandMetadata[$tool.command] = $tool.metadata
+        $mcpCommandMetadata[$tool.command.Replace(' ', '_')] = $tool.metadata
     }
 }
 
@@ -147,13 +150,23 @@ $removedCount = 0
 while ($i -lt $docLines.Count) {
     $line = $docLines[$i]
     
-    # Check if this is a metadata line (with or without # prefix) and remove it
+    # Remove generated CLI comments and MCP blockquotes before rebuilding them.
     # We'll regenerate all metadata lines to ensure they're correct
-    if ($line -match '^#?\s*(✅|❌)\s+(Destructive|Idempotent|Openworld|OpenWorld|Readonly|ReadOnly|Secret|Localrequired|LocalRequired)') {
+    if ($line -match '^(#|>)?\s*(✅|❌)\s+(Destructive|Idempotent|Openworld|OpenWorld|Readonly|ReadOnly|Secret|Localrequired|LocalRequired)') {
         Write-Verbose "Removing existing metadata line: $line"
         $removedCount++
         $i++
+        if ($line.StartsWith('>') -and $i -lt $docLines.Count -and $docLines[$i] -eq '') {
+            $i++
+        }
         continue
+    } elseif ($line -match '^\x60([\w-]+)\x60\s' -and $mcpCommandMetadata.ContainsKey($Matches[1])) {
+        $metadataString = Get-ToolMetadataString $mcpCommandMetadata[$Matches[1]]
+        if ($metadataString) {
+            $updatedLines += ($metadataString -replace '^# ', '> ')
+            $updatedLines += ''
+            $updatedCount++
+        }
     }
     
     # Check if this line starts with "azmcp " (a command line)

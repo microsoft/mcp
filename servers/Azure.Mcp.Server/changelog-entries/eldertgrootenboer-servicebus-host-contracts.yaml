@@ -1,0 +1,5 @@
+changes:
+  - section: "Features Added"
+    description: "Added shared host support for structured-only tool responses, explicit confirmation, and caller-bound protected continuations."
+  - section: "Features Added"
+    description: "Added AZURE_MCP_CLI_AUTH_TIMEOUT_SECONDS to configure the Azure CLI authentication timeout from 1 to 300 seconds while preserving the default when unset."
