@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed `deploy_architecture_diagram_generate` drawing a Function App as two separate nodes when another service depends on it, and emitting the compute resources section twice."

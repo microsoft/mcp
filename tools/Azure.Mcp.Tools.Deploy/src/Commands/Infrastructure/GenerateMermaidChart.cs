@@ -120,8 +120,6 @@ public static class GenerateMermaidChart
         }
 
         chartComponents.AddRange(services);
-        chartComponents.AddRange(resources);
-
 
         chartComponents.Add("subgraph \"Compute Resources\"");
         chartComponents.AddRange(resources);
@@ -179,8 +177,13 @@ public static class GenerateMermaidChart
 
     }
 
-    private static string FlattenServiceType(string serviceType) =>
-        serviceType.ToLowerInvariant().Replace("azure", "");
+    private static string FlattenServiceType(string serviceType)
+    {
+        var flattened = serviceType.ToLowerInvariant().Replace("azure", "");
+        // The app topology schema names Azure Functions "function" for azureComputeHost and "functionapp"
+        // for a dependency serviceType. Use one name so both refer to the same node.
+        return flattened == "function" ? "functionapp" : flattened;
+    }
 
     private static bool IsComputeResourceType(string serviceType) =>
         Enum.GetNames<AzureServiceConstants.AzureComputeServiceType>().Contains(serviceType, StringComparer.OrdinalIgnoreCase);
@@ -189,6 +192,7 @@ public static class GenerateMermaidChart
     {
         { "appservice", "Azure App Service" },
         { "containerapp", "Azure Container Apps" },
+        { "function", "Azure Functions" },
         { "functionapp", "Azure Functions" },
         { "staticwebapp", "Azure Static Web Apps" },
         { "aks", "Azure Kubernetes Services" },
