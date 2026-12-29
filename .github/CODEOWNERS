@@ -59,7 +59,7 @@
 ##################
 /core/Azure.Mcp.Core/                 @microsoft/azure-mcp
 /core/Fabric.Mcp.Core/                @microsoft/fabric-mcp
-/core/Microsoft.Mcp.Core/             @microsoft/azure-mcp
+/core/Microsoft.Mcp.Core/             @microsoft/azure-mcp @microsoft/fabric-mcp
 
 ##################
 # Servers
