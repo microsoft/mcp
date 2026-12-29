@@ -5589,7 +5589,7 @@
     },
     {
       "name": "update_azure_backup_settings",
-      "description": "Update Azure Backup settings including vault and protected item configuration, governance policies for soft delete, immutability, and cross-region restore.",
+      "description": "Update Azure Backup settings including vault and protected item configuration, governance policies for soft delete, immutability, and cross-region restore, and register storage accounts as Azure File share backup containers.",
       "toolMetadata": {
         "destructive": {
           "value": true,
@@ -5629,7 +5629,8 @@
         "azurebackup_security_disable-mua",
         "azurebackup_resourceguard_delete",
         "azurebackup_vault_privateendpoint_delete",
-        "azurebackup_vault_privateendpoint_approve-reject"
+        "azurebackup_vault_privateendpoint_approve-reject",
+        "azurebackup_container_register"
       ]
     },
     {
@@ -5663,7 +5664,6 @@
       },
       "mappedToolList": [
         "azurebackup_container_refresh",
-        "azurebackup_container_register",
         "azurebackup_protectableitem_inquire"
       ]
     },

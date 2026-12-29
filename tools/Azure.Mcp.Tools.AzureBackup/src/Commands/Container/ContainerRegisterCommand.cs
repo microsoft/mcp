@@ -31,7 +31,7 @@ namespace Azure.Mcp.Tools.AzureBackup.Commands.Container;
         picked up the caller's Storage Account List Keys permission.
         """,
     OperationPlane = ToolOperationPlane.Control,
-    Destructive = false,
+    Destructive = true,
     Idempotent = true,
     OpenWorld = false,
     ReadOnly = false,

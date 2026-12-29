@@ -1670,6 +1670,8 @@
     "Negative test: request archive mode CopyOnExpiry for RSV VM policy <policy_name> in vault <vault_name> under resource group <resource_group>; expect rejection because update accepts TierAfter or TierRecommended",
     "Negative test: switch Daily VM policy <policy_name> with positive daily retention to Weekly on Sunday in RSV vault <vault_name> under resource group <resource_group> without explicit weekly retention weeks and days; expect rejection rather than silent removal of daily retention",
     "Negative test: switch Weekly VM policy <policy_name> with no daily retention to Daily at 03:00 in RSV vault <vault_name> under resource group <resource_group> without supplying daily retention; expect rejection",
+    "Onboard my storage account <storage_account> for Azure Files backup on vault <vault_name> under resource group <resource_group> without acquiring a storage account lock",
+    "Register storage account <storage_account> with Recovery Services vault <vault_name> in resource group <resource_group> as an Azure File share backup container",
     "Reject Private Endpoint Connection <pe_name> on Recovery Services vault <vault_name> in resource group <resource_group> with action reject and description \"Not authorized\"",
     "Remove the Resource Guard <resource_guard> in resource group <resource_group>",
     "Remove the vault-side private endpoint connection <pe_name> on vault <vault_name> in resource group <resource_group>",
@@ -1699,10 +1701,8 @@
     "Discover file shares in backup container <container_name> on Recovery Services vault <vault_name> under resource group <resource_group>",
     "Inquire the registered storage account <storage_account> on vault <vault_name> in resource group <resource_group> to discover Azure File shares available for backup",
     "Kick off backup container refresh on vault <vault_name> in resource group <resource_group> before registering my storage account for Azure Files backup",
-    "Onboard my storage account <storage_account> for Azure Files backup on vault <vault_name> under resource group <resource_group> without acquiring a storage account lock",
     "Refresh Azure VM backup containers on Recovery Services vault <vault_name> in resource group <resource_group>",
     "Refresh backup containers on vault <vault_name> in resource group <resource_group> to discover new Azure File share storage accounts",
-    "Register storage account <storage_account> with Recovery Services vault <vault_name> in resource group <resource_group> as an Azure File share backup container",
     "Trigger container discovery on Recovery Services vault <vault_name> under resource group <resource_group> so the vault picks up newly authorized storage accounts"
   ],
   "get_azure_terraform_documentation": [
