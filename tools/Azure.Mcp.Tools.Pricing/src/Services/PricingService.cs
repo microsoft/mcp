@@ -191,6 +191,7 @@ public class PricingService(
             ServiceFamily = item.ServiceFamily.ToString(),
             Region = item.ArmRegionName,
             Location = item.Location,
+            TierMinimumUnits = item.TierMinimumUnits,
             RetailPrice = item.RetailPrice,
             UnitPrice = item.UnitPrice,
             CurrencyCode = item.CurrencyCode,

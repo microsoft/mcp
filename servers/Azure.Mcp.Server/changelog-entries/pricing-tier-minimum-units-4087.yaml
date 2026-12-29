@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed `pricing get` dropping `tierMinimumUnits` from Azure Retail Prices API responses, so tiered meters now include their tier threshold (including `0`) in returned price items (#4087)."
