@@ -3,6 +3,7 @@
 
 using System.Net;
 using Azure.Core;
+using Azure.Core.Pipeline;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.AzureBackup.Models;
 using Azure.ResourceManager;
@@ -11,6 +12,8 @@ using Azure.ResourceManager.RecoveryServices.Models;
 using Azure.ResourceManager.RecoveryServicesBackup;
 using Azure.ResourceManager.RecoveryServicesBackup.Models;
 using Azure.ResourceManager.Resources;
+using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Helpers;
 
 namespace Azure.Mcp.Tools.AzureBackup.Services;
 
@@ -18,6 +21,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
 {
     private const string VaultType = VaultTypeResolver.Rsv;
     private const string FabricName = "Azure";
+    private const string ProtectedItemsApiVersion = "2025-02-01";
 
     public async Task<VaultCreateResult> CreateVaultAsync(
         string vaultName, string resourceGroup, string subscription, string location,
@@ -31,7 +35,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             (nameof(location), location));
 
         // Validate before any ARM call so an invalid value never leaves a half-configured vault behind.
-        var storageModelType = ParseCreateStorageType(storageType);
+        var requestedRedundancy = ParseStorageRedundancy(storageType, nameof(storageType));
 
         var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
         var rgId = ResourceGroupResource.CreateResourceIdentifier(subscription, resourceGroup);
@@ -52,33 +56,45 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             Sku = vaultSku,
             Properties = new RecoveryServicesVaultProperties
             {
-                PublicNetworkAccess = enablePublicNetworkAccess ? VaultPublicNetworkAccess.Enabled : VaultPublicNetworkAccess.Disabled
+                PublicNetworkAccess = enablePublicNetworkAccess ? VaultPublicNetworkAccess.Enabled : VaultPublicNetworkAccess.Disabled,
+                // Storage redundancy is a vault property; the legacy backupstorageconfig API is rejected
+                // with BMSUserErrorRedundancySettingsUseVaultApi. The service requires both redundancy
+                // settings together, and a new vault starts with Cross-Region Restore disabled.
+                RedundancySettings = requestedRedundancy is { } redundancy
+                    ? new VaultPropertiesRedundancySettings
+                    {
+                        StandardTierStorageRedundancy = redundancy,
+                        CrossRegionRestore = CrossRegionRestore.Disabled
+                    }
+                    : null
             }
         };
 
         var result = await collection.CreateOrUpdateAsync(WaitUntil.Started, vaultName, vaultData, cancellationToken);
         await WaitForLroCompletionAsync(result, cancellationToken);
 
-        // RSV storage redundancy is not part of the vault PUT payload; it is managed via the
-        // BackupResourceStorageConfig API and can only be changed before any item is protected.
-        if (storageModelType is { } requestedStorageType)
+        var storageRedundancy = result.Value.Data.Properties?.RedundancySettings?.StandardTierStorageRedundancy?.ToString();
+        if (requestedRedundancy is { } requested)
         {
+            // Read back the vault and, if the create did not apply the requested value, set it with a vault PATCH.
             try
             {
-                await ConfigureStorageRedundancyAsync(armClient, vaultName, resourceGroup, subscription, requestedStorageType, cancellationToken);
+                storageRedundancy = await ApplyStorageRedundancyAsync(armClient, vaultName, resourceGroup, subscription, requested, CrossRegionRestore.Disabled, cancellationToken);
             }
-            catch (RequestFailedException ex)
+            catch (Exception ex) when (ex is RequestFailedException or InvalidOperationException)
             {
                 var tenantArgument = string.IsNullOrEmpty(tenant) ? string.Empty : $" --tenant \"{tenant}\"";
-                throw new RequestFailedException(
-                    ex.Status,
-                    $"Vault '{vaultName}' was created, but setting storage redundancy to '{requestedStorageType}' failed. " +
-                    $"The vault currently uses the default storage redundancy. Before configuring backup, retry with " +
+                var message =
+                    $"Vault '{vaultName}' was created, but setting storage redundancy to '{requested}' failed. " +
+                    $"The vault may still use the default GeoRedundant storage. Before configuring backup, retry with " +
                     $"'azurebackup vault update --subscription \"{subscription}\"{tenantArgument} --resource-group \"{resourceGroup}\" " +
-                    $"--vault \"{vaultName}\" --vault-type rsv --redundancy {requestedStorageType}'. " +
-                    $"Details: {ex.Message}",
-                    ex.ErrorCode,
-                    ex);
+                    $"--vault \"{vaultName}\" --vault-type rsv --redundancy {requested}'. " +
+                    $"Details: {ex.Message}";
+                if (ex is RequestFailedException requestFailed)
+                {
+                    throw new RequestFailedException(requestFailed.Status, message, requestFailed.ErrorCode, requestFailed);
+                }
+                throw new InvalidOperationException(message, ex);
             }
         }
 
@@ -88,19 +104,20 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             VaultType,
             result.Value.Data.Location.Name,
             result.Value.Data.Properties?.ProvisioningState,
-            result.Value.Data.Properties?.PublicNetworkAccess?.ToString());
+            result.Value.Data.Properties?.PublicNetworkAccess?.ToString(),
+            storageRedundancy);
     }
 
-    private static BackupStorageType? ParseCreateStorageType(string? storageType) =>
-        storageType?.ToLowerInvariant() switch
+    private static StandardTierStorageRedundancy? ParseStorageRedundancy(string? value, string parameterName) =>
+        value?.ToLowerInvariant() switch
         {
-            null or "" => (BackupStorageType?)null,
-            "georedundant" => BackupStorageType.GeoRedundant,
-            "locallyredundant" => BackupStorageType.LocallyRedundant,
-            "zoneredundant" => BackupStorageType.ZoneRedundant,
+            null or "" => (StandardTierStorageRedundancy?)null,
+            "georedundant" => StandardTierStorageRedundancy.GeoRedundant,
+            "locallyredundant" => StandardTierStorageRedundancy.LocallyRedundant,
+            "zoneredundant" => StandardTierStorageRedundancy.ZoneRedundant,
             _ => throw new ArgumentException(
-                $"Invalid storage type: '{storageType}'. Valid values: GeoRedundant, LocallyRedundant, ZoneRedundant.",
-                nameof(storageType))
+                $"Invalid storage redundancy: '{value}'. Valid values: GeoRedundant, LocallyRedundant, ZoneRedundant.",
+                parameterName)
         };
 
     public async Task<BackupVaultInfo> GetVaultAsync(
@@ -121,8 +138,11 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         var mua = (expand & VaultExpand.Mua) != 0
             ? await GetMuaProxyAsync(armClient, subscription, resourceGroup, vaultName, cancellationToken)
             : default;
+        var storageConfigCrossRegionRestore = (expand & VaultExpand.Security) != 0
+            ? await TryGetStorageConfigCrossRegionRestoreAsync(armClient, subscription, resourceGroup, vaultName, cancellationToken)
+            : null;
 
-        return MapToVaultInfo(vault.Value.Data, resourceGroup, expand, mua.state, mua.resourceGuardId);
+        return MapToVaultInfo(vault.Value.Data, resourceGroup, expand, mua.state, mua.resourceGuardId, storageConfigCrossRegionRestore);
     }
 
     public async Task<List<BackupVaultInfo>> ListVaultsAsync(
@@ -143,7 +163,10 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             var mua = (expand & VaultExpand.Mua) != 0 && rg is not null
                 ? await GetMuaProxyAsync(armClient, subscription, rg, vault.Data.Name, cancellationToken)
                 : default;
-            vaults.Add(MapToVaultInfo(vault.Data, rg, expand, mua.state, mua.resourceGuardId));
+            var storageConfigCrossRegionRestore = (expand & VaultExpand.Security) != 0 && rg is not null
+                ? await TryGetStorageConfigCrossRegionRestoreAsync(armClient, subscription, rg, vault.Data.Name, cancellationToken)
+                : null;
+            vaults.Add(MapToVaultInfo(vault.Data, rg, expand, mua.state, mua.resourceGuardId, storageConfigCrossRegionRestore));
         }
 
         return vaults;
@@ -331,59 +354,34 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             (nameof(subscription), subscription),
             (nameof(protectedItemName), protectedItemName));
 
-        var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
-
-        if (string.IsNullOrEmpty(containerName))
+        if (RsvProtectedItemMatcher.RequiresResolution(protectedItemName, containerName))
         {
-            // Search by both internal RSV name and friendly/datasource name
+            // UX-1: friendly names (or no container) are resolved from the list, using --container as a hint.
             var items = await ListProtectedItemsAsync(vaultName, resourceGroup, subscription, tenant, cancellationToken);
-            var found = items.FirstOrDefault(i =>
-                (!string.IsNullOrEmpty(i.Name) && i.Name.Equals(protectedItemName, StringComparison.OrdinalIgnoreCase)) ||
-                MatchesFriendlyName(i, protectedItemName));
-            return found ?? throw new KeyNotFoundException(
-                $"Protected item '{protectedItemName}' not found in vault '{vaultName}'. " +
-                "Use the full internal name from 'azurebackup protecteditem get' list output, " +
-                "or provide --container to look up by container/item path.");
+            return RsvProtectedItemMatcher.Resolve(items, protectedItemName, containerName, vaultName);
         }
 
+        var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
         var itemId = BackupProtectedItemResource.CreateResourceIdentifier(
-            subscription, resourceGroup, vaultName, FabricName, containerName, protectedItemName);
+            subscription, resourceGroup, vaultName, FabricName, containerName!, protectedItemName);
         var itemResource = armClient.GetBackupProtectedItemResource(itemId);
-        var item = await itemResource.GetAsync(cancellationToken: cancellationToken);
-
-        return MapToProtectedItemInfo(item.Value.Data);
-    }
-
-    /// <summary>
-    /// Checks whether a protected item matches a user-provided friendly name.
-    /// A friendly name can be the VM name, file share name, or database name extracted
-    /// from the full RSV internal name or the datasource resource ID.
-    /// </summary>
-    private static bool MatchesFriendlyName(ProtectedItemInfo item, string friendlyName)
-    {
-        // Check datasource ID ends with the friendly name (e.g., /virtualMachines/mcp-test-vm)
-        if (!string.IsNullOrEmpty(item.DatasourceId))
+        try
         {
-            var datasourceResourceName = item.DatasourceId.Split('/').LastOrDefault();
-            if (string.Equals(datasourceResourceName, friendlyName, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
+            var item = await itemResource.GetAsync(cancellationToken: cancellationToken);
+            return MapToProtectedItemInfo(item.Value.Data);
         }
-
-        // Check if the RSV internal name contains the friendly name as the last segment
-        // RSV names follow patterns like: VM;iaasvmcontainerv2;rg;vmname
-        if (!string.IsNullOrEmpty(item.Name))
+        catch (RequestFailedException ex) when (RsvProtectedItemMatcher.IsItemLookupFailure(ex))
         {
-            var nameParts = item.Name.Split(';');
-            if (nameParts.Length > 0 &&
-                string.Equals(nameParts[^1], friendlyName, StringComparison.OrdinalIgnoreCase))
+            // UX-1: qualified-looking names that the service still rejects get one list-based resolution.
+            var items = await ListProtectedItemsAsync(vaultName, resourceGroup, subscription, tenant, cancellationToken);
+            var candidates = RsvProtectedItemMatcher.FindCandidates(items, protectedItemName, containerName);
+            if (candidates.Count != 1)
             {
-                return true;
+                throw;
             }
-        }
 
-        return false;
+            return candidates[0];
+        }
     }
 
     public async Task<List<ProtectedItemInfo>> ListProtectedItemsAsync(
@@ -395,17 +393,90 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             (nameof(resourceGroup), resourceGroup),
             (nameof(subscription), subscription));
 
-        var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
-        var rgId = ResourceGroupResource.CreateResourceIdentifier(subscription, resourceGroup);
-        var rgResource = armClient.GetResourceGroupResource(rgId);
+        // NEW-8: the SDK pageable deserializes a whole page at once, so one malformed item (for
+        // example a classic VM with an empty resource ID) failed the entire listing. Page manually
+        // with the same request as the SDK and deserialize each item independently.
+        var pipeline = await CreateArmPipelineAsync(tenant, cancellationToken);
+        var vaultId = RecoveryServicesVaultResource.CreateResourceIdentifier(subscription, resourceGroup, vaultName);
 
         var items = new List<ProtectedItemInfo>();
-        await foreach (var item in rgResource.GetBackupProtectedItemsAsync(vaultName, cancellationToken: cancellationToken))
+        string? nextLink = null;
+        var visitedLinks = new HashSet<string>(StringComparer.Ordinal);
+        do
         {
-            items.Add(MapToProtectedItemInfo(item.Data));
+            using var request = pipeline.CreateRequest();
+            request.Method = RequestMethod.Get;
+            if (nextLink is null)
+            {
+                request.Uri.Reset(AzureService.CloudConfiguration.ArmEnvironment.Endpoint);
+                foreach (var segment in vaultId.ToString().Split('/', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    request.Uri.AppendPath("/", escape: false);
+                    request.Uri.AppendPath(segment, escape: true);
+                }
+                request.Uri.AppendPath("/backupProtectedItems", escape: false);
+                request.Uri.AppendQuery("api-version", ProtectedItemsApiVersion, true);
+            }
+            else
+            {
+                if (!Uri.TryCreate(nextLink, UriKind.Absolute, out var nextUri) || nextUri.Scheme != Uri.UriSchemeHttps)
+                {
+                    throw new InvalidDataException("The protected item listing returned an invalid next page link.");
+                }
+
+                // The service controls nextLink. Authorize it against the configured cloud's ARM endpoint
+                // before sending, independently of the pipeline's ARM URI validation policy.
+                AzureService.ValidateAzureServiceEndpoint(nextUri.AbsoluteUri, "arm");
+                request.Uri.Reset(nextUri);
+            }
+            request.Headers.Add("Accept", "application/json");
+
+            using var response = await pipeline.SendRequestAsync(request, cancellationToken);
+            if (response.Status != (int)HttpStatusCode.OK)
+            {
+                throw new RequestFailedException(response);
+            }
+
+            if (response.ContentStream is null)
+            {
+                break;
+            }
+
+            using var document = await System.Text.Json.JsonDocument.ParseAsync(response.ContentStream, cancellationToken: cancellationToken);
+            var page = RsvProtectedItemPageReader.ReadPage(document.RootElement, MapToProtectedItemInfo);
+            items.AddRange(page.Items);
+
+            nextLink = page.NextLink;
+            if (nextLink is not null && !visitedLinks.Add(nextLink))
+            {
+                throw new InvalidDataException("The protected item listing returned a repeated next page link.");
+            }
         }
+        while (nextLink is not null);
 
         return items;
+    }
+
+    /// <summary>
+    /// Creates an authenticated ARM pipeline configured like the shared <see cref="ArmClient"/>:
+    /// cloud-aware transport (recording-aware), ARM endpoint validation on every send, default
+    /// policies, and Azure SDK retry defaults.
+    /// </summary>
+    private async Task<HttpPipeline> CreateArmPipelineAsync(string? tenant, CancellationToken cancellationToken)
+    {
+        var credential = await GetCredential(tenant, cancellationToken);
+        var options = new ArmClientOptions();
+        AzureService.ConfigureArmClientOptions(options);
+        AddDefaultPolicies(options);
+        if (EnvironmentHelpers.IsPlaybackTesting())
+        {
+            // Match AzureHelper.CreateArmClientAsync so playback never times out into a retry.
+            options.Retry.NetworkTimeout = TimeSpan.FromMinutes(10);
+        }
+
+        return HttpPipelineBuilder.Build(
+            options,
+            new BearerTokenAuthenticationPolicy(credential, AzureService.CloudConfiguration.ArmEnvironment.DefaultScope));
     }
 
     public async Task<BackupPolicyInfo> GetPolicyAsync(
@@ -467,7 +538,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         var jobResource = armClient.GetBackupJobResource(jobResourceId);
         var job = await jobResource.GetAsync(cancellationToken);
 
-        return MapToJobInfo(job.Value.Data);
+        return MapToJobInfo(job.Value.Data, includeDiagnostics: true);
     }
 
     public async Task<List<BackupJobInfo>> ListJobsAsync(
@@ -504,22 +575,35 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             (nameof(protectedItemName), protectedItemName),
             (nameof(recoveryPointId), recoveryPointId));
 
-        if (string.IsNullOrEmpty(containerName))
+        var target = RsvProtectedItemMatcher.RequiresResolution(protectedItemName, containerName)
+            ? await ResolveProtectedItemTargetAsync(vaultName, resourceGroup, subscription, protectedItemName, containerName, tenant, cancellationToken)
+            : (Container: containerName!, Item: protectedItemName, Resolved: false);
+
+        try
         {
-            // Auto-discover container from protected items list
-            var resolvedItem = await ResolveProtectedItemContainerAsync(
-                vaultName, resourceGroup, subscription, protectedItemName, tenant, cancellationToken);
-            containerName = resolvedItem.ContainerName;
-            protectedItemName = resolvedItem.Name;
+            return await GetRecoveryPointCoreAsync(target.Container, target.Item);
+        }
+        catch (RequestFailedException ex) when (!target.Resolved && RsvProtectedItemMatcher.IsItemLookupFailure(ex))
+        {
+            var retry = await TryResolveProtectedItemTargetAsync(
+                vaultName, resourceGroup, subscription, protectedItemName, containerName, tenant, cancellationToken);
+            if (retry is null || IsSameTarget(retry.Value, target.Container, target.Item))
+            {
+                throw;
+            }
+
+            return await GetRecoveryPointCoreAsync(retry.Value.Container, retry.Value.Item);
         }
 
-        var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
-        var rpId = BackupRecoveryPointResource.CreateResourceIdentifier(
-            subscription, resourceGroup, vaultName, FabricName, containerName!, protectedItemName, recoveryPointId);
-        var rpResource = armClient.GetBackupRecoveryPointResource(rpId);
-        var rp = await rpResource.GetAsync(cancellationToken);
-
-        return MapToRecoveryPointInfo(rp.Value.Data);
+        async Task<RecoveryPointInfo> GetRecoveryPointCoreAsync(string container, string item)
+        {
+            var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
+            var rpId = BackupRecoveryPointResource.CreateResourceIdentifier(
+                subscription, resourceGroup, vaultName, FabricName, container, item, recoveryPointId);
+            var rpResource = armClient.GetBackupRecoveryPointResource(rpId);
+            var rp = await rpResource.GetAsync(cancellationToken);
+            return MapToRecoveryPointInfo(rp.Value.Data);
+        }
     }
 
     public async Task<List<RecoveryPointInfo>> ListRecoveryPointsAsync(
@@ -533,26 +617,40 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             (nameof(subscription), subscription),
             (nameof(protectedItemName), protectedItemName));
 
-        if (string.IsNullOrEmpty(containerName))
+        var target = RsvProtectedItemMatcher.RequiresResolution(protectedItemName, containerName)
+            ? await ResolveProtectedItemTargetAsync(vaultName, resourceGroup, subscription, protectedItemName, containerName, tenant, cancellationToken)
+            : (Container: containerName!, Item: protectedItemName, Resolved: false);
+
+        try
         {
-            // Auto-discover container from protected items list
-            var resolvedItem = await ResolveProtectedItemContainerAsync(
-                vaultName, resourceGroup, subscription, protectedItemName, tenant, cancellationToken);
-            containerName = resolvedItem.ContainerName;
-            protectedItemName = resolvedItem.Name;
+            return await ListRecoveryPointsCoreAsync(target.Container, target.Item);
+        }
+        catch (RequestFailedException ex) when (!target.Resolved && RsvProtectedItemMatcher.IsItemLookupFailure(ex))
+        {
+            var retry = await TryResolveProtectedItemTargetAsync(
+                vaultName, resourceGroup, subscription, protectedItemName, containerName, tenant, cancellationToken);
+            if (retry is null || IsSameTarget(retry.Value, target.Container, target.Item))
+            {
+                throw;
+            }
+
+            return await ListRecoveryPointsCoreAsync(retry.Value.Container, retry.Value.Item);
         }
 
-        var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
-        var itemId = BackupProtectedItemResource.CreateResourceIdentifier(
-            subscription, resourceGroup, vaultName, FabricName, containerName!, protectedItemName);
-        var itemResource = armClient.GetBackupProtectedItemResource(itemId);
-        var collection = itemResource.GetBackupRecoveryPoints();
+        async Task<List<RecoveryPointInfo>> ListRecoveryPointsCoreAsync(string container, string item)
+        {
+            var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
+            var itemId = BackupProtectedItemResource.CreateResourceIdentifier(
+                subscription, resourceGroup, vaultName, FabricName, container, item);
+            var itemResource = armClient.GetBackupProtectedItemResource(itemId);
+            var collection = itemResource.GetBackupRecoveryPoints();
 
-        // The SDK may fail to deserialize one malformed recovery point. Keep the valid remainder.
-        return await EnumerateTolerantAsync(
-            collection.GetAllAsync(cancellationToken: cancellationToken),
-            static recoveryPoint => MapToRecoveryPointInfo(recoveryPoint.Data),
-            cancellationToken);
+            // The SDK may fail to deserialize one malformed recovery point. Keep the valid remainder.
+            return await EnumerateTolerantAsync(
+                collection.GetAllAsync(cancellationToken: cancellationToken),
+                static recoveryPoint => MapToRecoveryPointInfo(recoveryPoint.Data),
+                cancellationToken);
+        }
     }
 
     /// <summary>
@@ -602,30 +700,42 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
     }
 
     /// <summary>
-    /// Resolves the container name and internal protected item name for an RSV protected item.
-    /// When the user provides a friendly name (e.g., "mcp-test-vm"), this searches the protected
-    /// items list to find the matching item with its container information.
+    /// Resolves the container and internal item name for an RSV protected item from the protected item list (UX-1).
+    /// Friendly names such as a VM name are accepted, and <paramref name="containerHint"/> narrows the match.
     /// </summary>
-    private async Task<ProtectedItemInfo> ResolveProtectedItemContainerAsync(
+    /// <exception cref="KeyNotFoundException">No listed item matches.</exception>
+    /// <exception cref="CommandValidationException">More than one listed item matches.</exception>
+    private async Task<(string Container, string Item, bool Resolved)> ResolveProtectedItemTargetAsync(
         string vaultName, string resourceGroup, string subscription,
-        string protectedItemName, string? tenant,
+        string protectedItemName, string? containerHint, string? tenant,
         CancellationToken cancellationToken)
     {
         var items = await ListProtectedItemsAsync(vaultName, resourceGroup, subscription, tenant, cancellationToken);
-        var found = items.FirstOrDefault(i =>
-            (!string.IsNullOrEmpty(i.Name) && i.Name.Equals(protectedItemName, StringComparison.OrdinalIgnoreCase)) ||
-            MatchesFriendlyName(i, protectedItemName));
+        var match = RsvProtectedItemMatcher.Resolve(items, protectedItemName, containerHint, vaultName);
+        return (RsvProtectedItemMatcher.GetContainerName(match)!, match.Name, true);
+    }
 
-        if (found is null || string.IsNullOrEmpty(found.ContainerName))
+    /// <summary>
+    /// Like <see cref="ResolveProtectedItemTargetAsync"/>, but returns null instead of throwing when there is no unique match.
+    /// </summary>
+    private async Task<(string Container, string Item, bool Resolved)?> TryResolveProtectedItemTargetAsync(
+        string vaultName, string resourceGroup, string subscription,
+        string protectedItemName, string? containerHint, string? tenant,
+        CancellationToken cancellationToken)
+    {
+        var items = await ListProtectedItemsAsync(vaultName, resourceGroup, subscription, tenant, cancellationToken);
+        var candidates = RsvProtectedItemMatcher.FindCandidates(items, protectedItemName, containerHint);
+        if (candidates.Count != 1 || RsvProtectedItemMatcher.GetContainerName(candidates[0]) is not { } container)
         {
-            throw new ArgumentException(
-                $"Could not resolve container for protected item '{protectedItemName}' in vault '{vaultName}'. " +
-                "Provide --container explicitly (format: IaasVMContainer;iaasvmcontainerv2;{rg};{name}), " +
-                "or use the full internal name from 'azurebackup protecteditem get' list output.");
+            return null;
         }
 
-        return found;
+        return (container, candidates[0].Name, true);
     }
+
+    private static bool IsSameTarget((string Container, string Item, bool Resolved) target, string container, string item) =>
+        string.Equals(target.Container, container, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(target.Item, item, StringComparison.OrdinalIgnoreCase);
 
 
     public async Task<OperationResult> UpdateVaultAsync(
@@ -639,11 +749,22 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             (nameof(vaultName), vaultName),
             (nameof(resourceGroup), resourceGroup),
             (nameof(subscription), subscription));
+        var requestedRedundancy = ParseStorageRedundancy(redundancy, nameof(redundancy));
 
         var armClient = await CreateArmClientAsync(tenant, cancellationToken: cancellationToken);
         var vaultId = RecoveryServicesVaultResource.CreateResourceIdentifier(subscription, resourceGroup, vaultName);
         var vaultResource = armClient.GetRecoveryServicesVaultResource(vaultId);
         var vault = await vaultResource.GetAsync(cancellationToken);
+
+        // Resolve Cross-Region Restore and reject an incompatible redundancy before any write,
+        // so a rejected request leaves identity, network access, and tags unchanged.
+        CrossRegionRestore? crossRegionRestore = null;
+        if (requestedRedundancy is { } requestedBeforePatch
+            && vault.Value.Data.Properties?.RedundancySettings?.StandardTierStorageRedundancy != requestedBeforePatch)
+        {
+            crossRegionRestore = await ResolveCrossRegionRestoreAsync(armClient, vault.Value.Data, vaultName, resourceGroup, subscription, cancellationToken);
+            EnsureRedundancyAllowed(vaultName, requestedBeforePatch, crossRegionRestore);
+        }
 
         var patchData = new RecoveryServicesVaultPatch(vault.Value.Data.Location);
 
@@ -682,11 +803,10 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         var operation = await vaultResource.UpdateAsync(WaitUntil.Started, patchData, cancellationToken);
         await WaitForLroCompletionAsync(operation, cancellationToken);
 
-        // RSV storage redundancy is managed via the BackupResourceStorageConfig API,
-        // not the vault patch endpoint.
-        if (!string.IsNullOrEmpty(redundancy))
+        // RSV storage redundancy is set through the vault API and verified by read-back.
+        if (requestedRedundancy is { } requested)
         {
-            await ConfigureStorageRedundancyAsync(armClient, vaultName, resourceGroup, subscription, new BackupStorageType(redundancy), cancellationToken);
+            await ApplyStorageRedundancyAsync(armClient, vaultName, resourceGroup, subscription, requested, crossRegionRestore, cancellationToken);
         }
 
         // Delegate soft delete and immutability to their dedicated methods for RSV vaults,
@@ -728,22 +848,132 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         return new OperationResult("Succeeded", null, $"Vault '{vaultName}' updated successfully.");
     }
 
-    private static async Task ConfigureStorageRedundancyAsync(
+    /// <summary>
+    /// Sets the Recovery Services vault storage redundancy through the vault API
+    /// (<c>properties.redundancySettings.standardTierStorageRedundancy</c>) and verifies the stored value by
+    /// read-back. The legacy BackupResourceStorageConfig API is rejected for this setting with
+    /// <c>BMSUserErrorRedundancySettingsUseVaultApi</c>. Returns the verified redundancy.
+    /// </summary>
+    /// <param name="knownCrossRegionRestore">
+    /// Cross-Region Restore state to send when the vault GET does not report one; Azure rejects
+    /// <c>redundancySettings</c> without it. Callers resolve it with <see cref="ResolveCrossRegionRestoreAsync"/>
+    /// or pass the known state of a new vault.
+    /// </param>
+    private static async Task<string> ApplyStorageRedundancyAsync(
         ArmClient armClient, string vaultName, string resourceGroup,
-        string subscription, BackupStorageType redundancy, CancellationToken cancellationToken)
+        string subscription, StandardTierStorageRedundancy requested,
+        CrossRegionRestore? knownCrossRegionRestore, CancellationToken cancellationToken)
     {
-        var configResourceId = BackupResourceConfigResource.CreateResourceIdentifier(subscription, resourceGroup, vaultName);
-        var configResource = armClient.GetBackupResourceConfigResource(configResourceId);
-        var currentConfig = await configResource.GetAsync(cancellationToken);
+        var vaultId = RecoveryServicesVaultResource.CreateResourceIdentifier(subscription, resourceGroup, vaultName);
+        var vaultResource = armClient.GetRecoveryServicesVaultResource(vaultId);
+        var current = (await vaultResource.GetAsync(cancellationToken)).Value.Data;
+        var currentSettings = current.Properties?.RedundancySettings;
+        if (currentSettings?.StandardTierStorageRedundancy == requested)
+        {
+            return requested.ToString();
+        }
 
-        var data = currentConfig.Value.Data;
-        data.Properties.StorageModelType = redundancy;
+        // CRR cannot be disabled once enabled; never send a stale 'Disabled' from the vault GET over a resolved 'Enabled'.
+        var crossRegionRestore = knownCrossRegionRestore == CrossRegionRestore.Enabled
+            ? CrossRegionRestore.Enabled
+            : currentSettings?.CrossRegionRestore ?? knownCrossRegionRestore;
+        EnsureRedundancyAllowed(vaultName, requested, crossRegionRestore);
 
-        var rgId = ResourceGroupResource.CreateResourceIdentifier(subscription, resourceGroup);
-        var rgResource = armClient.GetResourceGroupResource(rgId);
-        var collection = rgResource.GetBackupResourceConfigs();
-        var operation = await collection.CreateOrUpdateAsync(WaitUntil.Started, vaultName, data, cancellationToken);
+        // Send the existing Cross-Region Restore state so the PATCH changes only storage redundancy.
+        var patchData = new RecoveryServicesVaultPatch(current.Location)
+        {
+            Properties = new RecoveryServicesVaultProperties
+            {
+                RedundancySettings = new VaultPropertiesRedundancySettings
+                {
+                    StandardTierStorageRedundancy = requested,
+                    CrossRegionRestore = crossRegionRestore
+                }
+            }
+        };
+
+        var operation = await vaultResource.UpdateAsync(WaitUntil.Started, patchData, cancellationToken);
         await WaitForLroCompletionAsync(operation, cancellationToken);
+
+        var applied = (await vaultResource.GetAsync(cancellationToken)).Value.Data.Properties?.RedundancySettings?.StandardTierStorageRedundancy;
+        if (applied != requested)
+        {
+            throw new InvalidOperationException(
+                $"Azure accepted the storage redundancy change for vault '{vaultName}', but the vault reports '{applied?.ToString() ?? "unknown"}' instead of '{requested}'. " +
+                "Storage redundancy can change only before any item is protected in the vault. Verify with 'azurebackup vault get'.");
+        }
+
+        return requested.ToString();
+    }
+
+    /// <summary>
+    /// Returns the vault's Cross-Region Restore state. The vault GET can omit it or report a stale 'Disabled'
+    /// (for example after 'disasterrecovery enable-crr' wrote the backup storage configuration), so unless the
+    /// vault reports 'Enabled', the backup configuration GET (<c>crossRegionRestoreFlag</c>) is also read.
+    /// CRR cannot be disabled once enabled, so either source reporting it enabled wins. Only that read is
+    /// used; redundancy is never written there.
+    /// </summary>
+    private static async Task<CrossRegionRestore> ResolveCrossRegionRestoreAsync(
+        ArmClient armClient, RecoveryServicesVaultData vault, string vaultName, string resourceGroup,
+        string subscription, CancellationToken cancellationToken)
+    {
+        var reported = vault.Properties?.RedundancySettings?.CrossRegionRestore;
+        if (reported == CrossRegionRestore.Enabled)
+        {
+            return CrossRegionRestore.Enabled;
+        }
+
+        bool? storageConfigEnabled;
+        try
+        {
+            storageConfigEnabled = await GetStorageConfigCrossRegionRestoreAsync(armClient, subscription, resourceGroup, vaultName, cancellationToken);
+        }
+        catch (RequestFailedException) when (reported is not null)
+        {
+            // The vault reported a state; keep it when the backup configuration cannot be read.
+            return reported.Value;
+        }
+
+        return storageConfigEnabled == true
+            ? CrossRegionRestore.Enabled
+            : reported ?? CrossRegionRestore.Disabled;
+    }
+
+    private static async Task<bool?> GetStorageConfigCrossRegionRestoreAsync(
+        ArmClient armClient, string subscription, string resourceGroup, string vaultName,
+        CancellationToken cancellationToken)
+    {
+        var configId = BackupResourceConfigResource.CreateResourceIdentifier(subscription, resourceGroup, vaultName);
+        var config = await armClient.GetBackupResourceConfigResource(configId).GetAsync(cancellationToken);
+        return config.Value.Data.Properties?.EnableCrossRegionRestore;
+    }
+
+    /// <summary>
+    /// Reads <c>crossRegionRestoreFlag</c> from the backup storage configuration for 'vault get'. Returns null
+    /// when it cannot be read (for example, missing permissions) so the vault resource state is reported alone.
+    /// </summary>
+    private static async Task<bool?> TryGetStorageConfigCrossRegionRestoreAsync(
+        ArmClient armClient, string subscription, string resourceGroup, string vaultName,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await GetStorageConfigCrossRegionRestoreAsync(armClient, subscription, resourceGroup, vaultName, cancellationToken);
+        }
+        catch (RequestFailedException)
+        {
+            return null;
+        }
+    }
+
+    private static void EnsureRedundancyAllowed(string vaultName, StandardTierStorageRedundancy requested, CrossRegionRestore? crossRegionRestore)
+    {
+        if (crossRegionRestore == CrossRegionRestore.Enabled && requested != StandardTierStorageRedundancy.GeoRedundant)
+        {
+            throw new ArgumentException(
+                $"Vault '{vaultName}' has Cross-Region Restore enabled, which requires GeoRedundant storage, so it cannot switch to {requested}. " +
+                "Keep --redundancy GeoRedundant, or use a vault without Cross-Region Restore.");
+        }
     }
 
     public async Task<OperationResult> CreatePolicyAsync(
@@ -1459,7 +1689,8 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         string? resourceGroup,
         VaultExpand expand,
         string? muaState,
-        string? muaResourceGuardId)
+        string? muaResourceGuardId,
+        bool? storageConfigCrossRegionRestore = null)
     {
         var properties = data.Properties;
         var securitySettings = properties?.SecuritySettings;
@@ -1478,6 +1709,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
                     kvp.Value?.ClientId?.ToString())).ToList());
 
         string? crossRegionRestoreState = null;
+        string? crossRegionRestoreNote = null;
         // NOTE: RSV encryption state is intentionally left null. The RSV vault GET API
         // (VaultPropertiesEncryption) does not return a first-class encryption state field —
         // only the CMK URI (when configured) and infrastructure encryption flag. We surface
@@ -1491,8 +1723,10 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         {
             encryptionKeyUri = properties?.Encryption?.KeyUri?.ToString();
 
-            // CrossRegionRestore comes from RedundancySettings and is part of the security posture.
-            crossRegionRestoreState = properties?.RedundancySettings?.CrossRegionRestore?.ToString();
+            // CrossRegionRestore is part of the security posture. The vault resource and the backup storage
+            // configuration can disagree, so both are reconciled.
+            (crossRegionRestoreState, crossRegionRestoreNote) = ReconcileCrossRegionRestore(
+                properties?.RedundancySettings?.CrossRegionRestore, storageConfigCrossRegionRestore);
         }
 
         return new BackupVaultInfo(
@@ -1515,10 +1749,38 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             CrossRegionRestoreState: crossRegionRestoreState,
             EncryptionState: encryptionState,
             EncryptionKeyUri: encryptionKeyUri,
-            IdentityDetails: identityDetails);
+            IdentityDetails: identityDetails,
+            CrossRegionRestoreNote: crossRegionRestoreNote);
     }
 
-    private static ProtectedItemInfo MapToProtectedItemInfo(BackupProtectedItemData data)
+    /// <summary>
+    /// Reconciles the Cross-Region Restore state reported by the vault resource
+    /// (<c>redundancySettings.crossRegionRestore</c>) with the backup storage configuration
+    /// (<c>crossRegionRestoreFlag</c>). 'disasterrecovery enable-crr' writes the storage configuration first,
+    /// and the vault resource can lag or omit the state. CRR cannot be disabled once enabled, so either source
+    /// reporting it enabled means it is enabled. A disagreement is explained in the returned note.
+    /// </summary>
+    internal static (string? State, string? Note) ReconcileCrossRegionRestore(
+        CrossRegionRestore? vaultState, bool? storageConfigEnabled)
+    {
+        if (storageConfigEnabled is not { } configEnabled)
+        {
+            return (vaultState?.ToString(), null);
+        }
+
+        var configState = configEnabled ? CrossRegionRestore.Enabled : CrossRegionRestore.Disabled;
+        if (vaultState is null || vaultState == configState)
+        {
+            return (configState.ToString(), null);
+        }
+
+        var note = $"The vault resource reports Cross-Region Restore as '{vaultState}', but the backup storage configuration " +
+            $"reports it as '{configState}'. Cross-Region Restore cannot be disabled once enabled, so it is reported as " +
+            "'Enabled'; the source reporting it as disabled may not have been updated yet.";
+        return (CrossRegionRestore.Enabled.ToString(), note);
+    }
+
+    internal static ProtectedItemInfo MapToProtectedItemInfo(BackupProtectedItemData data)
     {
         string? protectionStatus = null;
         string? datasourceType = null;
@@ -1971,7 +2233,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             sub.SnapshotBackupAdditionalDetails?.InstantRpRetentionRangeInDays)).ToList();
     }
 
-    private static BackupJobInfo MapToJobInfo(BackupJobData data)
+    internal static BackupJobInfo MapToJobInfo(BackupJobData data, bool includeDiagnostics = false)
     {
         string? operation = null;
         string? status = null;
@@ -1988,7 +2250,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             entityFriendlyName = genericJob.EntityFriendlyName;
         }
 
-        return new BackupJobInfo(
+        var job = new BackupJobInfo(
             data.Id?.ToString(),
             data.Name,
             VaultType,
@@ -1998,6 +2260,8 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
             endTime,
             null,
             entityFriendlyName);
+
+        return includeDiagnostics ? BackupJobDiagnostics.AddRsvDiagnostics(job, data.Properties) : job;
     }
 
     private static RecoveryPointInfo MapToRecoveryPointInfo(BackupRecoveryPointData data)

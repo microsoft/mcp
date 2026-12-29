@@ -26,7 +26,7 @@ public sealed partial class RsvBackupOperations
         RsvOperationInputValidator.Validate(operation, vault, resourceGroup, container, protectedItem, fabric, validationResult);
         if (!validationResult.IsValid)
         {
-            throw new ArgumentException(string.Join(" ", validationResult.Errors));
+            throw new ArgumentException(validationResult.GetErrorMessage(' '));
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(subscription);

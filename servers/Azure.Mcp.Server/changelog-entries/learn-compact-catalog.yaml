@@ -1,0 +1,3 @@
+changes:
+  - section: Other Changes
+    description: In namespace mode, "learn=true" now returns a compact catalog with each command's short description and argument names when the full listing would exceed about 16K characters. Passing "command" together with "learn=true" returns that command's full description and input schema. If the command name is unknown, the response reports it and lists the available commands.

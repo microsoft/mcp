@@ -3,6 +3,7 @@
 
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Microsoft.Mcp.Tests.Client.Helpers;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Xunit;
@@ -24,7 +25,7 @@ public sealed class MonitorLogSearchServerModeTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(120);
 
     private static string AzmcpPath =>
-        Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "azmcp.exe" : "azmcp");
+        McpTestUtilities.GetAzMcpExecutablePath();
 
     [Theory]
     [InlineData("server start --mode all --namespace monitor --structured-output-mode duplicated")]
@@ -161,7 +162,11 @@ public sealed class MonitorLogSearchServerModeTests
 
             var client = await McpClient.CreateAsync(
                 transport,
-                new McpClientOptions { InitializationTimeout = Timeout },
+                new McpClientOptions
+                {
+                    InitializationTimeout = Timeout,
+                    DiscoverProbeTimeout = TimeSpan.FromSeconds(30)
+                },
                 cancellationToken: TestContext.Current.CancellationToken);
 
             return new ServerSession(client, arguments, standardError);

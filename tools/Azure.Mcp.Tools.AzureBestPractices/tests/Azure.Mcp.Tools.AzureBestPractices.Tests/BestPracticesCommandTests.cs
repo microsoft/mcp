@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Tools.AzureBestPractices.Commands;
 using Microsoft.Mcp.Tests.Client;
 using Xunit;
@@ -20,6 +21,11 @@ public class BestPracticesCommandTests : CommandUnitTestsBase<BestPracticesComma
 
         Assert.Contains("Implement retry logic with exponential backoff for transient failures", result.BestPractices[0]);
         Assert.Contains("Managed Identity (Azure-hosted)", result.BestPractices[0]);
+
+        var output = JsonSerializer.SerializeToElement(response.Results);
+        var property = Assert.Single(output.EnumerateObject());
+        Assert.Equal("bestPractices", property.Name);
+        Assert.Equal(result.BestPractices[0], Assert.Single(property.Value.EnumerateArray()).GetString());
     }
 
     [Fact]

@@ -135,6 +135,31 @@ To simplify the work of collection server and platform metadata in build scripts
 }
 ```
 
+### Test project selection
+
+The Initialize job also records `testProjects` in `build_info.json`: an array of
+repo-relative `.csproj` paths with `hasUnitTests` and `hasLiveTests` flags. Selection
+uses the existing `pathsToTest` prefixes, including the Azure server PR canary,
+and reuses project properties already collected for those paths.
+
+Build jobs already pass this artifact to `Test-Code.ps1` through
+`-ScopingBuildInfoPath`. When `testProjects` is present, the script skips recursive
+project discovery and property evaluation, applies the requested test mode and
+path filters, and writes `.work/tests/Tests.slnx` directly without `dotnet sln add`.
+The generated solution uses paths relative to its own directory, so no checkout
+paths are shared between agents. Recorded mode still requires `assets.json` next
+to the test project. Missing listed projects fail explicitly.
+
+Local invocations without build info, older build-info files without `testProjects`,
+and live jobs that do not pass scoped build info retain local project discovery.
+An empty `testProjects` list does not fall back to running the full repository.
+This only moves selection work out of the test jobs; the matching test build and
+test execution still happen on each runner. Any added Initialize time is on the
+pipeline's critical path.
+
+Run the selection and solution-generation regression tests with
+`Invoke-Pester -Path .\eng\scripts\Test-Code.Tests.ps1` (Pester 5).
+
 ### [eng/scripts/Build-Code.ps1](https://github.com/microsoft/mcp/blob/main/eng/scripts/Build-Code.ps1)
 `Build-Code.ps1` is a common build script that compiles server projects in the repository, using the metadata collected in `build_info.json`. It supports building for multiple platforms, including native builds, and can be used in both local and CI environments.
 
@@ -236,9 +261,9 @@ We only ship the repo's server projects, with each server stored under `servers/
 
 ## Scheduled Azure MCP release preparation
 
-[release-prep.yml](https://github.com/microsoft/mcp/blob/main/eng/pipelines/release-prep.yml) opens an Azure MCP Server release-preparation PR every Tuesday and Thursday at **12 PM Pacific**, except on Microsoft US holidays. It does not merge PRs, publish packages, or queue the release pipeline.
+[release-prep.yml](https://github.com/microsoft/mcp/blob/main/eng/pipelines/release-prep.yml) opens an Azure MCP Server release-preparation PR every Tuesday and Thursday at **10 AM Pacific**, except on Microsoft US holidays. It does not merge PRs, publish packages, or queue the release pipeline.
 
-- Azure DevOps uses UTC schedules, so the pipeline has 19:00 and 20:00 UTC triggers. A Pacific time-zone check selects exactly one trigger for the current daylight-saving offset, including when agent allocation delays the job within the scheduled Pacific day. The inactive trigger exits without requesting GitHub credentials.
+- Azure DevOps uses UTC schedules, so the pipeline has 17:00 and 18:00 UTC triggers. A Pacific time-zone check selects exactly one trigger for the current daylight-saving offset, including when agent allocation delays the job within the scheduled Pacific day. The inactive trigger exits without requesting GitHub credentials.
 - The calendar excludes these 10 Microsoft US holidays: New Year's Day, Martin Luther King Jr. Day, Washington's Birthday, Memorial Day, Independence Day, Labor Day, Thanksgiving Day, the day after Thanksgiving, Christmas Eve, and Christmas Day. Fixed-date holidays are excluded on both their actual and observed dates. Saturday holidays are observed on Friday and Sunday holidays on Monday, including New Year's Day observed in the previous December. Holiday runs are skipped, not moved to another day.
 - The `ReleaseOwners` parameter is the list of GitHub usernames, without `@`, to mention in the PR description. The description asks them to review, approve and merge the PR after checks pass, then start Azure.Mcp release.
 - Preparation uses the existing version in the Azure MCP Server project and requires a matching `Unreleased` changelog heading. Already-finalized versions and runs without changelog entries are skipped; merge the normal post-release version-increment PR before the next release.

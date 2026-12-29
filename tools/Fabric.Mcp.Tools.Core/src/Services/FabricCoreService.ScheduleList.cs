@@ -22,7 +22,7 @@ public partial class FabricCoreService
         ItemJobRunInput.ValidateContext(workspaceId, itemId, jobType, validation);
         if (!validation.IsValid)
         {
-            throw new FabricItemInputException(string.Join(' ', validation.Errors));
+            throw new FabricItemInputException(validation.GetErrorMessage(' '));
         }
         if (!FabricContinuationToken.IsValidContinuationToken(continuationToken))
         {

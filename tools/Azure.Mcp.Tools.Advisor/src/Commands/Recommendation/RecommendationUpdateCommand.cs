@@ -52,29 +52,38 @@ public sealed class RecommendationUpdateCommand(
 
         if (options.RecommendationId is not null && options.RecommendationIds is not null)
         {
-            validationResult.Errors.Add("Specify either --recommendation-id or --recommendation-ids, not both.");
+            const string message = "Specify either --recommendation-id or --recommendation-ids, not both.";
+            validationResult.AddError(message, message);
         }
         else if (options.RecommendationIds is { } ids)
         {
             if (ids.Length == 0 || ids.Any(string.IsNullOrWhiteSpace))
             {
-                validationResult.Errors.Add("--recommendation-ids must contain at least one ID and no empty IDs.");
+                const string message = "--recommendation-ids must contain at least one ID and no empty IDs.";
+                validationResult.AddError(message, message);
             }
             else if (ids.Select(id => id.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != ids.Length)
             {
-                validationResult.Errors.Add("--recommendation-ids must not contain duplicate IDs.");
+                const string message = "--recommendation-ids must not contain duplicate IDs.";
+                validationResult.AddError(message, message);
             }
         }
         else if (string.IsNullOrWhiteSpace(options.RecommendationId))
         {
-            validationResult.Errors.Add("--recommendation-id or --recommendation-ids is required and cannot be empty.");
+            const string message = "--recommendation-id or --recommendation-ids is required and cannot be empty.";
+            validationResult.AddError(message, message);
         }
 
+        var stateErrors = new List<string>();
         RecommendationStateUpdateValidator.AddCommandValidationErrors(
             options.RecommendationStatus,
             options.PostponedUntilDateTime,
             options.RecommendationDismissReason,
-            validationResult.Errors);
+            stateErrors);
+        foreach (var stateError in stateErrors)
+        {
+            validationResult.AddError(stateError, stateError);
+        }
     }
 
     public override async Task<CommandResponse> ExecuteAsync(

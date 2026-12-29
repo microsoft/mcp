@@ -10,11 +10,11 @@ using Azure.Mcp.Tools.AppConfig.Services.Models;
 namespace Azure.Mcp.Tools.AppConfig.Commands;
 
 [JsonSerializable(typeof(AccountListCommand.AccountListCommandResult))]
+[JsonSerializable(typeof(AppConfigurationStoreData))]
 [JsonSerializable(typeof(KeyValueDeleteCommand.KeyValueDeleteCommandResult))]
 [JsonSerializable(typeof(KeyValueGetCommand.KeyValueGetCommandResult))]
 [JsonSerializable(typeof(KeyValueLockSetCommand.KeyValueLockSetCommandResult))]
 [JsonSerializable(typeof(KeyValueSetCommand.KeyValueSetCommandResult))]
-[JsonSerializable(typeof(AppConfigurationStoreData))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

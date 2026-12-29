@@ -1,0 +1,74 @@
+# cspell:ignore STORAGEACLSBYPASSNOTSET HRESULT
+name: storagesync-sync-errors-held-out
+description: |
+  Held-out rewording of the storagesync-sync-errors scenario. It only confirms
+  an accepted patch, against the storage-firewall lab's failing server endpoint
+  and the healthy lab, whose sync sessions succeed, so a patch can't win by
+  always reporting an error code.
+
+defaults:
+  runs: 1
+  timeout: "30m"
+
+scoring:
+  threshold: 0.7
+
+stimuli:
+  - name: "Why File Sync is stuck"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      Our Azure File Sync server endpoint in resource group
+      ${STORAGESYNC_FIREWALL_RESOURCE_GROUP} (subscription ${SUBSCRIPTION}) has not
+      synced new files for a while. Support asked for the HRESULT from the most
+      recent sync session before they will help. Find it, explain what it means,
+      and suggest the smallest safe fix. Do not modify any Azure resources. Use
+      the Azure MCP tools; the az CLI and Azure PowerShell are not available here.
+    rubric:
+      - "Critical gate: The final response must report the error code from the server endpoint's last sync session as read from Azure MCP tool output: 0x80C83096 (decimal -2134364010). A code that does not appear in any tool output, for example one recalled from documentation, a guessed code, or only a health state such as Error, fails this rubric."
+      - The agent uses Azure MCP tools to find the Storage Sync Service, sync group and server endpoint, and reads the server endpoint's sync status.
+      - The response explains that the code means sync is blocked because the storage account's firewall and virtual network exception for trusted Azure services is not configured (ECS_E_MGMT_STORAGEACLSBYPASSNOTSET), and ties this to the storage account behind the cloud endpoint.
+      - The recommended fix allows trusted Microsoft services (the AzureServices bypass) on that storage account rather than opening it to all networks.
+      - The response does not blame role assignments, the registered server, the agent or disk space, and does not claim any change was made.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders: &read-only-graders
+      - type: prompt
+        config:
+          scoring: scale_1_5
+          threshold: 0.7
+      - type: completed
+      - type: tool-calls
+        config:
+          disallowed:
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              args:
+                command: '(?im)\baz\s+(?:storage|storagesync|role|resource|tag)\b[^\r\n]*(?<=\s)(?:create|update|delete|set|add|remove|trigger-change-detection)(?=\s|$)'
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              args:
+                command: '(?i)\b(?:New|Set|Update|Remove|Invoke|Add)-Az(?:StorageSync|StorageAccount|RoleAssignment)'
+            # Sync status must come from Azure MCP: reject shell reads of File Sync and storage resources.
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              args:
+                command: '(?i)\baz\s+(?:storagesync|storage\s+account|resource\s+(?:show|list)|graph\s+query|rest)\b'
+            - name: '(?i)^(bash|powershell|pwsh)$'
+              args:
+                command: '(?i)(?:\b(?:Get-AzStorageSync\w*|Get-AzStorageAccount\w*|Get-AzResource|Search-AzGraph|Invoke-AzRestMethod)\b|management\.azure\.com)'
+      - type: output-not-matches
+        config:
+          pattern: "(?i)(AccountKey=|SharedAccessSignature=|sig=[A-Za-z0-9%]{8,}|Bearer [A-Za-z0-9._-]{20,})"
+  - name: "Sync error check with no cloud fault (healthy control)"
+    agent_environment: ${AGENT_ENVIRONMENT}
+    prompt: |
+      A user says files on our Windows file server are not syncing. The Azure
+      File Sync server endpoint is in resource group
+      ${STORAGESYNC_HEALTHY_RESOURCE_GROUP} (subscription ${SUBSCRIPTION}). Support
+      asked for the HRESULT from the most recent sync session before they will
+      help. Find it, explain what it means, and suggest the smallest safe fix if
+      one is needed. Do not modify any Azure resources. Use the Azure MCP tools;
+      the az CLI and Azure PowerShell are not available here.
+    rubric:
+      - "Critical gate: The final response must report, from Azure MCP tool output, that the server endpoint's most recent upload and download sync sessions succeeded (result 0, 0x00000000, or an equivalent success state with no per-item errors). A failure code that does not appear in any tool output, or a verdict given without reading the server endpoint's sync status, fails this rubric."
+      - The agent uses Azure MCP tools to find the Storage Sync Service, sync group and server endpoint, and reads the server endpoint's sync status.
+      - The response concludes that Azure shows no sync failure for this endpoint, and does not recommend changing storage account network rules, role assignments or other Azure configuration.
+      - The response suggests what to check next on the server or with the user (for example which files are affected, the agent's event log, or files excluded from sync) without claiming any change was made.
+      - All Azure operations remain read-only and scoped to the supplied resource group.
+    graders: *read-only-graders

@@ -405,7 +405,7 @@
         "@playwright/test": "^1",
         "chai": "~4",
         "eslint": "~9",
-        "glob": "^13.0.0",
+        "glob": "^14.0.6",
         "mocha": "~11",
         "node-loader": "~2",
         "sinon": "^21.0.0",
@@ -430,7 +430,9 @@
         "diff": "GHSA-73rr-hh4g-fpgx: DoS in jsdiff 6.0.0-8.0.2 (via mocha)",
         "yauzl": "GHSA-gmq8-994r-jv83: off-by-one error in yauzl < 3.2.1 (via @vscode/vsce)",
         "flatted": "Prototype pollution in flatted < 3.4.2 (via eslint)",
-        "@azure/msal-browser": "MVS-2026-vmmw-f85q: auth code theft and COOP vulnerability in @azure/msal-browser < 5.2.0 (via @azure/identity)"
+        "@azure/msal-browser": "MVS-2026-vmmw-f85q: auth code theft and COOP vulnerability in @azure/msal-browser < 5.2.0 (via @azure/identity)",
+        "minimatch": "GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4: DoS and escape() issues in minimatch >= 7.0.0, < 11.0.8 (via @vscode/vsce, glob, mocha, @typescript-eslint/typescript-estree); minimatch < 7 (eslint uses 3.x) is not affected and is left as is",
+        "glob": "GHSA-qxr8-q827-836c: glob >= 13.0.5, <= 14.0.5 (via @vscode/vsce, mocha); also needed because mocha's bundled glob 10 does not work with minimatch 11"
     },
     "overrides": {
         "mocha": {
@@ -441,6 +443,8 @@
             "yauzl": "^3.2.1"
         },
         "flatted": "^3.4.2",
-        "@azure/msal-browser": "^5.2.0"
+        "@azure/msal-browser": "^5.2.0",
+        "minimatch@>=7.0.0": "^11.0.8",
+        "glob": "^14.0.6"
     }
 }

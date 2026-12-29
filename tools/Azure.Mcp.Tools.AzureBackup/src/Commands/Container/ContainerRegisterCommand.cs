@@ -43,13 +43,25 @@ public sealed class ContainerRegisterCommand(ILogger<ContainerRegisterCommand> l
     private readonly ILogger<ContainerRegisterCommand> _logger = logger;
     private readonly IAzureBackupService _azureBackupService = azureBackupService;
 
+    public override void PostBindOptions(ContainerRegisterOptions options)
+    {
+        options.Subscription = BackupVaultReferenceParser.ResolveSubscription(options.Subscription, options.Vault, options.ResourceGroup);
+        base.PostBindOptions(options);
+    }
+
     public override void ValidateOptions(ContainerRegisterOptions options, ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
 
+        var reference = BackupVaultReferenceParser.Normalize(
+            options.Subscription, options.ResourceGroup, options.Vault, vaultType: null, rsvOnly: true, validationResult);
+        options.ResourceGroup = reference.ResourceGroup ?? options.ResourceGroup;
+        options.Vault = reference.Vault ?? options.Vault;
+
         if (options.StorageAccount is { Length: > 2048 })
         {
-            validationResult.Errors.Add("The --storage-account value must not exceed 2048 characters.");
+            const string message = "The --storage-account value must not exceed 2048 characters.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -21,6 +21,7 @@ This guide helps you diagnose and resolve common issues with the Azure MCP Serve
     - [VS Code Cache Problems](#vs-code-cache-problems)
     - [MCP Tools That Require Additional Input Fail Silently](#mcp-tools-that-require-additional-input-fail-silently)
   - [Remote MCP Server](#remote-mcp-server)
+    - [HostAccessDeniedException: Host access is not allowed](#hostaccessdeniedexception-host-access-is-not-allowed)
   - [Logging and Diagnostics](#logging-and-diagnostics)
     - [Logging](#logging)
       - [Support Logging](#support-logging)
@@ -1151,6 +1152,25 @@ Azure MCP Server supports being deployed as a Remote MCP Server using HTTP trans
 - [Azure MCP Server - Azure Container Apps with Microsoft Foundry agent](https://github.com/Azure-Samples/azmcp-foundry-aca-mi/blob/main/README.md)
 - [Azure MCP Server - Azure Container Apps with Copilot Studio agent](https://github.com/Azure-Samples/azmcp-copilot-studio-aca-mi/blob/main/README.md)
 
+### HostAccessDeniedException: Host access is not allowed
+
+`HostAccessDeniedException` means a tool attempted to read or write the server's filesystem,
+read host environment information (including special folder paths), or start a host process
+when the server's host-access policy prohibits that operation. HTTP transport denies these
+tool-time operations to isolate remote callers from the server host. Command base classes
+report this policy denial as `403 Forbidden`; the exception type may also appear in logs or error details.
+
+This is not an Azure RBAC or operating-system file permission error. Running `az login`,
+granting additional Azure roles, or changing filesystem permissions will not remove the restriction.
+
+- Provide required values explicitly instead of relying on host defaults. For example, pass
+  `subscription` when calling a subscription-scoped tool over HTTP; the server does not read
+  the host's Azure CLI profile or `AZURE_SUBSCRIPTION_ID` for tool defaults.
+- For operations that require local files or external programs, run the tool locally using
+  stdio, or use a remote-capable tool that does not require host access.
+- Tool developers should use the injected host services and respect their access checks.
+  Do not bypass the policy with direct filesystem, environment, or process APIs.
+
 ### TLS Termination and HTTPS
 
 The Azure MCP Server binds to HTTP (not HTTPS), delegating TLS termination to the platform's reverse proxy or ingress controller — the recommended pattern for production deployments on Azure.
@@ -1178,13 +1198,29 @@ export AZURE_MCP_DANGEROUSLY_DISABLE_HTTPS_REDIRECTION=false
 
 A client (e.g., VS Code) that is not pre-configured with authorization details may fetch [OAuth Protected Resource Metadata](https://datatracker.ietf.org/doc/html/rfc9728) from the Azure MCP Server to discover them.
 
-Clients may fail to complete authorization when the server is behind a TLS-terminating reverse proxy (e.g., Azure Container Apps). The proxy forwards requests as http, so the server advertises http authorization URLs in its OAuth Protected Resource Metadata - causing a scheme mismatch that breaks the authorization flow.
+Clients may fail to complete authorization when the server is behind a TLS-terminating reverse proxy (e.g., Azure Container Apps). The proxy forwards requests as http, which causes one of these symptoms:
 
-To fix this, set `AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS` to read the client's original scheme from the `X-Forwarded-Proto` header:
+- Without `McpServer:Resource`, the server advertises http authorization URLs in its OAuth Protected Resource Metadata, causing a scheme mismatch that breaks the authorization flow.
+- With `McpServer:Resource`, requests to the metadata URL (for example, `/.well-known/oauth-protected-resource/mcp`) return `404` because the request scheme does not match the configured `https` resource.
+
+To fix this, set `AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS`. Without `McpServer:Resource`, the server reads the client's original scheme from the `X-Forwarded-Proto` header. With `McpServer:Resource`, the server serves the metadata endpoint by path and advertises the configured public metadata URL. Use this setting only when the server is reachable solely through a trusted proxy:
 
 ```bash
 export AZURE_MCP_DANGEROUSLY_ENABLE_FORWARDED_HEADERS=true
 ```
+
+
+### AADSTS9010010 when signing in to a remote server using CIMD
+
+**What to check:** Compare the [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707) `resource` parameter and requested scopes with the server's app registration. Clients may use the `resource` and `scopes_supported` values from the server's protected resource metadata. Check that the resource exactly matches an Application ID URI and that the scope is exposed by the app registration. Pay attention to trailing-slash differences, such as `https://mcp.contoso.com` versus `https://mcp.contoso.com/`. These checks may identify configuration issues, but do not establish the cause of the error.
+
+**Troubleshooting:**
+1. Inspect the metadata the server advertises, for example `curl https://<server-host>/.well-known/oauth-protected-resource/mcp` when the endpoint path is `/mcp`.
+2. Set `McpServer__Resource` to the exact MCP endpoint URI that clients use and configure the same value as an Application ID URI of the server's app registration. Its path also determines the MCP route.
+3. Ensure the app registration exposes `Mcp.Tools.ReadWrite`. The server derives the advertised scope from `McpServer__Resource`; there is no separate `ScopesSupported` setting.
+4. Prefer a non-root endpoint such as `/mcp` so the resource URI has an unambiguous path.
+
+For setup steps, see [Protected Resource Metadata and Endpoint Configuration](https://github.com/microsoft/mcp/blob/main/docs/Authentication.md#protected-resource-metadata-and-endpoint-configuration).
 
 ### Common Issues
 

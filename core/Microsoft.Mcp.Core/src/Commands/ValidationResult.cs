@@ -5,20 +5,20 @@ namespace Microsoft.Mcp.Core.Commands;
 
 public class ValidationResult
 {
-    private const string DefaultTelemetrySafeMessage = "Invalid options.";
-    private readonly List<(string Message, string TelemetrySafeMessage)> _trackedErrors = [];
+    private readonly List<string> _errors = [];
+    private readonly List<string> _telemetrySafeErrors = [];
 
-    public bool IsValid => Errors.Count == 0;
-
-    public List<string> Errors { get; } = [];
+    public bool IsValid => _errors.Count == 0;
 
     /// <summary>
-    /// Gets only explicitly safe messages, or a generic message when an error was added without one.
+    /// Gets the telemetry-safe messages for all validation errors.
     /// </summary>
-    public string TelemetrySafeMessage => _trackedErrors.Count == Errors.Count &&
-        Errors.SequenceEqual(_trackedErrors.Select(error => error.Message))
-        ? string.Join('\n', _trackedErrors.Select(error => error.TelemetrySafeMessage))
-        : DefaultTelemetrySafeMessage;
+    public string TelemetrySafeMessage => string.Join('\n', _telemetrySafeErrors);
+
+    /// <summary>
+    /// Gets the caller-facing validation errors joined with <paramref name="separator"/>.
+    /// </summary>
+    public string GetErrorMessage(char separator) => string.Join(separator, _errors);
 
     /// <summary>
     /// Adds the client message and a separate static message suitable for telemetry.
@@ -27,7 +27,7 @@ public class ValidationResult
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(telemetrySafeMessage);
 
-        Errors.Add(message);
-        _trackedErrors.Add((message, telemetrySafeMessage));
+        _errors.Add(message);
+        _telemetrySafeErrors.Add(telemetrySafeMessage);
     }
 }

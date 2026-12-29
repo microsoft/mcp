@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.Docs.Options.PublicApis;
 using Fabric.Mcp.Tools.Docs.Services;
 using Microsoft.Extensions.Logging;
@@ -55,5 +54,5 @@ public sealed class GetItemDefinitionCommand(IFabricPublicApiService service, IL
     }
 
     public sealed record GetItemDefinitionCommandResult(
-        [property: JsonPropertyName("definition")] string Definition);
+        string Definition);
 }

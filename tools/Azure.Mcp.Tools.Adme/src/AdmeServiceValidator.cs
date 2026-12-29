@@ -19,8 +19,8 @@ internal static class AdmeServiceValidator
     {
         if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var endpointUri))
         {
-            validationResult.Errors.Add(
-                "--endpoint must be an absolute HTTPS Azure Data Manager for Energy endpoint.");
+            const string message = "--endpoint must be an absolute HTTPS Azure Data Manager for Energy endpoint.";
+            validationResult.AddError(message, message);
         }
         else
         {
@@ -30,14 +30,15 @@ internal static class AdmeServiceValidator
             }
             catch (Exception)
             {
-                validationResult.Errors.Add(
-                    "--endpoint must be an HTTPS Azure Data Manager for Energy endpoint hosted on an allowed domain.");
+                const string message = "--endpoint must be an HTTPS Azure Data Manager for Energy endpoint hosted on an allowed domain.";
+                validationResult.AddError(message, message);
             }
         }
 
         if (string.IsNullOrWhiteSpace(dataPartition))
         {
-            validationResult.Errors.Add("--data-partition must not be empty.");
+            const string message = "--data-partition must not be empty.";
+            validationResult.AddError(message, message);
         }
 
         try
@@ -46,7 +47,7 @@ internal static class AdmeServiceValidator
         }
         catch (ArgumentException ex)
         {
-            validationResult.Errors.Add($"--auth-app-id is invalid. {ex.Message}");
+            validationResult.AddError($"--auth-app-id is invalid. {ex.Message}", "Invalid --auth-app-id.");
         }
     }
 
@@ -60,8 +61,8 @@ internal static class AdmeServiceValidator
 
         if (!hasValidComponents)
         {
-            validationResult.Errors.Add(
-                "--kind must contain four non-empty colon-separated components without whitespace.");
+            const string message = "--kind must contain four non-empty colon-separated components without whitespace.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -75,7 +76,8 @@ internal static class AdmeServiceValidator
     {
         if (kinds is not { Count: > 0 })
         {
-            validationResult.Errors.Add("--kind must contain at least one non-empty OSDU kind selector.");
+            const string message = "--kind must contain at least one non-empty OSDU kind selector.";
+            validationResult.AddError(message, message);
         }
         else
         {
@@ -87,16 +89,19 @@ internal static class AdmeServiceValidator
 
         if (limit is < 1 or > 1000)
         {
-            validationResult.Errors.Add("--limit must be between 1 and 1000.");
+            const string message = "--limit must be between 1 and 1000.";
+            validationResult.AddError(message, message);
         }
 
         if (offset is < 0)
         {
-            validationResult.Errors.Add("--offset must not be negative.");
+            const string message = "--offset must not be negative.";
+            validationResult.AddError(message, message);
         }
         else if (offset is not null && (long)offset.Value + limit > 10000)
         {
-            validationResult.Errors.Add("--offset plus --limit must not exceed 10000.");
+            const string message = "--offset plus --limit must not exceed 10000.";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrWhiteSpace(sort))
@@ -112,17 +117,19 @@ internal static class AdmeServiceValidator
                         !string.Equals(order, "ASC", StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(order, "DESC", StringComparison.OrdinalIgnoreCase)))
                 {
-                    validationResult.Errors.Add(
-                        "--sort must contain non-empty field and order arrays using ASC or DESC order values.");
+                    const string message = "--sort must contain non-empty field and order arrays using ASC or DESC order values.";
+                    validationResult.AddError(message, message);
                 }
                 else if (criteria.Field.Count != criteria.Order.Count)
                 {
-                    validationResult.Errors.Add("--sort field and order arrays must have the same length.");
+                    const string message = "--sort field and order arrays must have the same length.";
+                    validationResult.AddError(message, message);
                 }
             }
             catch (JsonException)
             {
-                validationResult.Errors.Add("--sort must be a JSON object containing field and order string arrays.");
+                const string message = "--sort must be a JSON object containing field and order string arrays.";
+                validationResult.AddError(message, message);
             }
         }
 
@@ -133,12 +140,14 @@ internal static class AdmeServiceValidator
                 using var document = JsonDocument.Parse(spatialFilter);
                 if (document.RootElement.ValueKind != JsonValueKind.Object)
                 {
-                    validationResult.Errors.Add("--spatial-filter must be a JSON object.");
+                    const string message = "--spatial-filter must be a JSON object.";
+                    validationResult.AddError(message, message);
                 }
             }
             catch (JsonException)
             {
-                validationResult.Errors.Add("--spatial-filter must be a JSON object.");
+                const string message = "--spatial-filter must be a JSON object.";
+                validationResult.AddError(message, message);
             }
         }
     }
@@ -150,7 +159,8 @@ internal static class AdmeServiceValidator
     {
         if (string.IsNullOrWhiteSpace(id))
         {
-            validationResult.Errors.Add($"{optionName} must not be empty.");
+            var message = $"{optionName} must not be empty.";
+            validationResult.AddError(message, message);
             return;
         }
 
@@ -165,9 +175,9 @@ internal static class AdmeServiceValidator
 
         if (!hasValidFormat)
         {
-            validationResult.Errors.Add(
-                $"{optionName} must contain fully-qualified record ids in the format "
-                + "'{partition}:{object-type}:{unique-id}'. ");
+            var message = $"{optionName} must contain fully-qualified record ids in the format "
+                + "'{partition}:{object-type}:{unique-id}'. ";
+            validationResult.AddError(message, message);
         }
     }
 

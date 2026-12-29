@@ -54,13 +54,13 @@ public sealed class RecommendationListCommand(
         base.ValidateOptions(options, validationResult);
         if (!AdvisorPagination.IsValid(options.ContinuationToken))
         {
-            validationResult.Errors.Add(AdvisorPagination.Error);
+            validationResult.AddError(AdvisorPagination.Error, AdvisorPagination.Error);
         }
 
         if (options.ServiceGroup is not null && options.ResourceGroup is not null)
         {
-            validationResult.Errors.Add(
-                "--resource-group can only be used with subscription scope and cannot be combined with --service-group.");
+            const string message = "--resource-group can only be used with subscription scope and cannot be combined with --service-group.";
+            validationResult.AddError(message, message);
         }
 
         RecommendationFilterValidator.Validate(options, validationResult);

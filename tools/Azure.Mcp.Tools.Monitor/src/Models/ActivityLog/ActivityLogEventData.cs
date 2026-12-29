@@ -11,48 +11,42 @@ namespace Azure.Mcp.Tools.Monitor.Models.ActivityLog;
 /// </summary>
 public sealed class ActivityLogEventData
 {
-    [JsonPropertyName("description")]
     public required string Description { get; set; }
 
-    [JsonPropertyName("resourceId")]
     public required string ResourceId { get; set; }
 
-    [JsonPropertyName("operationName")]
     public required ActivityLogLocalizableString OperationName { get; set; }
 
-    [JsonPropertyName("level")]
     public required ActivityLogEventLevel Level { get; set; }
 
-    [JsonPropertyName("eventTimestamp")]
     public required string EventTimestamp { get; set; }
 
-    [JsonPropertyName("properties")]
     public required Dictionary<string, object> Properties { get; set; }
 
-    [JsonPropertyName("caller")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Caller { get; set; }
 
-    [JsonPropertyName("correlationId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? CorrelationId { get; set; }
 
-    [JsonPropertyName("category")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public ActivityLogLocalizableString? Category { get; set; }
 
-    [JsonPropertyName("operationId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? OperationId { get; set; }
 
-    [JsonPropertyName("resourceGroupName")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? ResourceGroupName { get; set; }
 
-    [JsonPropertyName("resourceProviderName")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public ActivityLogLocalizableString? ResourceProviderName { get; set; }
 
-    [JsonPropertyName("status")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public ActivityLogLocalizableString? Status { get; set; }
 
-    [JsonPropertyName("subStatus")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public ActivityLogLocalizableString? SubStatus { get; set; }
 
-    [JsonPropertyName("subscriptionId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? SubscriptionId { get; set; }
 }

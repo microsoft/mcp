@@ -29,5 +29,6 @@ public class LoadTestConfiguration
     /// Gets or sets optional load test configuration parameters (virtual users, duration, etc.).
     /// </summary>
     [JsonPropertyName("optionalLoadTestConfig")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public OptionalLoadTestConfig? OptionalLoadTestConfig { get; set; } = null;
 }

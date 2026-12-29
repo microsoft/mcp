@@ -37,26 +37,31 @@ public sealed class EmailSendCommand(ILogger<EmailSendCommand> logger, ICommunic
 
         if (options.To == null || options.To.Length == 0)
         {
-            validationResult.Errors.Add("At least one 'to' email address must be provided.");
+            const string message = "At least one 'to' email address must be provided.";
+            validationResult.AddError(message, message);
         }
         else if (options.To.Any(string.IsNullOrWhiteSpace))
         {
-            validationResult.Errors.Add("to email addresses cannot be empty.");
+            const string message = "to email addresses cannot be empty.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Cc != null && options.Cc.Any(string.IsNullOrWhiteSpace))
         {
-            validationResult.Errors.Add("CC email addresses should not be empty if provided by user.");
+            const string message = "CC email addresses should not be empty if provided by user.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Bcc != null && options.Bcc.Any(string.IsNullOrWhiteSpace))
         {
-            validationResult.Errors.Add("BCC email addresses should not be empty if provided by user.");
+            const string message = "BCC email addresses should not be empty if provided by user.";
+            validationResult.AddError(message, message);
         }
 
         if (options.ReplyTo != null && options.ReplyTo.Any(string.IsNullOrWhiteSpace))
         {
-            validationResult.Errors.Add("Reply-To email addresses should not be empty if provided by user.");
+            const string message = "Reply-To email addresses should not be empty if provided by user.";
+            validationResult.AddError(message, message);
         }
     }
 

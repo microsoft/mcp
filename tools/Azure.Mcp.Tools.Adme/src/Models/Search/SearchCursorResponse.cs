@@ -8,12 +8,11 @@ namespace Azure.Mcp.Tools.Adme.Models.Search;
 
 public sealed record SearchCursorResponse
 {
-    [JsonPropertyName("results")]
     public required IReadOnlyList<JsonElement> Results { get; init; }
 
-    [JsonPropertyName("cursor")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Cursor { get; init; }
 
-    [JsonPropertyName("totalCount")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public long? TotalCount { get; init; }
 }

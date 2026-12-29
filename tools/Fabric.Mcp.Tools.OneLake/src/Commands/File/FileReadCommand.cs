@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text;
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -44,12 +45,14 @@ public sealed class FileReadCommand(
         base.ValidateOptions(options, validationResult);
         if (string.IsNullOrWhiteSpace(options.WorkspaceId) && string.IsNullOrWhiteSpace(options.Workspace))
         {
-            validationResult.Errors.Add("Workspace identifier is required. Provide --workspace or --workspace-id.");
+            const string message = "Workspace identifier is required. Provide --workspace or --workspace-id.";
+            validationResult.AddError(message, message);
         }
 
         if (string.IsNullOrWhiteSpace(options.ItemId) && string.IsNullOrWhiteSpace(options.Item))
         {
-            validationResult.Errors.Add("Item identifier is required. Provide --item or --item-id.");
+            const string message = "Item identifier is required. Provide --item or --item-id.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -164,13 +167,13 @@ public sealed class FileReadCommand(
 
     public sealed record FileReadCommandResult(
         string FilePath,
-        string? Content,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Content,
         string Message,
-        string? ContentFilePath,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentFilePath,
         bool InlineContentTruncated,
-        long? ContentLength,
-        string? ContentType,
-        string? Charset);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? ContentLength,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ContentType,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Charset);
 }
 
 public sealed class FileReadOptions

@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Monitor.Options.Instrumentation;
 using Azure.Mcp.Tools.Monitor.Tools.Instrumentation;
 using Microsoft.Extensions.Logging;
@@ -61,5 +62,7 @@ public sealed class GetLearningResourceCommand(ILogger<GetLearningResourceComman
         return Task.FromResult(context.Response);
     }
 
-    public sealed record GetLearningResourceCommandResult(List<string>? Resources, string? Content);
+    public sealed record GetLearningResourceCommandResult(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string>? Resources,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Content);
 }

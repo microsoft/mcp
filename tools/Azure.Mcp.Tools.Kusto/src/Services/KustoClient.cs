@@ -92,6 +92,12 @@ public sealed class KustoClient(
     /// Validates that the cluster URI is a valid Azure Data Explorer endpoint.
     /// Prevents SSRF attacks by rejecting arbitrary URLs.
     /// </summary>
+    /// <remarks>
+    /// A path is allowed because the Azure Monitor ADX proxy endpoints (for example
+    /// <c>https://ade.loganalytics.io/subscriptions/.../workspaces/name</c>) carry the target
+    /// resource in the path. A query string, fragment, or user info is rejected because the REST
+    /// endpoint path is appended to the cluster URI, and any of those would change the request target.
+    /// </remarks>
     private static string ValidateAndNormalizeClusterUri(string clusterUri)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(clusterUri, nameof(clusterUri));
@@ -114,6 +120,20 @@ public sealed class KustoClient(
                 nameof(clusterUri));
         }
 
+        if (!string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+        {
+            throw new ArgumentException(
+                "Kusto cluster URI must not contain a query string or fragment.",
+                nameof(clusterUri));
+        }
+
+        if (HasUserInfo(normalizedUri, uri))
+        {
+            throw new ArgumentException(
+                "Kusto cluster URI must not contain user info.",
+                nameof(clusterUri));
+        }
+
         // Validate it's a legitimate Kusto cluster domain using simple string matching
         if (!IsValidKustoHost(uri.Host))
         {
@@ -123,6 +143,29 @@ public sealed class KustoClient(
         }
 
         return normalizedUri;
+    }
+
+    /// <summary>
+    /// Detects user info in the authority, including an empty user info segment such as
+    /// <c>https://@host</c>, which <see cref="Uri.UserInfo"/> reports as empty.
+    /// </summary>
+    private static bool HasUserInfo(string rawUri, Uri uri)
+    {
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+        {
+            return true;
+        }
+
+        var schemeSeparator = rawUri.IndexOf("://", StringComparison.Ordinal);
+        if (schemeSeparator < 0)
+        {
+            return false;
+        }
+
+        var authorityStart = schemeSeparator + 3;
+        var authorityEnd = rawUri.IndexOfAny(['/', '?', '#', '\\'], authorityStart);
+        var authority = authorityEnd < 0 ? rawUri.AsSpan(authorityStart) : rawUri.AsSpan(authorityStart, authorityEnd - authorityStart);
+        return authority.Contains('@');
     }
 
     /// <summary>
@@ -231,6 +274,7 @@ public sealed class KustoClient(
 
     private async Task<KustoResult> ExecuteCommandAsync(string endpoint, string database, string text, CancellationToken cancellationToken)
     {
+        // _clusterUri has no query, fragment, or trailing slash, so appending keeps the endpoint in the path.
         var uri = _clusterUri + endpoint;
         var httpRequest = await GenerateRequestAsync(uri, database, text, cancellationToken).ConfigureAwait(false);
         var client = _azureService.GetClient();

@@ -56,19 +56,22 @@ public sealed class DesignCommand(ILogger<DesignCommand> logger)
         // Validate confidence score is between 0.0 and 1.0
         if (options.ConfidenceScore < 0.0 || options.ConfidenceScore > 1.0)
         {
-            validationResult.Errors.Add("Confidence score must be between 0.0 and 1.0");
+            const string message = "Confidence score must be between 0.0 and 1.0";
+            validationResult.AddError(message, message);
         }
 
         // Validate question number is not negative
         if (options.QuestionNumber < 0)
         {
-            validationResult.Errors.Add("Question number cannot be negative");
+            const string message = "Question number cannot be negative";
+            validationResult.AddError(message, message);
         }
 
         // Validate total questions is not negative
         if (options.TotalQuestions < 0)
         {
-            validationResult.Errors.Add("Total questions cannot be negative");
+            const string message = "Total questions cannot be negative";
+            validationResult.AddError(message, message);
         }
     }
 

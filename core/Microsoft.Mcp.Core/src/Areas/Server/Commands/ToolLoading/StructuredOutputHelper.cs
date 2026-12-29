@@ -54,13 +54,14 @@ internal static class StructuredOutputHelper
         StructuredOutputMode? mode,
         Func<string> contentFactory,
         Func<JsonElement?>? structuredContentFactory = null,
-        bool? isError = null)
+        bool? isError = null,
+        string? compactContentText = null)
     {
         var structuredContent = mode is not null && isError != true
             ? structuredContentFactory?.Invoke()
             : null;
         var contentText = structuredContent.HasValue && mode == StructuredOutputMode.Compact
-            ? CompactContentMessage
+            ? compactContentText ?? CompactContentMessage
             : contentFactory();
 
         return new CallToolResult

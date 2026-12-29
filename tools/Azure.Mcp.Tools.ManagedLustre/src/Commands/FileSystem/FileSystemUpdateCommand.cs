@@ -37,7 +37,8 @@ public sealed class FileSystemUpdateCommand(IManagedLustreService service, ILogg
             string.IsNullOrWhiteSpace(options.MaintenanceTime) &&
             string.IsNullOrWhiteSpace(options.RootSquashMode))
         {
-            validationResult.Errors.Add("At least one of maintenance-day/time or root-squash fields must be provided.");
+            const string message = "At least one of maintenance-day/time or root-squash fields must be provided.";
+            validationResult.AddError(message, message);
         }
 
         ManagedLustreCommonValidators.ValidateRootSquashOptions(validationResult, options.RootSquashMode, options.NoSquashNidList, options.SquashUid, options.SquashGid);
@@ -45,7 +46,8 @@ public sealed class FileSystemUpdateCommand(IManagedLustreService service, ILogg
         var updateWithMaintenance = !string.IsNullOrWhiteSpace(options.MaintenanceDay) || !string.IsNullOrWhiteSpace(options.MaintenanceTime);
         if ((string.IsNullOrWhiteSpace(options.MaintenanceDay) || string.IsNullOrWhiteSpace(options.MaintenanceTime)) && updateWithMaintenance)
         {
-            validationResult.Errors.Add("When updating maintenance window, both --maintenance-day and --maintenance-time must be specified.");
+            const string message = "When updating maintenance window, both --maintenance-day and --maintenance-time must be specified.";
+            validationResult.AddError(message, message);
         }
     }
 

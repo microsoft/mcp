@@ -42,7 +42,8 @@ public sealed class ResourceGuardGetCommand(ILogger<ResourceGuardGetCommand> log
 
         if (!string.IsNullOrEmpty(options.ResourceGuard) && string.IsNullOrEmpty(options.ResourceGroup))
         {
-            validationResult.Errors.Add("--resource-group is required when --resource-guard is specified.");
+            const string message = "--resource-group is required when --resource-guard is specified.";
+            validationResult.AddError(message, message);
         }
     }
 

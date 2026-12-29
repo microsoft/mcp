@@ -42,12 +42,14 @@ public sealed class InstanceGetCommand(ILogger<InstanceGetCommand> logger, IIoTO
 
         if (string.IsNullOrWhiteSpace(options.ResourceGroup))
         {
-            validationResult.Errors.Add("--resource-group is required.");
+            const string message = "--resource-group is required.";
+            validationResult.AddError(message, message);
         }
 
         if (string.IsNullOrWhiteSpace(options.Instance))
         {
-            validationResult.Errors.Add("--instance is required.");
+            const string message = "--instance is required.";
+            validationResult.AddError(message, message);
         }
     }
 

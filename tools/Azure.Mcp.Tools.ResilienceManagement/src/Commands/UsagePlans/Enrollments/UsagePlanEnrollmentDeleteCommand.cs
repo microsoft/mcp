@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.ResilienceManagement.Options.UsagePlans.Enrollments;
@@ -91,7 +90,7 @@ public sealed class UsagePlanEnrollmentDeleteCommand(
         : base.GetStatusCode(ex);
 
     public sealed record UsagePlanEnrollmentDeleteCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Deleted,
+        bool Deleted,
         string UsagePlan,
         string Enrollment);
 }

@@ -590,7 +590,7 @@ public class RecommendationListCommandTests : SubscriptionCommandUnitTestsBase<R
         Command.ValidateOptions(options, validationResult);
 
         Assert.False(validationResult.IsValid);
-        Assert.Contains(validationResult.Errors, error => error.Contains("--status", StringComparison.Ordinal));
+        Assert.Contains("--status", validationResult.GetErrorMessage('\n'));
     }
 
     [Fact]

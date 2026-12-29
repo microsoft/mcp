@@ -176,7 +176,7 @@ public sealed class ItemJobRunInputTests()
         var validation = new ValidationResult();
         ItemJobRunInput.ValidateContext(WorkspaceId, ItemId, jobType, validation);
         Assert.False(validation.IsValid);
-        Assert.DoesNotContain("private", string.Join(' ', validation.Errors));
+        Assert.DoesNotContain("private", validation.GetErrorMessage(' '));
     }
 
     [Theory]

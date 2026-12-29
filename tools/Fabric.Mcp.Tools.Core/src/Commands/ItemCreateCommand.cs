@@ -71,16 +71,19 @@ public sealed class ItemCreateCommand(
         base.ValidateOptions(options, validationResult);
         if (!Guid.TryParse(GetWorkspaceId(options), out var workspaceId) || workspaceId == Guid.Empty)
         {
-            validationResult.Errors.Add("Provide a nonempty workspace UUID using --workspace-id or --workspace; workspace names are not supported.");
+            const string message = "Provide a nonempty workspace UUID using --workspace-id or --workspace; workspace names are not supported.";
+            validationResult.AddError(message, message);
         }
         if (!FabricOperationWaitOptions.IsValidBudget(options.MaxWaitSeconds))
         {
-            validationResult.Errors.Add(FormattableString.Invariant(
-                $"--max-wait-seconds must be finite, greater than zero, and at most {FabricOperationWaitOptions.MaximumWaitSeconds} seconds."));
+            var message = FormattableString.Invariant(
+                $"--max-wait-seconds must be finite, greater than zero, and at most {FabricOperationWaitOptions.MaximumWaitSeconds} seconds.");
+            validationResult.AddError(message, message);
         }
         if (options.Description?.Length > 256)
         {
-            validationResult.Errors.Add("--description must be at most 256 characters.");
+            const string message = "--description must be at most 256 characters.";
+            validationResult.AddError(message, message);
         }
     }
 

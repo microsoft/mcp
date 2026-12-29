@@ -41,16 +41,19 @@ public sealed class DrillValidateForExecutionCommand(
 
         if (options.OperationName is { } operation && !Enum.IsDefined(operation))
         {
-            validationResult.Errors.Add("--operation-name must be Failover, Reprotect, FailoverReverse, or ReprotectReverse.");
+            const string message = "--operation-name must be Failover, Reprotect, FailoverReverse, or ReprotectReverse.";
+            validationResult.AddError(message, message);
         }
 
         if (options.OperationName != DrillExecutionOperation.Reprotect && options.SourceLocations is not { Length: > 0 })
         {
-            validationResult.Errors.Add("--source-locations is required unless --operation-name is Reprotect.");
+            const string message = "--source-locations is required unless --operation-name is Reprotect.";
+            validationResult.AddError(message, message);
         }
         else if (options.SourceLocations is { } locations && (locations.Length == 0 || locations.Any(string.IsNullOrWhiteSpace)))
         {
-            validationResult.Errors.Add("--source-locations must contain at least one non-empty location.");
+            const string message = "--source-locations must contain at least one non-empty location.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -95,7 +98,8 @@ public sealed class DrillValidateForExecutionCommand(
     {
         if (string.IsNullOrWhiteSpace(value) || value.Contains('/'))
         {
-            validationResult.Errors.Add($"{optionName} must be a single non-empty path segment.");
+            var message = $"{optionName} must be a single non-empty path segment.";
+            validationResult.AddError(message, message);
         }
     }
 

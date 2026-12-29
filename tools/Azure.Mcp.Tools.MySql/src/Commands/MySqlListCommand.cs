@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.MySql.Options;
@@ -36,13 +37,15 @@ public sealed class MySqlListCommand(ILogger<MySqlListCommand> logger, IMySqlSer
         // --user is required when performing data-plane operations (listing databases or tables)
         if (!string.IsNullOrEmpty(options.Server) && string.IsNullOrEmpty(options.User))
         {
-            validationResult.Errors.Add("The --user parameter is required when --server is specified.");
+            const string message = "The --user parameter is required when --server is specified.";
+            validationResult.AddError(message, message);
         }
 
         // --server is required when --database is specified
         if (!string.IsNullOrEmpty(options.Database) && string.IsNullOrEmpty(options.Server))
         {
-            validationResult.Errors.Add("The --server parameter is required when --database is specified.");
+            const string message = "The --server parameter is required when --database is specified.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -113,5 +116,9 @@ public sealed class MySqlListCommand(ILogger<MySqlListCommand> logger, IMySqlSer
         return context.Response;
     }
 
-    public sealed record MySqlListCommandResult(List<string>? Servers, List<string>? Databases, List<string>? Tables, bool? TablesTruncated = null);
+    public sealed record MySqlListCommandResult(
+        [property: JsonPropertyName("Servers")] List<string>? Servers,
+        [property: JsonPropertyName("Databases")] List<string>? Databases,
+        [property: JsonPropertyName("Tables")] List<string>? Tables,
+        [property: JsonPropertyName("TablesTruncated")] bool? TablesTruncated = null);
 }

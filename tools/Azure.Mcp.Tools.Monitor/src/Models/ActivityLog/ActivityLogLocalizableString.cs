@@ -1,8 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.Monitor.Models.ActivityLog;
 
 /// <summary>
@@ -11,9 +9,7 @@ namespace Azure.Mcp.Tools.Monitor.Models.ActivityLog;
 /// </summary>
 public sealed class ActivityLogLocalizableString
 {
-    [JsonPropertyName("localizedValue")]
     public required string LocalizedValue { get; set; }
 
-    [JsonPropertyName("value")]
     public required string Value { get; set; }
 }

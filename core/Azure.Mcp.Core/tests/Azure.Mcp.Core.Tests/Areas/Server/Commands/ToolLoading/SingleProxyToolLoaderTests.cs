@@ -28,6 +28,26 @@ namespace Azure.Mcp.Core.Tests.Areas.Server.Commands.ToolLoading;
 
 public class SingleProxyToolLoaderTests
 {
+    [Fact]
+    public async Task CallToolHandler_WithAnnotatedExternalResult_PreservesContent()
+    {
+        var client = new MockMcpClientBuilder()
+            .AddTool("account_get", "Get account", () => new CallToolResult
+            {
+                Content = [new TextContentBlock { Text = "Result", Annotations = new Annotations { Priority = 0.5f } }],
+                IsError = false
+            });
+        await using var loader = CreateToolLoaderWithMockClient(new ServerRuntimeConfiguration(), client, "storage");
+
+        var result = await loader.CallToolHandler(
+            CreateCallToolRequestWithToolAndCommand("storage", "account_get"), TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsError);
+        var content = Assert.IsType<TextContentBlock>(Assert.Single(result.Content));
+        Assert.Equal("Result", content.Text);
+        Assert.Equal(0.5f, Assert.IsType<Annotations>(content.Annotations).Priority);
+    }
+
     private static Microsoft.Extensions.Options.IOptions<McpServerConfiguration> CreateServerConfigurationOptions()
     {
         return Microsoft.Extensions.Options.Options.Create(new McpServerConfiguration
@@ -45,7 +65,7 @@ public class SingleProxyToolLoaderTests
     {
         var serverConfiguration = Microsoft.Extensions.Options.Options.Create(configuration ?? new ServerRuntimeConfiguration());
         var httpClientFactory = Substitute.For<IHttpClientFactory>();
-        var registryRoot = RegistryServerHelper.GetRegistryRoot(typeof(Mcp.Server.Program).Assembly, "Azure.Mcp.Server.Resources.registry.json");
+        var registryRoot = RegistryDiscoveryStrategyHelper.CreateRegistry();
         return new RegistryDiscoveryStrategy(serverConfiguration, logger, httpClientFactory, registryRoot!);
     }
 

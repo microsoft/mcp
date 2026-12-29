@@ -24,6 +24,7 @@ internal class TelemetryService : ITelemetryService
     private readonly bool _isEnabled;
     private readonly ILogger<TelemetryService> _logger;
     private readonly List<KeyValuePair<string, object?>> _tagsList;
+    private readonly (string? CopilotSessionId, string? ClaudeCodeSessionId) _launchSessionIds;
     private readonly SemaphoreSlim _initializeLock = new(1);
 
     /// <summary>
@@ -45,12 +46,16 @@ internal class TelemetryService : ITelemetryService
         IAzureCloudConfiguration? cloudConfiguration = null)
     {
         _isEnabled = options.Value.IsTelemetryEnabled;
+        var runtimeConfiguration = configuration.Value;
+        _launchSessionIds = _isEnabled
+            ? ClientSessionIdTelemetry.ReadLaunchSessionIds(runtimeConfiguration.ConfiguredTransport)
+            : default;
         _tagsList =
         [
             new(TagName.McpServerVersion, options.Value.Version),
             new(TagName.McpServerName, options.Value.Name),
-            new(TagName.ServerMode, configuration.Value.Mode),
-            new(TagName.Transport, configuration.Value.Transport),
+            new(TagName.ServerMode, runtimeConfiguration.Mode),
+            new(TagName.Transport, runtimeConfiguration.Transport),
             new(TagName.Host, RuntimeInformation.OSDescription),
             new(TagName.ProcessorArchitecture, RuntimeInformation.ProcessArchitecture.ToString())
         ];
@@ -115,6 +120,15 @@ internal class TelemetryService : ITelemetryService
         if (activity != null)
         {
             SetClientNameAndVersion(activity, clientInfo, requestParams);
+
+            if (_launchSessionIds.CopilotSessionId is { } copilotSessionId)
+            {
+                activity.SetTag(TagName.CopilotSessionId, copilotSessionId);
+            }
+            if (_launchSessionIds.ClaudeCodeSessionId is { } claudeCodeSessionId)
+            {
+                activity.SetTag(TagName.ClaudeCodeSessionId, claudeCodeSessionId);
+            }
         }
 
         return activity;
@@ -126,20 +140,13 @@ internal class TelemetryService : ITelemetryService
     // identity overrides session-level clientInfo when both are available.
     internal static void SetClientNameAndVersion(Activity activity, Implementation? clientInfo, RequestParams? requestParams)
     {
-        var clientName = !string.IsNullOrWhiteSpace(clientInfo?.Name) ? clientInfo.Name : null;
+        var clientName = McpHelper.GetClientName(clientInfo, requestParams);
         var clientVersion = !string.IsNullOrWhiteSpace(clientInfo?.Version) ? clientInfo.Version : null;
 
         if (requestParams?.Meta != null &&
             requestParams.Meta.TryGetPropertyValue(McpHelper.ClientInfoMetaKey, out var node) &&
             node is JsonObject requestClientInfo)
         {
-            if (requestClientInfo.TryGetPropertyValue(McpHelper.ClientInfoNameKey, out var nameNode) &&
-                nameNode is JsonValue nameValue &&
-                nameValue.TryGetValue<string>(out var nameString) &&
-                !string.IsNullOrWhiteSpace(nameString))
-            {
-                clientName = nameString;
-            }
             if (requestClientInfo.TryGetPropertyValue(McpHelper.ClientInfoVersionKey, out var versionNode) &&
                 versionNode is JsonValue versionValue &&
                 versionValue.TryGetValue<string>(out var versionString) &&

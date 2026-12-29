@@ -75,7 +75,8 @@ public sealed class SttRecognizeCommand(ILogger<SttRecognizeCommand> logger, ISp
         {
             if (options.Format != "simple" && options.Format != "detailed")
             {
-                validationResult.Errors.Add("Format must be 'simple' or 'detailed'.");
+                const string message = "Format must be 'simple' or 'detailed'.";
+                validationResult.AddError(message, message);
             }
         }
 
@@ -84,7 +85,8 @@ public sealed class SttRecognizeCommand(ILogger<SttRecognizeCommand> logger, ISp
         {
             if (options.Profanity != "masked" && options.Profanity != "removed" && options.Profanity != "raw")
             {
-                validationResult.Errors.Add("Profanity filter must be 'masked', 'removed', or 'raw'.");
+                const string message = "Profanity filter must be 'masked', 'removed', or 'raw'.";
+                validationResult.AddError(message, message);
             }
         }
     }

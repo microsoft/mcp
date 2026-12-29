@@ -13,6 +13,15 @@
   <Folder Name="/core/Template.Mcp.Core/src/">
     <Project Path="../../core/Template.Mcp.Core/src/Template.Mcp.Core.csproj" />
   </Folder>
+  <Folder Name="/eng/" />
+  <Folder Name="/eng/analyzers/" />
+  <Folder Name="/eng/analyzers/Microsoft.Mcp.Analyzers/" />
+  <Folder Name="/eng/analyzers/Microsoft.Mcp.Analyzers/src/">
+    <Project Path="../../eng/analyzers/Microsoft.Mcp.Analyzers/src/Microsoft.Mcp.Analyzers.csproj" />
+  </Folder>
+  <Folder Name="/eng/analyzers/Microsoft.Mcp.Analyzers/tests/">
+    <Project Path="../../eng/analyzers/Microsoft.Mcp.Analyzers/tests/Microsoft.Mcp.Analyzers.Tests.csproj" />
+  </Folder>
   <Folder Name="/servers/" />
   <Folder Name="/servers/Template.Mcp.Server/" />
   <Folder Name="/servers/Template.Mcp.Server/src/">

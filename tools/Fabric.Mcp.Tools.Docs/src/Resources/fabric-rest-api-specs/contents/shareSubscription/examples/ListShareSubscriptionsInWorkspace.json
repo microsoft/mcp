@@ -1,0 +1,25 @@
+{
+  "parameters": {
+    "workspaceId": "a1b6e0b1-8037-4d0c-896e-a46fb27ff229"
+  },
+  "responses": {
+    "200": {
+      "body": {
+        "value": [
+          {
+            "id": "cfafbeb1-8037-4d0c-896e-a46fb27ff229",
+            "displayName": "Fabrikam Weather Feed",
+            "description": "Subscription to Fabrikam's shared weather dataset.",
+            "type": "ShareSubscription",
+            "workspaceId": "a1b6e0b1-8037-4d0c-896e-a46fb27ff229",
+            "folderId": "bcd6e0b1-8037-4d0c-896e-a46fb27ff229",
+            "properties": {
+              "status": "Active",
+              "shareVersion": "0008"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

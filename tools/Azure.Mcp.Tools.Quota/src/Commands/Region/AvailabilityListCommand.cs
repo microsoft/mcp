@@ -35,7 +35,8 @@ public sealed class AvailabilityListCommand(ILogger<AvailabilityListCommand> log
         base.ValidateOptions(options, validationResult);
         if (string.IsNullOrWhiteSpace(options.ResourceTypes) || !options.ResourceTypes.Split(',').Any(rt => !string.IsNullOrWhiteSpace(rt)))
         {
-            validationResult.Errors.Add("Resource types cannot be empty.");
+            const string message = "Resource types cannot be empty.";
+            validationResult.AddError(message, message);
         }
     }
 

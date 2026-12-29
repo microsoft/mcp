@@ -20,7 +20,7 @@ public partial class FabricCoreService
         ItemScheduleInput.ValidateScheduleContext(workspaceId, itemId, jobType, scheduleId, validation);
         if (!validation.IsValid)
         {
-            throw new FabricItemInputException(string.Join(' ', validation.Errors));
+            throw new FabricItemInputException(validation.GetErrorMessage(' '));
         }
 
         var workspace = Guid.Parse(workspaceId);

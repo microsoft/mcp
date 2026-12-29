@@ -7,10 +7,10 @@ using Azure.Mcp.Tools.Acr.Services.Models;
 
 namespace Azure.Mcp.Tools.Acr.Commands;
 
-[JsonSerializable(typeof(RegistryListCommand.RegistryListCommandResult))]
-[JsonSerializable(typeof(RegistryRepositoryListCommand.RegistryRepositoryListCommandResult))]
 [JsonSerializable(typeof(Models.AcrRegistryInfo))]
 [JsonSerializable(typeof(ContainerRegistryData))]
+[JsonSerializable(typeof(RegistryListCommand.RegistryListCommandResult))]
+[JsonSerializable(typeof(RegistryRepositoryListCommand.RegistryRepositoryListCommandResult))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull

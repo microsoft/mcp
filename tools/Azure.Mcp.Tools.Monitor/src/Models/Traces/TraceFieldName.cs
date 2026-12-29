@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
+
 namespace Azure.Mcp.Tools.Monitor.Models.Traces;
 
 /// <summary>
@@ -12,5 +14,6 @@ public sealed class TraceFieldName
 
     public required string DataType { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public List<TraceFieldName>? Fields { get; init; }
 }

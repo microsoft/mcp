@@ -9,12 +9,12 @@ namespace Azure.Mcp.Tools.AppService.Models;
 /// Represents details about a Web App.
 /// </summary>
 public sealed record DeploymentDetails(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("type")] string Type,
-    [property: JsonPropertyName("kind")] string Kind,
-    [property: JsonPropertyName("active")] bool? Active,
-    [property: JsonPropertyName("status")] int? Status,
-    [property: JsonPropertyName("author")] string Author,
-    [property: JsonPropertyName("deployer")] string Deployer,
-    [property: JsonPropertyName("startTime")] DateTimeOffset? StartTime,
-    [property: JsonPropertyName("endTime")] DateTimeOffset? EndTime);
+    string Id,
+    string Type,
+    string Kind,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool? Active,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? Status,
+    string Author,
+    string Deployer,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? StartTime,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTimeOffset? EndTime);

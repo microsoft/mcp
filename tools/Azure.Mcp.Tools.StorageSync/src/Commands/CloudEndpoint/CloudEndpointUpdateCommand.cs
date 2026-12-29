@@ -39,11 +39,13 @@ public sealed class CloudEndpointUpdateCommand(
 
         if (!options.ChangeEnumerationIntervalDays.HasValue)
         {
-            validationResult.Errors.Add("At least one update property must be provided (change-enumeration-interval-days).");
+            const string message = "At least one update property must be provided (change-enumeration-interval-days).";
+            validationResult.AddError(message, message);
         }
         else if (options.ChangeEnumerationIntervalDays is < 1 or > 20)
         {
-            validationResult.Errors.Add("Change enumeration interval days must be between 1 and 20.");
+            const string message = "Change enumeration interval days must be between 1 and 20.";
+            validationResult.AddError(message, message);
         }
     }
 
