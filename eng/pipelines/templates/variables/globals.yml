@@ -5,3 +5,5 @@ variables:
   GDN_SUPPRESS_FORKED_BUILD_WARNING: true
   AZURE_MCP_COLLECT_TELEMETRY: false
   NUGET_PACKAGES: $(Pipeline.Workspace)/.nuget/packages
+  # Az.Accounts' upgrade check calls PSGallery directly, which CFSClean2 blocks.
+  AZUREPS_CHECK_FOR_UPGRADE: false
