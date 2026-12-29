@@ -55,6 +55,7 @@ words:
   - privateendpoint
   - privatelink
   - prometeia
+  - protectiontestsharename
   - recognised
   - recoveryservices
   - sapasedatabase
@@ -76,6 +77,7 @@ words:
   - sqlrsv
   - sqlvm
   - startofweek
+  - storageaccountname
   - storagecontainer
   - sybase
   - systemassigneduserassigned

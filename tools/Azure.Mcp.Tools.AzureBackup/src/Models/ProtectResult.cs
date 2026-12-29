@@ -16,7 +16,8 @@ namespace Azure.Mcp.Tools.AzureBackup.Models;
 /// </param>
 /// <param name="ProtectedItemName">
 /// RSV protected item name or DPP backup instance name. Use this with
-/// <c>azurebackup protecteditem get</c>.
+/// <c>azurebackup protecteditem get</c>. For Azure Files this is null if the vault's
+/// item name cannot be confirmed for the requested storage account and share.
 /// </param>
 /// <param name="JobId">
 /// RSV ConfigureBackup job id (use with <c>azurebackup job get</c>). Only a genuine

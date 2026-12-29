@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using Azure.Core;
 using Azure.Mcp.Tools.AzureBackup.Models;
 using Microsoft.Mcp.Core.Commands;
 
@@ -140,6 +141,26 @@ internal static class RsvProtectedItemMatcher
         var end = id.IndexOf('/', start);
         var name = end < 0 ? id[start..] : id[start..end];
         return string.IsNullOrWhiteSpace(name) ? null : name;
+    }
+
+    internal static string? FindFileShareName(
+        IEnumerable<ProtectedItemInfo> items, ResourceIdentifier shareId, string accountId, string container)
+    {
+        const string prefix = "AzureFileShare;";
+        var names = items
+            .Where(item => EqualsOrdinalIgnoreCase(item.Details?.FriendlyName, shareId.Name) &&
+                MatchesContainer(item, container) &&
+                (EqualsOrdinalIgnoreCase(item.DatasourceId?.TrimEnd('/'), accountId) ||
+                 EqualsOrdinalIgnoreCase(item.DatasourceId?.TrimEnd('/'), shareId.ToString())) &&
+                !string.IsNullOrWhiteSpace(item.Name) &&
+                item.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(item.Name[prefix.Length..]))
+            .Select(item => item.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(2)
+            .ToArray();
+
+        return names.Length == 1 ? names[0] : null;
     }
 
     private static bool MatchesItem(ProtectedItemInfo item, string value)

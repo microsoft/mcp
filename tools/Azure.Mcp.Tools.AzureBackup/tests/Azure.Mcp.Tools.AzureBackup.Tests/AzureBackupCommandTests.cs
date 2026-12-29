@@ -8,6 +8,7 @@ using Microsoft.Mcp.Tests.Attributes;
 using Microsoft.Mcp.Tests.Client;
 using Microsoft.Mcp.Tests.Client.Helpers;
 using Microsoft.Mcp.Tests.Generated.Models;
+using Microsoft.Mcp.Tests.Helpers;
 using Xunit;
 
 namespace Azure.Mcp.Tools.AzureBackup.Tests;
@@ -1624,9 +1625,50 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
         Assert.Equal(JsonValueKind.Array, items.ValueKind);
     }
 
-    // protecteditem_protect and protecteditem_get (by name) require a real datasource (VM/database).
-    // Stage 2: Add tests when test-resources.bicep includes a VM for backup status,
-    // friendly-name lookup, container auto-discovery, and recovery point tests.
+    [Fact]
+    public async Task ProtectedItemProtect_RsvFileShare_ReturnedNameWorksWithGet()
+    {
+        var vaultName = $"{Settings.ResourceBaseName}-rsv";
+        // Playback masks both the storage account and the friendly share name as "Sanitized".
+        var account = TestMode == TestMode.Playback ? Settings.ResourceBaseName : Settings.DeploymentOutputs["STORAGEACCOUNTNAME"];
+        var share = TestMode == TestMode.Playback ? Settings.ResourceBaseName : Settings.DeploymentOutputs["PROTECTIONTESTSHARENAME"];
+        var accountId = $"/subscriptions/{Settings.SubscriptionId}/resourceGroups/{Settings.ResourceGroupName}/providers/Microsoft.Storage/storageAccounts/{account}";
+        var result = await CallToolAsync(
+            "azurebackup_protecteditem_protect",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "vault-type", "rsv" },
+                { "datasource-id", $"{accountId}/fileServices/default/shares/{share}" },
+                { "datasource-type", "AzureFileShare" },
+                { "policy", "undelete-fs-policy" }
+            });
+
+        var protection = result.AssertProperty("result");
+        // A recorded ConfigureBackup job ages out of the two-minute lookup window.
+        // The direct read below verifies the name even when the write returns Accepted.
+        Assert.True(protection.AssertProperty("status").GetString() is "Accepted" or "Completed" or "CompletedWithWarnings");
+        var name = protection.AssertProperty("protectedItemName").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(name));
+
+        var readBack = await CallToolAsync(
+            "azurebackup_protecteditem_get",
+            new()
+            {
+                { "subscription", Settings.SubscriptionId },
+                { "resource-group", Settings.ResourceGroupName },
+                { "vault", vaultName },
+                { "vault-type", "rsv" },
+                { "container", $"StorageContainer;Storage;{Settings.ResourceGroupName};{account}" },
+                { "protected-item", name }
+            });
+
+        var item = Assert.Single(readBack.AssertProperty("protectedItems").EnumerateArray());
+        Assert.Equal(name, item.AssertProperty("name").GetString());
+        Assert.Equal(share, item.AssertProperty("details").AssertProperty("friendlyName").GetString());
+    }
 
     /// <summary>
     /// UX-1: agents pass the VM name as --protected-item and --container where RSV expects
