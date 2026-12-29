@@ -6,7 +6,7 @@ This document provides practical troubleshooting steps for the Microsoft Fabric 
 - Verify .NET 10.x SDK: `dotnet --version`
 - Build the server: `dotnet build servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj`
 - Test server startup: `dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- --help`
-- Verify available commands: `dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- publicapis list`
+- Verify available commands: `dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- docs list-item-types`
 
 ## Common Issues
 
@@ -43,18 +43,16 @@ dotnet --list-runtimes
 **Verification and Resolution:**
 ```bash
 # Clean and rebuild
-dotnet clean servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj
+dotnet clean servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj --configuration Release
 dotnet build servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj --configuration Release
 
 # Verify resource files exist
 ls tools/Fabric.Mcp.Tools.Docs/src/Resources/
-ls tools/Fabric.Mcp.Tools.OneLake/src/Resources/
 ```
 
 **Common causes:**
 - SDK version mismatch with `global.json`
-- Missing resource files in `tools/Fabric.Mcp.Tools.PublicApi/src/Resources/`
-- Missing resource files in `tools/Fabric.Mcp.Tools.OneLake/src/Resources/`
+- Missing resource files in `tools/Fabric.Mcp.Tools.Docs/src/Resources/`
 
 ### Server Starts But Tools Aren't Available
 **Troubleshooting steps:**
@@ -66,10 +64,10 @@ ls tools/Fabric.Mcp.Tools.OneLake/src/Resources/
 2. **Test available commands:**
    ```bash
    # List available item types
-   dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- publicapis list
+   dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- docs list-item-types
    
    # Get item type details
-   dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- publicapis get --item-type notebook
+   dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- docs item-api-spec --item-type notebook
    ```
 
 3. **Check MCP client configuration** matches your server setup
@@ -83,7 +81,7 @@ ls tools/Fabric.Mcp.Tools.OneLake/src/Resources/
 
 VS Code Copilot has a 128-tool limit per request. The Fabric MCP Server is designed to stay well within this limit by organizing tools into logical groups.
 
-**Current tool count:** ~15-20 tools (well below the limit)
+**Tool count:** `namespace` mode exposes one tool per area, well below the limit. `all` mode exposes every tool individually, which uses much more of the limit.
 
 If you're hitting the limit with multiple MCP servers, prefer one of the following approaches:
 
@@ -93,28 +91,28 @@ If you're hitting the limit with multiple MCP servers, prefer one of the followi
 {
   "servers": {
     "Fabric MCP (namespace mode)": {
-      "command": "/path/to/Fabric.Mcp.Server",
-      "args": ["--mode", "namespace"]
+      "command": "/path/to/fabmcp",
+      "args": ["server", "start", "--mode", "namespace"]
     }
   }
 }
 ```
 
 **Option 2: Use server commands to retrieve specific context**
-- Instead of exposing all item types at once, use the server's `publicapis` commands to fetch an item type's OpenAPI or examples on-demand (for example, use `publicapis list` to discover item types and `publicapis get --item-type <name>` to fetch an item type's spec).
+- Instead of exposing all item types at once, use the server's `docs` commands to fetch an item type's OpenAPI or examples on-demand (for example, use `docs list-item-types` to discover item types and `docs item-api-spec --item-type <name>` to fetch an item type's spec).
 
-**Option 3: Client-side filtering or multiple chat modes**
-- Use client-side grouping or separate chat modes to restrict the number of tools presented to the assistant for a given task.
+**Option 3: Client-side filtering or multiple custom agents**
+- Use client-side grouping or separate custom agents to restrict the number of tools presented to the assistant for a given task.
 
-> Key point: avoid relying on unverified CLI flags in documentation. Confirm available commands for your build with `--help` and prefer code-driven commands such as `publicapis list` and `publicapis get --item-type <name>` for reproducible automation.
+> Key point: avoid relying on unverified CLI flags in documentation. Confirm available commands for your build with `--help` and prefer code-driven commands such as `docs list-item-types` and `docs item-api-spec --item-type <name>` for reproducible automation.
 
 ### VS Code only shows a subset of tools available
 
 The Fabric MCP Server provides different tool sets based on configuration:
 
-- **Default mode**: All Fabric tools (~15-20 tools)
-- **Platform mode**: Only platform APIs (~8 tools)
-- **Best practices mode**: Only examples and guidance (~5 tools)
+- **`namespace` mode**: One tool per area that routes to that area's tools (the default when `--mode` isn't set)
+- **`all` mode**: Every tool individually
+- **`single` mode**: One tool that routes to every area
 
 Verify your MCP configuration matches your expectations.
 
@@ -128,7 +126,7 @@ If you encounter issues with stale configurations:
 
 2. **Clear VS Code caches:**
    ```bash
-   # Windows
+   # Windows (Command Prompt)
    rmdir /s "%APPDATA%\Code\Cache"
    rmdir /s "%APPDATA%\Code\CachedData"
    
@@ -151,12 +149,12 @@ If you encounter issues with stale configurations:
    ```json
    // ❌ Wrong - missing server start command
    {
-     "command": "/path/to/Fabric.Mcp.Server"
+     "command": "/path/to/fabmcp"
    }
    
    // ✅ Correct - includes server start arguments
    {
-     "command": "/path/to/Fabric.Mcp.Server", 
+     "command": "/path/to/fabmcp",
      "args": ["server", "start", "--mode", "all"]
    }
    ```
@@ -166,13 +164,13 @@ If you encounter issues with stale configurations:
    // ❌ Wrong - missing --project flag
    {
      "command": "dotnet",
-     "args": ["run", "servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj"]
+     "args": ["run", "servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj", "--", "server", "start"]
    }
    
    // ✅ Correct - includes --project flag
    {
      "command": "dotnet",
-     "args": ["run", "--project", "servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj"]
+     "args": ["run", "--project", "servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj", "--", "server", "start"]
    }
    ```
 
@@ -194,7 +192,10 @@ If you encounter issues with stale configurations:
       "args": [
         "run",
         "--project", 
-        "/full/path/to/servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj"
+        "/full/path/to/servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj",
+        "--",
+        "server",
+        "start"
       ]
     }
   }
@@ -206,16 +207,15 @@ If you encounter issues with stale configurations:
 **On Unix-like systems (Linux/macOS):**
 ```bash
 # Clean and rebuild if permissions seem corrupted
-dotnet clean servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj
+dotnet clean servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj --configuration Release
 dotnet build servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj --configuration Release
 
 # Make executable if using published binary
-chmod +x bin/Release/net10.0/{your-rid}/publish/Fabric.Mcp.Server
+chmod +x servers/Fabric.Mcp.Server/src/bin/Release/{your-rid}/publish/fabmcp
 ```
 
 **Verification:**
-- Confirm resource files exist: `ls tools/Fabric.Mcp.Tools.PublicApi/src/Resources/`
-- Confirm resource files exist: `ls tools/Fabric.Mcp.Tools.OneLake/src/Resources/`
+- Confirm resource files exist: `ls tools/Fabric.Mcp.Tools.Docs/src/Resources/`
 - Test server startup with `--help` flag
 
 ## Diagnostics and Logging
@@ -226,7 +226,7 @@ uname -a  # Platform information
 ```
 
 **Enable verbose logging:**
-- Check server `--help` for supported logging options
+- Check `server start --help` for supported logging options
 - Set environment variables if supported by your build
 
 ## Fabric-Specific Commands
@@ -236,13 +236,13 @@ To see what Fabric item types are available in your build:
 
 ```bash
 # List all item types  
-dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- publicapis list
+dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- docs list-item-types
 
 # Get specific item type details
-dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- publicapis get --item-type notebook
+dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- docs item-api-spec --item-type notebook
 
 # Get platform APIs
-dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- publicapis platform get
+dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- docs platform-api-spec
 ```
 
 > **Note:** Always verify commands with `--help` first. Available commands are code-driven and may change between builds.
@@ -271,7 +271,7 @@ When opening an issue, include:
 # Include this output in your bug report
 dotnet --version
 dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- --help
-dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- publicapis list
+dotnet run --project servers/Fabric.Mcp.Server/src/Fabric.Mcp.Server.csproj -- docs list-item-types
 ```
 
 ---
