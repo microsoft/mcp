@@ -102,6 +102,8 @@ jobs:
       workingDirectory: $(Build.SourcesDirectory)
     env:
       AZURE_MCP_COLLECT_TELEMETRY: 'false'
+      ${{ if and(eq(parameters.OSName, 'windows'), eq(coalesce(parameters.HostArchitecture, 'x64'), 'x64')) }}:
+        MCP_TEST_TRACE_STDIO_STARTUP: '1'
 
   - task: PublishTestResults@2
     displayName: "Publish Results"
