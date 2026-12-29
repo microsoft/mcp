@@ -49,6 +49,40 @@ public sealed class PricingServiceFilterTests
             GetFilter(Assert.Single(handler.RequestUris)));
     }
 
+    [Theory]
+    [InlineData("B1", "(armSkuName eq 'B1' or skuName eq 'B1')")]
+    [InlineData("Standard_D2s_v5", "(armSkuName eq 'Standard_D2s_v5' or skuName eq 'Standard_D2s_v5')")]
+    [InlineData("O'Brien", "(armSkuName eq 'O''Brien' or skuName eq 'O''Brien')")]
+    public async Task GetPricesAsync_WithSku_MatchesArmSkuNameOrSkuName(string sku, string expected)
+    {
+        var handler = new RecordingHttpMessageHandler((_, _) => CreateEmptyPricingResponse());
+        PricingService service = CreateService(handler);
+
+        await service.GetPricesAsync(
+            sku: sku,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, GetFilter(Assert.Single(handler.RequestUris)));
+    }
+
+    [Fact]
+    public async Task GetPricesAsync_WithSkuAndOtherFilters_ParenthesizesSkuFilter()
+    {
+        var handler = new RecordingHttpMessageHandler((_, _) => CreateEmptyPricingResponse());
+        PricingService service = CreateService(handler);
+
+        await service.GetPricesAsync(
+            sku: "B1",
+            service: "Azure App Service",
+            region: "eastus2",
+            filter: "contains(productName, 'Linux') or contains(productName, 'Windows')",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            "(armSkuName eq 'B1' or skuName eq 'B1') and serviceName eq 'Azure App Service' and armRegionName eq 'eastus2' and (contains(productName, 'Linux') or contains(productName, 'Windows'))",
+            GetFilter(Assert.Single(handler.RequestUris)));
+    }
+
     private static string? GetFilter(Uri requestUri) =>
         requestUri.Query.TrimStart('?')
             .Split('&')
