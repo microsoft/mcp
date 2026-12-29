@@ -1,5 +1,24 @@
 # Release History
 
+## 1.10.0 (2026-12-29)
+
+### Changed
+
+- Updated bundled Fabric REST API specifications and examples, including new specifications for managed identities, workspace outbound IP firewall rules, materialized lake view refresh jobs, SQL database compute settings, and the warehouse connection mode. Updated the PostgreSQL database item definition documentation. [[#4573](https://github.com/microsoft/mcp/pull/4573)]
+- Errors for unknown tool arguments now list the command's valid arguments, required ones first, and suggest the closest match when there is one. In namespace mode, passing `command` with `learn=true` now returns only that command's full description and input schema. [[#4505](https://github.com/microsoft/mcp/pull/4505)]
+- In namespace mode, each namespace tool's description now lists the exact names of its available commands, such as `core_create-item`. [[#4520](https://github.com/microsoft/mcp/pull/4520)]
+
+#### Dependency Updates
+
+- Updated ModelContextProtocol and ModelContextProtocol.AspNetCore from 2.2.0 to 2.4.1. [[#4362](https://github.com/microsoft/mcp/pull/4362)]
+- Updated shared non-Azure production dependencies within their existing major versions. [[#4318](https://github.com/microsoft/mcp/pull/4318)]
+- Updated Microsoft.Identity.Web and Microsoft.Identity.Web.Azure from 4.6.0 to 4.16.1 and Microsoft.Identity.Abstractions from 11.2.0 to 12.7.0 to address [GHSA-699m-v2jh-245p](https://github.com/advisories/GHSA-699m-v2jh-245p). [[#4501](https://github.com/microsoft/mcp/pull/4501)]
+
+### Fixed
+
+- Updated the Dataflow query tool (`datafactory_execute-query`) to be unavailable in read-only mode and use the server's confirmation flow by default. [[#4575](https://github.com/microsoft/mcp/pull/4575)]
+- Apply shared HTTP client protections in Fabric MCP and harden OneLake REST paths, Graph filters, and long-running operation locations. [[#4572](https://github.com/microsoft/mcp/pull/4572)]
+
 ## 1.9.0 (2026-11-30)
 
 ### Changed
