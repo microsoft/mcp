@@ -6,7 +6,7 @@
     This script executes 'azmcp tools list', extracts metadata for each tool,
     and updates the azmcp-commands.md file by adding metadata information above
     each tool command. Maintains the existing format, schema, and order.
-    Supports CLI examples and MCP-only paragraphs introduced by a backticked tool name.
+    Supports CLI examples and MCP-only paragraphs introduced by a tool name in backticks.
     
 .PARAMETER AzmcpPath
     Path to the azmcp.exe executable. Default: ..\..\servers\Azure.Mcp.Server\src\bin\Debug\net10.0\azmcp.exe
@@ -150,7 +150,7 @@ $removedCount = 0
 while ($i -lt $docLines.Count) {
     $line = $docLines[$i]
     
-    # Remove generated CLI comments and MCP blockquotes before rebuilding them.
+    # Remove generated CLI comments and MCP block quotes before rebuilding them.
     # We'll regenerate all metadata lines to ensure they're correct
     if ($line -match '^(#|>)?\s*(✅|❌)\s+(Destructive|Idempotent|Openworld|OpenWorld|Readonly|ReadOnly|Secret|Localrequired|LocalRequired)') {
         Write-Verbose "Removing existing metadata line: $line"
