@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Security;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -498,9 +499,10 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
         // Create the time filter
         DateTimeOffset startDate = DateTimeOffset.UtcNow.AddHours(-hours).ToUniversalTime();
         DateTimeOffset endDate = DateTimeOffset.UtcNow;
+        string escapedResourceId = resourceId.Replace("'", "''", StringComparison.Ordinal);
         string filter = $"eventTimestamp ge '{startDate:yyyy-MM-ddTHH:mm:ss.fffZ}' " +
                        $"and eventTimestamp le '{endDate:yyyy-MM-ddTHH:mm:ss.fffZ}' " +
-                       $"and resourceId eq '{resourceId}'";
+                       $"and resourceId eq '{escapedResourceId}'";
 
         if (eventLevel != null)
         {
@@ -526,7 +528,9 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
 
     private async Task<ActivityLogListResponse> MakeActivityLogRequestAsync(string url, string token, CancellationToken cancellationToken)
     {
-        using HttpRequestMessage httpRequest = new(HttpMethod.Get, url);
+        Uri requestUri = CreateAndValidateActivityLogRequestUri(url);
+
+        using HttpRequestMessage httpRequest = new(HttpMethod.Get, requestUri);
         httpRequest.Headers.Authorization = new("Bearer", token);
 
         var client = AzureService.GetClient();
@@ -617,9 +621,25 @@ public partial class MonitorService(IAzureService azureService, IResourceResolve
         return (matchingWorkspace.CustomerId, matchingWorkspace.Name);
     }
 
+    private Uri CreateAndValidateActivityLogRequestUri(string requestUrl)
+    {
+        if (!Uri.TryCreate(requestUrl, UriKind.Absolute, out Uri? requestUri))
+        {
+            throw new SecurityException("Activity Log request URL must be an absolute Azure Resource Manager URL.");
+        }
+
+        // Ensure both the initial request and every pagination nextLink target the configured cloud's ARM endpoint
+        // before attaching the ARM bearer token.
+        AzureService.ValidateAzureServiceEndpoint(
+            endpoint: requestUri.AbsoluteUri,
+            serviceType: "arm");
+
+        return requestUri;
+    }
+
     private string GetLogActivityEndpointString(string subscriptionId)
     {
-        string subscriptionPath = $"subscriptions/{subscriptionId}/providers/Microsoft.Insights/eventtypes/management/values";
+        string subscriptionPath = $"subscriptions/{Uri.EscapeDataString(subscriptionId)}/providers/Microsoft.Insights/eventtypes/management/values";
         return AzureService.CloudConfiguration.CloudType switch
         {
             AzureCloudConfiguration.AzureCloud.AzurePublicCloud => $"https://management.azure.com/{subscriptionPath}",
