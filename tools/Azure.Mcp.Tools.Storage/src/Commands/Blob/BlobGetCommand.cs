@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization.Metadata;
 using Azure.Mcp.Tools.Storage.Models;
 using Azure.Mcp.Tools.Storage.Options.Blob;
 using Azure.Mcp.Tools.Storage.Services;
@@ -26,7 +27,7 @@ namespace Azure.Mcp.Tools.Storage.Commands.Blob;
         The prefix is ignored if a blob is specified. Do not combine --cursor or --delimiter with --blob.
 
         Required: --account, --container
-        Optional: --blob, --tenant, --prefix, --delimiter, --cursor
+        Optional: --blob, --tenant, --prefix, --delimiter, --cursor, --select
 
         Returns: blob name, size, lastModified, contentType, contentHash, metadata, and blob properties.
         Hierarchical listings also return prefixes (virtual directory paths).
@@ -44,6 +45,10 @@ public sealed class BlobGetCommand(ILogger<BlobGetCommand> logger, IStorageServi
 {
     private readonly ILogger<BlobGetCommand> _logger = logger;
     private readonly IStorageService _storageService = storageService;
+
+    public override JsonTypeInfo<BlobGetCommandResult>? ResultTypeInfo => StorageJsonContext.Default.BlobGetCommandResult;
+
+    protected override string SelectableCollectionProperty => "blobs";
 
     public override void ValidateOptions(BlobGetOptions options, ValidationResult validationResult)
     {
@@ -87,9 +92,7 @@ public sealed class BlobGetCommand(ILogger<BlobGetCommand> logger, IStorageServi
                     options.Tenant,
                     cancellationToken);
 
-                context.Response.Results = ResponseResult.Create(
-                    new BlobGetCommandResult(page.Blobs, cursor.Encode(page.NextCursor), page.Prefixes),
-                    StorageJsonContext.Default.BlobGetCommandResult);
+                SetResult(context, new BlobGetCommandResult(page.Blobs, cursor.Encode(page.NextCursor), page.Prefixes));
                 return context.Response;
             }
 
@@ -103,8 +106,7 @@ public sealed class BlobGetCommand(ILogger<BlobGetCommand> logger, IStorageServi
                 cancellationToken
             );
 
-            context.Response.Results = ResponseResult.Create(
-                new BlobGetCommandResult(details.Blobs ?? [], cursor.Encode(details.NextCursor)), StorageJsonContext.Default.BlobGetCommandResult);
+            SetResult(context, new BlobGetCommandResult(details.Blobs ?? [], cursor.Encode(details.NextCursor)));
             return context.Response;
         }
         catch (Exception ex)

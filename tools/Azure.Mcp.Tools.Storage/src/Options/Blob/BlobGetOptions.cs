@@ -6,7 +6,7 @@ using Microsoft.Mcp.Core.Options;
 
 namespace Azure.Mcp.Tools.Storage.Options.Blob;
 
-public class BlobGetOptions : ICursorOption
+public class BlobGetOptions : ICursorOption, ISelectOption
 {
     [Option(Description = ICursorOption.CursorDescription)]
     public string? Cursor { get; set; }
@@ -29,4 +29,6 @@ public class BlobGetOptions : ICursorOption
     [Option(Description = OptionDescriptions.Tenant)]
     public string? Tenant { get; set; }
 
+    [Option(Description = "Comma-separated list of response fields to include in the output. If not specified all fields will be included.")]
+    public string? Select { get; set; }
 }

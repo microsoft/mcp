@@ -311,6 +311,31 @@ File: `src/Commands/{Toolset}JsonContext.cs`
 
 Register `{Resource}{Operation}Command.{Resource}{Operation}CommandResult` (and any other type explicitly passed to `JsonSerializer` / `JsonTypeInfo`) in the toolset's single `JsonSerializerContext`, sorted by ordinal resolved type name, with `CamelCase` + `WhenWritingNull` defaults. The [JSON context analyzers](https://github.com/microsoft/mcp/blob/main/eng/analyzers/Microsoft.Mcp.Analyzers/README.md) (`MSMCPJSON001`–`MSMCPJSON007`) are on by default for production `src` projects under `core`, `tools`, and `servers`, so no project-file opt-in is needed. See [JSON Serialization Context](https://github.com/microsoft/mcp/blob/main/servers/Azure.Mcp.Server/docs/new-command.md#json-serialization-context) for the canonical template and analyzer rules.
 
+### Optional response field selection
+
+Use the shared `--select` option only when callers benefit from limiting response fields. The command must override `ResultTypeInfo` with its source-generated result metadata, and its options class must implement `ISelectOption`:
+
+```csharp
+using Azure.Mcp.Core.Options;
+using Microsoft.Mcp.Core.Options;
+
+public class {Resource}{Operation}Options : ISubscriptionOption, ISelectOption
+{
+    // Other command options...
+
+    [Option(Description = "Comma-separated list of response fields to include in the output. If not specified all fields will be included.")]
+    public string? Select { get; set; }
+}
+```
+
+`ISelectOption` defines the `Select` contract, not its `[Option]` metadata. Every implementing options class must add `[Option]` to the property; use the standard description above or provide tool-specific wording. Core appends the serialized response field names (including naming-policy and `JsonPropertyName` results) to that description.
+
+For tools supporting `--select`, Core advertises selectable fields as optional in `outputSchema` so filtered structured results remain valid. Wrapper properties and nested-object requirements remain unchanged.
+
+Selection is case-insensitive, trims whitespace around comma-separated names, and rejects empty selections, unknown names, and nested paths before the command executes. It filters top-level object fields; for a collection or a result object with one collection property, it filters each item while preserving the collection wrapper. Selected nested objects remain intact. Add unit tests for filtered fields, invalid names (and verify the service is not called), and the unchanged response when `--select` is omitted. See [`docs/output-schema-migration.md`](https://github.com/microsoft/mcp/blob/main/docs/output-schema-migration.md#optional-response-field-selection) for response-shape details.
+
+For a result object with pagination metadata alongside the collection, override `SelectableCollectionProperty` with the serialized collection property name.
+
 ### 1e. Register Command
 
 File: `src/{Toolset}Setup.cs`

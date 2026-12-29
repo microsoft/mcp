@@ -6146,7 +6146,8 @@ azmcp storage blob get --account <account> \
                            [--blob <blob>] \
                            [--prefix <prefix>] \
                            [--delimiter <delimiter>] \
-                           [--cursor <nextCursor>]
+                           [--cursor <nextCursor>] \
+                           [--select <fields>]
 
 # Upload a file to a Storage blob
 # ❌ Destructive | ❌ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ✅ LocalRequired
@@ -6155,6 +6156,13 @@ azmcp storage blob upload --account <account> \
                           --blob <blob> \
                           --local-file-path <path-to-local-file>
 ```
+
+Use `--select name,contentLength` to return only those top-level fields for each blob while retaining
+the `blobs` array and any `nextCursor` and `prefixes` values. Field names are case-insensitive, and
+whitespace around names is ignored. Nested objects such as `metadata` are retained in full when
+selected. Omit `--select` to include all fields;
+empty values, unknown fields, and nested paths are rejected. The parameter description lists the
+available JSON field names.
 
 ##### Blob Get Listing Parameters
 
