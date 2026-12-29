@@ -634,6 +634,41 @@ public class CommandFactoryToolLoaderTests
         await command.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData("direct", false)]
+    [InlineData("namespace", false)]
+    [InlineData("consolidated", false)]
+    [InlineData("single", false)]
+    [InlineData("direct", true)]
+    public async Task StructuredOnly_RuntimeRejectsInvalidArrayArgumentsBeforeConfirmation(string route, bool collection)
+    {
+        var command = CreateProtectedCommand();
+        var definition = new Command("protected_send");
+        definition.Options.Add(collection ? new Option<int[]>("--value") : new Option<string>("--value"));
+        command.GetCommand().Returns(definition);
+        await using var loader = CreateProtectedLoader(route, command);
+        using var activity = new Activity("test");
+        var runtime = CreateRuntime(loader, activity);
+        var request = CreateProtectedRequest(route);
+        using var json = JsonDocument.Parse(collection ? """{"value":[[1]]}""" : """{"value":[1]}""");
+        var arguments = request.Params!.Arguments!;
+        if (route == "direct")
+        {
+            arguments["value"] = json.RootElement.GetProperty("value");
+        }
+        else
+        {
+            arguments["parameters"] = json.RootElement;
+        }
+
+        var result = await runtime.CallToolHandler(request, TestContext.Current.CancellationToken);
+
+        AssertProtectedError(result, "InvalidArguments", category: "validation");
+        Assert.Equal("See structuredContent for the command outcome.", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+        await request.Server.DidNotReceiveWithAnyArgs().SendRequestAsync(default!, Arg.Any<CancellationToken>());
+        await command.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, default!, Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task StructuredOnly_DoesNotReuseCapabilityFromPreviousRequest()
     {

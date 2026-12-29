@@ -488,7 +488,8 @@ public sealed class NamespaceToolLoader(
             }
             else
             {
-                if (!realCommand.TryParseFromDictionary(parameters, out commandOptions, out var parseErrors))
+                if (!realCommand.TryParseFromDictionary(parameters, out commandOptions, out var parseErrors,
+                    validateArrayShape: structuredCommand is not null))
                 {
                     RecordToolFailure(activity, ToolFailureReason.InvalidArguments);
                     if (cmd is IStructuredContentCommand)

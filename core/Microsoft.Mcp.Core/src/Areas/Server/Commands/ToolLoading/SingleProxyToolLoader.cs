@@ -600,7 +600,8 @@ public sealed class SingleProxyToolLoader(
             }
             else
             {
-                if (!realCommand.TryParseFromDictionary(jsonElementParameters, out commandOptions, out var parseErrors))
+                if (!realCommand.TryParseFromDictionary(jsonElementParameters, out commandOptions, out var parseErrors,
+                    validateArrayShape: baseCommand is IStructuredContentCommand))
                 {
                     RecordToolFailure(activity, ToolFailureReason.InvalidArguments);
                     if (baseCommand is IStructuredContentCommand)

@@ -227,7 +227,8 @@ public sealed class CommandFactoryToolLoader(
         }
         else
         {
-            if (!realCommand.TryParseFromDictionary(request.Params.Arguments, out commandOptions, out var parseErrors))
+            if (!realCommand.TryParseFromDictionary(request.Params.Arguments, out commandOptions, out var parseErrors,
+                validateArrayShape: command is IStructuredContentCommand))
             {
                 RecordToolFailure(activity, ToolFailureReason.InvalidArguments);
                 if (command is IStructuredContentCommand)

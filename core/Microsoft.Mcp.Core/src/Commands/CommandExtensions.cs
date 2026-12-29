@@ -26,7 +26,15 @@ public static class CommandExtensions
         this Command command,
         IDictionary<string, JsonElement>? arguments,
         out ParseResult? parseResult,
-        out string? parseError)
+        out string? parseError) =>
+        command.TryParseFromDictionary(arguments, out parseResult, out parseError, validateArrayShape: false);
+
+    internal static bool TryParseFromDictionary(
+        this Command command,
+        IDictionary<string, JsonElement>? arguments,
+        out ParseResult? parseResult,
+        out string? parseError,
+        bool validateArrayShape)
     {
         parseError = null;
 
@@ -66,8 +74,17 @@ public static class CommandExtensions
                 continue;
             }
 
-            // Handle arrays for options that accept multiple values (collections)
-            if (value.ValueKind == JsonValueKind.Array && IsArrayOption(option))
+            bool isArray = value.ValueKind == JsonValueKind.Array;
+            bool isCollectionArgument = isArray && IsArrayOption(option);
+            if (validateArrayShape && isArray
+                && (!isCollectionArgument || value.EnumerateArray().Any(item => item.ValueKind == JsonValueKind.Array)))
+            {
+                parseResult = null;
+                parseError = "The command arguments contain an unsupported array shape.";
+                return false;
+            }
+
+            if (isCollectionArgument)
             {
                 foreach (var arrayElement in value.EnumerateArray())
                 {
