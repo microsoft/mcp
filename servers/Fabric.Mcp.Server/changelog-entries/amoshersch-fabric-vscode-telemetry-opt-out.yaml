@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed the VS Code extension so that turning off telemetry in VS Code also turns it off in the Fabric MCP Server."

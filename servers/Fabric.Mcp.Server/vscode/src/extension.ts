@@ -91,10 +91,10 @@ export function activate(context: vscode.ExtensionContext) {
 
 
                 // Honor VS Code telemetry settings
-                // Only set FABRIC_MCP_COLLECT_TELEMETRY if telemetry is disabled
+                // Only set AZURE_MCP_COLLECT_TELEMETRY if telemetry is disabled
                 const env: Record<string, string | number | null> = {};
                 if (!vscode.env.isTelemetryEnabled) {
-                    env.FABRIC_MCP_COLLECT_TELEMETRY = 'false';
+                    env.AZURE_MCP_COLLECT_TELEMETRY = 'false';
                 }
 
                 return [
