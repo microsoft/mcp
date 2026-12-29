@@ -1,12 +1,14 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Globalization;
 using System.Net;
 using Azure.Mcp.Tools.ServiceBus.Options.Queue;
 using Azure.Mcp.Tools.ServiceBus.Services;
 using Azure.Messaging.ServiceBus;
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Models.Command;
 
 namespace Azure.Mcp.Tools.ServiceBus.Commands.Queue;
@@ -21,6 +23,7 @@ namespace Azure.Mcp.Tools.ServiceBus.Commands.Queue;
         The peek operation returns active, locked, deferred, and scheduled messages in the queue.
 
         Returns message content, properties, and metadata.  Messages remain in the queue after peeking.
+        Pass nextCursor with the same arguments to continue browsing. A cursor gives a resume position, not a snapshot or a guarantee of more messages.
         """,
     OperationPlane = ToolOperationPlane.Data,
     Destructive = false,
@@ -39,14 +42,21 @@ public sealed class QueuePeekCommand(ILogger<QueuePeekCommand> logger, IServiceB
     {
         try
         {
+            var maxMessages = options.MaxMessages ?? 1;
+            var cursor = new PaginationCursor(Id, options.Namespace, options.Queue, options.Tenant,
+                maxMessages.ToString(CultureInfo.InvariantCulture));
             var messages = await _serviceBusService.PeekQueueMessages(
                 options.Namespace,
                 options.Queue,
-                options.MaxMessages ?? 1,
+                maxMessages,
+                PeekPagination.Decode(cursor, options.Cursor),
                 options.Tenant,
                 cancellationToken);
 
-            context.Response.Results = ResponseResult.Create(new(messages ?? []), ServiceBusJsonContext.Default.QueuePeekCommandResult);
+            messages ??= [];
+            context.Response.Results = ResponseResult.Create(
+                new(messages) { NextCursor = PeekPagination.Encode(cursor, messages) },
+                ServiceBusJsonContext.Default.QueuePeekCommandResult);
         }
         catch (Exception ex)
         {
@@ -70,5 +80,8 @@ public sealed class QueuePeekCommand(ILogger<QueuePeekCommand> logger, IServiceB
         _ => base.GetStatusCode(ex)
     };
 
-    public sealed record QueuePeekCommandResult(List<ServiceBusReceivedMessage> Messages);
+    public sealed record QueuePeekCommandResult(List<ServiceBusReceivedMessage> Messages)
+    {
+        public string? NextCursor { get; init; }
+    }
 }
