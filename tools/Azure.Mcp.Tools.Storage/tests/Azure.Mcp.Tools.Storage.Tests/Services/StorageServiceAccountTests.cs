@@ -11,6 +11,7 @@ using Azure.Mcp.Tools.Storage.Commands;
 using Azure.Mcp.Tools.Storage.Services;
 using Azure.Mcp.Tools.Storage.Services.Models;
 using Azure.ResourceManager;
+using Microsoft.Mcp.Core.Services.Host;
 using NSubstitute;
 using Xunit;
 
@@ -93,7 +94,7 @@ public class StorageServiceAccountTests
         credential.GetTokenAsync(Arg.Any<TokenRequestContext>(), Arg.Any<CancellationToken>())
             .Returns(new AccessToken("test-token", DateTimeOffset.UtcNow.AddHours(1)));
         azureService.GetTokenCredentialAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(credential);
-        var service = new StorageService(azureService);
+        var service = new StorageService(azureService, Substitute.For<IFileSystem>());
 
         var result = await service.CreateStorageAccount(
             "testaccount", "test-rg", "eastus", subscription,

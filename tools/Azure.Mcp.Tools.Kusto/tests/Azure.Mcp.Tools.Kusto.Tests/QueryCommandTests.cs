@@ -4,11 +4,15 @@
 using System.Net;
 using System.Reflection;
 using System.Text.Json;
+using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.Kusto.Commands;
 using Azure.Mcp.Tools.Kusto.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Services.Host;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
@@ -69,6 +73,74 @@ public sealed class QueryCommandTests : SubscriptionCommandUnitTestsBase<QueryCo
         var actualJson = result.Items[0].ToString();
         var expectedJsonText = expectedJson[0].ToString();
         Assert.Equal(expectedJsonText, actualJson);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_HttpMode_ClusterUriWithoutSubscription_ExecutesQuery()
+    {
+        UseHttpSubscriptionResolver();
+        const string clusterUri = "https://mycluster.kusto.windows.net";
+        const string query = "StormEvents | take 1";
+        Service.QueryItemsAsync(clusterUri, "db1", query, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        var response = await ExecuteCommandAsync("--cluster-uri", clusterUri, "--database", "db1", "--query", query);
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        await Service.Received(1).QueryItemsAsync(
+            clusterUri, "db1", query, Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_HttpMode_ClusterNameWithSubscription_ExecutesQuery()
+    {
+        UseHttpSubscriptionResolver();
+        const string query = "StormEvents | take 1";
+        Service.QueryItemsAsync("sub1", "mycluster", "db1", query, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        var response = await ExecuteCommandAsync(
+            "--subscription", "sub1", "--cluster", "mycluster", "--database", "db1", "--query", query);
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        await Service.Received(1).QueryItemsAsync(
+            "sub1", "mycluster", "db1", query, Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_HttpMode_ClusterNameWithoutSubscription_ReturnsBadRequest()
+    {
+        UseHttpSubscriptionResolver();
+
+        var response = await ExecuteCommandAsync(
+            "--cluster", "mycluster", "--database", "db1", "--query", "StormEvents | take 1");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("subscription", response.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("cluster-uri", response.Message, StringComparison.OrdinalIgnoreCase);
+        await Service.DidNotReceiveWithAnyArgs().QueryItemsAsync(
+            default!, default!, default!, default!, default!, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_LocalMode_ClusterNameWithoutSubscription_UsesDefaultSubscription()
+    {
+        var fileSystem = Substitute.For<IFileSystem>();
+        fileSystem.IsAccessAllowed.Returns(true);
+        var environment = Substitute.For<IEnvironmentVariables>();
+        environment.IsAccessAllowed.Returns(true);
+        environment.GetEnvironmentVariable("AZURE_SUBSCRIPTION_ID").Returns("local-sub");
+        Services.AddSingleton<ISubscriptionResolver>(new SubscriptionResolver(fileSystem, environment));
+        const string query = "StormEvents | take 1";
+        Service.QueryItemsAsync("local-sub", "mycluster", "db1", query, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        var response = await ExecuteCommandAsync(
+            "--cluster", "mycluster", "--database", "db1", "--query", query);
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        await Service.Received(1).QueryItemsAsync(
+            "local-sub", "mycluster", "db1", query, Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -161,5 +233,12 @@ public sealed class QueryCommandTests : SubscriptionCommandUnitTestsBase<QueryCo
         Assert.Equal("Management command '.drop' is not allowed in queries for security reasons.", response.Message);
         await Service.DidNotReceive().QueryItemsAsync(
             "https://mycluster.kusto.windows.net", "db1", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    private void UseHttpSubscriptionResolver()
+    {
+        var configuration = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration { Transport = "http" });
+        Services.AddSingleton<ISubscriptionResolver>(
+            new SubscriptionResolver(new FileSystem(configuration), new EnvironmentVariables(configuration)));
     }
 }

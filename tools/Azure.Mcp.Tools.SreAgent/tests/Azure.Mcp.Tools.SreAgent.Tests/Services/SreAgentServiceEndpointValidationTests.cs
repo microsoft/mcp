@@ -7,6 +7,7 @@ using Azure.Mcp.Tests.Helpers;
 using Azure.Mcp.Tools.SreAgent.Services;
 using Azure.ResourceManager;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Mcp.Core.Services.Host;
 using NSubstitute;
 using Xunit;
 
@@ -106,5 +107,5 @@ public class SreAgentServiceEndpointValidationTests
     }
 
     private static SreAgentService CreateService(IAzureService azureService) =>
-        new(azureService, NullLogger<SreAgentService>.Instance);
+        new(azureService, NullLogger<SreAgentService>.Instance, Substitute.For<IEnvironmentVariables>());
 }

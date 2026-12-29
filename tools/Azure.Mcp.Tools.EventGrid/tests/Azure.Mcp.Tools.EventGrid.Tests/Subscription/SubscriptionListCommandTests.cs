@@ -4,6 +4,7 @@
 using System.Net;
 using Azure.Core;
 using Azure.Mcp.Core.Services.Azure;
+using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tests.Helpers;
 using Azure.Mcp.Tools.EventGrid.Commands;
@@ -12,7 +13,9 @@ using Azure.Mcp.Tools.EventGrid.Services;
 using Azure.ResourceManager.Models;
 using Azure.ResourceManager.Resources.Models;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Services.Host;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
@@ -96,6 +99,97 @@ public class SubscriptionListCommandTests : SubscriptionCommandUnitTestsBase<Sub
         Assert.NotNull(result.Subscriptions);
         Assert.Single(result.Subscriptions);
         Assert.Equal("filtered-subscription", result.Subscriptions.First().Name);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_HttpMode_TopicOnly_SearchesAllAccessibleSubscriptions()
+    {
+        var configuration = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration { Transport = "http" });
+        Services.AddSingleton<ISubscriptionResolver>(
+            new SubscriptionResolver(new FileSystem(configuration), new EnvironmentVariables(configuration)));
+        _azureService.GetSubscriptions("tenant1", Arg.Any<CancellationToken>())
+            .Returns([
+                ResourceManagerModelFactory.SubscriptionData(subscriptionId: "sub1", displayName: "First"),
+                ResourceManagerModelFactory.SubscriptionData(subscriptionId: "sub2", displayName: "Second")
+            ]);
+        Service.GetSubscriptionsAsync("sub1", "rg1", "topic1", "eastus", "tenant1", Arg.Any<CancellationToken>())
+            .Returns([new("event-sub1", "Microsoft.EventGrid/eventSubscriptions", null, null, null, null, null, null, null, null, null)]);
+        Service.GetSubscriptionsAsync("sub2", "rg1", "topic1", "eastus", "tenant1", Arg.Any<CancellationToken>())
+            .Returns([new("event-sub2", "Microsoft.EventGrid/eventSubscriptions", null, null, null, null, null, null, null, null, null)]);
+
+        var response = await ExecuteCommandAsync(
+            "--topic", "topic1", "--resource-group", "rg1", "--location", "eastus", "--tenant", "tenant1");
+
+        var result = ValidateAndDeserializeResponse(response, EventGridJsonContext.Default.SubscriptionListCommandResult);
+        Assert.Equal(["event-sub1", "event-sub2"], result.Subscriptions.Select(subscription => subscription.Name));
+        await _azureService.Received(1).GetSubscriptions("tenant1", Arg.Any<CancellationToken>());
+        await Service.Received(1).GetSubscriptionsAsync("sub1", "rg1", "topic1", "eastus", "tenant1", Arg.Any<CancellationToken>());
+        await Service.Received(1).GetSubscriptionsAsync("sub2", "rg1", "topic1", "eastus", "tenant1", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_HttpMode_TopicWithExplicitSubscription_SearchesOnlyThatSubscription()
+    {
+        var configuration = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration { Transport = "http" });
+        Services.AddSingleton<ISubscriptionResolver>(
+            new SubscriptionResolver(new FileSystem(configuration), new EnvironmentVariables(configuration)));
+        Service.GetSubscriptionsAsync("sub1", null, "topic1", null, null, Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        var response = await ExecuteCommandAsync("--topic", "topic1", "--subscription", "sub1");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        await Service.Received(1).GetSubscriptionsAsync("sub1", null, "topic1", null, null, Arg.Any<CancellationToken>());
+        await _azureService.DidNotReceiveWithAnyArgs().GetSubscriptions(default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_HttpMode_WithoutTopicOrSubscription_ReturnsBadRequest()
+    {
+        var configuration = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration { Transport = "http" });
+        Services.AddSingleton<ISubscriptionResolver>(
+            new SubscriptionResolver(new FileSystem(configuration), new EnvironmentVariables(configuration)));
+
+        var response = await ExecuteCommandAsync("");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("--subscription or --topic", response.Message, StringComparison.OrdinalIgnoreCase);
+        await _azureService.DidNotReceiveWithAnyArgs().GetSubscriptions(default, TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData("default")]
+    [InlineData("<subscription>")]
+    public async Task ExecuteAsync_HttpMode_TopicWithPlaceholderSubscription_ReturnsBadRequest(string subscription)
+    {
+        var configuration = Microsoft.Extensions.Options.Options.Create(new ServerRuntimeConfiguration { Transport = "http" });
+        Services.AddSingleton<ISubscriptionResolver>(
+            new SubscriptionResolver(new FileSystem(configuration), new EnvironmentVariables(configuration)));
+
+        var response = await ExecuteCommandAsync("--topic", "topic1", "--subscription", subscription);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("subscription", response.Message, StringComparison.OrdinalIgnoreCase);
+        await _azureService.DidNotReceiveWithAnyArgs().GetSubscriptions(default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_LocalMode_TopicOnly_UsesDefaultSubscription()
+    {
+        var fileSystem = Substitute.For<IFileSystem>();
+        fileSystem.IsAccessAllowed.Returns(true);
+        var environment = Substitute.For<IEnvironmentVariables>();
+        environment.IsAccessAllowed.Returns(true);
+        environment.GetEnvironmentVariable("AZURE_SUBSCRIPTION_ID").Returns("local-sub");
+        Services.AddSingleton<ISubscriptionResolver>(new SubscriptionResolver(fileSystem, environment));
+        Service.GetSubscriptionsAsync("local-sub", null, "topic1", null, null, Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        var response = await ExecuteCommandAsync("--topic", "topic1");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        await Service.Received(1).GetSubscriptionsAsync("local-sub", null, "topic1", null, null, Arg.Any<CancellationToken>());
+        await _azureService.DidNotReceiveWithAnyArgs().GetSubscriptions(default, TestContext.Current.CancellationToken);
     }
 
     [Fact]

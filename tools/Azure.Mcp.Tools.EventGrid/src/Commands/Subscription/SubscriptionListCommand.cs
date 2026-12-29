@@ -39,7 +39,10 @@ public sealed class SubscriptionListCommand(
     public override void PostBindOptions(SubscriptionListOptions options)
     {
         base.PostBindOptions(options);
-        options.Subscription = _subscriptionResolver.ResolveSubscription(options.Subscription);
+        // Let validation decide whether a subscription is required for the selected topic scope.
+        options.Subscription = string.IsNullOrEmpty(options.Subscription)
+            ? _subscriptionResolver.GetDefaultSubscriptionId()
+            : _subscriptionResolver.ResolveSubscription(options.Subscription);
     }
 
     public override void ValidateOptions(SubscriptionListOptions options, ValidationResult validationResult)
