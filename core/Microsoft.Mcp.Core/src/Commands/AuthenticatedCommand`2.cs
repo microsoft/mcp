@@ -47,6 +47,8 @@ public abstract class AuthenticatedCommand<
         OnBehalfOfUserTokenRequiredException => HttpStatusCode.Forbidden,
         HostAccessDeniedException => HttpStatusCode.Forbidden,
         RequestFailedException rfEx => (HttpStatusCode)rfEx.Status,
+        // A service that wraps an Azure 401 or 403 keeps it as the inner exception.
+        UnauthorizedAccessException { InnerException: RequestFailedException { Status: 401 or 403 } innerRfEx } => (HttpStatusCode)innerRfEx.Status,
         MsalServiceException msalServiceEx => (HttpStatusCode)msalServiceEx.StatusCode,
         HttpRequestException httpEx => httpEx.StatusCode ?? HttpStatusCode.ServiceUnavailable,
         InvalidOperationException => HttpStatusCode.UnprocessableEntity,

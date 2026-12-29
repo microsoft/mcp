@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using Azure;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AzureBackup.Models;
 using Azure.Mcp.Tools.AzureBackup.Options.Vault.PrivateEndpoint;
@@ -102,6 +103,8 @@ public sealed class PrivateEndpointCreateCommand(
         NotSupportedException => HttpStatusCode.BadRequest,
         InvalidOperationException => HttpStatusCode.BadRequest,
         ArgumentException or FormatException => HttpStatusCode.BadRequest,
+        // Vault-type detection wraps the denied Azure probe; keep its 401/403.
+        UnauthorizedAccessException { InnerException: RequestFailedException { Status: 401 or 403 } innerRfEx } => (HttpStatusCode)innerRfEx.Status,
         UnauthorizedAccessException => HttpStatusCode.Forbidden,
         RequestFailedException reqEx => (HttpStatusCode)reqEx.Status,
         _ => base.GetStatusCode(ex)

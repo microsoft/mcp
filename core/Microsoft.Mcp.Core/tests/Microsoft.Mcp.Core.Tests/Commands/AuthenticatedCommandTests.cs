@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using Azure;
 using Azure.Identity;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Models.Command;
@@ -92,5 +93,26 @@ public sealed class AuthenticatedCommandTests
 
         Assert.Equal(HttpStatusCode.Forbidden, command.InvokeGetStatusCode(ex));
         Assert.Equal(ex.Message, command.InvokeGetErrorMessage(ex));
+    }
+
+    [Theory]
+    [InlineData(401, HttpStatusCode.Unauthorized)]
+    [InlineData(403, HttpStatusCode.Forbidden)]
+    public void GetStatusCode_UnauthorizedAccessWrappingAzureAuthFailure_ReturnsAzureStatus(int status, HttpStatusCode expected)
+    {
+        var command = new AuthTestCommand();
+        var ex = new UnauthorizedAccessException("Authorization failed.", new RequestFailedException(status, "denied"));
+
+        Assert.Equal(expected, command.InvokeGetStatusCode(ex));
+    }
+
+    [Fact]
+    public void GetStatusCode_UnauthorizedAccessWithoutAzureStatus_ReturnsInternalServerError()
+    {
+        var command = new AuthTestCommand();
+
+        Assert.Equal(HttpStatusCode.InternalServerError, command.InvokeGetStatusCode(new UnauthorizedAccessException("Access to the path is denied.")));
+        Assert.Equal(HttpStatusCode.InternalServerError, command.InvokeGetStatusCode(
+            new UnauthorizedAccessException("Authorization failed.", new RequestFailedException(500, "server error"))));
     }
 }

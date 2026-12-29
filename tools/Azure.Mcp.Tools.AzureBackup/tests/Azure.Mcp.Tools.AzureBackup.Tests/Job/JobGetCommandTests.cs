@@ -163,6 +163,27 @@ public class JobGetCommandTests : SubscriptionCommandUnitTestsBase<JobGetCommand
         Assert.Contains("Test error", response.Message);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task ExecuteAsync_VaultDetectionDenied_ReturnsAzureAuthStatus(HttpStatusCode status)
+    {
+        // The service wraps the denied vault-type probe; the command must report its 401/403, not a 500.
+        Service.ListJobsAsync(
+            Arg.Is("v"), Arg.Is("rg"), Arg.Is("sub"), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new UnauthorizedAccessException(
+                "Authorization failed for vault 'v'.",
+                new RequestFailedException((int)status, "denied")));
+
+        var response = await ExecuteCommandAsync(
+            "--subscription", "sub",
+            "--vault", "v",
+            "--resource-group", "rg");
+
+        Assert.Equal(status, response.Status);
+        Assert.Contains("Authorization failed", response.Message);
+    }
+
     [Fact]
     public async Task ExecuteAsync_HandlesNotFound()
     {
