@@ -148,7 +148,19 @@ public sealed class MonitorServiceActivityLogTests
     {
         var payload = new JsonObject
         {
-            ["value"] = new JsonArray(new JsonObject { ["description"] = description })
+            ["value"] = new JsonArray(new JsonObject
+            {
+                ["description"] = description,
+                ["resourceId"] = $"/subscriptions/{SubscriptionId}/resourceGroups/rg1/providers/Microsoft.Compute/virtualMachines/vm1",
+                ["operationName"] = new JsonObject
+                {
+                    ["value"] = "Microsoft.Compute/virtualMachines/write",
+                    ["localizedValue"] = "Create or Update Virtual Machine"
+                },
+                ["level"] = "Informational",
+                ["eventTimestamp"] = "2026-01-01T00:00:00Z",
+                ["properties"] = new JsonObject()
+            })
         };
         if (nextLink is not null)
         {
