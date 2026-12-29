@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed Optimization tools to escape single quotes and backslashes in KQL string literals with backslashes so `--subscription` and `--resource-id` values containing `'` or `\\` stay inside the string literal."

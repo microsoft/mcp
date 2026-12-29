@@ -12,6 +12,7 @@ using System.Xml;
 using Azure.Core;
 using Azure.Mcp.Tools.Optimization.Models;
 using Microsoft.Extensions.Logging;
+using Microsoft.Mcp.Core.Helpers;
 
 namespace Azure.Mcp.Tools.Optimization.Services;
 
@@ -244,7 +245,7 @@ internal sealed class OptimizationMonitorClient(
             let endTime = datetime({endTime.UtcDateTime:O});
             InsightsMetrics
             | where TimeGenerated >= startTime and TimeGenerated < endTime
-            | where _ResourceId =~ '{EscapeKqlString(resourceId)}'
+            | where _ResourceId =~ '{KqlSanitizer.EscapeStringValue(resourceId)}'
             | where Origin == "vm.azm.ms"
             | where Namespace == "Memory" and Name == "AvailableMB"
             | extend TotalMB = todouble(todynamic(Tags)["vm.azm.ms/memorySizeMB"])
@@ -312,8 +313,6 @@ internal sealed class OptimizationMonitorClient(
             destination[pair.Key] = pair.Value;
         }
     }
-
-    private static string EscapeKqlString(string value) => value.Replace("'", "''", StringComparison.Ordinal);
 
     private static string BuildLogsQueryBody(string query, string timespan)
     {
