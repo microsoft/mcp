@@ -200,6 +200,35 @@ test("vallyConfig points the MCP server at the binary under test", () => {
     assert.deepEqual([server.command, server.args, server.env.AZURE_MCP_COLLECT_TELEMETRY], ["/tmp/azmcp", ["server", "start"], "false"]);
 });
 
+test("healthy control names must be unique and match an evaluated stimulus", async () => {
+    const run = spec();
+    run.evaluations.healthyControls = ["missing", "missing"];
+    assert.throws(() => validateSpec(run), /healthyControls/);
+    run.evaluations.healthyControls = ["missing"];
+    const repo = fileURLToPath(new URL("../../../", import.meta.url));
+    await assert.rejects(runHillclimb({ spec: run, repo, dryRun: true }, {
+        inspect: () => [{ stimuli: ["other"] }],
+    }), /Unknown healthy control stimulus: missing/);
+});
+
+test("decide rejects a healthy control regression hidden by gains in the same scenario", () => {
+    const trials = (healthy, first, second) => [
+        { ...trial("shared", healthy), stimulus: "healthy" },
+        { ...trial("shared", first), stimulus: "fault 1" },
+        { ...trial("shared", second), stimulus: "fault 2" },
+    ];
+    const before = trials(true, false, false);
+    const after = trials(false, true, true);
+    const baseline = summarize(before, ["healthy"]);
+    const decision = decide(baseline, baseline, summarize(after, ["healthy"]), spec());
+    assert.equal(decision.retained, false);
+    assert.match(decision.reasons[0], /healthyControls.*healthy/);
+    const improved = summarize(trials(true, true, false), ["healthy"]);
+    assert.equal(decide(baseline, baseline, improved, spec()).accepted, true);
+    const unguarded = summarize(before);
+    assert.equal(decide(unguarded, unguarded, summarize(after), spec()).accepted, true);
+});
+
 test("decide rejects per-scenario regressions despite overall gains", () => {
     const baseline = summarize([trial("a", true), trial("b", false), trial("b", false)]);
     const improved = summarize([trial("a", true), trial("b", true), trial("b", false)]);

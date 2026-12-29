@@ -144,6 +144,7 @@ A candidate is **accepted** when all of these hold:
 
 - the pass rate improves by `minimumPassRateImprovementPoints`;
 - no scenario or model regresses beyond its tolerance;
+- each prompt in `evaluations.healthyControls` maintains its baseline pass rate or better per scenario and model;
 - there are no execution errors;
 - the MCP invocation rate meets `minimumMcpInvocationRate`;
 - after an earlier candidate was accepted or refined, the pass rate is no more than

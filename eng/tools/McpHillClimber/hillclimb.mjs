@@ -61,7 +61,7 @@ export function validateSpec(spec) {
     "Editable paths must explicitly identify MCP toolsets, core projects, or Azure server paths.");
     assert(spec.target.baselineRef === undefined || (typeof spec.target.baselineRef === "string" && spec.target.baselineRef.trim()),
         "target.baselineRef must be a Git ref.");
-    const { root, development, heldOut = [], params = {} } = spec.evaluations ?? {};
+    const { root, development, heldOut = [], healthyControls, params = {} } = spec.evaluations ?? {};
     assert(safeRelative(root), "evaluations.root must be a repository-relative path.");
     assert(!editable.some(prefix => `${root}/`.startsWith(prefix)),
         "target.editablePaths must not contain evaluations.root.");
@@ -69,6 +69,8 @@ export function validateSpec(spec) {
     const evaluations = [...development, ...heldOut];
     assert(Array.isArray(heldOut) && evaluations.every(safeRelative) && new Set(evaluations).size === evaluations.length,
         "Evaluation paths must be unique paths relative to evaluations.root.");
+    assert(healthyControls === undefined || uniqueStrings(healthyControls),
+        "evaluations.healthyControls must list unique, non-empty stimulus names.");
     assert(typeof params === "object" && !Array.isArray(params) &&
         Object.entries(params).every(([key, value]) => /^[A-Za-z_]\w*$/.test(key) && key !== "AGENT_ENVIRONMENT" && typeof value === "string"),
     "evaluations.params must map parameter names to strings and cannot set AGENT_ENVIRONMENT.");
@@ -160,11 +162,10 @@ function summarizeToolFailures(trials) {
     };
 }
 
-export function summarize(trials) {
+export function summarize(trials, healthyControls = []) {
     assert(trials.length > 0, "Cannot summarize empty trials.");
     const average = (items, property) => items.reduce((sum, item) => sum + Number(item[property]), 0) / items.length;
-    const group = key => Object.fromEntries([...new Set(trials.map(trial => trial[key]))].map(name => {
-        const items = trials.filter(trial => trial[key] === name);
+    const group = (key, rows = trials) => Object.fromEntries(Object.entries(Object.groupBy(rows, key)).map(([name, items]) => {
         const toolFailures = summarizeToolFailures(items);
         return [name, { count: items.length, passRate: average(items, "passed"), score: average(items, "score"), ...(toolFailures && { toolFailures }) }];
     }));
@@ -178,7 +179,9 @@ export function summarize(trials) {
         cliTrials: trials.filter(trial => trial.cliCalls).length,
         cliCalls: trials.reduce((total, trial) => total + (trial.cliCalls ?? 0), 0),
         ...(toolFailures && { toolFailures }),
-        scenarios: group("scenario"), models: group("model"),
+        scenarios: group(trial => trial.scenario), models: group(trial => trial.model),
+        healthyControls: group(trial => JSON.stringify([trial.scenario, trial.model, trial.stimulus]),
+            trials.filter(trial => healthyControls.includes(trial.stimulus))),
     };
 }
 
@@ -196,6 +199,7 @@ export function decide(baseline, incumbent, candidate, spec) {
     for (const [group, tolerance] of [
         ["scenarios", spec.acceptance.maximumScenarioRegressionPoints],
         ["models", spec.acceptance.maximumModelRegressionPoints],
+        ["healthyControls", 0],
     ]) {
         assert(JSON.stringify(Object.keys(baseline[group]).sort()) === JSON.stringify(Object.keys(candidate[group]).sort()),
             `Candidate ${group} differ from baseline.`);
@@ -472,6 +476,10 @@ export async function runHillclimb(options, dependencies = {}) {
     assert(fs.existsSync(evaluationSource), `Evaluation root not found: ${spec.evaluations.root}`);
     const inspect = dependencies.inspect ?? inspectEvaluations;
     const evaluations = inspect(evaluationSource, spec, params);
+    const { healthyControls = [] } = spec.evaluations;
+    for (const name of healthyControls) {
+        assert(evaluations.some(item => item.stimuli.includes(name)), `Unknown healthy control stimulus: ${name}`);
+    }
     const development = evaluations.filter(item => !item.heldOut), heldOut = evaluations.filter(item => item.heldOut);
     const iterations = improvementEnabled ? spec.limits.maxIterations : 0;
     const heldOutRepetitions = spec.experiment.heldOutRepetitions ?? spec.experiment.repetitions;
@@ -514,6 +522,7 @@ export async function runHillclimb(options, dependencies = {}) {
         if (patch) git(source, ["apply", "--binary", patch]);
         return source;
     };
+    const summarizeTrials = trials => summarize(trials, healthyControls);
     const runEvaluation = async (binary, items, name, repetitions = spec.experiment.repetitions) => {
         const trials = await evaluateServer({
             evaluationRoot, binary, evaluations: items, models, judgeModel, params, serverName, objective: spec.objective,
@@ -529,7 +538,7 @@ export async function runHillclimb(options, dependencies = {}) {
         const baselineBinary = await buildServer(source, path.join(directory, "baseline-build"), deadline);
         const baselineTrials = await runEvaluation(baselineBinary, development, "baseline-results");
         writeJson(path.join(directory, "baseline-trials.json"), baselineTrials);
-        report.baseline = summarize(baselineTrials);
+        report.baseline = summarizeTrials(baselineTrials);
         let incumbent = report.baseline, incumbentPatch, incumbentTrials = baselineTrials, feedbackTrials = baselineTrials, feedbackPatch;
         let previous, outcome;
         const accepted = [];
@@ -597,7 +606,7 @@ export async function runHillclimb(options, dependencies = {}) {
                 }
                 const trials = await runEvaluation(binary, development, `iteration-${iteration}-results`);
                 writeJson(path.join(artifacts, "trials.json"), trials);
-                entry.summary = summarize(trials);
+                entry.summary = summarizeTrials(trials);
                 entry.decision = decide(report.baseline, incumbent, entry.summary, spec);
                 feedbackTrials = trials;
                 feedbackPatch = patch;
@@ -629,12 +638,12 @@ export async function runHillclimb(options, dependencies = {}) {
         const finalists = [...new Set([ranked[0], accepted.at(-1)])].filter(Boolean);
         let chosen = finalists[0];
         if (chosen && heldOut.length) {
-            const before = summarize(await runEvaluation(baselineBinary, heldOut, "held-out-baseline", heldOutRepetitions));
+            const before = summarizeTrials(await runEvaluation(baselineBinary, heldOut, "held-out-baseline", heldOutRepetitions));
             const acceptance = { ...spec, acceptance: spec.heldOutAcceptance ?? spec.acceptance };
             const checked = [];
             for (const finalist of finalists) {
                 const results = `held-out-iteration-${finalist.iteration}`;
-                const after = summarize(await runEvaluation(finalist.binary, heldOut, results, heldOutRepetitions));
+                const after = summarizeTrials(await runEvaluation(finalist.binary, heldOut, results, heldOutRepetitions));
                 checked.push({ finalist, iteration: finalist.iteration, results, summary: after, decision: decide(before, before, after, acceptance) });
             }
             const passing = checked.filter(item => item.decision.accepted).sort(compareCandidates);

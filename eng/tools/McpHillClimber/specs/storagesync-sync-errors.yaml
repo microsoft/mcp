@@ -22,6 +22,8 @@ target:
 
 evaluations:
   root: eng/tools/McpHillClimber/evals
+  healthyControls:
+    - "Sync error check with no cloud fault (healthy control)"
   params: {}
   development:
     - storagesync-sync-errors/dev.eval.yaml

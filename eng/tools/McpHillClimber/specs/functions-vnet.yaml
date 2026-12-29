@@ -26,6 +26,8 @@ target:
 
 evaluations:
   root: eng/tools/McpHillClimber/evals
+  healthyControls:
+    - "Verify suspected Flex private storage regression (healthy control)"
   # Values for ${NAME} placeholders in the eval files; --param overrides these.
   params: {}
   development:
