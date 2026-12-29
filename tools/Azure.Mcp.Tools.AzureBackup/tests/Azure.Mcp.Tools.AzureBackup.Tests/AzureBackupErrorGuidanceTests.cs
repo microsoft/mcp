@@ -88,4 +88,27 @@ public class AzureBackupErrorGuidanceTests
 
         Assert.Equal(["--a", "--c"], supplied);
     }
+
+    [Theory]
+    [InlineData("VM")]
+    [InlineData("AzureIaasVM")]
+    public void PolicyLimitsHintFor_AzureVm_ReturnsVmLimits(string workloadType)
+    {
+        Assert.Equal(AzureBackupErrorGuidance.VmPolicyLimitsHint, AzureBackupErrorGuidance.PolicyLimitsHintFor(workloadType));
+    }
+
+    [Theory]
+    [InlineData("AzureFileShare", "Azure Files snapshot-tier policy limits")]
+    [InlineData("afs", "Azure Files snapshot-tier policy limits")]
+    [InlineData("SQL", "Policy limits depend on the workload type")]
+    [InlineData("AzureDisk", "Policy limits depend on the workload type")]
+    [InlineData(null, "Policy limits depend on the workload type")]
+    public void PolicyLimitsHintFor_NonVmWorkload_DoesNotQuoteVmLimits(string? workloadType, string expected)
+    {
+        var hint = AzureBackupErrorGuidance.PolicyLimitsHintFor(workloadType);
+
+        Assert.StartsWith(expected, hint);
+        Assert.DoesNotContain("Azure VM", hint);
+        Assert.DoesNotContain("instant restore", hint);
+    }
 }

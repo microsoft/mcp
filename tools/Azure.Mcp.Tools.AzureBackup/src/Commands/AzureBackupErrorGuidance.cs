@@ -4,6 +4,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.RegularExpressions;
+using Azure.Mcp.Tools.AzureBackup.Services;
 
 namespace Azure.Mcp.Tools.AzureBackup.Commands;
 
@@ -24,6 +25,17 @@ internal static partial class AzureBackupErrorGuidance
         "weekly retention up to 5163 weeks; monthly up to 1188 months; yearly up to 99 years. " +
         "Use 'azurebackup policy get' to inspect the policy subtype and current values.";
 
+    internal const string AzureFilesPolicyLimitsHint =
+        "Azure Files snapshot-tier policy limits: at most 200 recovery points per file share and 24 scheduled snapshots per day; " +
+        "daily retention up to 200 days for a daily schedule, or floor(200 / snapshots per day) - 1 days for an hourly schedule; " +
+        "weekly retention up to 200 weeks; monthly up to 120 months; yearly up to 10 years. " +
+        "See https://learn.microsoft.com/azure/backup/azure-file-share-support-matrix#retention-limits.";
+
+    internal const string PolicyLimitsHint =
+        "Policy limits depend on the workload type; see the Azure Backup support matrix for the workload at " +
+        "https://learn.microsoft.com/azure/backup/backup-support-matrix. " +
+        "Use 'azurebackup policy get' to inspect an existing policy's workload type and current values.";
+
     internal const string VaultLimitsHint =
         "Storage redundancy accepts GeoRedundant, LocallyRedundant, or ZoneRedundant and can change only before any item is protected; " +
         "soft delete retention is 14-180 days.";
@@ -36,6 +48,18 @@ internal static partial class AzureBackupErrorGuidance
     /// </summary>
     internal static IReadOnlyList<string> Supplied(params (string Name, bool IsSupplied)[] options) =>
         [.. options.Where(o => o.IsSupplied).Select(o => o.Name)];
+
+    /// <summary>
+    /// Returns the policy limits hint for a <c>--workload-type</c> value. Azure VM limits are quoted only for
+    /// Azure VM workloads; Azure Files gets its own limits and every other workload a workload-neutral hint.
+    /// </summary>
+    internal static string PolicyLimitsHintFor(string? workloadType) =>
+        RsvDatasourceRegistry.Resolve(workloadType?.Trim())?.PolicyType switch
+        {
+            RsvPolicyType.IaasVm => VmPolicyLimitsHint,
+            RsvPolicyType.AzureFileShare => AzureFilesPolicyLimitsHint,
+            _ => PolicyLimitsHint,
+        };
 
     /// <summary>
     /// Builds guidance for an Azure <c>UserErrorInvalidRequestParameter</c> failure. Only the service-defined
