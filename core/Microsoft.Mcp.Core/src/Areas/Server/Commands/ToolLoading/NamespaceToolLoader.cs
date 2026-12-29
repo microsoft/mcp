@@ -751,7 +751,7 @@ public sealed class NamespaceToolLoader(
             Messages = [
                 new SamplingMessage
                 {
-                    Role = Role.Assistant,
+                    Role = Role.User,
                     Content = [new TextContentBlock
                     {
                         Text = $"""
