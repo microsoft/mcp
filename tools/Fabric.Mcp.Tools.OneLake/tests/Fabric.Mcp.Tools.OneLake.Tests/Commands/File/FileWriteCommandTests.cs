@@ -253,6 +253,32 @@ public class FileWriteCommandTests : CommandUnitTestsBase<FileWriteCommand, IOne
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_RejectsBothSourcesBeforeCheckingLocalFile(bool bypassValidation)
+    {
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        var options = new FileWriteOptions
+        {
+            WorkspaceId = "workspace",
+            ItemId = "item",
+            FilePath = "Files/upload.txt",
+            LocalFilePath = path,
+            Content = "inline",
+        };
+
+        var response = bypassValidation
+            ? await Command.ExecuteAsync(Context, options, TestContext.Current.CancellationToken)
+            : await ExecuteCommandAsync("--workspace-id", options.WorkspaceId, "--item-id", options.ItemId,
+                "--file-path", options.FilePath, "--local-file-path", path, "--content", options.Content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("Provide only one content source", response.Message);
+        Assert.DoesNotContain(path, response.Message);
+        Assert.Empty(Service.ReceivedCalls());
+    }
+
+    [Theory]
     [InlineData(false, false, false)]
     [InlineData(false, false, true)]
     [InlineData(false, true, false)]

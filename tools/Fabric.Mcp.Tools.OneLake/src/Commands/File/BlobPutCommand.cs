@@ -40,7 +40,7 @@ public sealed class BlobPutCommand(
         base.ValidateOptions(options, validationResult);
         try
         {
-            _localFileInputPolicy.Validate(options.LocalFilePath);
+            _localFileInputPolicy.Validate(options.LocalFilePath, options.Content);
         }
         catch (ArgumentException ex)
         {
@@ -63,7 +63,7 @@ public sealed class BlobPutCommand(
     {
         try
         {
-            _localFileInputPolicy.Validate(options.LocalFilePath);
+            _localFileInputPolicy.Validate(options.LocalFilePath, options.Content);
 
             var workspaceIdentifier = !string.IsNullOrWhiteSpace(options.WorkspaceId)
                 ? options.WorkspaceId

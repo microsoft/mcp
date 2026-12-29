@@ -11,11 +11,16 @@ public sealed class OneLakeLocalFileInputPolicy(IOptions<ServerRuntimeConfigurat
 {
     private readonly IOptions<ServerRuntimeConfiguration> _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
 
-    public void Validate(string? localFilePath)
+    public void Validate(string? localFilePath, string? content = null)
     {
         if (localFilePath is not null && _configuration.Value.Transport != TransportTypes.StdIo)
         {
             throw new ArgumentException("Local file input is only supported with the stdio transport. Use --content instead.");
+        }
+
+        if (localFilePath is not null && content is not null)
+        {
+            throw new ArgumentException("Provide only one content source. Specify either --content or --local-file-path, not both.");
         }
     }
 }

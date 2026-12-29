@@ -40,7 +40,7 @@ public sealed class FileWriteCommand(
         base.ValidateOptions(options, validationResult);
         try
         {
-            _localFileInputPolicy.Validate(options.LocalFilePath);
+            _localFileInputPolicy.Validate(options.LocalFilePath, options.Content);
         }
         catch (ArgumentException ex)
         {
@@ -63,11 +63,6 @@ public sealed class FileWriteCommand(
             validationResult.Errors.Add("Content source is required. Provide --content or --local-file-path.");
         }
 
-        if (!string.IsNullOrWhiteSpace(options.Content) && !string.IsNullOrWhiteSpace(options.LocalFilePath))
-        {
-            validationResult.Errors.Add("Provide only one content source. Specify either --content or --local-file-path, not both.");
-        }
-
         if (!string.IsNullOrWhiteSpace(options.LocalFilePath) && !System.IO.File.Exists(options.LocalFilePath))
         {
             validationResult.AddError($"Local file not found: {options.LocalFilePath}", "Local file not found.");
@@ -78,7 +73,7 @@ public sealed class FileWriteCommand(
     {
         try
         {
-            _localFileInputPolicy.Validate(options.LocalFilePath);
+            _localFileInputPolicy.Validate(options.LocalFilePath, options.Content);
 
             var workspaceIdentifier = !string.IsNullOrWhiteSpace(options.WorkspaceId)
                 ? options.WorkspaceId
