@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed a missing execute permission that prevented Fabric MCP Server from starting after installing an MCP bundle on macOS or Linux."
