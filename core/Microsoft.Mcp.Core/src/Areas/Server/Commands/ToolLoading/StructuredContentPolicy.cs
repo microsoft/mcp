@@ -4,6 +4,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.Mcp.Core.Areas.Server.Options;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Helpers;
@@ -16,23 +17,25 @@ namespace Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
 
 internal static class StructuredContentPolicy
 {
-    internal static ClientCapabilities? GetClientCapabilities(RequestContext<CallToolRequestParams> request)
-    {
-        var protocolVersion = request.JsonRpcRequest.Context?.ProtocolVersion ?? request.Server.NegotiatedProtocolVersion;
-        return string.CompareOrdinal(protocolVersion, "2026-07-28") >= 0
+    internal static bool UsesPerRequestCapabilities(RequestContext<CallToolRequestParams> request) =>
+        string.CompareOrdinal(request.JsonRpcRequest.Context?.ProtocolVersion ?? request.Server.NegotiatedProtocolVersion,
+            "2026-07-28") >= 0;
+
+    internal static ClientCapabilities? GetClientCapabilities(RequestContext<CallToolRequestParams> request) =>
+        UsesPerRequestCapabilities(request)
             ? request.JsonRpcRequest.Context?.ClientCapabilities
             : request.Server.ClientCapabilities;
-    }
 
-    internal static JsonObject IncludeErrorSchema(JsonObject resultSchema) => new()
+    internal static JsonObject IncludeErrorSchema(JsonTypeInfo resultTypeInfo) => new()
     {
         ["type"] = "object",
-        ["anyOf"] = new JsonArray(resultSchema.DeepClone(), new JsonObject
+        ["anyOf"] = new JsonArray(OptionSchemaGenerator.CreateOutputSchema(resultTypeInfo, "/anyOf/0"), new JsonObject
         {
             ["type"] = "object",
             ["properties"] = new JsonObject
             {
-                ["error"] = OptionSchemaGenerator.CreateOutputSchema(ModelsJsonContext.Default.NormalizedError)
+                ["error"] = OptionSchemaGenerator.CreateOutputSchema(
+                    ModelsJsonContext.Default.NormalizedError, "/anyOf/1/properties/error")
             },
             ["required"] = new JsonArray("error")
         })
@@ -54,14 +57,11 @@ internal static class StructuredContentPolicy
                 "This command requires compact structured output.", "capability");
         }
 
-        // Modern capabilities belong to the message context, including on stateless HTTP
-        // where the SDK deliberately leaves McpServer.ClientCapabilities null.
+        // Modern capabilities belong to the message context, not the server instance.
         var capabilities = GetClientCapabilities(request);
-        var protocolVersion = request.JsonRpcRequest.Context?.ProtocolVersion ?? request.Server.NegotiatedProtocolVersion;
-        var modernProtocol = string.CompareOrdinal(protocolVersion, "2026-07-28") >= 0;
         object? settings = null;
         var found = capabilities?.Extensions?.TryGetValue(contract.RequiredExtension, out settings) == true;
-        if (!found && !modernProtocol)
+        if (!found && !UsesPerRequestCapabilities(request))
         {
             found = capabilities?.Experimental?.TryGetValue(contract.RequiredExtension, out settings) == true;
         }
@@ -115,7 +115,9 @@ internal static class StructuredContentPolicy
     internal static CallToolResult CreateResult(IBaseCommand command, CommandResponse response)
     {
         var isError = response.Status < HttpStatusCode.OK || response.Status >= HttpStatusCode.Ambiguous;
-        var payload = StructuredOutputHelper.TryBuildStructuredContent(response.Results);
+        var payload = response.Results?.IsExceptionResult == true
+            ? null
+            : StructuredOutputHelper.TryBuildStructuredContent(response.Results);
         if (!payload.HasValue)
         {
             var (category, retryable) = response.Status switch
@@ -127,7 +129,8 @@ internal static class StructuredContentPolicy
                 _ => ("internal", false)
             };
             return Failure(command, isError ? "CommandFailed" : "StructuredResultRequired",
-                category, "The command did not return a structured outcome.", "execution", retryable);
+                category, isError ? "The command failed." : "The command did not return a structured outcome.",
+                "execution", retryable);
         }
 
         // Preserve domain outcomes, including partial/ambiguous failures, without serializing

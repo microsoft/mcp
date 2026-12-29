@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Mcp.Core.Areas.Server.Commands;
+using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
 using Xunit;
 
 namespace Azure.Mcp.Core.Tests.Areas.Server.Commands;
@@ -309,6 +310,26 @@ public class OptionSchemaGeneratorTests
             NullValue: null,
             NeverIgnored: false);
 
+    [Fact]
+    public void IncludeErrorSchema_KeepsRootReferenceInResultBranch()
+    {
+        var schema = StructuredContentPolicy.IncludeErrorSchema(
+            OutputSchemaTestJsonContext.Default.RecursiveOutputSchemaResult);
+        var properties = schema["anyOf"]![0]!["properties"]!;
+
+        Assert.Equal("#/anyOf/0", (string?)properties["children"]!["items"]!["$ref"]);
+    }
+
+    [Fact]
+    public void IncludeErrorSchema_KeepsReferencesInsideWrappedArray()
+    {
+        var schema = StructuredContentPolicy.IncludeErrorSchema(
+            OutputSchemaTestJsonContext.Default.RecursiveOutputSchemaResultArray);
+        var properties = schema["anyOf"]![0]!["properties"]!["value"]!["items"]!["properties"]!;
+
+        Assert.Equal("#/anyOf/0/properties/value/items", (string?)properties["children"]!["items"]!["$ref"]);
+    }
+
     private static void AssertRequiredPropertiesArePresent(JsonObject schema, JsonElement payload)
     {
         if (schema["required"] is not JsonArray required)
@@ -348,6 +369,8 @@ public class OptionSchemaGeneratorTests
 internal sealed record OutputSchemaSampleResult(string Name, int Count);
 
 [JsonSerializable(typeof(OutputSchemaSampleResult))]
+[JsonSerializable(typeof(RecursiveOutputSchemaResult))]
+[JsonSerializable(typeof(RecursiveOutputSchemaResult[]))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(int))]

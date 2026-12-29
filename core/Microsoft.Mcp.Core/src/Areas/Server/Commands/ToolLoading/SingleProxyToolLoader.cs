@@ -637,7 +637,7 @@ public sealed class SingleProxyToolLoader(
                 {
                     var elicitationResult = await HandleElicitationAsync(request, $"{tool} {command}", baseCommand,
                         _configuration.Value.DangerouslyDisableElicitation, _logger, cancellationToken,
-                        commandContext, commandOptions);
+                        commandContext, commandOptions, _configuration.Value.IsHttpMode);
                     if (elicitationResult != null)
                     {
                         return AggregateStructuredOutput.WrapStructuredResult(elicitationResult, command, tool);

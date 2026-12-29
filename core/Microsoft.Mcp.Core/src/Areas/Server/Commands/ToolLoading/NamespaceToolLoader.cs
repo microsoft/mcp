@@ -525,7 +525,7 @@ public sealed class NamespaceToolLoader(
                 {
                     var elicitationResult = await HandleElicitationAsync(request, $"{namespaceName} {command}", cmd,
                         _configuration.Value.DangerouslyDisableElicitation, _logger, cancellationToken,
-                        commandContext, commandOptions);
+                        commandContext, commandOptions, _configuration.Value.IsHttpMode);
                     if (elicitationResult != null)
                     {
                         return AggregateStructuredOutput.WrapStructuredResult(elicitationResult, command);

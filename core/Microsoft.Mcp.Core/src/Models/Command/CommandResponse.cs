@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using Microsoft.Mcp.Core.Commands;
 using ModelContextProtocol.Protocol;
 
 namespace Microsoft.Mcp.Core.Models.Command;
@@ -44,6 +45,8 @@ public sealed class ResponseResult(object? result, JsonTypeInfo typeInfo)
 {
     private readonly object? _result = result;
     private readonly JsonTypeInfo _typeInfo = typeInfo;
+
+    internal bool IsExceptionResult => _result is ExceptionResult;
 
     public static ResponseResult Create<T>(T result, JsonTypeInfo<T> typeInfo) => new(result, typeInfo);
 

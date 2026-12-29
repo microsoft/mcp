@@ -41,14 +41,27 @@ internal static class OptionSchemaGenerator
         TreatNullObliviousAsNonNullable = true,
     };
 
-    private static readonly JsonSchemaExporterOptions OutputExporterOptions = new()
+    private static readonly JsonSchemaExporterOptions OutputExporterOptions = CreateOutputExporterOptions("");
+
+    private static JsonSchemaExporterOptions CreateOutputExporterOptions(string schemaLocation) => new()
     {
         TreatNullObliviousAsNonNullable = true,
-        TransformSchemaNode = static (context, schema) =>
+        TransformSchemaNode = (context, schema) =>
         {
-            if (schema is JsonObject schemaObject && StructuredOutputHelper.IsObjectRoot(schemaObject))
+            if (schema is JsonObject schemaObject)
             {
-                ReconcileRequiredProperties(schemaObject, context.TypeInfo);
+                if (StructuredOutputHelper.IsObjectRoot(schemaObject))
+                {
+                    ReconcileRequiredProperties(schemaObject, context.TypeInfo);
+                }
+
+                // Exported references are relative to the type schema, not its final document.
+                if (schemaLocation.Length != 0 && schemaObject["$ref"] is JsonValue reference
+                    && reference.TryGetValue<string>(out var pointer)
+                    && (pointer == "#" || pointer.StartsWith("#/", StringComparison.Ordinal)))
+                {
+                    schemaObject["$ref"] = $"#{schemaLocation}{pointer[1..]}";
+                }
             }
 
             return schema;
@@ -137,11 +150,12 @@ internal static class OptionSchemaGenerator
     /// input schema, <c>additionalProperties</c> is intentionally left unset for forward compatibility
     /// with evolving result shapes.
     /// </summary>
-    public static JsonObject CreateOutputSchema(JsonTypeInfo resultTypeInfo)
+    public static JsonObject CreateOutputSchema(JsonTypeInfo resultTypeInfo, string schemaLocation = "")
     {
         ArgumentNullException.ThrowIfNull(resultTypeInfo);
 
-        var schema = JsonSchemaExporter.GetJsonSchemaAsNode(resultTypeInfo, OutputExporterOptions);
+        var schema = JsonSchemaExporter.GetJsonSchemaAsNode(resultTypeInfo,
+            schemaLocation.Length == 0 ? OutputExporterOptions : CreateOutputExporterOptions(schemaLocation));
 
         if (schema is JsonObject rootObject && StructuredOutputHelper.IsObjectRoot(rootObject))
         {
@@ -151,7 +165,8 @@ internal static class OptionSchemaGenerator
         return new JsonObject
         {
             ["type"] = "object",
-            ["properties"] = StructuredOutputHelper.WrapValue(schema),
+            ["properties"] = StructuredOutputHelper.WrapValue(JsonSchemaExporter.GetJsonSchemaAsNode(resultTypeInfo,
+                CreateOutputExporterOptions($"{schemaLocation}/properties/{StructuredOutputHelper.ValuePropertyName}"))),
             ["required"] = new JsonArray { (JsonNode)StructuredOutputHelper.ValuePropertyName },
         };
     }

@@ -13,10 +13,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Identity.Web;
 using Microsoft.Mcp.Core.Areas.Server.Models;
-using Microsoft.Mcp.Core.Models;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Extensions;
 using Microsoft.Mcp.Core.Helpers;
+using Microsoft.Mcp.Core.Models;
 using Microsoft.Mcp.Core.Models.Command;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -413,6 +413,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
     /// <param name="cancellationToken">Cancellation token for the operation.</param>
     /// <param name="commandContext">The server-owned execution context for structured commands.</param>
     /// <param name="commandOptions">Successfully parsed command options, including effective defaults.</param>
+    /// <param name="isHttpMode">Whether the host is running the HTTP transport.</param>
     /// <returns>
     /// Null if elicitation was accepted or bypassed (operation should proceed).
     /// A CallToolResult with IsError=true if elicitation was rejected or failed (operation should not proceed).
@@ -425,7 +426,8 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
         ILogger logger,
         CancellationToken cancellationToken,
         CommandContext? commandContext = null,
-        ParseResult? commandOptions = null)
+        ParseResult? commandOptions = null,
+        bool isHttpMode = false)
     {
         bool isSecret = command.Metadata.Secret;
         bool isDestructive = command.Metadata.Destructive;
@@ -456,7 +458,9 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
             return null;
         }
 
-        bool stateless = structuredOnly && request.Server.ClientCapabilities == null;
+        // Modern HTTP is stateless even when the SDK exposes capabilities on the server instance.
+        bool stateless = structuredOnly && (request.Server.ClientCapabilities is null
+            || (isHttpMode && StructuredContentPolicy.UsesPerRequestCapabilities(request)));
         if (stateless && (!request.Server.IsMrtrSupported
             || commandContext is null || commandOptions is null))
         {

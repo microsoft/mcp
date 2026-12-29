@@ -10,9 +10,11 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Azure.Core;
+using Azure.Mcp.Core.Services.Azure.Subscription;
+using Azure.Mcp.Core.Tests.Areas.Subscription;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -30,8 +32,8 @@ using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Models;
 using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Core.Options;
-using Microsoft.Mcp.Core.Services.Telemetry;
 using Microsoft.Mcp.Core.Services.Azure.Authentication;
+using Microsoft.Mcp.Core.Services.Telemetry;
 using Microsoft.Mcp.Tests;
 using Microsoft.Mcp.Tests.Client.Helpers;
 using ModelContextProtocol;
@@ -171,7 +173,11 @@ public class CommandFactoryToolLoaderTests
         string route, string scenario)
     {
         var command = CreateProtectedCommand();
-        await using var loader = CreateProtectedLoader(route, command);
+        await using var loader = CreateProtectedLoader(route, command, new()
+        {
+            Transport = TransportTypes.Http,
+            StructuredOutputMode = StructuredOutputMode.Compact
+        });
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [] });
         builder.Logging.ClearProviders();
         builder.WebHost.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
@@ -227,7 +233,10 @@ public class CommandFactoryToolLoaderTests
         }
         var request = new JsonObject
         {
-            ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call", ["params"] = parameters
+            ["jsonrpc"] = "2.0",
+            ["id"] = 1,
+            ["method"] = "tools/call",
+            ["params"] = parameters
         };
         using var response = await http.PostAsync("/mcp",
             new StringContent(request.ToJsonString(), Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
@@ -250,10 +259,14 @@ public class CommandFactoryToolLoaderTests
     }
 
     [Theory]
-    [InlineData("direct", "accept")]
-    [InlineData("namespace", "accept")]
-    [InlineData("consolidated", "accept")]
-    [InlineData("single", "accept")]
+    [InlineData("direct")]
+    [InlineData("namespace")]
+    [InlineData("consolidated")]
+    [InlineData("single")]
+    public Task StructuredTransport_StatelessHttpDispatchesAfterNativeConfirmation(string route) =>
+        StructuredTransport_StatelessHttpBindsNativeConfirmationBeforeDispatch(route, "accept");
+
+    [Theory]
     [InlineData("direct", "reject")]
     [InlineData("namespace", "reject")]
     [InlineData("consolidated", "reject")]
@@ -286,7 +299,8 @@ public class CommandFactoryToolLoaderTests
         var accessor = new CommandContextAccessor();
         var payload = JsonSerializer.SerializeToElement(new JsonObject
         {
-            ["outcome"] = "sent", ["untrustedContent"] = "native-confirmation-test-body"
+            ["outcome"] = "sent",
+            ["untrustedContent"] = "native-confirmation-test-body"
         }, ServerJsonContext.Default.JsonObject);
         var command = CreateProtectedCommand(new()
         {
@@ -311,7 +325,11 @@ public class CommandFactoryToolLoaderTests
             Arg.Any<CommandContext>(), Arg.Any<ParseResult>(), Arg.Any<CancellationToken>())
             .Returns(call => new ValueTask<CommandConfirmation?>(PrepareAsync(
                 call.Arg<CommandContext>(), call.Arg<ParseResult>(), call.Arg<CancellationToken>())));
-        await using var loader = CreateProtectedLoader(route, command, accessor: accessor);
+        await using var loader = CreateProtectedLoader(route, command, new()
+        {
+            Transport = TransportTypes.Http,
+            StructuredOutputMode = StructuredOutputMode.Compact
+        }, accessor);
         string directory = Path.Combine(Path.GetTempPath(), $"mcp-native-confirmation-test-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         try
@@ -373,7 +391,10 @@ public class CommandFactoryToolLoaderTests
                     };
                     var requestPayload = new JsonObject
                     {
-                        ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = RequestMethods.ToolsCall, ["params"] = parameters
+                        ["jsonrpc"] = "2.0",
+                        ["id"] = 1,
+                        ["method"] = RequestMethods.ToolsCall,
+                        ["params"] = parameters
                     };
                     using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
                     request.Headers.Accept.ParseAdd("application/json");
@@ -676,6 +697,45 @@ public class CommandFactoryToolLoaderTests
     }
 
     [Fact]
+    public async Task StructuredOnly_NormalizesFrameworkExceptionResult()
+    {
+        const string exceptionMessage = "Test exception detail";
+        var service = Substitute.For<ITestSubscriptionService>();
+        service.ExecuteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => throw new InvalidOperationException(exceptionMessage));
+        var command = new TestSubscriptionCommand(service, Substitute.For<ISubscriptionResolver>());
+        var response = await command.ExecuteAsync(new CommandContext(), new TestSubscriptionOptions { Subscription = "test" },
+            TestContext.Current.CancellationToken);
+
+        Assert.Contains(exceptionMessage, response.Results!.ToJsonNode()!.ToJsonString(), StringComparison.Ordinal);
+        var result = StructuredContentPolicy.CreateResult(command, response);
+        var payload = McpTestUtilities.GetStructuredContent(result, expectedIsError: true);
+
+        Assert.Equal("CommandFailed", payload.GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal("internal", payload.GetProperty("error").GetProperty("category").GetString());
+        Assert.False(payload.TryGetProperty("stackTrace", out _));
+        Assert.DoesNotContain(exceptionMessage, payload.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain(exceptionMessage, GetTextContent(result), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StructuredOnly_PreservesTypedDomainResultOnFailure()
+    {
+        var response = new CommandResponse
+        {
+            Status = HttpStatusCode.ServiceUnavailable,
+            Results = ResponseResult.Create(new OutputSchemaSampleResult("partial", 1),
+                OutputSchemaTestJsonContext.Default.OutputSchemaSampleResult)
+        };
+
+        var result = StructuredContentPolicy.CreateResult(CreateProtectedCommand(), response);
+        var payload = McpTestUtilities.GetStructuredContent(result, expectedIsError: true);
+
+        Assert.Equal("partial", payload.GetProperty("name").GetString());
+        Assert.Equal(1, payload.GetProperty("count").GetInt32());
+    }
+
+    [Fact]
     public void StructuredOnly_ErrorNeverCallsTextContentFactory()
     {
         var payload = JsonSerializer.SerializeToElement(new JsonObject { ["error"] = "safe" }, ServerJsonContext.Default.JsonObject);
@@ -725,8 +785,12 @@ public class CommandFactoryToolLoaderTests
                 Substitute.For<ILogger<SingleProxyToolLoader>>(), options,
                 Microsoft.Extensions.Options.Options.Create(new McpServerConfiguration
                 {
-                    Name = "test", ShortName = "azure", RootCommandGroupName = "root",
-                    DisplayName = "Test MCP", Version = "1.0.0", Description = "Test server"
+                    Name = "test",
+                    ShortName = "azure",
+                    RootCommandGroupName = "root",
+                    DisplayName = "Test MCP",
+                    Version = "1.0.0",
+                    Description = "Test server"
                 }), Substitute.For<IMcpDiscoveryStrategy>()),
             _ => new NamespaceToolLoader(accessor, factory, options,
                 Substitute.For<ILogger<NamespaceToolLoader>>(), applyFilter: route != "consolidated")

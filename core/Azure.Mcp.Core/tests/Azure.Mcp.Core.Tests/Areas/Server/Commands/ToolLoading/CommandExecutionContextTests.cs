@@ -164,7 +164,10 @@ public sealed class CommandExecutionContextTests
                 };
                 var payload = new JsonObject
                 {
-                    ["jsonrpc"] = "2.0", ["id"] = caller, ["method"] = RequestMethods.ToolsCall, ["params"] = parameters
+                    ["jsonrpc"] = "2.0",
+                    ["id"] = caller,
+                    ["method"] = RequestMethods.ToolsCall,
+                    ["params"] = parameters
                 };
                 using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
                 request.Headers.Accept.ParseAdd("application/json");

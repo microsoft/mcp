@@ -262,7 +262,7 @@ public sealed class CommandFactoryToolLoader(
                 {
                     var elicitationResult = await HandleElicitationAsync(request, toolName, command,
                         _configuration.Value.DangerouslyDisableElicitation, _logger, cancellationToken,
-                        commandContext, commandOptions);
+                        commandContext, commandOptions, _configuration.Value.IsHttpMode);
                     if (elicitationResult != null)
                     {
                         return elicitationResult;
@@ -366,11 +366,9 @@ public sealed class CommandFactoryToolLoader(
             : null;
         if (resultTypeInfo != null)
         {
-            var outputSchema = OptionSchemaGenerator.CreateOutputSchema(resultTypeInfo);
-            if (command is IStructuredContentCommand)
-            {
-                outputSchema = StructuredContentPolicy.IncludeErrorSchema(outputSchema);
-            }
+            var outputSchema = command is IStructuredContentCommand
+                ? StructuredContentPolicy.IncludeErrorSchema(resultTypeInfo)
+                : OptionSchemaGenerator.CreateOutputSchema(resultTypeInfo);
 
             tool.OutputSchema = JsonSerializer.SerializeToElement(outputSchema, ServerJsonContext.Default.JsonObject);
         }
