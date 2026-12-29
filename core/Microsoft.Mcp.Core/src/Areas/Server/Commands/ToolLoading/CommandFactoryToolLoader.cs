@@ -128,7 +128,7 @@ public sealed class CommandFactoryToolLoader(
         }
 
         CommandRegistration? registration = _toolCommands.GetValueOrDefault(toolName);
-        if (registration == null)
+        if (registration == null || CommandFactory.IsHiddenCommand(registration.Command))
         {
             activity?.SetTag(TagName.ToolArea, TagConstants.Unknown)
                 .SetTag(TagName.ToolName, TagConstants.Unknown);
