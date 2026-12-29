@@ -209,8 +209,12 @@ public sealed class ContinuationProtectorTests
         var stage = Environment.GetEnvironmentVariable("MCP_CONTINUATION_TEST_STAGE");
         Assert.SkipWhen(string.IsNullOrEmpty(directory) || string.IsNullOrEmpty(stage), "Requires the parent process test.");
         var certificatePath = Path.Combine(directory!, "test-certificate.pfx");
+        // macOS requires temporary key storage when importing a PKCS#12 certificate.
+        var keyStorageFlags = OperatingSystem.IsMacOS()
+            ? X509KeyStorageFlags.DefaultKeySet
+            : X509KeyStorageFlags.EphemeralKeySet;
         using var certificate = File.Exists(certificatePath)
-            ? X509CertificateLoader.LoadPkcs12FromFile(certificatePath, null, X509KeyStorageFlags.EphemeralKeySet)
+            ? X509CertificateLoader.LoadPkcs12FromFile(certificatePath, null, keyStorageFlags)
             : null;
         using var provider = CreateProvider(directory!, TimeProvider.System, hostManaged: true, useHostDirectory: true,
             configure: certificate is null ? null : builder => builder.ProtectKeysWithCertificate(certificate)
