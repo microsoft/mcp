@@ -1,3 +1,0 @@
-changes:
-  - section: "Bugs Fixed"
-    description: "Apply shared HTTP client protections in Fabric MCP and harden OneLake REST paths, Graph filters, and long-running operation locations."
