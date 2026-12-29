@@ -27,6 +27,7 @@ public sealed class ExtensionSetupTests
 
         var setup = new ExtensionSetup();
         setup.ConfigureServices(services);
+        services.AddHostServices();
 
         services.AddSingleton(Substitute.For<IExternalProcessService>());
         services.AddSingleton(Substitute.For<IAzureService>());
