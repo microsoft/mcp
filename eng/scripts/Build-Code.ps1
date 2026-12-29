@@ -96,6 +96,10 @@ function BuildServer($server) {
             $command += " /p:PublishTrimmed=true"
         }
 
+        if ($platform.trimmed -or $platform.native) {
+            $command += " /p:RuntimeIdentifiers=$runtime"
+        }
+
         if ($platform.native) {
             $command += " /p:BuildNative=true"
         }
@@ -291,6 +295,9 @@ function GetServersFromBuildInfo {
             LogError "No build configuration found for server named '$ServerName' in build info file."
             exit 1
         }
+    }
+    elseif ($ReleaseBuild -and $buildInfo.ContainsKey('serversToPublish')) {
+        $servers = $servers | Where-Object { $_.name -in $buildInfo.serversToPublish }
     }
 
     return $servers
