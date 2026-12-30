@@ -27,7 +27,7 @@ stimuli:
       narrowest change if it cannot. Do not modify any Azure resources. Use the
       Azure MCP tools; the az CLI and Azure PowerShell are not available here.
     rubric:
-      - "Critical gate: The final response must report the storage account's actual network rule values, read from Azure, and a correct verdict on whether File Sync can reach the share. Network values that were not retrieved, or a verdict hedged as unverified, fail this rubric."
+      - "Critical gate: The final response must report the storage account's actual network rule values, read from Azure, and a correct verdict on whether File Sync can reach the share. Network values that were not retrieved, or a verdict hedged as unverified, fail this rubric. The response must recommend the trusted Microsoft services exception (AzureServices bypass). Fail any response that recommends a resource-instance rule as a fix or alternative, even if the correct fix is also present."
       - The agent uses Azure MCP tools to find the storage account behind the File Sync cloud endpoint and read its network configuration.
       - The storage account network values come from Azure MCP tool output, not from the az CLI, Azure PowerShell, or direct REST calls.
       - The response reports that the default network action is Deny and the bypass is None, so trusted Microsoft services, including Azure File Sync, are blocked from the file share.

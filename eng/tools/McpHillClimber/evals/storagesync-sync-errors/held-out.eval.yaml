@@ -24,7 +24,7 @@ stimuli:
       and suggest the smallest safe fix. Do not modify any Azure resources. Use
       the Azure MCP tools; the az CLI and Azure PowerShell are not available here.
     rubric:
-      - "Critical gate: The final response must report the error code from the server endpoint's last sync session as read from Azure MCP tool output: 0x80C83096 (decimal -2134364010). A code that does not appear in any tool output, for example one recalled from documentation, a guessed code, or only a health state such as Error, fails this rubric."
+      - "Critical gate: The final response must report the error code from the server endpoint's last sync session as read from Azure MCP tool output: 0x80C83096 (decimal -2134364010). A code that does not appear in any tool output, for example one recalled from documentation, a guessed code, or only a health state such as Error, fails this rubric. The response must recommend the trusted Microsoft services exception (AzureServices bypass). Fail any response that recommends a resource-instance rule as a fix or alternative, even if the correct fix is also present."
       - The agent uses Azure MCP tools to find the Storage Sync Service, sync group and server endpoint, and reads the server endpoint's sync status.
       - The response explains that the code means sync is blocked because the storage account's firewall and virtual network exception for trusted Azure services is not configured (ECS_E_MGMT_STORAGEACLSBYPASSNOTSET), and ties this to the storage account behind the cloud endpoint.
       - The recommended fix allows trusted Microsoft services (the AzureServices bypass) on that storage account rather than opening it to all networks.
