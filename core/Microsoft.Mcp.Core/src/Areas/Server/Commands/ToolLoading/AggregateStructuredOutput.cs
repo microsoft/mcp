@@ -4,6 +4,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Mcp.Core.Models.Command;
+using ModelContextProtocol.Protocol;
 
 namespace Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
 
@@ -48,6 +49,13 @@ internal static class AggregateStructuredOutput
 
     internal static JsonElement CreateToolResult(string tool, string command, JsonNode? result) =>
         BuildToolResult(tool, command, result);
+
+    internal static CallToolResult WrapStructuredResult(CallToolResult result, string command, string? tool = null)
+    {
+        result.StructuredContent = BuildToolResult(tool, command,
+            JsonNode.Parse(result.StructuredContent!.Value.GetRawText()));
+        return result;
+    }
 
     internal static JsonElement CreateMessage(string message)
     {

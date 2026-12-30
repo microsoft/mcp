@@ -3,6 +3,7 @@
 
 using System.Diagnostics;
 using System.Net;
+using System.Security.Claims;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -57,6 +58,15 @@ public class CommandContext(Activity? activity = default)
     /// </para>
     /// </summary>
     public McpServer? McpServer { get; init; }
+
+    /// <summary>
+    /// The principal supplied by the MCP transport or server middleware for this request.
+    /// </summary>
+    /// <remarks>
+    /// May be null or unauthenticated. Consumers must validate the identity and required claims
+    /// before using it for authorization. Tool arguments and client metadata are not identity sources.
+    /// </remarks>
+    public ClaimsPrincipal? User { get; init; }
 
     /// <summary>
     /// Optional progress token from the client's request. When set, long-running commands can

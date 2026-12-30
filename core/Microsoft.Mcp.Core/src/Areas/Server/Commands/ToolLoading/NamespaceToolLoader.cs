@@ -360,6 +360,7 @@ public sealed class NamespaceToolLoader(
             return await InvokeToolLearn(request, intent, namespaceName, command: null, cancellationToken);
         }
 
+        IBaseCommand? structuredCommand = null;
         try
         {
             var availableTools = GetChildToolList(request, namespaceName);
@@ -410,6 +411,15 @@ public sealed class NamespaceToolLoader(
             }
 
             IBaseCommand cmd = registration.Command;
+            structuredCommand = cmd is IStructuredContentCommand ? cmd : null;
+            var requirementsResult = structuredCommand != null
+                ? StructuredContentPolicy.Validate(request, cmd, _configuration.Value)
+                : null;
+            if (requirementsResult != null)
+            {
+                return AggregateStructuredOutput.WrapStructuredResult(requirementsResult, command);
+            }
+
             activity?.SetTag(TagName.ToolName, command)
                 .SetTag(TagName.ToolId, cmd.Id)
                 .SetTag(TagName.ToolSource, "internal")
@@ -449,27 +459,23 @@ public sealed class NamespaceToolLoader(
                 };
             }
 
-            // Check if this tool requires elicitation for sensitive or destructive operations
-            var elicitationResult = await HandleElicitationAsync(
-                request,
-                $"{namespaceName} {command}",
-                cmd,
-                _configuration.Value.DangerouslyDisableElicitation,
-                _logger,
-                cancellationToken);
-
-            if (elicitationResult != null)
-            {
-                return elicitationResult;
-            }
-
             var commandContext = new CommandContext(activity)
             {
                 McpServer = request.Server,
+                User = request.User,
                 ProgressToken = request.Params?.ProgressToken,
                 ToolNamespaceName = registration.ToolNamespaceName
             };
             var realCommand = cmd.GetCommand();
+            if (structuredCommand == null)
+            {
+                var elicitationResult = await HandleElicitationAsync(request, $"{namespaceName} {command}", cmd,
+                    _configuration.Value.DangerouslyDisableElicitation, _logger, cancellationToken);
+                if (elicitationResult != null)
+                {
+                    return elicitationResult;
+                }
+            }
 
             ParseResult? commandOptions;
             var effectiveOptions = realCommand.Options
@@ -482,9 +488,17 @@ public sealed class NamespaceToolLoader(
             }
             else
             {
-                if (!realCommand.TryParseFromDictionary(parameters, out commandOptions, out var parseErrors))
+                if (!realCommand.TryParseFromDictionary(parameters, out commandOptions, out var parseErrors,
+                    validateArrayShape: structuredCommand is not null))
                 {
                     RecordToolFailure(activity, ToolFailureReason.InvalidArguments);
+                    if (cmd is IStructuredContentCommand)
+                    {
+                        return AggregateStructuredOutput.WrapStructuredResult(
+                            StructuredContentPolicy.Failure(cmd, "InvalidArguments", "validation",
+                                "The command arguments are invalid.", "validation"), command);
+                    }
+
                     return new CallToolResult
                     {
                         Content =
@@ -505,14 +519,30 @@ public sealed class NamespaceToolLoader(
             // It is possible that the command provided by the LLM is not one that exists, such as "blob-list".
             // The logic above performs sampling to try and get a correct command name.  "blob_get" in
             // this case, which will be executed.
-            activity?.SetTag(TagName.IsServerCommandInvoked, true);
-
             CommandResponse commandResponse;
             using (_contextAccessor.BeginScope(commandContext))
             {
+                if (structuredCommand != null)
+                {
+                    var elicitationResult = await HandleElicitationAsync(request, $"{namespaceName} {command}", cmd,
+                        _configuration.Value.DangerouslyDisableElicitation, _logger, cancellationToken,
+                        commandContext, commandOptions, _configuration.Value.IsHttpMode);
+                    if (elicitationResult != null)
+                    {
+                        return AggregateStructuredOutput.WrapStructuredResult(elicitationResult, command);
+                    }
+                }
+
+                activity?.SetTag(TagName.IsServerCommandInvoked, true);
                 commandResponse = await cmd.ExecuteAsync(commandContext, commandOptions!, cancellationToken);
             }
             RecordCommandResponseFailure(activity, commandResponse);
+            if (cmd is IStructuredContentCommand)
+            {
+                return AggregateStructuredOutput.WrapStructuredResult(
+                    StructuredContentPolicy.CreateResult(cmd, commandResponse), command);
+            }
+
             var isError = commandResponse.Status < HttpStatusCode.OK || commandResponse.Status >= HttpStatusCode.Ambiguous;
 
             if (commandResponse.Message.Contains("Missing required options", StringComparison.OrdinalIgnoreCase))
@@ -572,8 +602,19 @@ public sealed class NamespaceToolLoader(
 
             return McpHelper.InjectToolIdMetadata(result, cmd.Id);
         }
+        catch (InputRequiredException) when (structuredCommand != null)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            if (structuredCommand != null)
+            {
+                return AggregateStructuredOutput.WrapStructuredResult(
+                    StructuredContentPolicy.Failure(structuredCommand, "CommandFailed", "internal",
+                        "The command could not produce an outcome.", "execution"), command);
+            }
+
             _logger.LogError(ex, "Exception thrown while calling namespace: {Namespace}, command: {Command}", namespaceName, command);
             return new CallToolResult
             {

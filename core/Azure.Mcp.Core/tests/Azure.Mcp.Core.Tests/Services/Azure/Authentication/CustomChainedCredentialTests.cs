@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.IdentityModel.Tokens.Jwt;
 using Azure.Core;
 using Azure.Identity;
 using Microsoft.Extensions.Logging;
@@ -16,6 +17,91 @@ namespace Azure.Mcp.Core.Tests.Services.Azure.Authentication;
 /// </summary>
 public class CustomChainedCredentialTests
 {
+    [Fact]
+    public void AzureCliTimeout_Unset_PreservesSdkDefaultAndTenant()
+    {
+        using var env = new EnvironmentScope(CustomChainedCredential.AzureCliAuthenticationTimeoutEnvVarName);
+        Environment.SetEnvironmentVariable(CustomChainedCredential.AzureCliAuthenticationTimeoutEnvVarName, null);
+
+        var options = CustomChainedCredential.CreateAzureCliCredentialOptions("configured-tenant");
+
+        Assert.Null(options.ProcessTimeout);
+        Assert.Equal("configured-tenant", options.TenantId);
+    }
+
+    [Theory]
+    [InlineData("1", 1)]
+    [InlineData("60", 60)]
+    [InlineData("300", 300)]
+    public void AzureCliTimeout_Configured_AppliesBoundedProcessBudget(string value, int expectedSeconds)
+    {
+        using var env = new EnvironmentScope(CustomChainedCredential.AzureCliAuthenticationTimeoutEnvVarName);
+        Environment.SetEnvironmentVariable(CustomChainedCredential.AzureCliAuthenticationTimeoutEnvVarName, value);
+
+        var options = CustomChainedCredential.CreateAzureCliCredentialOptions(null);
+
+        Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), options.ProcessTimeout);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("301")]
+    [InlineData("1.5")]
+    [InlineData("not-a-timeout")]
+    public void AzureCliTimeout_Invalid_ReportsConfigurationError(string value)
+    {
+        using var env = new EnvironmentScope(
+            "AZURE_TOKEN_CREDENTIALS", CustomChainedCredential.AzureCliAuthenticationTimeoutEnvVarName);
+        Environment.SetEnvironmentVariable("AZURE_TOKEN_CREDENTIALS", "AzureCliCredential");
+        Environment.SetEnvironmentVariable(CustomChainedCredential.AzureCliAuthenticationTimeoutEnvVarName, value);
+
+        var exception = Assert.Throws<CredentialUnavailableException>(
+            () => CustomChainedCredential.CreateDefaultCredentialChain(null));
+
+        Assert.Contains(CustomChainedCredential.AzureCliAuthenticationTimeoutEnvVarName, exception.Message);
+    }
+
+    [Fact]
+    public void AzureCliTimeout_Invalid_DoesNotAffectOtherPinnedCredentials()
+    {
+        using var env = new EnvironmentScope(
+            "AZURE_TOKEN_CREDENTIALS", CustomChainedCredential.AzureCliAuthenticationTimeoutEnvVarName);
+        Environment.SetEnvironmentVariable("AZURE_TOKEN_CREDENTIALS", "ManagedIdentityCredential");
+        Environment.SetEnvironmentVariable(CustomChainedCredential.AzureCliAuthenticationTimeoutEnvVarName, "invalid");
+
+        var credentials = CustomChainedCredential.CreateDefaultCredentialChain(null);
+
+        Assert.Equal("ManagedIdentityCredential", GetCredentialName(Assert.Single(credentials)));
+    }
+
+    [Fact(Explicit = true)]
+    public async Task AzureCliAuthentication_AcquiresLiveTokensWithinConfiguredTimeout()
+    {
+        string? tenantId = Environment.GetEnvironmentVariable("AZURE_TENANT_ID");
+        string? principalId = Environment.GetEnvironmentVariable("AZURE_MCP_TEST_PRINCIPAL_ID");
+        Assert.True(Guid.TryParse(tenantId, out _), "Set AZURE_TENANT_ID to the intended tenant.");
+        Assert.True(Guid.TryParse(principalId, out _), "Set AZURE_MCP_TEST_PRINCIPAL_ID to the intended user.");
+        Assert.NotNull(CustomChainedCredential.CreateAzureCliCredentialOptions(tenantId).ProcessTimeout);
+
+        using var env = new EnvironmentScope(
+            "AZURE_TOKEN_CREDENTIALS", "AZURE_MCP_ONLY_USE_BROKER_CREDENTIAL", "TEST_MODE", "AZURE_TEST_MODE");
+        Environment.SetEnvironmentVariable("AZURE_TOKEN_CREDENTIALS", "AzureCliCredential");
+        Environment.SetEnvironmentVariable("AZURE_MCP_ONLY_USE_BROKER_CREDENTIAL", null);
+        Environment.SetEnvironmentVariable("TEST_MODE", "Live");
+        Environment.SetEnvironmentVariable("AZURE_TEST_MODE", "Live");
+        var credential = new CustomChainedCredential(tenantId);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        foreach (string scope in new[] { "https://graph.microsoft.com/.default", "https://servicebus.azure.net/.default" })
+        {
+            AccessToken token = await credential.GetTokenAsync(new TokenRequestContext([scope]), timeout.Token);
+            Assert.True(token.ExpiresOn > DateTimeOffset.UtcNow);
+            var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token.Token);
+            Assert.Equal(tenantId, jwt.Claims.Single(claim => claim.Type == "tid").Value);
+            Assert.Equal(principalId, jwt.Claims.Single(claim => claim.Type == "oid").Value);
+        }
+    }
+
     /// <summary>
     /// Tests that default behavior (no AZURE_TOKEN_CREDENTIALS set) creates a credential successfully.
     /// Expected: Uses default credential chain with InteractiveBrowserCredential fallback.

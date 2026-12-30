@@ -523,6 +523,14 @@ public sealed class SingleProxyToolLoader(
         IBaseCommand baseCommand = registration.Command;
         try
         {
+            var requirementsResult = baseCommand is IStructuredContentCommand
+                ? StructuredContentPolicy.Validate(request, baseCommand, _configuration.Value)
+                : null;
+            if (requirementsResult != null)
+            {
+                return AggregateStructuredOutput.WrapStructuredResult(requirementsResult, command, tool);
+            }
+
             activity?.SetTag(TagName.ToolName, command)
                 .SetTag(TagName.ToolId, baseCommand.Id)
                 .SetTag(TagName.ToolAnnotations, McpHelper.CreateToolAnnotationTelemetry(baseCommand))
@@ -562,27 +570,23 @@ public sealed class SingleProxyToolLoader(
                 };
             }
 
-            // Check if this tool requires elicitation for sensitive or destructive operations
-            var elicitationResult = await HandleElicitationAsync(
-                request,
-                $"{tool} {command}",
-                baseCommand,
-                _configuration.Value.DangerouslyDisableElicitation,
-                _logger,
-                cancellationToken);
-
-            if (elicitationResult != null)
-            {
-                return elicitationResult;
-            }
-
             var commandContext = new CommandContext(activity)
             {
                 McpServer = request.Server,
+                User = request.User,
                 ProgressToken = request.Params?.ProgressToken,
                 ToolNamespaceName = registration.ToolNamespaceName
             };
             var realCommand = baseCommand.GetCommand();
+            if (baseCommand is not IStructuredContentCommand)
+            {
+                var elicitationResult = await HandleElicitationAsync(request, $"{tool} {command}", baseCommand,
+                    _configuration.Value.DangerouslyDisableElicitation, _logger, cancellationToken);
+                if (elicitationResult != null)
+                {
+                    return elicitationResult;
+                }
+            }
 
             ParseResult? commandOptions;
             var effectiveOptions = realCommand.Options
@@ -596,9 +600,17 @@ public sealed class SingleProxyToolLoader(
             }
             else
             {
-                if (!realCommand.TryParseFromDictionary(jsonElementParameters, out commandOptions, out var parseErrors))
+                if (!realCommand.TryParseFromDictionary(jsonElementParameters, out commandOptions, out var parseErrors,
+                    validateArrayShape: baseCommand is IStructuredContentCommand))
                 {
                     RecordToolFailure(activity, ToolFailureReason.InvalidArguments);
+                    if (baseCommand is IStructuredContentCommand)
+                    {
+                        return AggregateStructuredOutput.WrapStructuredResult(
+                            StructuredContentPolicy.Failure(baseCommand, "InvalidArguments", "validation",
+                                "The command arguments are invalid.", "validation"), command, tool);
+                    }
+
                     return new CallToolResult
                     {
                         Content =
@@ -619,14 +631,30 @@ public sealed class SingleProxyToolLoader(
             // It is possible that the command provided by the LLM is not one that exists, such as "blob-list".
             // The logic above performs sampling to try and get a correct command name.  "blob_get" in
             // this case, which will be executed.
-            activity?.SetTag(TagName.IsServerCommandInvoked, true);
-
             CommandResponse commandResponse;
             using (_contextAccessor.BeginScope(commandContext))
             {
+                if (baseCommand is IStructuredContentCommand)
+                {
+                    var elicitationResult = await HandleElicitationAsync(request, $"{tool} {command}", baseCommand,
+                        _configuration.Value.DangerouslyDisableElicitation, _logger, cancellationToken,
+                        commandContext, commandOptions, _configuration.Value.IsHttpMode);
+                    if (elicitationResult != null)
+                    {
+                        return AggregateStructuredOutput.WrapStructuredResult(elicitationResult, command, tool);
+                    }
+                }
+
+                activity?.SetTag(TagName.IsServerCommandInvoked, true);
                 commandResponse = await baseCommand.ExecuteAsync(commandContext, commandOptions!, cancellationToken);
             }
             RecordCommandResponseFailure(activity, commandResponse);
+            if (baseCommand is IStructuredContentCommand)
+            {
+                return AggregateStructuredOutput.WrapStructuredResult(
+                    StructuredContentPolicy.CreateResult(baseCommand, commandResponse), command, tool);
+            }
+
             var jsonResponse = JsonSerializer.Serialize(commandResponse, ModelsJsonContext.Default.CommandResponse);
             var isError = commandResponse.Status < HttpStatusCode.OK || commandResponse.Status >= HttpStatusCode.Ambiguous;
 
@@ -687,8 +715,19 @@ public sealed class SingleProxyToolLoader(
 
             return result;
         }
+        catch (InputRequiredException) when (baseCommand is IStructuredContentCommand)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
+            if (baseCommand is IStructuredContentCommand)
+            {
+                return AggregateStructuredOutput.WrapStructuredResult(
+                    StructuredContentPolicy.Failure(baseCommand, "CommandFailed", "internal",
+                        "The command could not produce an outcome.", "execution"), command, tool);
+            }
+
             _logger.LogError(ex, "Exception thrown while calling tool: {Tool}, command: {Command}", tool, command);
             return new CallToolResult
             {

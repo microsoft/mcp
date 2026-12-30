@@ -1,5 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
+// cspell:ignore deadletter
 
 using System.Security;
 using Azure.Core.Pipeline;

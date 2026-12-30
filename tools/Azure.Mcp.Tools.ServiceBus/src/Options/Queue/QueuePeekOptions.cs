@@ -1,5 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
+// cspell:ignore subqueue deadletter
 
 using Microsoft.Mcp.Core.Options;
 

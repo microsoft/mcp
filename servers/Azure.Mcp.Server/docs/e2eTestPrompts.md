@@ -1,4 +1,5 @@
 # Azure MCP End-to-End Test Prompts
+<!-- cspell:ignore subqueue -->
 
 This file contains prompts used for end-to-end testing to ensure each tool is invoked properly by MCP clients. The tables are organized by Azure MCP Server areas in alphabetical order, with Tool Names sorted alphabetically within each table.
 

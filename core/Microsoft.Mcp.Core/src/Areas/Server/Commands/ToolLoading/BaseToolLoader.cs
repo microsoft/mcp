@@ -1,17 +1,22 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
+// cspell:ignore Mrtr
 
 using System.CommandLine;
 using System.Diagnostics;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Identity.Web;
 using Microsoft.Mcp.Core.Areas.Server.Models;
 using Microsoft.Mcp.Core.Commands;
 using Microsoft.Mcp.Core.Extensions;
 using Microsoft.Mcp.Core.Helpers;
+using Microsoft.Mcp.Core.Models;
 using Microsoft.Mcp.Core.Models.Command;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -398,7 +403,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
     /// <summary>
     /// Handles elicitation for commands that are sensitive, destructive, or both.
     /// Builds a single consolidated prompt based on which metadata flags are set.
-    /// If elicitation is disabled or not supported, returns appropriate error result.
+    /// Structured-content commands require confirmation even when dangerous bypass is configured.
     /// </summary>
     /// <param name="request">The request context containing the MCP server.</param>
     /// <param name="toolName">The name of the tool being invoked.</param>
@@ -406,6 +411,9 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
     /// <param name="dangerouslyDisableElicitation">Whether elicitation has been disabled via dangerous option.</param>
     /// <param name="logger">Logger instance for recording elicitation events.</param>
     /// <param name="cancellationToken">Cancellation token for the operation.</param>
+    /// <param name="commandContext">The server-owned execution context for structured commands.</param>
+    /// <param name="commandOptions">Successfully parsed command options, including effective defaults.</param>
+    /// <param name="isHttpMode">Whether the host is running the HTTP transport.</param>
     /// <returns>
     /// Null if elicitation was accepted or bypassed (operation should proceed).
     /// A CallToolResult with IsError=true if elicitation was rejected or failed (operation should not proceed).
@@ -416,12 +424,16 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
         IBaseCommand command,
         bool dangerouslyDisableElicitation,
         ILogger logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        CommandContext? commandContext = null,
+        ParseResult? commandOptions = null,
+        bool isHttpMode = false)
     {
         bool isSecret = command.Metadata.Secret;
         bool isDestructive = command.Metadata.Destructive;
+        bool structuredOnly = command is IStructuredContentCommand;
 
-        if (!isSecret && !isDestructive)
+        if (!isSecret && !isDestructive && !structuredOnly)
         {
             return null;
         }
@@ -436,12 +448,40 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
 
         if (dangerouslyDisableElicitation)
         {
+            if (structuredOnly)
+            {
+                return StructuredContentPolicy.Failure(command, "ConfirmationUnavailable", "authorization",
+                    "Mandatory confirmation cannot be disabled for this command.", "confirmation");
+            }
+
             logger.LogWarning("Tool '{Tool}' {Reason} but elicitation is disabled via --dangerously-disable-elicitation. Proceeding without user consent.", toolName, reason);
             return null;
         }
 
-        if (!request.Server.SupportsElicitation())
+        // Modern HTTP is stateless even when the SDK exposes capabilities on the server instance.
+        bool stateless = structuredOnly && (request.Server.ClientCapabilities is null
+            || (isHttpMode && StructuredContentPolicy.UsesPerRequestCapabilities(request)));
+        if (stateless && (!request.Server.IsMrtrSupported
+            || commandContext is null || commandOptions is null))
         {
+            return StructuredContentPolicy.Failure(command, "ConfirmationUnavailable", "authorization",
+                "Mandatory stateless confirmation requires protected continuation support.", "confirmation");
+        }
+
+        if (structuredOnly && StructuredContentPolicy.GetClientCapabilities(request)?.Elicitation?.Form == null)
+        {
+            return StructuredContentPolicy.Failure(command, "ConfirmationUnavailable", "authorization",
+                "The client must support form confirmation for this command.", "confirmation");
+        }
+
+        if (!stateless && !request.Server.SupportsElicitation())
+        {
+            if (structuredOnly)
+            {
+                return StructuredContentPolicy.Failure(command, "ConfirmationUnavailable", "authorization",
+                    "The client must support confirmation for this command.", "confirmation");
+            }
+
             logger.LogWarning("Tool '{Tool}' {Reason} but client does not support elicitation. Operation rejected.", toolName, reason);
             RecordToolFailure(Activity.Current, ToolFailureReason.ElicitationNotSupported);
             return McpHelper.InjectToolIdMetadata(new CallToolResult
@@ -453,6 +493,39 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
 
         try
         {
+            var protector = stateless ? request.Services?.GetService<IContinuationProtector>() : null;
+            if (stateless && protector is null)
+            {
+                return StructuredContentPolicy.Failure(command, "ConfirmationUnavailable", "authorization",
+                    "Mandatory stateless confirmation requires protected continuation support.", "confirmation");
+            }
+
+            string? caller = null;
+            if (stateless)
+            {
+                if (request.User?.Identity?.IsAuthenticated != true
+                    || !Guid.TryParse(request.User.GetTenantId(), out var tenant)
+                    || !Guid.TryParse(request.User.GetObjectId(), out var objectId))
+                {
+                    return StructuredContentPolicy.Failure(command, "ConfirmationUnavailable", "authentication",
+                        "Authenticated tenant and caller identity are required.", "confirmation");
+                }
+
+                caller = $"{tenant:D}:{objectId:D}";
+            }
+
+            CommandConfirmation? prepared = null;
+            if (command is IStructuredContentCommand contract && commandContext is not null && commandOptions is not null)
+            {
+                prepared = await contract.PrepareConfirmationAsync(commandContext, commandOptions, cancellationToken);
+            }
+
+            if (stateless && prepared is null)
+            {
+                return StructuredContentPolicy.Failure(command, "ConfirmationUnavailable", "authorization",
+                    "The command cannot prepare bound stateless confirmation.", "confirmation");
+            }
+
             logger.LogInformation("Tool '{Tool}' {Reason}. Requesting user confirmation via elicitation.", toolName, reason);
 
             string message = (isSecret, isDestructive) switch
@@ -475,7 +548,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
             // Create the elicitation request with a single-select enum for approve/reject
             var protocolRequest = new ElicitRequestParams
             {
-                Message = message,
+                Message = prepared?.Message ?? message,
                 RequestedSchema = new()
                 {
                     Properties = new Dictionary<string, ElicitRequestParams.PrimitiveSchemaDefinition>
@@ -495,7 +568,10 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
                 }
             };
 
-            var protocolResponse = await request.Server.ElicitAsync(protocolRequest, cancellationToken);
+            var protocolResponse = stateless
+                ? ResolveStatelessConfirmation(request, command, (IStructuredContentCommand)command,
+                    protector!, prepared!, caller!, protocolRequest)
+                : await request.Server.ElicitAsync(protocolRequest, cancellationToken);
 
             // Determine approval from BOTH the transport-level envelope action and the user's
             // selection carried in the response content. The elicitation schema declares a
@@ -511,6 +587,12 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
 
             if (!approved)
             {
+                if (structuredOnly)
+                {
+                    return StructuredContentPolicy.Failure(command, "ConfirmationDeclined", "authorization",
+                        "The command was not explicitly approved.", "confirmation");
+                }
+
                 logger.LogInformation(
                     "User did not approve the elicitation for tool '{Tool}' (action: '{Action}', decision: '{Decision}'). Operation not executed.",
                     toolName, protocolResponse.Action, decision ?? "none");
@@ -525,8 +607,27 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
             logger.LogInformation("User accepted elicitation for tool '{Tool}'. Proceeding with execution.", toolName);
             return null;
         }
+        catch (InputRequiredException) when (structuredOnly)
+        {
+            throw;
+        }
+        catch (CommandValidationException ex) when (structuredOnly)
+        {
+            var unavailable = (int)ex.StatusCode >= 500;
+            RecordToolFailure(Activity.Current, unavailable ? ToolFailureReason.ElicitationFailed : ToolFailureReason.InvalidArguments);
+            return StructuredContentPolicy.Failure(command, ex.Code, unavailable ? "internal" : "validation",
+                unavailable ? "The command preparation is unavailable." : "The command arguments are invalid.",
+                unavailable ? "configuration" : "validation");
+        }
         catch (Exception ex)
         {
+            if (structuredOnly)
+            {
+                logger.LogWarning("Confirmation failed for structured command '{CommandId}'.", command.Id);
+                return StructuredContentPolicy.Failure(command, "ConfirmationUnavailable", "authorization",
+                    "Confirmation could not be obtained.", "confirmation");
+            }
+
             logger.LogError(ex, "Error during elicitation for tool '{Tool}': {Error}", toolName, ex.Message);
             RecordToolFailure(Activity.Current, ToolFailureReason.ElicitationFailed);
             return McpHelper.InjectToolIdMetadata(new CallToolResult
@@ -535,6 +636,60 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
                 IsError = true
             }, command.Id);
         }
+    }
+
+    private static ElicitResult ResolveStatelessConfirmation(
+        RequestContext<CallToolRequestParams> request,
+        IBaseCommand command,
+        IStructuredContentCommand contract,
+        IContinuationProtector protector,
+        CommandConfirmation prepared,
+        string caller,
+        ElicitRequestParams prompt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(prepared.Message);
+        ArgumentException.ThrowIfNullOrWhiteSpace(prepared.Scope);
+        var scope = new JsonObject
+        {
+            ["commandId"] = command.Id,
+            ["operation"] = prepared.Scope,
+            ["prompt"] = prepared.Message
+        };
+        var binding = new ContinuationBinding(
+            $"{contract.RequiredExtension}.confirmation.v{contract.StructuredContentVersion}",
+            caller, scope.ToJsonString());
+        var parameters = request.Params;
+        if (parameters.RequestState is null)
+        {
+            if (parameters.InputResponses is { Count: > 0 })
+            {
+                throw new CryptographicException("Confirmation responses require protected request state.");
+            }
+
+            string inputId = Guid.NewGuid().ToString("N");
+            var state = JsonSerializer.SerializeToElement(
+                new JsonObject { ["confirmationId"] = inputId }, ServerJsonContext.Default.JsonObject);
+            throw new InputRequiredException(
+                inputRequests: new Dictionary<string, InputRequest>
+                {
+                    [inputId] = InputRequest.ForElicitation(prompt)
+                },
+                requestState: protector.Protect(state, binding, prepared.CredentialExpiresOn).Token);
+        }
+
+        var restored = protector.Unprotect(parameters.RequestState, binding);
+        if (restored.ValueKind != JsonValueKind.Object
+            || !restored.TryGetProperty("confirmationId", out var identifier)
+            || identifier.ValueKind != JsonValueKind.String
+            || identifier.GetString() is not string expectedId
+            || parameters.InputResponses is not { Count: 1 }
+            || !parameters.InputResponses.TryGetValue(expectedId, out var response))
+        {
+            throw new CryptographicException("The confirmation response does not match its protected request.");
+        }
+
+        return response.Deserialize(InputResponse.ElicitResultJsonTypeInfo)
+            ?? throw new CryptographicException("The confirmation response is invalid.");
     }
 
     /// <summary>

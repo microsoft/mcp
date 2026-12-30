@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Azure.Mcp.Core.Tests.Helpers;
 
-public sealed class McpTestUtilitiesTests() : IDisposable
+public sealed class McpTestUtilitiesTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), $"Azure MCP output {Guid.NewGuid():N}");
 

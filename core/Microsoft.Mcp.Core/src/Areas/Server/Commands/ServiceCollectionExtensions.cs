@@ -57,6 +57,7 @@ public static partial class ServiceCollectionExtensions
         services.AddHttpClientServices();
         services.ConfigureArmHttpClient();
         services.AddCommandContextAccessor();
+        services.AddHostProtectedContinuations(Environment.GetEnvironmentVariable("AZURE_MCP_DATA_PROTECTION_KEY_DIRECTORY"));
 
         // Register ServerRuntimeConfiguration
         services.Configure<ServerRuntimeConfiguration>(configuration =>

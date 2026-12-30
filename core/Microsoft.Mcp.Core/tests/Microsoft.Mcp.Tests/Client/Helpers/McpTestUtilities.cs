@@ -6,6 +6,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
+using Microsoft.Mcp.Core.Areas.Server.Options;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -32,6 +34,17 @@ public static class McpTestUtilities
         }
 
         return null;
+    }
+
+    /// <summary>Validates a compact outcome without logging or text-parsing its potentially sensitive payload.</summary>
+    public static JsonElement GetStructuredContent(CallToolResult result, bool expectedIsError = false)
+    {
+        Assert.True((result.IsError == true) == expectedIsError, "Unexpected structured outcome status.");
+        Assert.True(result.StructuredContent.HasValue, "A structured outcome is required.");
+        Assert.True(result.Content.All(content => content is TextContentBlock text
+            && text.Text == StructuredOutputHelper.StructuredOnlyContentMessage),
+            "Structured-only commands must not duplicate their payload into content.");
+        return result.StructuredContent.Value;
     }
 
     /// <summary>
@@ -77,6 +90,7 @@ public static class McpTestUtilities
     /// <param name="output">Optional test output helper for logging.</param>
     /// <param name="testPackage">Optional NPM test package name for STDIO mode.</param>
     /// <param name="settingsDirectory">Optional settings directory for NPM test package.</param>
+    /// <param name="outgoingAuthStrategy">HTTP server credential strategy. Existing tests default to the hosting identity.</param>
     /// <returns>A tuple containing the initialized MCP client and optional server URL (for HTTP transport).</returns>
     public static async Task<(McpClient? Client, string? ServerUrl)> CreateMcpClientAsync(
         string executablePath,
@@ -86,7 +100,9 @@ public static class McpTestUtilities
         ITestOutputHelper? output = null,
         string? testPackage = null,
         string? settingsDirectory = null,
-        bool disableAuthentication = true)
+        bool disableAuthentication = true,
+        McpClientOptions? clientOptions = null,
+        OutgoingAuthStrategy outgoingAuthStrategy = OutgoingAuthStrategy.UseHostingEnvironmentIdentity)
     {
         bool useHttp = string.Equals(
             Environment.GetEnvironmentVariable("MCP_TEST_TRANSPORT"),
@@ -100,7 +116,7 @@ public static class McpTestUtilities
                 arguments,
                 environmentVariables,
                 storeHttpServerProcess,
-                output, disableAuthentication);
+                output, disableAuthentication, outgoingAuthStrategy);
 
             var transport = new HttpClientTransport(new()
             {
@@ -112,7 +128,7 @@ public static class McpTestUtilities
             if (disableAuthentication)
             {
                 // Authenticated sessions should use HttpClient
-                client = await McpClient.CreateAsync(transport);
+                client = await McpClient.CreateAsync(transport, clientOptions);
             }
 
             output?.WriteLine($"HTTP test client initialized at {serverUrl}");
@@ -130,7 +146,7 @@ public static class McpTestUtilities
                 settingsDirectory);
             output?.WriteLine("Attempting to start MCP Client");
 
-            var client = await McpClient.CreateAsync(clientTransport, new McpClientOptions
+            var client = await McpClient.CreateAsync(clientTransport, clientOptions ?? new McpClientOptions
             {
                 // The local server supports discovery; avoid racing a slow probe with initialize.
                 // External packages may require the existing fallback to initialize.
@@ -158,7 +174,8 @@ public static class McpTestUtilities
         List<string> arguments,
         Dictionary<string, string?> environmentVariables,
         Action<Process>? startHttpServerProcess,
-        ITestOutputHelper? output, bool disableAuthentication = true)
+        ITestOutputHelper? output, bool disableAuthentication = true,
+        OutgoingAuthStrategy outgoingAuthStrategy = OutgoingAuthStrategy.UseHostingEnvironmentIdentity)
     {
         var port = GetAvailablePort();
         var serverUrl = $"http://localhost:{port}";
@@ -170,7 +187,8 @@ public static class McpTestUtilities
             environmentVariables,
             serverUrl,
             output,
-            disableAuthentication: disableAuthentication);
+            disableAuthentication: disableAuthentication,
+            outgoingAuthStrategy: outgoingAuthStrategy);
 
         startHttpServerProcess?.Invoke(process);
 
@@ -251,6 +269,7 @@ public static class McpTestUtilities
     /// <param name="timeoutSeconds">Timeout in seconds to wait for server readiness.</param>
     /// <param name="pollIntervalMs">Poll interval in milliseconds.</param>
     /// <param name="disableAuthentication">Whether authentication is disabled.</param>
+    /// <param name="outgoingAuthStrategy">HTTP server credential strategy.</param>
     /// <returns>The started Process instance.</returns>
     public static async Task<Process> StartHttpServerProcessAndWaitForReadinessAsync(
         string executablePath,
@@ -260,14 +279,16 @@ public static class McpTestUtilities
         ITestOutputHelper? output = null,
         int timeoutSeconds = 30,
         int pollIntervalMs = 500,
-        bool disableAuthentication = true)
+        bool disableAuthentication = true,
+        OutgoingAuthStrategy outgoingAuthStrategy = OutgoingAuthStrategy.UseHostingEnvironmentIdentity)
     {
         var process = StartHttpServerProcess(
             executablePath,
             processArguments,
             environmentVariables,
             output,
-            disableAuthentication);
+            disableAuthentication,
+            outgoingAuthStrategy);
 
         CancellationToken testCancellationToken = TestContext.Current.CancellationToken;
         using var readinessCancellation = CancellationTokenSource.CreateLinkedTokenSource(testCancellationToken);
@@ -390,14 +411,16 @@ public static class McpTestUtilities
     /// <param name="processArguments">Command-line arguments for the server process.</param>
     /// <param name="environmentVariables">Environment variables to set for the server process.</param>
     /// <param name="output">Optional test output helper for logging.</param>
+    /// <param name="outgoingAuthStrategy">HTTP server credential strategy.</param>
     /// <returns>The started Process instance.</returns>
     public static Process StartHttpServerProcess(
         string executablePath,
         List<string> processArguments,
         Dictionary<string, string?> environmentVariables,
-        ITestOutputHelper? output = null, bool disableAuthentication = true)
+        ITestOutputHelper? output = null, bool disableAuthentication = true,
+        OutgoingAuthStrategy outgoingAuthStrategy = OutgoingAuthStrategy.UseHostingEnvironmentIdentity)
     {
-        processArguments.AddRange(["--transport", "http", "--outgoing-auth-strategy", "UseHostingEnvironmentIdentity"]);
+        processArguments.AddRange(["--transport", "http", "--outgoing-auth-strategy", outgoingAuthStrategy.ToString()]);
         if (disableAuthentication)
         {
             processArguments.Add("--dangerously-disable-http-incoming-auth");
