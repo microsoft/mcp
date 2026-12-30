@@ -4,6 +4,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Security;
 using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
@@ -19,6 +20,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
     private readonly TokenCredential _credential = credential ?? new DefaultAzureCredential();
     private const string UserAgentHeaderName = "User-Agent";
     private const string UserAgentHeaderValue = "OneLake MCP";
+    private static readonly Uri s_fabricApiBaseUri = new(OneLakeEndpoints.FabricApiBaseUrl);
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, string>> _itemIdentifierCache = new(StringComparer.OrdinalIgnoreCase);
 
     public async Task<string> ResolveItemIdentifierAsync(string workspaceId, string itemIdentifier, CancellationToken cancellationToken = default)
@@ -1661,10 +1663,9 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
         // Handle long running operations (202 Accepted)
         if (response.StatusCode == System.Net.HttpStatusCode.Accepted)
         {
-            var locationUrl = response.Headers.Location?.ToString();
-            if (!string.IsNullOrEmpty(locationUrl))
+            if (response.Headers.Location is { } location)
             {
-                return await PollFabricLroAsync(locationUrl, cancellationToken) ?? Stream.Null;
+                return await PollFabricLroAsync(ValidateFabricLroLocation(location), cancellationToken) ?? Stream.Null;
             }
             return Stream.Null;
         }
@@ -1685,7 +1686,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
     /// Polls a Fabric long running operation URL until it succeeds or fails,
     /// then fetches and returns the result stream.
     /// </summary>
-    private async Task<Stream?> PollFabricLroAsync(string operationUrl, CancellationToken cancellationToken)
+    private async Task<Stream?> PollFabricLroAsync(Uri operationUrl, CancellationToken cancellationToken)
     {
         const int MaxAttempts = 120; // ~10 minutes at 5s default
         var retryDelay = TimeSpan.FromSeconds(5);
@@ -1725,10 +1726,9 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
             {
                 case "Succeeded":
                     // Location header on the completed poll response points to the result URL
-                    var resultUrl = pollResponse.Headers.Location?.ToString();
-                    if (!string.IsNullOrEmpty(resultUrl))
+                    if (pollResponse.Headers.Location is { } resultLocation)
                     {
-                        return await GetFabricLroResultAsync(resultUrl, cancellationToken);
+                        return await GetFabricLroResultAsync(ValidateFabricLroLocation(resultLocation), cancellationToken);
                     }
                     return Stream.Null;
 
@@ -1752,7 +1752,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
     /// <summary>
     /// GETs the result URL of a completed Fabric long running operation.
     /// </summary>
-    private async Task<Stream?> GetFabricLroResultAsync(string resultUrl, CancellationToken cancellationToken)
+    private async Task<Stream?> GetFabricLroResultAsync(Uri resultUrl, CancellationToken cancellationToken)
     {
         var tokenContext = new TokenRequestContext(new[] { OneLakeEndpoints.GetFabricScope() });
         var token = await _credential.GetTokenAsync(tokenContext, cancellationToken);
@@ -1768,6 +1768,27 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
         }
 
         return await response.Content.ReadAsStreamAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Restricts Fabric bearer-token forwarding to the origin of the Fabric REST API.
+    /// </summary>
+    /// <exception cref="SecurityException">
+    /// <paramref name="location"/> is not an absolute URI on the trusted Fabric origin or includes user information.
+    /// </exception>
+    private static Uri ValidateFabricLroLocation(Uri location)
+    {
+        // A public HTTPS destination is not sufficient: only the Fabric REST origin can receive this token.
+        if (!location.IsAbsoluteUri ||
+            location.Scheme != s_fabricApiBaseUri.Scheme ||
+            !location.IdnHost.Equals(s_fabricApiBaseUri.IdnHost, StringComparison.OrdinalIgnoreCase) ||
+            location.Port != s_fabricApiBaseUri.Port ||
+            location.UserInfo.Length != 0)
+        {
+            throw new SecurityException("The operation Location must be an absolute HTTPS URI on the Fabric API origin.");
+        }
+
+        return location;
     }
 
     private async Task<Stream> SendOneLakeApiRequestAsync(HttpMethod method, string url, string? jsonContent = null, CancellationToken cancellationToken = default)
@@ -1913,7 +1934,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
     // Data Access Security Operations
     public async Task<DataAccessRoleListResponse> ListDataAccessRolesAsync(string workspaceId, string itemId, string? continuationToken = null, CancellationToken cancellationToken = default)
     {
-        var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/items/{itemId}/dataAccessRoles";
+        string url = $"{GetFabricItemUrl(workspaceId, itemId)}/dataAccessRoles";
         if (!string.IsNullOrWhiteSpace(continuationToken))
         {
             url += $"?continuationToken={Uri.EscapeDataString(continuationToken)}";
@@ -1926,13 +1947,14 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
     public async Task<DataAccessRole> GetDataAccessRoleAsync(string workspaceId, string itemId, string roleName, CancellationToken cancellationToken = default)
     {
         var encodedRoleName = Uri.EscapeDataString(roleName);
-        var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/items/{itemId}/dataAccessRoles/{encodedRoleName}?preview=true";
+        string url = $"{GetFabricItemUrl(workspaceId, itemId)}/dataAccessRoles/{encodedRoleName}?preview=true";
         var response = await SendFabricApiRequestAsync(HttpMethod.Get, url, cancellationToken: cancellationToken);
         return await JsonSerializer.DeserializeAsync(response, OneLakeJsonContext.Default.DataAccessRole, cancellationToken) ?? new DataAccessRole();
     }
 
     public async Task<DataAccessRole> CreateOrUpdateDataAccessRoleAsync(string workspaceId, string itemId, string roleDefinitionJson, CancellationToken cancellationToken = default)
     {
+        string url = $"{GetFabricItemUrl(workspaceId, itemId)}/dataAccessRoles?preview=true&dataAccessRoleConflictPolicy=Overwrite";
         DataAccessRole roleDefinition;
         try
         {
@@ -1973,7 +1995,6 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
         // Use the single-role POST endpoint (preview API) with Overwrite conflict policy.
         // This creates the role if it doesn't exist, or replaces it if it does — without
         // touching other roles on the item (unlike the bulk PUT approach).
-        var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/items/{itemId}/dataAccessRoles?preview=true&dataAccessRoleConflictPolicy=Overwrite";
         var requestBody = JsonSerializer.Serialize(roleDefinition, OneLakeJsonContext.Default.DataAccessRole);
         var responseStream = await SendFabricApiRequestAsync(HttpMethod.Post, url, requestBody, cancellationToken: cancellationToken);
         return await JsonSerializer.DeserializeAsync(responseStream, OneLakeJsonContext.Default.DataAccessRole, cancellationToken) ?? roleDefinition;
@@ -1982,14 +2003,28 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
     public async Task DeleteDataAccessRoleAsync(string workspaceId, string itemId, string roleName, CancellationToken cancellationToken = default)
     {
         var encodedRoleName = Uri.EscapeDataString(roleName);
-        var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/items/{itemId}/dataAccessRoles/{encodedRoleName}?preview=true";
+        string url = $"{GetFabricItemUrl(workspaceId, itemId)}/dataAccessRoles/{encodedRoleName}?preview=true";
         await SendFabricApiDeleteRequestAsync(url, cancellationToken);
+    }
+
+    private static string GetFabricItemUrl(string workspaceId, string itemId) =>
+        $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{EscapeFabricId(workspaceId, nameof(workspaceId))}/items/{EscapeFabricId(itemId, nameof(itemId))}";
+
+    private static string EscapeFabricId(string value, string parameterName)
+    {
+        // EscapeDataString leaves dots unchanged; a bare dot segment would be normalized by Uri.
+        if (string.IsNullOrWhiteSpace(value) || value is "." or "..")
+        {
+            throw new ArgumentException("Expected a non-empty Fabric identifier, not a dot segment.", parameterName);
+        }
+
+        return Uri.EscapeDataString(value);
     }
 
     // Shortcut Operations
     public async Task<ShortcutListResponse> ListShortcutsAsync(string workspaceId, string itemId, string? parentPath = null, string? continuationToken = null, CancellationToken cancellationToken = default)
     {
-        var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/items/{itemId}/shortcuts";
+        string url = $"{GetFabricItemUrl(workspaceId, itemId)}/shortcuts";
         var queryParams = new List<string>();
         if (!string.IsNullOrWhiteSpace(parentPath))
         {
@@ -2014,7 +2049,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
     {
         var encodedPath = Uri.EscapeDataString(shortcutPath);
         var encodedName = Uri.EscapeDataString(shortcutName);
-        var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/items/{itemId}/shortcuts/{encodedPath}/{encodedName}";
+        string url = $"{GetFabricItemUrl(workspaceId, itemId)}/shortcuts/{encodedPath}/{encodedName}";
         var response = await SendFabricApiRequestAsync(HttpMethod.Get, url, cancellationToken: cancellationToken);
         return await JsonSerializer.DeserializeAsync(response, OneLakeJsonContext.Default.OneLakeShortcut, cancellationToken) ?? new OneLakeShortcut();
     }
@@ -2032,7 +2067,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
             throw new ArgumentException($"Invalid shortcuts JSON: {ex.Message}", nameof(shortcutsJson), ex);
         }
 
-        var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/items/{itemId}/shortcuts/bulkCreate";
+        string url = $"{GetFabricItemUrl(workspaceId, itemId)}/shortcuts/bulkCreate";
         if (shortcutConflictPolicy != null)
             url += $"?shortcutConflictPolicy={Uri.EscapeDataString(shortcutConflictPolicy.ToString()!)}";
 
@@ -2048,7 +2083,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
 
     public async Task<OneLakeShortcut> CreateShortcutAsync(string workspaceId, string itemId, OneLakeShortcut shortcut, ShortcutConflictPolicy? shortcutConflictPolicy = null, CancellationToken cancellationToken = default)
     {
-        var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/items/{itemId}/shortcuts";
+        string url = $"{GetFabricItemUrl(workspaceId, itemId)}/shortcuts";
         if (shortcutConflictPolicy != null)
             url += $"?shortcutConflictPolicy={Uri.EscapeDataString(shortcutConflictPolicy.ToString()!)}";
 
@@ -2065,7 +2100,7 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
     {
         var encodedPath = Uri.EscapeDataString(shortcutPath);
         var encodedName = Uri.EscapeDataString(shortcutName);
-        var url = $"{OneLakeEndpoints.GetFabricApiBaseUrl()}/workspaces/{workspaceId}/items/{itemId}/shortcuts/{encodedPath}/{encodedName}";
+        string url = $"{GetFabricItemUrl(workspaceId, itemId)}/shortcuts/{encodedPath}/{encodedName}";
         await SendFabricApiDeleteRequestAsync(url, cancellationToken);
     }
 
@@ -2220,8 +2255,9 @@ public class OneLakeService(HttpClient httpClient, TokenCredential? credential =
     {
         try
         {
-            var filter = Uri.EscapeDataString($"mail eq '{mail}'");
-            var url = $"https://graph.microsoft.com/v1.0/groups?$filter={filter}&$select=id,displayName&$top=1";
+            string escapedMail = mail.Replace("'", "''", StringComparison.Ordinal);
+            string filter = Uri.EscapeDataString($"mail eq '{escapedMail}'");
+            string url = $"https://graph.microsoft.com/v1.0/groups?$filter={filter}&$select=id,displayName&$top=1";
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 

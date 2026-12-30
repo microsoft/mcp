@@ -37,7 +37,8 @@ public sealed partial class IncidentsSetupPagerdutyCommand(ILogger<IncidentsSetu
 
         if (!string.IsNullOrWhiteSpace(options.Subdomain) && !MyRegex().IsMatch(options.Subdomain))
         {
-            validationResult.Errors.Add("PagerDuty subdomain may only contain letters, numbers, and hyphens.");
+            const string message = "PagerDuty subdomain may only contain letters, numbers, and hyphens.";
+            validationResult.AddError(message, message);
         }
 
         var apiKey = Environment.GetEnvironmentVariable(options.ApiKeyEnv);

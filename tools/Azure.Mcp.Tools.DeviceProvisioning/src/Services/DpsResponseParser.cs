@@ -83,6 +83,7 @@ internal static class DpsResponseParser
     {
         return parent.ValueKind == JsonValueKind.Object &&
                parent.TryGetProperty(propertyName, out var value) &&
+               value.ValueKind == JsonValueKind.Number &&
                value.TryGetInt32(out var result)
             ? result
             : null;

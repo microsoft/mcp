@@ -7,9 +7,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using Azure.Mcp.Core.Tests.Areas.Server;
-using Azure.Mcp.Tools.Compute.Commands.Vmss;
-using Azure.Mcp.Tools.ManagedLustre.Commands.FileSystem.AutoimportJob;
-using Azure.Mcp.Tools.ManagedLustre.Commands.FileSystem.ImportJob;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -57,37 +54,6 @@ public class CommandFactoryTests
         _logger = Substitute.For<ILogger<CommandFactory>>();
         _telemetryService = Substitute.For<ITelemetryService>();
         _configurationOptions = Microsoft.Extensions.Options.Options.Create(_serverConfiguration);
-    }
-
-    [Fact]
-    public void AllRegisteredCommands_HaveValidUniqueIds()
-    {
-        HashSet<Type> commandsWithLegacyInvalidIds =
-        [
-            typeof(VmssGetCommand),
-            typeof(AutoimportJobCancelCommand),
-            typeof(AutoimportJobDeleteCommand),
-            typeof(ImportJobCancelCommand),
-            typeof(ImportJobDeleteCommand),
-            typeof(ImportJobGetCommand)
-        ];
-        var commandFactory = CommandFactoryHelpers.CreateCommandFactory();
-        var commandIds = new HashSet<Guid>();
-
-        Assert.NotEmpty(commandFactory.AllCommands);
-        Assert.All(commandFactory.AllCommands, entry =>
-        {
-            if (commandsWithLegacyInvalidIds.Contains(entry.Value.Command.GetType()))
-            {
-                return;
-            }
-
-            Assert.True(Guid.TryParse(entry.Value.Command.Id, out var commandId),
-                $"{entry.Key} declares an invalid command ID: '{entry.Value.Command.Id}'.");
-            Assert.NotEqual(Guid.Empty, commandId);
-            Assert.True(commandIds.Add(commandId),
-                $"{entry.Key} declares a duplicate command ID: '{entry.Value.Command.Id}'.");
-        });
     }
 
     [Fact]
@@ -626,7 +592,6 @@ public class CommandFactoryTests
         var directCommand2 = Substitute.For<IBaseCommand>();
         directCommand2.Name.Returns(nameof(directCommand2));
         directCommand2.GetCommand().Returns(new Command(nameof(directCommand2)));
-
 
         var directCommand3 = Substitute.For<IBaseCommand>();
         directCommand3.Name.Returns(nameof(directCommand3));

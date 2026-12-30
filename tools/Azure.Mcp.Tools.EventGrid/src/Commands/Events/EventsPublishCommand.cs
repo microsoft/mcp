@@ -44,7 +44,8 @@ public sealed class EventGridPublishCommand(ILogger<EventGridPublishCommand> log
         if (!string.IsNullOrEmpty(options.Schema) &&
             !s_item.Contains(options.Schema.Trim().ToLowerInvariant().Replace(" ", "")))
         {
-            validationResult.Errors.Add("Invalid event schema specified. Supported schemas are: CloudEvents, EventGrid, or Custom.");
+            const string message = "Invalid event schema specified. Supported schemas are: CloudEvents, EventGrid, or Custom.";
+            validationResult.AddError(message, message);
         }
     }
 

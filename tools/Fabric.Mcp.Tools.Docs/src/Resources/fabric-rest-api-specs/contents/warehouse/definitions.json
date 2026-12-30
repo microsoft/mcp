@@ -211,6 +211,52 @@
         }
       }
     },
+    "WarehouseConnectionModeRequest": {
+      "description": "The request payload for setting the warehouse workspace connection mode.",
+      "type": "object",
+      "required": ["connectionMode"],
+      "properties": {
+        "connectionMode": {
+          "description": "The connection mode to set for the workspace.",
+          "$ref": "#/definitions/WarehouseConnectionMode",
+          "readOnly": false
+        }
+      }
+    },
+    "WarehouseSettings": {
+      "description": "The workspace-level warehouse settings. The settings apply to every warehouse and SQL analytics endpoint in the workspace.",
+      "type": "object",
+      "required": ["connectionMode"],
+      "properties": {
+        "connectionMode": {
+          "description": "The current SQL connection mode for the workspace. The default is Proxy.",
+          "$ref": "#/definitions/WarehouseConnectionMode",
+          "readOnly": true
+        }
+      }
+    },
+    "WarehouseConnectionMode": {
+      "description": "The connection mode for SQL client connections to the warehouses and SQL analytics endpoints in a workspace. Additional WarehouseConnectionMode types may be added over time.",
+      "type": "string",
+      "enum": [
+        "Proxy",
+        "Direct"
+      ],
+      "x-ms-enum": {
+        "name": "WarehouseConnectionMode",
+        "modelAsString": true,
+        "values": [
+          {
+            "value": "Proxy",
+            "description": "Connections are proxied through the service."
+          },
+          {
+            "value": "Direct",
+            "description": "Clients connect directly to the warehouse or SQL analytics endpoint after the initial connection handshake, bypassing the service proxy."
+          }
+        ]
+      }
+    },
     "UpdateSQLPoolsConfigurationRequest": {
       "type": "object",
       "description": "SQL pools configuration request payload.",

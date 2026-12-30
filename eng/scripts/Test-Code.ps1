@@ -353,7 +353,7 @@ try {
     # which aborts coverage collection for the whole test project on Windows.
     $coverageArg = $CollectCoverage ? "--coverlet --coverlet-output-format cobertura --coverlet-exclude '[*.Tests]*'" : ""
     $resultsArg = "--results-directory '$TestResultsPath'"
-    $loggerArg = "--report-xunit-trx --output 'Detailed'"
+    $loggerArg = "--report-xunit-trx --output 'Normal' --no-progress --show-stdout 'Failed' --show-stderr 'Failed'"
     $filterArg = switch ($TestType) {
         'Live' { "--filter-trait 'TestType=Live'" }
         'Unit' { "--filter-not-trait 'TestType=Live'" }
@@ -361,7 +361,7 @@ try {
         default { "" }
     }
 
-    $command = "dotnet test $coverageArg $resultsArg $loggerArg $filterArg"
+    $command = "dotnet test --verbosity quiet $coverageArg $resultsArg $loggerArg $filterArg"
 
     Invoke-LoggedMsBuildCommand -Command $command -AllowedExitCodes @(0, 1)
 }

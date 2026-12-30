@@ -23,13 +23,47 @@
         "description": {
           "type": "string",
           "description": "The description of the catalog entry."
+        },
+        "@search.highlights": {
+          "description": "The hit highlights for the catalog entry, returned only when `highlight` is set to true on the request. Each property is a matched field, and its value is the list of matching text snippets from that field. Matched terms within a snippet are wrapped in `<em>` and `</em>` tags. A field is present only when it produced at least one match, and the whole property is omitted when the entry has no highlights.",
+          "$ref": "#/definitions/CatalogEntryHighlights",
+          "x-ms-client-name": "searchHighlights",
+          "readOnly": true
+        },
+        "@search.score": {
+          "type": "number",
+          "format": "double",
+          "description": "The relevance score of the catalog entry for this search, where a higher value indicates a better match. Returned on every result of a search that includes search text, and omitted when no search text is applied. The score is relative, unbounded, and has no unit. It can be compared only between results of the same search, and it is not a percentage or a probability. The score describes how well the entry matched this search; it is not a stored attribute of the catalog entry.",
+          "x-ms-client-name": "searchScore",
+          "readOnly": true
+        }
+      }
+    },
+    "CatalogEntryHighlights": {
+      "type": "object",
+      "description": "The matched fields and text snippets for a catalog entry. Each property is present only when that field produced at least one match.",
+      "properties": {
+        "displayName": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The matching text snippets from the catalog entry display name."
+        },
+        "description": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The matching text snippets from the catalog entry description."
+        },
+        "workspaceName": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The matching text snippets from the containing workspace display name. This property is not returned for workspace entries."
         }
       }
     },
     "CatalogEntryType": {
       "type": "string",
       "description": "The catalog entry type. Additional `CatalogEntryType` types may be added over time.",
-      "enum": ["FabricItem", "Workspace", "Object"],
+      "enum": ["FabricItem", "Workspace", "WorkspaceApp", "Object"],
       "x-ms-enum": {
         "name": "CatalogEntryType",
         "modelAsString": true,
@@ -41,6 +75,10 @@
           {
             "value": "Workspace",
             "description": "A workspace catalog entry type."
+          },
+          {
+            "value": "WorkspaceApp",
+            "description": "A workspace app catalog entry type."
           },
           {
             "value": "Object",
@@ -72,6 +110,16 @@
           "description": "The hierarchy of the catalog entry.",
           "type": "object",
           "$ref": "#/definitions/ItemCatalogEntryHierarchy"
+        },
+        "endorsement": {
+          "description": "The endorsement of the item. Returned only when the item is endorsed.",
+          "type": "object",
+          "$ref": "#/definitions/CatalogEndorsement"
+        },
+        "sensitivityLabel": {
+          "description": "The sensitivity label applied to the item. Returned only when a label is applied.",
+          "type": "object",
+          "$ref": "#/definitions/CatalogSensitivityLabel"
         }
       },
       "allOf": [
@@ -80,6 +128,46 @@
         }
       ],
       "x-ms-discriminator-value": "FabricItem"
+    },
+    "WorkspaceAppCatalogEntry": {
+      "description": "The catalog metadata representation of a workspace app.",
+      "type": "object",
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The unique identifier of the workspace app."
+        },
+        "type": {
+          "description": "The catalog entry type. Always `WorkspaceApp` for workspace app catalog entries.",
+          "$ref": "#/definitions/WorkspaceAppCatalogEntryType"
+        },
+        "hierarchy": {
+          "description": "The hierarchy of the workspace app, containing the workspace.",
+          "type": "object",
+          "$ref": "#/definitions/WorkspaceAppCatalogEntryHierarchy"
+        },
+        "endorsement": {
+          "description": "The endorsement of the workspace app. Returned only when the app is endorsed.",
+          "type": "object",
+          "$ref": "#/definitions/CatalogEndorsement"
+        },
+        "sensitivityLabel": {
+          "description": "The sensitivity label applied to the workspace app. Returned only when a label is applied.",
+          "type": "object",
+          "$ref": "#/definitions/CatalogSensitivityLabel"
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/CatalogEntry"
+        }
+      ],
+      "x-ms-discriminator-value": "WorkspaceApp"
     },
     "ObjectCatalogEntry": {
       "description": "The catalog metadata representation of an object contained by a Fabric item. Tables are the initial object type; more object kinds may be added over time. A table entry is also returned when the search text matches one of its column names or descriptions. Table objects currently have parent items of type `Lakehouse`, `SemanticModel`, or `MirroredDatabase`. Object entries carry no endorsement or sensitivity label; governance metadata belongs to the owning item.",      "type": "object",
@@ -112,6 +200,37 @@
       ],
       "x-ms-discriminator-value": "Object"
     },
+    "ItemCatalogEntryHierarchy": {
+      "description": "The immediate ancestors of the item in Fabric's data architecture. Only applicable levels are returned.",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "The workspace that contains the item.",
+          "type": "object",
+          "$ref": "#/definitions/CatalogWorkspace"
+        },
+        "workspaceApp": {
+          "description": "The workspace app the item was published through. Returned only for app-published items.",
+          "type": "object",
+          "$ref": "#/definitions/CatalogWorkspaceApp"
+        }
+      }
+    },
+    "WorkspaceAppCatalogEntryType": {
+      "type": "string",
+      "description": "The type reported on a workspace app catalog entry. Additional `WorkspaceAppCatalogEntryType` types may be added over time.",
+      "enum": ["WorkspaceApp"],
+      "x-ms-enum": {
+        "name": "WorkspaceAppCatalogEntryType",
+        "modelAsString": true,
+        "values": [
+          {
+            "value": "WorkspaceApp",
+            "description": "A workspace app."
+          }
+        ]
+      }
+    },
     "ObjectCatalogEntryType": {
       "type": "string",
       "description": "The object kind reported on an object catalog entry. Additional `ObjectCatalogEntryType` types may be added over time.",
@@ -127,7 +246,18 @@
         ]
       }
     },
-     "ObjectCatalogEntryHierarchy": {
+    "WorkspaceAppCatalogEntryHierarchy": {
+      "description": "The immediate ancestors of a workspace app catalog entry. Only applicable levels are returned.",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "description": "The workspace that contains the workspace app.",
+          "type": "object",
+          "$ref": "#/definitions/CatalogWorkspace"
+        }
+      }
+    },
+    "ObjectCatalogEntryHierarchy": {
       "description": "The immediate ancestors of an object catalog entry. Only applicable levels are returned.",
       "type": "object",
       "properties": {
@@ -148,56 +278,6 @@
           "type": "object",
           "$ref": "#/definitions/CatalogObject",
           "readOnly": true
-        }
-      }
-    },
-    "CatalogItem": {
-      "description": "The Fabric item that owns a catalog object.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "description": "The ID of the item.",
-          "type": "string",
-          "format": "uuid",
-          "readOnly": true
-        },
-        "type": {
-          "description": "The owning item's type.",
-          "type": "string",
-          "$ref": "../../common/definitions.json#/definitions/ItemType",        
-          "readOnly": true
-        }
-      }
-    },
-    "CatalogObject": {
-      "description": "An object inside a Fabric item, such as the schema that contains a table.",
-      "type": "object",
-      "properties": {
-        "displayName": {
-          "description": "The display name of the object.",
-          "type": "string",
-          "readOnly": true
-        },
-        "id": {
-          "description": "The object identifier. This is not a GUID.",
-          "type": "string",
-          "readOnly": true
-        },
-        "type": {
-          "description": "The object kind, for example `Schema`.",
-          "type": "string",
-          "readOnly": true
-        }
-      }
-    },
-    "ItemCatalogEntryHierarchy": {
-      "description": "The immediate ancestors of the item in Fabric's data architecture. Only applicable levels are returned.",
-      "type": "object",
-      "properties": {
-        "workspace": {
-          "description": "The workspace that contains the item.",
-          "type": "object",
-          "$ref": "#/definitions/CatalogWorkspace"
         }
       }
     },
@@ -259,25 +339,157 @@
         }
       }
     },
+    "CatalogWorkspaceApp": {
+      "description": "The workspace app for the catalog entry.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "description": "The display name of the workspace app.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The ID of the workspace app.",
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "CatalogItem": {
+      "description": "The Fabric item that owns a catalog object.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The ID of the item.",
+          "type": "string",
+          "format": "uuid",
+          "readOnly": true
+        },
+        "displayName": {
+          "description": "The display name of the owning item.",
+          "type": "string",
+          "readOnly": true
+        },
+        "type": {
+          "description": "The owning item's type.",
+          "type": "string",
+          "$ref": "../../common/definitions.json#/definitions/ItemType",
+          "readOnly": true        
+        }
+      }
+    },
+    "CatalogObject": {
+      "description": "An object inside a Fabric item, such as the schema that contains a table.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "description": "The display name of the object.",
+          "type": "string",
+          "readOnly": true
+        },
+        "id": {
+          "description": "The object identifier. This is **not** a GUID.",
+          "type": "string",
+          "readOnly": true
+        },
+        "type": {
+          "description": "The object kind, for example `Schema`.",
+          "type": "string",
+          "readOnly": true
+        }
+      }
+    },
+    "CatalogEndorsement": {
+      "description": "The endorsement of a catalog entry.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "description": "The endorsement status of the catalog entry.",
+          "$ref": "#/definitions/CatalogEndorsementStatus"
+        }
+      }
+    },
+    "CatalogEndorsementStatus": {
+      "type": "string",
+      "description": "The endorsement status of a catalog entry. Additional `CatalogEndorsementStatus` types may be added over time.",
+      "enum": ["Promoted", "Certified", "MasterData"],
+      "x-ms-enum": {
+        "name": "CatalogEndorsementStatus",
+        "modelAsString": true,
+        "values": [
+          {
+            "value": "Promoted",
+            "description": "The entry is promoted."
+          },
+          {
+            "value": "Certified",
+            "description": "The entry is certified."
+          },
+          {
+            "value": "MasterData",
+            "description": "The entry is endorsed as master data."
+          }
+        ]
+      }
+    },
+    "CatalogSensitivityLabel": {
+      "description": "The sensitivity label applied to a catalog entry.",
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "description": "The ID of the sensitivity label.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "displayName": {
+          "description": "The display name of the sensitivity label. Returned only when the label can be resolved.",
+          "type": "string"
+        },
+        "parent": {
+          "description": "The parent sensitivity label. Returned only when the label is a sublabel and can be resolved.",
+          "type": "object",
+          "$ref": "#/definitions/CatalogSensitivityLabelParent"
+        }
+      }
+    },
+    "CatalogSensitivityLabelParent": {
+      "description": "The parent of a sensitivity label.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The ID of the parent sensitivity label.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "displayName": {
+          "description": "The display name of the parent sensitivity label.",
+          "type": "string"
+        }
+      }
+    },
     "CatalogQueryRequest": {
       "type": "object",
       "description": "The query for the search.",
       "properties": {
         "search": {
-          "description": "The text query for the search. This field supports searching across the display name, workspace display name, and description of the CatalogEntry.\n\nThe search field supports the following operators:\n\n* \" \" : Double quotes; match the enclosed words as an exact phrase.\n\n* \\* : Asterisk; wildcard matching zero or more characters.\n\n* ? : Question mark; wildcard matching a single character.\n\n* && : Double ampersands; require every search term.\n\n* Underscores are treated as part of a search term; no escaping is required.\n\n* Other special characters are ignored and treated as separators.",
+          "description": "The text query for the search. This field supports searching across the display name, workspace display name, and description of the CatalogEntry. For object entries, it additionally matches the names and descriptions of the object's columns, and the object's path within its owning item.\n\nThe search field supports the following operators:\n\n* \" \" : Double quotes; match the enclosed words as an exact phrase.\n\n* \\* : Asterisk; wildcard matching zero or more characters.\n\n* ? : Question mark; wildcard matching a single character.\n\n* && : Double ampersands; require every search term.\n\n* Underscores are treated as part of a search term; no escaping is required.\n\n* Other special characters are ignored and treated as separators.",
           "type": "string"
         },
         "pageSize": {
           "type": "integer",
           "description": "The page size that needs to be returned. Page size must be between 1 and 1000. Defaults to 50."
         },
+          "highlight": {
+            "type": "boolean",
+            "description": "Whether to return hit highlights on each catalog entry. Defaults to false. When true, each entry may carry `@search.highlights` with the matched fields and text snippets."
+          },
         "filter": {
           "type": "string",
-          "description": "The filter for the search. Additional filter options may be added over time.\n\nThe filter parameter supports the following properties:\n\n* **Type**: Matches the `type` property of a catalog entry, for example `Report`, `Lakehouse`, or `Workspace`. A single filter can specify at most 500 Type values, each up to 50 characters long.\n\n* **WorkspaceId**: The ID of the workspace that contains the catalog entry. A single filter can specify at most 12 WorkspaceId values, each of which must be a valid GUID.\n\nThe filter parameter supports the following operators to refine results:\n\n* eq: Equals; matches the exact value.\n\n* ne: Not Equals; excludes the specified value.\n\n* and: Logical AND; matches only if all of the conditions are true.\n\n* or: Logical OR; matches if any of the conditions are true.\n\n* ( ): Parentheses; groups expressions to define logical hierarchy."
+          "description": "The filter for the search. Additional filter options may be added over time.\n\nThe filter parameter supports the following properties:\n\n* **Type**: Matches the `type` property of a catalog entry, for example `Report`, `Lakehouse`, `Workspace`, `WorkspaceApp`, or `Table`. A single filter can specify at most 500 Type values, each up to 50 characters long.\n\n* **Hierarchy/Item/Type**: Filters object entries by their owning item's type, for example `Type eq 'Table' and Hierarchy/Item/Type eq 'Lakehouse'` matches tables owned by lakehouses.\n\n* **Hierarchy/Workspace/Id**: The ID of the workspace that contains the catalog entry. A single filter can specify at most 12 workspace ID values.\n\n* **SensitivityLabel/Id**: Matches the `sensitivityLabel.id` of a catalog entry. A single filter can specify at most 12 SensitivityLabel/Id values.\n\n* **Endorsement**: Matches the `endorsement.status` of a catalog entry, for example `Certified` or `MasterData`. Use `None` to match entries that aren't endorsed. A single filter can specify at most 5 Endorsement values.\n\nThe filter parameter supports the following operators to refine results:\n\n* eq: Equals; matches the exact value.\n\n* ne: Not Equals; excludes the specified value.\n\n* and: Logical AND; matches only if all of the conditions are true.\n\n* or: Logical OR; matches if any of the conditions are true.\n\n* ( ): Parentheses; groups expressions to define logical hierarchy."
         },
         "continuationToken": {
           "type": "string",
-          "description": "The continuation token for the next page.\n\nA continuation token carries forward the `search`, `filter`, and `pageSize` of the original request, so it may be sent on its own. It must not be combined with `search` or `filter` in the same request; doing so returns an error."
+          "description": "The continuation token for the next page.\n\nA continuation token carries forward the `search`, `filter`, `highlight`, and `pageSize` of the original request, so it may be sent on its own. It must not be combined with `search`, `filter`, or `highlight` in the same request; doing so returns an error."
         }
       }
     },
@@ -296,6 +508,13 @@
           "items": {
             "$ref": "#/definitions/CatalogEntry"
           }
+        },
+        "@search.approxCount": {
+          "type": "integer",
+          "format": "int64",
+          "description": "The number of matching catalog entries. When available, this property is returned only on the first page of search-index results, for a request without a `continuationToken`. If the first page is also the last, the count equals the number of entries in `value`, including zero. If there are more pages, the count is an estimate made before permission checks and may exceed the number of entries the caller can access. The property is omitted if the estimate is unavailable. A request without `search` also omits the count if it returns relevance-based browse results instead of search-index results.",
+          "readOnly": true,
+          "x-ms-client-name": "ApproxCount"
         }
       }
     }

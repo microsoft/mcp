@@ -1,0 +1,18 @@
+{
+  "parameters": {
+    "workspaceId": "f089354e-8366-4e18-aea3-4cb4a3a50b48",
+    "sqlDatabaseId": "41ce06d1-d81b-4ea0-bc6d-2ce3dd2f8e87",
+    "resizeSQLDatabaseComputeRequest": {
+      "maxVCores": 32
+    }
+  },
+  "responses": {
+    "202": {
+      "headers": {
+        "Location": "https://api.fabric.microsoft.com/v1/operations/2f5b8d3e-9c47-4a1e-bb60-6d9a0f1c2e34",
+        "x-ms-operation-id": "2f5b8d3e-9c47-4a1e-bb60-6d9a0f1c2e34",
+        "Retry-After": 30
+      }
+    }
+  }
+}

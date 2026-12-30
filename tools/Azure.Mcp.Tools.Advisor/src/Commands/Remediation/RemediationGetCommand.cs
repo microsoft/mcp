@@ -44,7 +44,8 @@ public sealed class RemediationGetCommand(ILogger<RemediationGetCommand> logger,
             options.RecommendationTypeId.Length != 36 ||
             !Guid.TryParseExact(options.RecommendationTypeId, "D", out _))
         {
-            validationResult.Errors.Add("--recommendation-type-id must be a 36-character GUID in the form xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.");
+            const string message = "--recommendation-type-id must be a 36-character GUID in the form xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.";
+            validationResult.AddError(message, message);
         }
     }
 

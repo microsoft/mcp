@@ -17,11 +17,13 @@ internal static class ItemJobRunInput
     {
         if (!Guid.TryParse(workspaceId, out var workspace) || workspace == Guid.Empty)
         {
-            validation.Errors.Add("--workspace-id must be a nonempty UUID.");
+            const string message = "--workspace-id must be a nonempty UUID.";
+            validation.AddError(message, message);
         }
         if (!Guid.TryParse(itemId, out var item) || item == Guid.Empty)
         {
-            validation.Errors.Add("--item-id must be a nonempty UUID.");
+            const string message = "--item-id must be a nonempty UUID.";
+            validation.AddError(message, message);
         }
         // Uri.EscapeDataString leaves dot segments unchanged, and Uri would normalize them.
         // Reject those representations rather than silently changing the requested route.
@@ -29,7 +31,8 @@ internal static class ItemJobRunInput
             jobType.Length > MaxJobTypeBytes || Encoding.UTF8.GetByteCount(jobType) > MaxJobTypeBytes ||
             jobType.Any(char.IsControl) || !IsWellFormedUnicode(jobType))
         {
-            validation.Errors.Add("--job-type must be nonempty and not whitespace, valid Unicode without control characters or dot segments, within the 1,024 UTF-8 byte tool budget.");
+            const string message = "--job-type must be nonempty and not whitespace, valid Unicode without control characters or dot segments, within the 1,024 UTF-8 byte tool budget.";
+            validation.AddError(message, message);
         }
     }
 

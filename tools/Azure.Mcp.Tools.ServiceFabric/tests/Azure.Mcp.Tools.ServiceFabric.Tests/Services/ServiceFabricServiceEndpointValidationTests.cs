@@ -4,10 +4,10 @@
 using System.Net;
 using System.Security;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Azure.Core;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tests.Helpers;
-using Azure.Mcp.Tools.ServiceFabric.Commands;
 using Azure.Mcp.Tools.ServiceFabric.Models;
 using Azure.Mcp.Tools.ServiceFabric.Services;
 using Azure.Mcp.Tools.ServiceFabric.Tests.TestSupport;
@@ -22,6 +22,98 @@ namespace Azure.Mcp.Tools.ServiceFabric.Tests.Services;
 public sealed class ServiceFabricServiceEndpointValidationTests
 {
     private const string SubscriptionId = "11111111-1111-1111-1111-111111111111";
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetManagedClusterNodes_PreservesRestResponsePropertyNames(bool list)
+    {
+        const string nodeJson = """
+            {
+                "id": "node-resource-id",
+                "properties": {
+                    "Name": "primary_0",
+                    "name": "incorrect",
+                    "IpAddressOrFQDN": "10.0.0.4",
+                    "Type": "primary",
+                    "NodeStatus": 0,
+                    "nodeStatus": 1,
+                    "IsSeedNode": false,
+                    "isSeedNode": true,
+                    "Id": { "Id": "node-id" },
+                    "InfrastructurePlacementID": "placement-id",
+                    "NodeDeactivationInfo": {
+                        "NodeDeactivationIntent": 0,
+                        "NodeDeactivationStatus": 1,
+                        "NodeDeactivationTask": [{ "TaskId": "task-id", "DeactivationIntent": 2 }],
+                        "PendingSafetyChecks": [{ "Kind": "EnsureSeedNodeQuorum" }]
+                    }
+                }
+            }
+            """;
+        var handler = new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(list ? $$"""{"value":[{{nodeJson}}]}""" : nodeJson)
+        });
+        using var client = new HttpClient(handler);
+        var service = new ServiceFabricService(CreateAzureService(ArmEnvironment.AzurePublicCloud, client));
+
+        var node = list
+            ? Assert.Single(await service.ListManagedClusterNodes(
+                SubscriptionId, "rg", "cluster", cancellationToken: TestContext.Current.CancellationToken))
+            : await service.GetManagedClusterNode(
+                SubscriptionId, "rg", "cluster", "primary_0", cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal("node-resource-id", node.Id);
+        var properties = Assert.IsType<ManagedClusterNodeProperties>(node.Properties);
+        Assert.Equal("primary_0", properties.Name);
+        Assert.Equal("10.0.0.4", properties.IpAddressOrFQDN);
+        Assert.Equal("primary", properties.Type);
+        Assert.Equal(0, properties.NodeStatus);
+        Assert.False(properties.IsSeedNode);
+        Assert.Equal("node-id", properties.NodeId?.Id);
+        Assert.Equal("placement-id", properties.InfrastructurePlacementID);
+        var deactivation = Assert.IsType<NodeDeactivationInfo>(properties.NodeDeactivationInfo);
+        Assert.Equal(0, deactivation.NodeDeactivationIntent);
+        Assert.Equal(1, deactivation.NodeDeactivationStatus);
+        var task = Assert.Single(deactivation.NodeDeactivationTask!);
+        Assert.Equal("task-id", task.TaskId);
+        Assert.Equal(2, task.DeactivationIntent);
+        Assert.Equal("EnsureSeedNodeQuorum", Assert.Single(deactivation.PendingSafetyChecks!).Kind);
+        Assert.Single(handler.RequestUris);
+    }
+
+    [Theory]
+    [InlineData(UpdateType.Default)]
+    [InlineData(UpdateType.ByUpgradeDomain)]
+    public async Task RestartManagedClusterNodes_PreservesRestRequestPropertyNames(UpdateType updateType)
+    {
+        var handler = new RecordingHttpMessageHandler(request =>
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal("application/json", request.Content?.Headers.ContentType?.MediaType);
+            using var document = JsonDocument.Parse(request.Content!.ReadAsStream());
+            var root = document.RootElement;
+            Assert.Equal(["Nodes", "UpdateType"], root.EnumerateObject().Select(property => property.Name));
+            Assert.Equal(["primary_0", "primary_1"], root.GetProperty("Nodes").EnumerateArray().Select(node => node.GetString()));
+            Assert.Equal(updateType.ToString(), root.GetProperty("UpdateType").GetString());
+            var response = new HttpResponseMessage(HttpStatusCode.Accepted);
+            response.Headers.Add("Azure-AsyncOperation", "https://management.azure.com/operations/restart");
+            response.Headers.Location = new Uri("https://management.azure.com/results/restart");
+            return response;
+        });
+        using var client = new HttpClient(handler);
+        var service = new ServiceFabricService(CreateAzureService(ArmEnvironment.AzurePublicCloud, client));
+
+        var result = await service.RestartManagedClusterNodes(
+            SubscriptionId, "rg", "cluster", "primary", ["primary_0", "primary_1"], updateType,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(202, result.StatusCode);
+        Assert.Equal("https://management.azure.com/operations/restart", result.AsyncOperationUrl);
+        Assert.Equal("https://management.azure.com/results/restart", result.Location);
+        Assert.Single(handler.RequestUris);
+    }
 
     [Theory]
     [InlineData("Public")]
@@ -174,17 +266,19 @@ public sealed class ServiceFabricServiceEndpointValidationTests
         return azureService;
     }
 
-    private static HttpResponseMessage CreateListResponse(string nodeId, string? nextLink = null) =>
-        new(HttpStatusCode.OK)
+    private static HttpResponseMessage CreateListResponse(string nodeId, string? nextLink = null)
+    {
+        var response = new JsonObject
         {
-            Content = new StringContent(JsonSerializer.Serialize(
-                new ListNodesResponse
-                {
-                    Value = [new ManagedClusterNode { Id = nodeId }],
-                    NextLink = nextLink
-                },
-                ServiceFabricJsonContext.Default.ListNodesResponse))
+            ["value"] = new JsonArray(new JsonObject { ["id"] = nodeId })
         };
+        if (nextLink is not null)
+        {
+            response["nextLink"] = nextLink;
+        }
+
+        return new(HttpStatusCode.OK) { Content = new StringContent(response.ToJsonString()) };
+    }
 
     private static ArmEnvironment GetArmEnvironment(string cloud) => cloud switch
     {

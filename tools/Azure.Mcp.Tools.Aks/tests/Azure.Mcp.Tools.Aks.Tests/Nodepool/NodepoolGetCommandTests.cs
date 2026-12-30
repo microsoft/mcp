@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.Aks.Commands;
 using Azure.Mcp.Tools.Aks.Commands.Nodepool;
@@ -59,6 +60,60 @@ public sealed class NodepoolGetCommandTests : SubscriptionCommandUnitTestsBase<N
         {
             Assert.Contains("required", response.Message.ToLower());
         }
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WritesNullPropertiesAndPreservesDefaults()
+    {
+        Service.GetNodePools(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns([new Models.NodePool
+            {
+                Name = "pool1",
+                Count = 0,
+                EnableAutoScaling = false,
+                OsSKU = "Ubuntu",
+                PodSubnetId = "pod-subnet",
+                VnetSubnetId = "node-subnet",
+                SecurityProfile = new() { EnableVTPM = false },
+                NetworkProfile = new() { AllowedHostPorts = [new() { StartPort = 0 }] },
+                NodeTaints = []
+            }]);
+
+        var response = await ExecuteCommandAsync("--subscription sub123 --resource-group rg1 --cluster c1");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            response.Results.Write(writer);
+        }
+        using var document = JsonDocument.Parse(stream.ToArray());
+        var pool = document.RootElement.GetProperty("nodePools")[0];
+        Assert.Equal("pool1", pool.GetProperty("name").GetString());
+        Assert.Equal(0, pool.GetProperty("count").GetInt32());
+        Assert.False(pool.GetProperty("enableAutoScaling").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, pool.GetProperty("vmSize").ValueKind);
+        Assert.Equal(JsonValueKind.Null, pool.GetProperty("powerState").ValueKind);
+        Assert.False(pool.TryGetProperty("Name", out _));
+        Assert.Equal("Ubuntu", pool.GetProperty("osSKU").GetString());
+        Assert.Equal("pod-subnet", pool.GetProperty("podSubnetID").GetString());
+        Assert.Equal("node-subnet", pool.GetProperty("vnetSubnetID").GetString());
+        Assert.Empty(pool.GetProperty("nodeTaints").EnumerateArray());
+        var security = pool.GetProperty("securityProfile");
+        Assert.False(security.GetProperty("enableVTPM").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, security.GetProperty("enableSecureBoot").ValueKind);
+        var network = pool.GetProperty("networkProfile");
+        Assert.Equal(JsonValueKind.Null, network.GetProperty("nodePublicIPTags").ValueKind);
+        var port = network.GetProperty("allowedHostPorts")[0];
+        Assert.Equal(0, port.GetProperty("portStart").GetInt32());
+        Assert.Equal(JsonValueKind.Null, port.GetProperty("portEnd").ValueKind);
     }
 
     [Fact]

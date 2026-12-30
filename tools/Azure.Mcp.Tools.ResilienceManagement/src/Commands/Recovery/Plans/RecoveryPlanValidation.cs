@@ -15,7 +15,8 @@ internal static class RecoveryPlanValidation
     {
         if (serviceGroup.Length is < 1 or > 90 || !serviceGroup.All(IsValidServiceGroupNameCharacter))
         {
-            validationResult.Errors.Add("The service group name must be 1 to 90 characters and contain only ASCII letters, numbers, hyphens, underscores, periods, or parentheses.");
+            const string message = "The service group name must be 1 to 90 characters and contain only ASCII letters, numbers, hyphens, underscores, periods, or parentheses.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -23,7 +24,8 @@ internal static class RecoveryPlanValidation
     {
         if (recoveryPlan.Length is < 5 or > 24 || !recoveryPlan.All(IsValidNameCharacter))
         {
-            validationResult.Errors.Add("The recoveryplan name must be 5 to 24 characters and contain only ASCII letters, numbers, or hyphens.");
+            const string message = "The recoveryplan name must be 5 to 24 characters and contain only ASCII letters, numbers, or hyphens.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -37,7 +39,8 @@ internal static class RecoveryPlanValidation
         {
             if (string.IsNullOrWhiteSpace(resourceId) || !IsRecoveryResourceIdForPlan(resourceId, serviceGroup, recoveryPlan))
             {
-                validationResult.Errors.Add("Each --selected-resource-ids value must be a full recovery-resource ID under the requested service group and recoveryplan.");
+                const string message = "Each --selected-resource-ids value must be a full recovery-resource ID under the requested service group and recoveryplan.";
+                validationResult.AddError(message, message);
                 break;
             }
         }

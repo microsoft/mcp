@@ -58,10 +58,9 @@ public sealed class FirewallRuleCreateCommand(ISqlService sqlService, ILogger<Fi
 
         if (startIpIsValid && endIpIsValid && IsDangerousRange(options.StartIpAddress, options.EndIpAddress))
         {
-            validationResult.Errors.Add(
-                "The specified IP range is not allowed. A range of 0.0.0.0 to 0.0.0.0 enables access from all Azure services, and a range of 0.0.0.0 to 255.255.255.255 opens access to the entire internet. " +
-                "These overly permissive rules are blocked for security. Specify a narrower IP range instead."
-            );
+            const string message = "The specified IP range is not allowed. A range of 0.0.0.0 to 0.0.0.0 enables access from all Azure services, and a range of 0.0.0.0 to 255.255.255.255 opens access to the entire internet. " +
+                "These overly permissive rules are blocked for security. Specify a narrower IP range instead.";
+            validationResult.AddError(message, message);
         }
     }
 

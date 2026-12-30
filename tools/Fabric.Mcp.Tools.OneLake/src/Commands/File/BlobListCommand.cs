@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -35,12 +36,14 @@ public sealed class BlobListCommand(ILogger<BlobListCommand> logger, IOneLakeSer
         base.ValidateOptions(options, validationResult);
         if (string.IsNullOrWhiteSpace(options.WorkspaceId) && string.IsNullOrWhiteSpace(options.Workspace))
         {
-            validationResult.Errors.Add("Workspace identifier is required. Provide --workspace or --workspace-id.");
+            const string message = "Workspace identifier is required. Provide --workspace or --workspace-id.";
+            validationResult.AddError(message, message);
         }
 
         if (string.IsNullOrWhiteSpace(options.ItemId) && string.IsNullOrWhiteSpace(options.Item))
         {
-            validationResult.Errors.Add("Item identifier is required. Provide --item or --item-id.");
+            const string message = "Item identifier is required. Provide --item or --item-id.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -67,7 +70,7 @@ public sealed class BlobListCommand(ILogger<BlobListCommand> logger, IOneLakeSer
                     cancellationToken);
 
                 var rawResult = new BlobListCommandResult(null, null, rawResponse);
-                context.Response.Results = ResponseResult.Create(rawResult, MinimalJsonContext.Default.BlobListCommandResult);
+                context.Response.Results = ResponseResult.Create(rawResult, OneLakeJsonContext.Default.BlobListCommandResult);
                 return context.Response;
             }
 
@@ -93,7 +96,7 @@ public sealed class BlobListCommand(ILogger<BlobListCommand> logger, IOneLakeSer
             }
 
             var result = new BlobListCommandResult(files, options.Path ?? "", null);
-            context.Response.Results = ResponseResult.Create(result, MinimalJsonContext.Default.BlobListCommandResult);
+            context.Response.Results = ResponseResult.Create(result, OneLakeJsonContext.Default.BlobListCommandResult);
         }
         catch (Exception ex)
         {
@@ -106,7 +109,7 @@ public sealed class BlobListCommand(ILogger<BlobListCommand> logger, IOneLakeSer
     }
 
     public sealed record BlobListCommandResult(
-        List<OneLakeFileInfo>? Files,
-        string? BasePath,
-        string? RawResponse);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<OneLakeFileInfo>? Files,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? BasePath,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RawResponse);
 }

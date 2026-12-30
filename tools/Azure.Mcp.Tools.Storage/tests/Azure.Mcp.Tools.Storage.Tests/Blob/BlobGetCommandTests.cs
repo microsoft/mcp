@@ -19,6 +19,30 @@ namespace Azure.Mcp.Tools.Storage.Tests.Blob;
 public class BlobGetCommandTests : CommandUnitTestsBase<BlobGetCommand, IStorageService>
 {
     [Fact]
+    public async Task ExecuteAsync_ZeroLengthBlob_PreservesDefaultsAndOmitsNulls()
+    {
+        Service.GetBlobDetails(
+            "testaccount", "container", Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(),
+            Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(([new BlobInfo("empty", null, null, 0, "text/plain", null, null,
+                new Dictionary<string, string>(), null, null, null, null, null, null, null, null,
+                false, null, null, null)], null));
+
+        var response = await ExecuteCommandAsync("--account", "testaccount", "--container", "container");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        var blob = Assert.Single(payload.GetProperty("blobs").EnumerateArray());
+        Assert.Equal(0, blob.GetProperty("contentLength").GetInt64());
+        Assert.False(blob.GetProperty("hasLegalHold").GetBoolean());
+        Assert.False(blob.TryGetProperty("lastModified", out _));
+        Assert.False(blob.TryGetProperty("eTag", out _));
+        Assert.False(payload.TryGetProperty("nextCursor", out _));
+        Assert.False(payload.TryGetProperty("prefixes", out _));
+    }
+
+    [Fact]
     public async Task ExecuteAsync_NoParameters_ReturnsBlobs()
     {
         // Arrange

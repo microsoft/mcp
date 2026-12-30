@@ -89,34 +89,38 @@ public sealed class PoolUpdateCommand(
 
         if (!AccountNameValidator.IsValid(options.Account))
         {
-            validationResult.Errors.Add(AccountNameValidator.ErrorMessage);
+            validationResult.AddError(AccountNameValidator.ErrorMessage, AccountNameValidator.ErrorMessage);
         }
 
         if (!Validation.PoolNameValidator.IsValid(options.Pool))
         {
-            validationResult.Errors.Add(Validation.PoolNameValidator.ErrorMessage);
+            validationResult.AddError(Validation.PoolNameValidator.ErrorMessage, Validation.PoolNameValidator.ErrorMessage);
         }
 
         if (options.Size is not null &&
             (options.Size <= 0 || options.Size > 2048))
         {
-            validationResult.Errors.Add("--size must be greater than 0 and less than or equal to 2048.");
+            const string message = "--size must be greater than 0 and less than or equal to 2048.";
+            validationResult.AddError(message, message);
         }
 
         if (options.QosType is not null && !s_qosTypes.Contains(options.QosType, StringComparer.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--qos-type must be one of: Auto, Manual.");
+            const string message = "--qos-type must be one of: Auto, Manual.";
+            validationResult.AddError(message, message);
         }
 
         if (options.CustomThroughputMibps <= 0)
         {
-            validationResult.Errors.Add("--custom-throughput-mibps must be greater than zero.");
+            const string message = "--custom-throughput-mibps must be greater than zero.";
+            validationResult.AddError(message, message);
         }
 
         if (options.CustomThroughputMibps is not null &&
             string.Equals(options.QosType, "Auto", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--custom-throughput-mibps cannot be used with --qos-type Auto.");
+            const string message = "--custom-throughput-mibps cannot be used with --qos-type Auto.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Size is null &&
@@ -125,7 +129,8 @@ public sealed class PoolUpdateCommand(
             options.CustomThroughputMibps is null &&
             options.Tags is null)
         {
-            validationResult.Errors.Add("At least one update property must be provided: --size, --qos-type, --cool-access, --custom-throughput-mibps, or --tags.");
+            const string message = "At least one update property must be provided: --size, --qos-type, --cool-access, --custom-throughput-mibps, or --tags.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Tags is not null)
@@ -134,12 +139,14 @@ public sealed class PoolUpdateCommand(
             {
                 if (JsonSerializer.Deserialize(options.Tags, NetAppFilesJsonContext.Default.DictionaryStringString) is null)
                 {
-                    validationResult.Errors.Add("--tags must be a JSON key-value object.");
+                    const string message = "--tags must be a JSON key-value object.";
+                    validationResult.AddError(message, message);
                 }
             }
             catch (JsonException)
             {
-                validationResult.Errors.Add("--tags must be a JSON key-value object with string values.");
+                const string message = "--tags must be a JSON key-value object with string values.";
+                validationResult.AddError(message, message);
             }
         }
     }

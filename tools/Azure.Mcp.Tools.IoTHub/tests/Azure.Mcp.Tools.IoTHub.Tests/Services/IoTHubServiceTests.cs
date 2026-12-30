@@ -37,6 +37,7 @@ public class IoTHubServiceTests()
     [InlineData("hub1", "rg1/../rg2", "resourceGroup")]
     [InlineData("hub1", @"rg1\..\rg2", "resourceGroup")]
     [InlineData("hub1", "..", "resourceGroup")]
+    [InlineData("hub1", "\U00020000rg", "resourceGroup")]
     [InlineData("hub1/../hub2", "rg1", "hubName")]
     public async Task GetIoTHub_RejectsInvalidResourceNamesBeforeAnyRequest(
         string hubName, string resourceGroup, string parameterName)
@@ -48,7 +49,7 @@ public class IoTHubServiceTests()
         var exception = await Record.ExceptionAsync(() => service.GetIoTHub(
             hubName, resourceGroup, Subscription, cancellationToken: TestContext.Current.CancellationToken));
 
-        // URI normalization would otherwise turn these values into a request for a different resource group or hub.
+        // Reject invalid names before URI normalization can redirect a path to another resource group or hub.
         Assert.Empty(handler.RequestUris);
         Assert.Equal(parameterName, Assert.IsType<ArgumentException>(exception).ParamName);
         await azureService.DidNotReceive().GetSubscription(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());

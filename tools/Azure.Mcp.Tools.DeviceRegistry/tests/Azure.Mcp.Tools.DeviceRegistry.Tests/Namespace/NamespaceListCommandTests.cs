@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Schema;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.DeviceRegistry.Commands;
@@ -16,6 +18,43 @@ namespace Azure.Mcp.Tools.DeviceRegistry.Tests.Namespace;
 
 public class NamespaceListCommandTests : SubscriptionCommandUnitTestsBase<NamespaceListCommand, IDeviceRegistryService>
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_SerializesCamelCaseResults_OmittingOnlyNulls(bool areResultsTruncated)
+    {
+        Service.ListNamespacesAsync(
+            Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(new ResourceQueryResults<DeviceRegistryNamespaceInfo>(
+                [new("adr-ns-01", null, "", null, null, null, null)], areResultsTruncated));
+
+        var response = await ExecuteCommandAsync("--subscription", "sub123");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var result = JsonSerializer.SerializeToElement(response.Results);
+        Assert.Equal(["namespaces", "areResultsTruncated"],
+            result.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(areResultsTruncated, result.GetProperty("areResultsTruncated").GetBoolean());
+        var namespaceInfo = Assert.Single(result.GetProperty("namespaces").EnumerateArray());
+        Assert.Equal(["name", "location"], namespaceInfo.EnumerateObject().Select(property => property.Name));
+        Assert.Equal("adr-ns-01", namespaceInfo.GetProperty("name").GetString());
+        Assert.Equal("", namespaceInfo.GetProperty("location").GetString());
+    }
+
+    [Fact]
+    public void ResultSchema_UsesCamelCaseNames()
+    {
+        var schema = DeviceRegistryJsonContext.Default.NamespaceListCommandResult.GetJsonSchemaAsNode();
+        var properties = schema["properties"]!.AsObject();
+
+        Assert.Equal(["namespaces", "areResultsTruncated"], properties.Select(property => property.Key));
+        Assert.Equal("boolean", properties["areResultsTruncated"]!["type"]!.GetValue<string>());
+        var namespaceProperties = properties["namespaces"]!["items"]!["properties"]!.AsObject();
+        Assert.Equal(["name", "id", "location", "provisioningState", "uuid", "resourceGroup", "type"],
+            namespaceProperties.Select(property => property.Key));
+    }
+
     [Fact]
     public async Task ExecuteAsync_ReturnsNamespaces_WhenSubscriptionProvided()
     {
@@ -84,6 +123,9 @@ public class NamespaceListCommandTests : SubscriptionCommandUnitTestsBase<Namesp
         var result = ValidateAndDeserializeResponse(response, DeviceRegistryJsonContext.Default.NamespaceListCommandResult);
 
         Assert.Empty(result.Namespaces);
+        var json = JsonSerializer.SerializeToElement(response.Results);
+        Assert.Empty(json.GetProperty("namespaces").EnumerateArray());
+        Assert.False(json.GetProperty("areResultsTruncated").GetBoolean());
     }
 
     [Fact]

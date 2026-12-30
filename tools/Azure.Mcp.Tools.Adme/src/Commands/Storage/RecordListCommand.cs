@@ -49,7 +49,8 @@ public sealed class RecordListCommand(IEndpointValidator endpointValidator, ISto
 
         if (options.Limit is < 1 or > MaxLimit)
         {
-            validationResult.Errors.Add($"--limit must be between 1 and {MaxLimit}.");
+            var message = $"--limit must be between 1 and {MaxLimit}.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -45,7 +45,8 @@ public sealed class DrillRunGetReportDownloadUrlCommand(ILogger<DrillRunGetRepor
 
         if (options.Format is not null && !TryResolveFormat(options.Format, out _))
         {
-            validationResult.Errors.Add($"--format must be one of: {string.Join(", ", AllowedFormats)}.");
+            var message = $"--format must be one of: {string.Join(", ", AllowedFormats)}.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -131,7 +132,8 @@ public sealed class DrillRunGetReportDownloadUrlCommand(ILogger<DrillRunGetRepor
     {
         if (string.IsNullOrWhiteSpace(value) || value.Contains('/') || value.Contains('\\'))
         {
-            validationResult.Errors.Add($"The {optionName} name must be a single non-empty path segment.");
+            var message = $"The {optionName} name must be a single non-empty path segment.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Globalization;
 using System.Text.Json;
 using Azure.Core;
 using Azure.Mcp.Core.Services.Azure;
@@ -487,6 +488,27 @@ public class AppServiceService(IAzureService azureService, ILogger<AppServiceSer
         };
     }
 
+    internal static string BuildDetectorTimeRangeQuery(DateTimeOffset? startTime, DateTimeOffset? endTime, string? interval)
+    {
+        // Detector time parameters are interpreted as UTC and must use a 24-hour clock.
+        const string TimeFormat = "yyyy-MM-ddTHH:mm";
+        var query = string.Empty;
+        if (endTime != null)
+        {
+            query += $"&endTime={endTime.Value.ToUniversalTime().ToString(TimeFormat, CultureInfo.InvariantCulture)}";
+        }
+        if (startTime != null)
+        {
+            query += $"&startTime={startTime.Value.ToUniversalTime().ToString(TimeFormat, CultureInfo.InvariantCulture)}";
+        }
+        if (interval != null)
+        {
+            query += $"&interval={Uri.EscapeDataString(interval)}";
+        }
+
+        return query;
+    }
+
     private async Task<T> CallDetectorsAsync<T>(
         string? tenant,
         string subscription,
@@ -504,18 +526,7 @@ public class AppServiceService(IAzureService azureService, ILogger<AppServiceSer
         {
             // Only append endTime, startTime, and interval when detectorName isn't null.
             // This method is used by both the detector listing and detector diagnose functionality, and those parameters are only relevant for the latter.
-            if (endTime != null)
-            {
-                uriString += $"&endTime={endTime?.ToString("yyyy-MM-ddThh:mm")}";
-            }
-            if (startTime != null)
-            {
-                uriString += $"&startTime={startTime?.ToString("yyyy-MM-ddThh:mm")}";
-            }
-            if (interval != null)
-            {
-                uriString += $"&interval={interval}";
-            }
+            uriString += BuildDetectorTimeRangeQuery(startTime, endTime, interval);
         }
         var httpRequest = new HttpRequestMessage(HttpMethod.Get, uriString);
         var scopes = new string[]

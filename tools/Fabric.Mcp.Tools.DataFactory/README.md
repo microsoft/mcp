@@ -50,7 +50,7 @@ az login
 |---------|-------------|-----------|
 | `datafactory_list-dataflows` | Lists all Dataflow Gen2 items in a workspace | ✓ |
 | `datafactory_create-dataflow` | Creates a new Dataflow Gen2 item | ✗ |
-| `datafactory_execute-query` | Executes an M query against a dataflow | ✓ |
+| `datafactory_execute-query` | Executes an M query against a dataflow | ✗ |
 
 ## Example Prompts
 

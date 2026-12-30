@@ -24,7 +24,8 @@ public abstract class BaseGoalAssignmentCommand<
             options.GoalAssignment.Length is < 3 or > 24 ||
             options.GoalAssignment.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-'))
         {
-            validationResult.Errors.Add("The goal assignment name must be 3-24 ASCII letters, digits, or hyphens.");
+            const string message = "The goal assignment name must be 3-24 ASCII letters, digits, or hyphens.";
+            validationResult.AddError(message, message);
         }
     }
 

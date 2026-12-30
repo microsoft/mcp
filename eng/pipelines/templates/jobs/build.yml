@@ -52,7 +52,22 @@ jobs:
 
   - checkout: self
 
+  - pwsh: |
+      New-Item -ItemType Directory -Path '$(Build.SourcesDirectory)/.proxy' -Force | Out-Null
+    displayName: "Prepare test proxy cache directory"
+    condition: and(succeeded(), eq(variables['RunRecordedTests'], 'true'))
+
+  # Only legs that run recorded tests download the proxy; other legs would save an empty cache entry.
+  - task: Cache@2
+    displayName: "Cache test proxy executable"
+    condition: and(succeeded(), eq(variables['RunRecordedTests'], 'true'))
+    inputs:
+      key: '"test-proxy" | "$(Agent.OS)" | "$(Agent.OSArchitecture)" | eng/**/target_version.txt,eng/test-proxy-version.txt'
+      path: $(Build.SourcesDirectory)/.proxy
+
   - template: /eng/pipelines/templates/steps/install-dotnet.yml
+    parameters:
+      NuGetCacheName: build_$(BuildPlatformName)
 
   - task: Powershell@2
     displayName: "Build code"
@@ -93,7 +108,7 @@ jobs:
     condition: and(succeededOrFailed(), eq(variables['RunUnitTests'], 'true'))
     inputs:
       testResultsFiles: "$(Build.ArtifactStagingDirectory)/testResults/*.trx"
-      testRunTitle: "unit_$(System.JobName)"
+      testRunTitle: "unit_$(System.JobName)_attempt_$(System.JobAttempt)"
       testResultsFormat: "VSTest"
       mergeTestResults: true
 

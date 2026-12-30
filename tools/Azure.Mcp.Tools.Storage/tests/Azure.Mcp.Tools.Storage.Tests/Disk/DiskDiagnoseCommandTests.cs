@@ -76,6 +76,28 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
         _subscriptionResolver.DidNotReceive().ResolveSubscription(Arg.Any<string?>());
     }
 
+    [Theory]
+    [InlineData("false", JsonValueKind.False)]
+    [InlineData("0", JsonValueKind.Number)]
+    [InlineData("null", JsonValueKind.Null)]
+    public async Task ExecuteAsync_AnalysisValue_IsPreserved(string analysisJson, JsonValueKind expectedKind)
+    {
+        Service.DiagnoseDiskAsync(
+                Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(),
+                Arg.Any<string[]?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(CreateJsonElement(analysisJson));
+
+        var response = await ExecuteCommandAsync("--resource-id", DiskResourceId);
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        var payload = JsonSerializer.SerializeToElement(response.Results);
+        var analysis = payload.GetProperty("analysis");
+        Assert.Equal(expectedKind, analysis.ValueKind);
+        Assert.Equal(analysisJson, analysis.GetRawText());
+    }
+
     [Fact]
     public async Task ExecuteAsync_WithOptionalInputs_ForwardsValues()
     {
@@ -112,8 +134,10 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task ExecuteAsync_FriendlySelectorUsesResolvedSubscription()
+    [Theory]
+    [InlineData("test-rg")]
+    [InlineData("rg-资源组")]
+    public async Task ExecuteAsync_FriendlySelectorForwardsResourceGroupWithResolvedSubscription(string resourceGroup)
     {
         _subscriptionResolver.ResolveSubscription(null).Returns(Subscription);
         Service.DiagnoseDiskAsync(
@@ -129,7 +153,7 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
             .Returns(CreateJsonElement("""{"status":"Healthy"}"""));
 
         var response = await ExecuteCommandAsync(
-            "--resource-group", "test-rg",
+            "--resource-group", resourceGroup,
             "--vm", "test-vm",
             "--disk", "test-disk");
 
@@ -137,7 +161,7 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
         await Service.Received(1).DiagnoseDiskAsync(
             null,
             Subscription,
-            "test-rg",
+            resourceGroup,
             "test-vm",
             Arg.Is<string[]?>(values => values != null && values.SequenceEqual(new[] { "test-disk" })),
             null,
@@ -203,6 +227,22 @@ public class DiskDiagnoseCommandTests : CommandUnitTestsBase<DiskDiagnoseCommand
             "--vm", "test.vm");
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_FriendlySelectorRejectsSupplementaryPlaneResourceGroupName()
+    {
+        // Azure defines valid resource group letters with char.IsLetterOrDigit, which operates on UTF-16 code units,
+        // so a letter outside the Basic Multilingual Plane (a surrogate pair) is not a valid character.
+        var response = await ExecuteCommandAsync(
+            "--subscription", Subscription,
+            "--resource-group", "\U00020000rg",
+            "--vm", "test-vm");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+        Assert.Contains("resource group", response.Message, StringComparison.OrdinalIgnoreCase);
+        await Service.DidNotReceiveWithAnyArgs().DiagnoseDiskAsync(
+            default, default, default, default, default, default, default, default, TestContext.Current.CancellationToken);
     }
 
     [Theory]

@@ -47,7 +47,7 @@ jobs:
 
 - job: NpmWrapperTests_Windows
   displayName: "Test npm wrapper on Windows"
-  condition: and(succeededOrFailed(), ne(variables['Skip.Analyze'], 'true'))
+  condition: and(succeededOrFailed(), ne(variables['Skip.Analyze'], 'true'), eq(stageDependencies.Initialize.Initialize.outputs['CreateBuildInfo.HasPathsToTest'], 'true'))
   dependsOn: []
   pool:
     name: $(WINDOWSPOOL)
@@ -67,7 +67,7 @@ jobs:
 
 - job: NpmWrapperTests_macOS
   displayName: "Test npm wrapper on macOS"
-  condition: and(succeededOrFailed(), ne(variables['Skip.Analyze'], 'true'))
+  condition: and(succeededOrFailed(), ne(variables['Skip.Analyze'], 'true'), eq(stageDependencies.Initialize.Initialize.outputs['CreateBuildInfo.HasPathsToTest'], 'true'))
   dependsOn: []
   pool:
     name: $(MACPOOL)

@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.Compute.Options.Vmss;
@@ -80,5 +81,5 @@ public sealed class VmssDeleteCommand(ILogger<VmssDeleteCommand> logger, IComput
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record VmssDeleteCommandResult(string Message, bool Success);
+    public sealed record VmssDeleteCommandResult([property: JsonPropertyName("Message")] string Message, [property: JsonPropertyName("Success")] bool Success);
 }

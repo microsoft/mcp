@@ -2,7 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Text.RegularExpressions;
-using Microsoft.Mcp.Core.Services.ProcessExecution;
+using Microsoft.Mcp.Core.Services.Host;
 
 namespace Azure.Mcp.Tools.Extension.Services;
 

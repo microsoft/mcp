@@ -52,15 +52,18 @@ public sealed class ItemJobInstanceCancelCommand(
         base.ValidateOptions(options, validationResult);
         if (!Guid.TryParse(options.WorkspaceId, out var workspaceId) || workspaceId == Guid.Empty)
         {
-            validationResult.Errors.Add("--workspace-id must be a nonempty UUID.");
+            const string message = "--workspace-id must be a nonempty UUID.";
+            validationResult.AddError(message, message);
         }
         if (!Guid.TryParse(options.ItemId, out var itemId) || itemId == Guid.Empty)
         {
-            validationResult.Errors.Add("--item-id must be a nonempty UUID.");
+            const string message = "--item-id must be a nonempty UUID.";
+            validationResult.AddError(message, message);
         }
         if (!Guid.TryParse(options.JobInstanceId, out var jobInstanceId) || jobInstanceId == Guid.Empty)
         {
-            validationResult.Errors.Add("--job-instance-id must be a nonempty UUID.");
+            const string message = "--job-instance-id must be a nonempty UUID.";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -39,7 +39,7 @@ public sealed class ServerStartCommandValidationTests
         var result = Validate(options);
 
         Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, e => e.Contains("authenticated HTTP mode"));
+        Assert.Contains("authenticated HTTP mode", result.GetErrorMessage('\n'));
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class ServerStartCommandValidationTests
         var result = Validate(options);
 
         Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, e => e.Contains("authenticated HTTP mode"));
+        Assert.Contains("authenticated HTTP mode", result.GetErrorMessage('\n'));
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class ServerStartCommandValidationTests
             Transport = TransportTypes.StdIo
         });
 
-        Assert.Contains(result.Errors, error => error.Contains("Invalid mode 'private input'"));
+        Assert.Contains("Invalid mode 'private input'", result.GetErrorMessage('\n'));
         Assert.Equal("Invalid server mode.", result.TelemetrySafeMessage);
     }
 

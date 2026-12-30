@@ -33,7 +33,8 @@ public abstract class BaseAzureBackupCommand<[DynamicallyAccessedMembers(TrimAnn
             !options.VaultType.Equals("rsv", StringComparison.OrdinalIgnoreCase) &&
             !options.VaultType.Equals("dpp", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--vault-type must be 'rsv' (Recovery Services vault) or 'dpp' (Backup vault).");
+            const string message = "--vault-type must be 'rsv' (Recovery Services vault) or 'dpp' (Backup vault).";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -38,12 +38,14 @@ public sealed class DrillDeleteCommand(ILogger<DrillDeleteCommand> logger, IResi
 
         if (options.ServiceGroup.Length is < 1 or > 90 || !options.ServiceGroup.All(IsValidServiceGroupNameCharacter))
         {
-            validationResult.Errors.Add("The service group name must be 1 to 90 characters and contain only ASCII letters, numbers, hyphens, underscores, periods, or parentheses.");
+            const string message = "The service group name must be 1 to 90 characters and contain only ASCII letters, numbers, hyphens, underscores, periods, or parentheses.";
+            validationResult.AddError(message, message);
         }
 
         if (string.IsNullOrWhiteSpace(options.Drill) || options.Drill.Contains('/'))
         {
-            validationResult.Errors.Add("The drill name must be a single non-empty path segment.");
+            const string message = "The drill name must be a single non-empty path segment.";
+            validationResult.AddError(message, message);
         }
     }
 

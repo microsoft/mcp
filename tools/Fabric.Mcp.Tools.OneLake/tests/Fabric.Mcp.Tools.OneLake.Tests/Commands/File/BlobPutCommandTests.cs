@@ -19,7 +19,7 @@ public class BlobPutCommandTests : CommandUnitTestsBase<BlobPutCommand, IOneLake
 {
     public BlobPutCommandTests()
     {
-        Services.AddOptions<ServerRuntimeConfiguration>();
+        Services.Configure<ServerRuntimeConfiguration>(configuration => configuration.Transport = TransportTypes.StdIo);
         Services.AddSingleton<OneLakeLocalFileInputPolicy>();
     }
 

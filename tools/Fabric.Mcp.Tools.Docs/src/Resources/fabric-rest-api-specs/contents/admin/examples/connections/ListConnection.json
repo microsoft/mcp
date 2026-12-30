@@ -71,7 +71,7 @@
                     }
                 ],
                 "continuationToken": "LDEsMTAwMDAwLDA%3D",
-                "continuationUri": "https://api.fabric.microsoft.com/v1/connections?continuationToken=LDEsMTAwMDAwLDA%3D"
+                "continuationUri": "https://api.fabric.microsoft.com/v1/admin/connections?continuationToken=LDEsMTAwMDAwLDA%3D"
             }
         }
     }

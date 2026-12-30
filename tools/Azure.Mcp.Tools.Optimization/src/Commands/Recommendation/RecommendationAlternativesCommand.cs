@@ -51,11 +51,12 @@ public sealed class RecommendationAlternativesCommand(
 
         if (string.IsNullOrWhiteSpace(options.ResourceId))
         {
-            validationResult.Errors.Add("--resource-id is required.");
+            const string message = "--resource-id is required.";
+            validationResult.AddError(message, message);
         }
         else if (!ArmResourceId.IsValid(ArmResourceId.StripAdvisorRecommendationSuffix(options.ResourceId)))
         {
-            validationResult.Errors.Add(OptimizationStrings.AltInvalidResourceIdMessage);
+            validationResult.AddError(OptimizationStrings.AltInvalidResourceIdMessage, OptimizationStrings.AltInvalidResourceIdMessage);
         }
     }
 

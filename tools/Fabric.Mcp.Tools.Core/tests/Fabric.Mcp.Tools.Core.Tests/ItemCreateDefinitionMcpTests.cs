@@ -5,6 +5,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Azure.Core;
 using Fabric.Mcp.Tools.Core.Commands;
 using Fabric.Mcp.Tools.Core.Models;
@@ -635,9 +636,9 @@ public sealed class ItemCreateDefinitionMcpTests()
         if (localFiles)
         {
             arguments["definition-directory"] = directory.Path;
-            arguments["definition-files"] = JsonSerializer.Serialize(
-                paths.Select(static path => new FabricItemDefinitionFile(path, "saved.content")).ToArray(),
-                FabricItemDefinitionInputJsonContext.Default.FabricItemDefinitionFileArray);
+            arguments["definition-files"] = new JsonArray(
+                [.. paths.Select(static path => (JsonNode?)new JsonObject { ["partPath"] = path, ["sourcePath"] = "saved.content" })])
+                .ToJsonString();
             if (format is not null)
             {
                 arguments["definition-format"] = format;

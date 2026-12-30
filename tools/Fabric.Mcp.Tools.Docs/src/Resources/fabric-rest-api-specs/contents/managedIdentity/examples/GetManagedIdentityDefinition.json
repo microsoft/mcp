@@ -1,0 +1,33 @@
+{
+    "parameters": {
+        "workspaceId": "6e335e92-a2a2-4b5a-970a-bd6a89fbb765",
+        "managedIdentityId": "cfafbeb1-8037-4d0c-896e-a46fb27ff229"
+    },
+    "responses": {
+        "200": {
+            "body": {
+                "definition": {
+                    "parts": [
+                        {
+                            "path": "exportedDefinition.json",
+                            "payload": "e30=",
+                            "payloadType": "InlineBase64"
+                        },
+                        {
+                            "path": ".platform",
+                            "payload": "eyIkc2NoZW1hIjoiaHR0cHM6Ly9kZXZlbG9wZXIubWljcm9zb2Z0LmNvbS9qc29uLXNjaGVtYXMvZmFicmljL2dpdEludGVncmF0aW9uL3BsYXRmb3JtUHJvcGVydGllcy8yLjAuMC9zY2hlbWEuanNvbiIsIm1ldGFkYXRhIjp7InR5cGUiOiJNYW5hZ2VkSWRlbnRpdHkiLCJkaXNwbGF5TmFtZSI6IkFuYWx5dGljcyBzZXJ2aWNlIGlkZW50aXR5IiwiZGVzY3JpcHRpb24iOiJJZGVudGl0eSB1c2VkIGJ5IHRoZSBhbmFseXRpY3MgaW5nZXN0aW9uIHBpcGVsaW5lIHRvIGFjY2VzcyBleHRlcm5hbCBkYXRhIHN0b3Jlcy4ifSwiY29uZmlnIjp7InZlcnNpb24iOiIyLjAiLCJsb2dpY2FsSWQiOiI1YTRmM2UyZC0xYzBiLTQ5ODctODY1NC0zMjEwZmVkY2JhOTgifX0=",
+                            "payloadType": "InlineBase64"
+                        }
+                    ]
+                }
+            }
+        },
+        "202": {
+            "headers": {
+                "Location": "https://api.fabric.microsoft.com/v1/operations/431e8d7b-4a95-4c02-8ccd-6faef5ba1bd7",
+                "x-ms-operation-id": "431e8d7b-4a95-4c02-8ccd-6faef5ba1bd7",
+                "Retry-After": 30
+            }
+        }
+    }
+}

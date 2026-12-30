@@ -8,13 +8,13 @@ using Azure.Mcp.Tools.VirtualDesktop.Models;
 
 namespace Azure.Mcp.Tools.VirtualDesktop.Commands;
 
-[JsonSerializable(typeof(HostpoolListCommand.HostPoolListCommandResult))]
-[JsonSerializable(typeof(SessionHostListCommand.SessionHostListCommandResult))]
-[JsonSerializable(typeof(SessionHostUserSessionListCommand.SessionHostUserSessionListCommandResult))]
 [JsonSerializable(typeof(HostPool))]
-[JsonSerializable(typeof(Models.SessionHost))]
-[JsonSerializable(typeof(UserSession))]
+[JsonSerializable(typeof(HostpoolListCommand.HostPoolListCommandResult))]
 [JsonSerializable(typeof(List<Models.SessionHost>))]
 [JsonSerializable(typeof(List<UserSession>))]
+[JsonSerializable(typeof(Models.SessionHost))]
+[JsonSerializable(typeof(SessionHostListCommand.SessionHostListCommandResult))]
+[JsonSerializable(typeof(SessionHostUserSessionListCommand.SessionHostUserSessionListCommandResult))]
+[JsonSerializable(typeof(UserSession))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal sealed partial class VirtualDesktopJsonContext : JsonSerializerContext;

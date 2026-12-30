@@ -77,7 +77,33 @@
                     "actionsRequired": "None"
                   }
                 }
-              ]
+              ],
+              "ipFirewall": {
+                "rules": [
+                  {
+                    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                    "type": "Fqdn",
+                    "host": "db.contoso.com",
+                    "ports": "1433",
+                    "status": "Active"
+                  },
+                  {
+                    "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+                    "type": "Fqdn",
+                    "host": "api.unreachable.example.com",
+                    "ports": "443",
+                    "status": "Failed",
+                    "enforcementErrorCode": "DnsResolutionFailed"
+                  },
+                  {
+                    "id": "c3d4e5f6-a7b8-9012-cdef-234567890abc",
+                    "type": "Ipv4",
+                    "host": "203.0.113.10",
+                    "ports": "443,8080",
+                    "status": "Active"
+                  }
+                ]
+              }
             }
           },
           {

@@ -91,7 +91,7 @@
       },
       "post": {
         "summary": "Creates a warehouse in the specified workspace.",
-        "description": "This API supports [long running operations (LRO)](/rest/api/fabric/articles/long-running-operation).\n\nTo create a warehouse with a public definition, see [Warehouse definition](/rest/api/fabric/articles/item-management/definitions/warehouse-definition).\n\n## Permissions\n\nThe caller must have a *contributor* workspace role.\n\n## Required Delegated Scopes\n\nWarehouse.ReadWrite.All or Item.ReadWrite.All\n\n## Limitations\n- To create a warehouse the workspace must be on a supported Fabric capacity. For more information see: [Microsoft Fabric license types](/fabric/enterprise/licenses#microsoft-fabric-license-types).\n\n## Microsoft Entra supported identities\n\nThis API supports the Microsoft [identities](/rest/api/fabric/articles/identity-support) listed in this section.\n\n| Identity | Support |\n|-|-|\n| User | Yes |\n| [Service principal](/entra/identity-platform/app-objects-and-service-principals#service-principal-object) and [Managed identities](/entra/identity/managed-identities-azure-resources/overview) | Yes |\n\n## Interface",
+        "description": "This API supports [long running operations (LRO)](/rest/api/fabric/articles/long-running-operation).\n\nTo create a warehouse with a public definition, see [Warehouse definition](/rest/api/fabric/articles/item-management/definitions/warehouse-definition). When creating an item with a definition, the combined size of all definition parts in a single request must not exceed 128 MB.\n\n## Permissions\n\nThe caller must have a *contributor* workspace role.\n\n## Required Delegated Scopes\n\nWarehouse.ReadWrite.All or Item.ReadWrite.All\n\n## Limitations\n- To create a warehouse the workspace must be on a supported Fabric capacity. For more information see: [Microsoft Fabric license types](/fabric/enterprise/licenses#microsoft-fabric-license-types).\n\n## Microsoft Entra supported identities\n\nThis API supports the Microsoft [identities](/rest/api/fabric/articles/identity-support) listed in this section.\n\n| Identity | Support |\n|-|-|\n| User | Yes |\n| [Service principal](/entra/identity-platform/app-objects-and-service-principals#service-principal-object) and [Managed identities](/entra/identity/managed-identities-azure-resources/overview) | Yes |\n\n## Interface",
         "tags": [
           "Items"
         ],
@@ -510,6 +510,125 @@
         }
       }
     },
+    "/workspaces/{workspaceId}/warehouses/settings": {
+      "get": {
+        "summary": "Gets the warehouse settings for the specified workspace.",
+        "description": "> [!NOTE]\n> Warehouse connection mode is currently in Preview ([learn more](/fabric/fundamentals/preview)).\n\nGets the warehouse settings of the specified workspace. The warehouse settings apply to every warehouse and SQL analytics endpoint in the workspace and contain the workspace's SQL connection mode. Every workspace has warehouse settings; the connection mode is `Proxy` until a workspace admin changes it. The settings can be read even when the workspace doesn't contain a warehouse or SQL analytics endpoint.\n\n## Permissions\n\nThe caller must have a *viewer* or higher workspace role.\n\n## Required Delegated Scopes\n\nWarehouse.Read.All or Warehouse.ReadWrite.All or Item.Read.All or Item.ReadWrite.All or Workspace.Read.All or Workspace.ReadWrite.All\n\n## Microsoft Entra supported identities\n\nThis API supports the Microsoft [identities](/rest/api/fabric/articles/identity-support) listed in this section.\n\n| Identity | Support |\n|-|-|\n| User | Yes |\n| [Service principal](/entra/identity-platform/app-objects-and-service-principals#service-principal-object) and [Managed identities](/entra/identity/managed-identities-azure-resources/overview) | Yes |\n\n## Interface",
+        "tags": [
+          "Settings"
+        ],
+        "operationId": "Settings_GetWarehouseSettings",
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspaceId",
+            "description": "The workspace ID.",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request completed successfully.",
+            "schema": {
+              "$ref": "./definitions.json#/definitions/WarehouseSettings"
+            }
+          },
+          "429": {
+            "description": "The service rate limit was exceeded. The server returns a `Retry-After` header indicating, in seconds, how long the client must wait before sending additional requests.",
+            "x-ms-error-response": true,
+            "headers": {
+              "Retry-After": {
+                "type": "integer",
+                "description": "The number of seconds to wait before retrying the request."
+              }
+            },
+            "schema": {
+              "$ref": "../common/definitions.json#/definitions/ErrorResponse"
+            }
+          },
+          "default": {
+            "description": "Common error codes:\n\n* UnknownError - An error occurred.",
+            "schema": {
+              "$ref": "../common/definitions.json#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "x-ms-examples": {
+          "Get warehouse settings example": {
+            "$ref": "./examples/GetWarehouseSettings.json"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/warehouses/settings/setConnectionMode": {
+      "post": {
+        "summary": "Sets the connection mode for the specified workspace.",
+        "description": "> [!NOTE]\n> Warehouse connection mode is currently in Preview ([learn more](/fabric/fundamentals/preview)).\n\nSets the SQL connection mode of the specified workspace. Use this API to switch the SQL connection mode used by every warehouse and SQL analytics endpoint in the workspace between `Proxy` and `Direct`. To read the connection mode currently set, use [Get Warehouse Settings](/rest/api/fabric/warehouse/settings/get-warehouse-settings).\n\nThe switch completes synchronously. A new connection mode applies only to SQL connections opened after the switch; connections that are already open keep their current path and aren't dropped. Requesting the connection mode that's currently set (as returned by Get Warehouse Settings) succeeds and changes nothing, so the request can be safely repeated. The connection mode can be changed even when the workspace doesn't contain a warehouse or SQL analytics endpoint; it then applies to warehouses and SQL analytics endpoints created later.\n\n## Permissions\n\nThe caller must have an *admin* workspace role.\n\n## Required Delegated Scopes\n\nWorkspace.ReadWrite.All\n\n## Limitations\n\n- Switching the connection mode to `Direct` requires both of the following, checked in this order:\n  1. The workspace contains at least one warehouse. A SQL analytics endpoint on its own doesn't meet this prerequisite. Otherwise the request fails with `409 Conflict` and the error code `NoWarehouseInWorkspace`; create a warehouse in the workspace, then try again.\n  2. Workspace private link is configured for the workspace (even if public network access is also allowed). Otherwise the request fails with `409 Conflict` and the error code `WorkspacePrivateLinkRequired`; configure workspace private link for the workspace, then try again.\n- If neither prerequisite is met, the request fails with `NoWarehouseInWorkspace`.\n- When a prerequisite isn't met, the connection mode isn't changed.\n- Prerequisites are checked only when switching to `Direct`. Switching to `Proxy` has no prerequisites. If a prerequisite later stops being met, the connection mode isn't changed automatically.\n\n## Microsoft Entra supported identities\n\nThis API supports the Microsoft [identities](/rest/api/fabric/articles/identity-support) listed in this section.\n\n| Identity | Support |\n|-|-|\n| User | Yes |\n| [Service principal](/entra/identity-platform/app-objects-and-service-principals#service-principal-object) and [Managed identities](/entra/identity/managed-identities-azure-resources/overview) | Yes |\n\n## Interface",
+        "tags": [
+          "Settings"
+        ],
+        "operationId": "Settings_SetConnectionMode",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspaceId",
+            "description": "The workspace ID.",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "in": "body",
+            "name": "warehouseConnectionModeRequest",
+            "description": "The request payload for setting the warehouse workspace connection mode.",
+            "required": true,
+            "schema": {
+              "$ref": "./definitions.json#/definitions/WarehouseConnectionModeRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request completed successfully."
+          },
+          "429": {
+            "description": "The service rate limit was exceeded. The server returns a `Retry-After` header indicating, in seconds, how long the client must wait before sending additional requests.",
+            "x-ms-error-response": true,
+            "headers": {
+              "Retry-After": {
+                "type": "integer",
+                "description": "The number of seconds to wait before retrying the request."
+              }
+            },
+            "schema": {
+              "$ref": "../common/definitions.json#/definitions/ErrorResponse"
+            }
+          },
+          "default": {
+            "description": "Common error codes:\n\n* NoWarehouseInWorkspace - The connection mode can't be switched to Direct because the workspace doesn't contain a warehouse. Create a warehouse in the workspace, then try again.\n\n* WorkspacePrivateLinkRequired - The connection mode can't be switched to Direct because workspace private link isn't configured for the workspace. Configure workspace private link for the workspace, then try again.\n\n* InvalidConnectionMode - The connection mode is missing or isn't a supported value.",
+            "schema": {
+              "$ref": "../common/definitions.json#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "x-ms-examples": {
+          "Set connection mode example": {
+            "$ref": "./examples/SetConnectionMode.json"
+          }
+        }
+      }
+    },
     "/workspaces/{workspaceId}/warehouses/{warehouseId}/connectionString": {
       "get": {
         "summary": "Returns the SQL connection string of the specified warehouse.",
@@ -719,7 +838,7 @@
     "/workspaces/{workspaceId}/warehouses/{warehouseId}/updateDefinition": {
       "post": {
         "summary": "Overrides the definition for the specified warehouse.",
-        "description": "This API supports [long running operations (LRO)](/rest/api/fabric/articles/long-running-operation).\n\nUpdating the warehouse's definition does not affect its sensitivity label.\n\n## Permissions\n\nThe caller must have *read and write* permissions for the warehouse.\n\n## Required Delegated Scopes\n\nWarehouse.ReadWrite.All or Item.ReadWrite.All\n\n## Microsoft Entra supported identities\n\nThis API supports the Microsoft [identities](/rest/api/fabric/articles/identity-support) listed in this section.\n\n| Identity | Support |\n|-|-|\n| User | Yes |\n| [Service principal](/entra/identity-platform/app-objects-and-service-principals#service-principal-object) and [Managed identities](/entra/identity/managed-identities-azure-resources/overview) | Yes |\n\n## Interface",
+        "description": "This API supports [long running operations (LRO)](/rest/api/fabric/articles/long-running-operation).\n\nUpdating the warehouse's definition does not affect its sensitivity label.\n\n## Permissions\n\nThe caller must have *read and write* permissions for the warehouse.\n\n## Required Delegated Scopes\n\nWarehouse.ReadWrite.All or Item.ReadWrite.All\n\n## Limitations:\n\n- The combined size of all definition parts in a single request must not exceed 128 MB.\n\n## Microsoft Entra supported identities\n\nThis API supports the Microsoft [identities](/rest/api/fabric/articles/identity-support) listed in this section.\n\n| Identity | Support |\n|-|-|\n| User | Yes |\n| [Service principal](/entra/identity-platform/app-objects-and-service-principals#service-principal-object) and [Managed identities](/entra/identity/managed-identities-azure-resources/overview) | Yes |\n\n## Interface",
         "tags": [
           "Items"
         ],

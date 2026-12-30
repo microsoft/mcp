@@ -16,10 +16,10 @@ namespace Fabric.Mcp.Tools.DataFactory.Commands.Dataflow;
     Title = "Execute Dataflow Query",
     Description = "Executes an M (Power Query) expression against a dataflow in a Microsoft Fabric workspace.",
     OperationPlane = ToolOperationPlane.Data,
-    Destructive = false,
-    Idempotent = true,
-    ReadOnly = true,
-    OpenWorld = false,
+    Destructive = true,
+    Idempotent = false,
+    ReadOnly = false,
+    OpenWorld = true,
     Secret = false,
     LocalRequired = false)]
 public sealed class ExecuteQueryCommand(ILogger<ExecuteQueryCommand> logger, DataflowQueryHandler handler)

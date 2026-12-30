@@ -6,6 +6,7 @@ import * as assert from 'assert';
 import * as sinon from 'sinon';
 import * as vscode from 'vscode';
 import * as path from 'path';
+import * as fs from 'fs';
 import { activate } from '../../../extension';
 
 suite('Fabric MCP Extension - activate', () => {
@@ -22,11 +23,13 @@ suite('Fabric MCP Extension - activate', () => {
             // ...other properties can be added as needed
         } as unknown as vscode.ExtensionContext;
 
-        // Mock the MCP API class to expose executablePath for assertions
+        // Mock the MCP API class to expose executablePath and env for assertions
         class MockMcpStdioServerDefinition {
             executablePath: string;
-            constructor(id: string, executablePath: string, args: string[]) {
+            env?: Record<string, string | number | null>;
+            constructor(id: string, executablePath: string, args: string[], env?: Record<string, string | number | null>) {
                 this.executablePath = executablePath;
+                this.env = env;
             }
         }
         // Assign the mock class to vscode after it is defined
@@ -90,5 +93,24 @@ suite('Fabric MCP Extension - activate', () => {
         const provider = call.args[1];
         const defs = await provider.provideMcpServerDefinitions();
         assert.strictEqual(defs[0].executablePath, path.join('/ext/path', 'server', 'linux-x64', 'fabmcp'));
+    });
+
+    async function getServerEnv(isTelemetryEnabled: boolean) {
+        sinon.stub(fs, 'existsSync').returns(true);
+        sinon.stub(vscode.env, 'isTelemetryEnabled').value(isTelemetryEnabled);
+        activate(context);
+        const provider = registerStub.getCall(0).args[1];
+        const defs = await provider.provideMcpServerDefinitions();
+        return defs[0].env;
+    }
+
+    test('opts the server out of telemetry when VS Code telemetry is off', async () => {
+        const env = await getServerEnv(false);
+        assert.strictEqual(env.AZURE_MCP_COLLECT_TELEMETRY, 'false');
+    });
+
+    test('leaves the server telemetry variable unset when VS Code telemetry is on', async () => {
+        const env = await getServerEnv(true);
+        assert.ok(!('AZURE_MCP_COLLECT_TELEMETRY' in env), 'A value here would override the user\'s own setting');
     });
 });

@@ -266,73 +266,53 @@ public static class PythonInstrumentationRegistry
 
 public class InstrumentationData
 {
-    [JsonPropertyName("metadata")]
     public MetadataInfo? Metadata { get; set; }
 
-    [JsonPropertyName("azureMonitorPackages")]
     public List<string> AzureMonitorPackages { get; set; } = [];
 
-    [JsonPropertyName("openTelemetryCorePackages")]
     public List<string> OpenTelemetryCorePackages { get; set; } = [];
 
-    [JsonPropertyName("applicationInsightsPackages")]
     public List<string> ApplicationInsightsPackages { get; set; } = [];
 
-    [JsonPropertyName("distroInstrumentations")]
     public List<string> DistroInstrumentations { get; set; } = [];
 
-    [JsonPropertyName("instrumentations")]
     public InstrumentationCategories? Instrumentations { get; set; }
 }
 
 public class MetadataInfo
 {
-    [JsonPropertyName("lastUpdated")]
     public string? LastUpdated { get; set; }
 
-    [JsonPropertyName("source")]
     public string? Source { get; set; }
 
-    [JsonPropertyName("distroSource")]
     public string? DistroSource { get; set; }
 }
 
 public class InstrumentationCategories
 {
-    [JsonPropertyName("framework")]
     public List<InstrumentationInfo>? Framework { get; set; }
 
-    [JsonPropertyName("http")]
     public List<InstrumentationInfo>? Http { get; set; }
 
-    [JsonPropertyName("database")]
     public List<InstrumentationInfo>? Database { get; set; }
 
-    [JsonPropertyName("messaging")]
     public List<InstrumentationInfo>? Messaging { get; set; }
 
-    [JsonPropertyName("cloud")]
     public List<InstrumentationInfo>? Cloud { get; set; }
 
-    [JsonPropertyName("genai")]
     public List<InstrumentationInfo>? Genai { get; set; }
 
-    [JsonPropertyName("other")]
     public List<InstrumentationInfo>? Other { get; set; }
 }
 
 public class InstrumentationInfo
 {
-    [JsonPropertyName("libraryName")]
     public string LibraryName { get; set; } = string.Empty;
 
-    [JsonPropertyName("displayName")]
     public string DisplayName { get; set; } = string.Empty;
 
-    [JsonPropertyName("moduleName")]
     public string? ModuleName { get; set; }
 
-    [JsonPropertyName("instrumentationPackage")]
     public string InstrumentationPackage { get; set; } = string.Empty;
 
     /// <summary>
@@ -340,13 +320,11 @@ public class InstrumentationInfo
     /// If true, no manual instrumentation is needed when using azure-monitor-opentelemetry.
     /// If false, the instrumentation package must be installed and configured manually.
     /// </summary>
-    [JsonPropertyName("inDistro")]
     public bool InDistro { get; set; } = false;
 
     /// <summary>
     /// Optional note about special handling for this instrumentation.
     /// </summary>
-    [JsonPropertyName("note")]
     public string? Note { get; set; }
 
     /// <summary>

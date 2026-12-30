@@ -74,6 +74,31 @@ public sealed class AppServiceServiceDiagnosticTests
         Assert.Empty(diagnoses.GetProperty("datasets").EnumerateArray());
     }
 
+    [Fact]
+    public async Task DiagnoseDetectorAsync_SendsTimeRangeAsUtcWith24HourClock()
+    {
+        string payload = """
+            {"properties":{"metadata":{"id":"d","name":"d","type":"Detector","description":null,"category":null},"dataset":null}}
+            """;
+        using var handler = new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(payload)
+        });
+        var service = CreateService(handler);
+
+        await service.DiagnoseDetectorAsync(
+            "00000000-0000-0000-0000-000000000001", "rs", "app", "d",
+            startTime: DateTimeOffset.Parse("2026-12-18T00:30:00Z"),
+            endTime: DateTimeOffset.Parse("2026-12-18T06:15:00-08:00"),
+            interval: "PT5M",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        string query = Assert.Single(handler.RequestUris).Query;
+        Assert.Contains("&startTime=2026-12-18T00:30", query);
+        Assert.Contains("&endTime=2026-12-18T14:15", query);
+        Assert.Contains("&interval=PT5M", query);
+    }
+
     private static async Task<JsonElement> GetDiagnosesAsync(string dataset)
     {
         string payload = $$"""
@@ -91,19 +116,24 @@ public sealed class AppServiceServiceDiagnosticTests
         {
             Content = new StringContent(payload)
         });
-        using var client = new HttpClient(handler, disposeHandler: false);
-        var azureService = AzureServiceTestHelpers.CreateAzureService();
-        var credential = Substitute.For<TokenCredential>();
-        credential.GetTokenAsync(Arg.Any<TokenRequestContext>(), Arg.Any<CancellationToken>())
-            .Returns(new AccessToken("test-token", DateTimeOffset.UtcNow.AddHours(1)));
-        azureService.GetTokenCredentialAsync(null, Arg.Any<CancellationToken>()).Returns(credential);
-        azureService.GetClient().Returns(client);
-        var service = new AppServiceService(azureService, NullLogger<AppServiceService>.Instance);
+        var service = CreateService(handler);
 
         var result = await service.DiagnoseDetectorAsync(
             "00000000-0000-0000-0000-000000000001", "rs", "app", "restart-detector",
             cancellationToken: TestContext.Current.CancellationToken);
 
         return JsonSerializer.SerializeToElement(result, AppServiceJsonContext.Default.DiagnosisResults);
+    }
+
+    private static AppServiceService CreateService(RecordingHttpMessageHandler handler)
+    {
+        var client = new HttpClient(handler, disposeHandler: false);
+        var azureService = AzureServiceTestHelpers.CreateAzureService();
+        var credential = Substitute.For<TokenCredential>();
+        credential.GetTokenAsync(Arg.Any<TokenRequestContext>(), Arg.Any<CancellationToken>())
+            .Returns(new AccessToken("test-token", DateTimeOffset.UtcNow.AddHours(1)));
+        azureService.GetTokenCredentialAsync(null, Arg.Any<CancellationToken>()).Returns(credential);
+        azureService.GetClient().Returns(client);
+        return new AppServiceService(azureService, NullLogger<AppServiceService>.Instance);
     }
 }

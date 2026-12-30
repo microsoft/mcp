@@ -49,7 +49,8 @@ public sealed class CapacityListCommand(
 
         if (options.ContinuationToken is not null && string.IsNullOrWhiteSpace(options.ContinuationToken))
         {
-            validationResult.Errors.Add("--continuation-token must not be empty or whitespace.");
+            const string message = "--continuation-token must not be empty or whitespace.";
+            validationResult.AddError(message, message);
         }
     }
 

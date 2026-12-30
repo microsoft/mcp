@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 
 using System.Net;
-using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.Docs.Options.BestPractices;
 using Fabric.Mcp.Tools.Docs.Services;
 using Microsoft.Extensions.Logging;
@@ -55,5 +54,5 @@ public sealed class GetBestPracticesCommand(IFabricPublicApiService service, ILo
     }
 
     public sealed record GetBestPracticesCommandResult(
-        [property: JsonPropertyName("bestPractices")] IEnumerable<string> BestPractices);
+        IEnumerable<string> BestPractices);
 }

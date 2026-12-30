@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 
 using System.Text.Json;
+using Azure.Mcp.Tools.SreAgent.Commands;
+using Azure.Mcp.Tools.SreAgent.Models;
 using Azure.Mcp.Tools.SreAgent.Services;
 using Xunit;
 
@@ -35,11 +37,18 @@ public class SreAgentServiceSecretRedactionTests
     [InlineData("apiKey")]
     [InlineData("ApiKey")]
     [InlineData("APIKEY")]
+    [InlineData("api_key")]
+    [InlineData("x-api-key")]
+    [InlineData("X-API-KEY")]
+    [InlineData("bearer_token")]
     [InlineData("password")]
     [InlineData("secret")]
     [InlineData("clientSecret")]
+    [InlineData("client_secret")]
     [InlineData("accessToken")]
+    [InlineData("access_token")]
     [InlineData("refreshToken")]
+    [InlineData("refresh_token")]
     [InlineData("token")]
     [InlineData("authorization")]
     public void RedactSecretsInPlace_RedactsCommonSecretKeys(string key)
@@ -49,6 +58,86 @@ public class SreAgentServiceSecretRedactionTests
         SreAgentService.RedactSecretsInPlace(properties);
 
         Assert.Equal("***", properties[key]);
+    }
+
+    [Fact]
+    public void RedactSecretsInPlace_RedactsSecretsInsideStringMap()
+    {
+        // Mirrors ConnectorsCreateMcpCommand, where --headers/--envs are parsed into Dictionary<string, string>.
+        var headers = new Dictionary<string, string>
+        {
+            ["Authorization"] = "Bearer supersecret",
+            ["x-api-key"] = "key-value",
+            ["X-Trace"] = "abc",
+        };
+        var properties = new Dictionary<string, object>
+        {
+            ["headers"] = headers,
+            ["envs"] = new Dictionary<string, string> { ["API_KEY"] = "env-secret", ["REGION"] = "eastus" },
+        };
+
+        SreAgentService.RedactSecretsInPlace(properties);
+
+        var redactedHeaders = Assert.IsType<Dictionary<string, string>>(properties["headers"]);
+        Assert.Equal("***", redactedHeaders["Authorization"]);
+        Assert.Equal("***", redactedHeaders["x-api-key"]);
+        Assert.Equal("abc", redactedHeaders["X-Trace"]);
+        var redactedEnvs = Assert.IsType<Dictionary<string, string>>(properties["envs"]);
+        Assert.Equal("***", redactedEnvs["API_KEY"]);
+        Assert.Equal("eastus", redactedEnvs["REGION"]);
+        // The caller-owned map is left untouched.
+        Assert.Equal("Bearer supersecret", headers["Authorization"]);
+    }
+
+    [Fact]
+    public void RedactSecretsInPlace_RedactsSecretsInsideJsonArrays()
+    {
+        var json = """
+        {
+          "servers": [ { "name": "a", "apiKey": "k1" }, [ { "client_secret": "k2" } ] ],
+          "args": [ "--verbose", "--port", "8080" ]
+        }
+        """;
+        var root = JsonDocument.Parse(json).RootElement;
+        var properties = new Dictionary<string, object>
+        {
+            ["servers"] = root.GetProperty("servers"),
+            ["args"] = root.GetProperty("args"),
+        };
+
+        SreAgentService.RedactSecretsInPlace(properties);
+
+        var servers = Assert.IsType<List<object>>(properties["servers"]);
+        var first = Assert.IsType<Dictionary<string, object>>(servers[0]);
+        Assert.Equal("***", first["apiKey"]);
+        Assert.Equal("a", first["name"].ToString());
+        var nested = Assert.IsType<List<object>>(servers[1]);
+        Assert.Equal("***", Assert.IsType<Dictionary<string, object>>(nested[0])["client_secret"]);
+
+        // Arrays of primitives are returned unchanged.
+        Assert.IsType<JsonElement>(properties["args"]);
+    }
+
+    [Fact]
+    public void RedactSecretsInPlace_RedactedConnector_SerializesWithSourceGeneratedContext()
+    {
+        var root = JsonDocument.Parse("""{ "items": [ { "token": "t", "id": 1 } ] }""").RootElement;
+        var connector = new AgentConnector
+        {
+            Name = "c1",
+            ExtendedProperties = new Dictionary<string, object>
+            {
+                ["headers"] = new Dictionary<string, string> { ["Authorization"] = "Bearer secret" },
+                ["items"] = root.GetProperty("items"),
+            },
+        };
+
+        SreAgentService.RedactSecretsInPlace(connector.ExtendedProperties);
+        var serialized = JsonSerializer.Serialize(connector, SreAgentJsonContext.Default.AgentConnector);
+
+        Assert.DoesNotContain("secret", serialized);
+        Assert.DoesNotContain("\"t\"", serialized);
+        Assert.Contains("\"id\":1", serialized);
     }
 
     [Fact]
@@ -123,6 +212,8 @@ public class SreAgentServiceSecretRedactionTests
     [InlineData("\"clientSecret\":\"abc.def.ghi\"")]
     [InlineData("\"accessToken\":\"eyJ.payload.sig\"")]
     [InlineData("\"refreshToken\":\"rt-12345\"")]
+    [InlineData("\"bearer_token\":\"bt-12345\"")]
+    [InlineData("\"x-api-key\":\"xk-12345\"")]
     public void SanitizeForErrorMessage_RedactsAssortedSecretJsonValues(string snippet)
     {
         var body = "{\"properties\":{" + snippet + "}}";

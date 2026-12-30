@@ -55,6 +55,17 @@ test executable's `SourcePath` assembly metadata. Keep `.testsettings.json`,
 the shared runtime directory. NPX-based stdio tests do not require a local server
 executable.
 
+Azure Core unit tests use local command and registry fixtures and do not reference
+the Azure server or tool projects. Tests that exercise the server's registered tools,
+embedded resources, executable, and recorded client behavior live in
+`servers/Azure.Mcp.Server/tests/Azure.Mcp.Server.Tests/CoreIntegration`. The moved
+recorded tests retain their original names and use `LegacyCoreRecordingPathResolver`
+to read the existing Core recording paths and `assets.json` from the unchanged assets
+tag. Keeping this metadata at its original path also preserves the test proxy's sparse
+checkout selection without republishing recordings. The server project's own
+`assets.json` enables recorded-test discovery and is reserved for new server
+recordings; the migrated classes explicitly use the legacy Core metadata.
+
 ## Migration Guide (Live ➜ Recorded)
 
 1. **Rebase on latest** – Ensure your branch includes the current recorded-test infrastructure.

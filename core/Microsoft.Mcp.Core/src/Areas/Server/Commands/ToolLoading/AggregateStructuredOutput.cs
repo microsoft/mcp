@@ -25,6 +25,8 @@ internal static class AggregateStructuredOutput
         return CreateToolList(toolsNode);
     }
 
+    internal static JsonElement CreateToolList(JsonArray tools) => CreateToolList((JsonNode)tools);
+
     internal static JsonElement? CreateToolResult(string command, CommandResponse response)
     {
         var result = response.Results?.ToJsonNode();

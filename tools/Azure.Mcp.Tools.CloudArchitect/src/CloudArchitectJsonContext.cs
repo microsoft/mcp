@@ -7,15 +7,16 @@ using Azure.Mcp.Tools.CloudArchitect.Options;
 
 namespace Azure.Mcp.Tools.CloudArchitect;
 
-[JsonSerializable(typeof(CloudArchitectResponseObject))]
-[JsonSerializable(typeof(CloudArchitectDesignResponse))]
-[JsonSerializable(typeof(ArchitectureDesignToolState))]
-[JsonSerializable(typeof(ArchitectureDesignTiers))]
-[JsonSerializable(typeof(ArchitectureDesignRequirements))]
-[JsonSerializable(typeof(ArchitectureDesignRequirement))]
 [JsonSerializable(typeof(ArchitectureDesignConfidenceFactors))]
+[JsonSerializable(typeof(ArchitectureDesignRequirement))]
+[JsonSerializable(typeof(ArchitectureDesignRequirements))]
+[JsonSerializable(typeof(ArchitectureDesignTiers))]
+[JsonSerializable(typeof(ArchitectureDesignToolState))]
+[JsonSerializable(typeof(CloudArchitectDesignResponse))]
+[JsonSerializable(typeof(CloudArchitectResponseObject))]
 [JsonSerializable(typeof(RequirementImportance))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
-    PropertyNameCaseInsensitive = true)]
+    PropertyNameCaseInsensitive = true,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 public partial class CloudArchitectJsonContext : JsonSerializerContext;

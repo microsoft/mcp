@@ -1,0 +1,42 @@
+{
+    "parameters": {
+        "workspaceId": "cfafbeb1-8037-4d0c-896e-a46fb27ff229",
+        "createManagedIdentityRequest": {
+            "displayName": "Analytics service identity",
+            "description": "Identity used by the analytics ingestion pipeline to access external data stores.",
+            "definition": {
+                "format": "FabricManagedIdentity",
+                "parts": [
+                    {
+                        "path": "exportedDefinition.json",
+                        "payload": "e30=",
+                        "payloadType": "InlineBase64"
+                    },
+                    {
+                        "path": ".platform",
+                        "payload": "eyIkc2NoZW1hIjoiaHR0cHM6Ly9kZXZlbG9wZXIubWljcm9zb2Z0LmNvbS9qc29uLXNjaGVtYXMvZmFicmljL2dpdEludGVncmF0aW9uL3BsYXRmb3JtUHJvcGVydGllcy8yLjAuMC9zY2hlbWEuanNvbiIsIm1ldGFkYXRhIjp7InR5cGUiOiJNYW5hZ2VkSWRlbnRpdHkiLCJkaXNwbGF5TmFtZSI6IkFuYWx5dGljcyBzZXJ2aWNlIGlkZW50aXR5IiwiZGVzY3JpcHRpb24iOiJJZGVudGl0eSB1c2VkIGJ5IHRoZSBhbmFseXRpY3MgaW5nZXN0aW9uIHBpcGVsaW5lIHRvIGFjY2VzcyBleHRlcm5hbCBkYXRhIHN0b3Jlcy4ifSwiY29uZmlnIjp7InZlcnNpb24iOiIyLjAiLCJsb2dpY2FsSWQiOiI1YTRmM2UyZC0xYzBiLTQ5ODctODY1NC0zMjEwZmVkY2JhOTgifX0=",
+                        "payloadType": "InlineBase64"
+                    }
+                ]
+            }
+        }
+    },
+    "responses": {
+        "201": {
+            "body": {
+                "displayName": "Analytics service identity",
+                "description": "Identity used by the analytics ingestion pipeline to access external data stores.",
+                "type": "ManagedIdentity",
+                "workspaceId": "cfafbeb1-8037-4d0c-896e-a46fb27ff229",
+                "id": "5b218778-e7a5-4d73-8187-f10824047715"
+            }
+        },
+        "202": {
+            "headers": {
+                "Location": "https://api.fabric.microsoft.com/v1/operations/0acd697c-1550-43cd-b998-91bfbfbd47c6",
+                "x-ms-operation-id": "0acd697c-1550-43cd-b998-91bfbfbd47c6",
+                "Retry-After": 30
+            }
+        }
+    }
+}

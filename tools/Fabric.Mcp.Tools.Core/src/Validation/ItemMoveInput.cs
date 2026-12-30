@@ -11,15 +11,18 @@ internal static class ItemMoveInput
     {
         if (!Guid.TryParse(workspaceId, out var workspace) || workspace == Guid.Empty)
         {
-            validation.Errors.Add("--workspace-id must be a nonempty UUID.");
+            const string message = "--workspace-id must be a nonempty UUID.";
+            validation.AddError(message, message);
         }
         if (!Guid.TryParse(itemId, out var item) || item == Guid.Empty)
         {
-            validation.Errors.Add("--item-id must be a nonempty UUID.");
+            const string message = "--item-id must be a nonempty UUID.";
+            validation.AddError(message, message);
         }
         if (targetFolderId is not null && (!Guid.TryParse(targetFolderId, out var target) || target == Guid.Empty))
         {
-            validation.Errors.Add("--target-folder-id must be a nonempty UUID when supplied; omit it to use the workspace root.");
+            const string message = "--target-folder-id must be a nonempty UUID when supplied; omit it to use the workspace root.";
+            validation.AddError(message, message);
         }
     }
 }

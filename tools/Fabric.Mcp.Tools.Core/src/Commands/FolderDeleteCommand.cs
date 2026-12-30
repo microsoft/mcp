@@ -54,11 +54,13 @@ public sealed class FolderDeleteCommand(
         base.ValidateOptions(options, validationResult);
         if (!Guid.TryParse(options.WorkspaceId, out var workspaceId) || workspaceId == Guid.Empty)
         {
-            validationResult.Errors.Add("--workspace-id must be a nonempty UUID. No DELETE request was sent.");
+            const string message = "--workspace-id must be a nonempty UUID. No DELETE request was sent.";
+            validationResult.AddError(message, message);
         }
         if (!Guid.TryParse(options.FolderId, out var folderId) || folderId == Guid.Empty)
         {
-            validationResult.Errors.Add("--folder-id must be a nonempty UUID. No DELETE request was sent.");
+            const string message = "--folder-id must be a nonempty UUID. No DELETE request was sent.";
+            validationResult.AddError(message, message);
         }
     }
 

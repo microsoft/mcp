@@ -38,6 +38,7 @@ public sealed class FileWriteCommand(
     public override void ValidateOptions(FileWriteOptions options, ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
+
         try
         {
             _localFileInputPolicy.Validate(options.LocalFilePath, options.Content);
@@ -50,17 +51,20 @@ public sealed class FileWriteCommand(
 
         if (string.IsNullOrWhiteSpace(options.WorkspaceId) && string.IsNullOrWhiteSpace(options.Workspace))
         {
-            validationResult.Errors.Add("Workspace identifier is required. Provide --workspace or --workspace-id.");
+            const string message = "Workspace identifier is required. Provide --workspace or --workspace-id.";
+            validationResult.AddError(message, message);
         }
 
         if (string.IsNullOrWhiteSpace(options.ItemId) && string.IsNullOrWhiteSpace(options.Item))
         {
-            validationResult.Errors.Add("Item identifier is required. Provide --item or --item-id.");
+            const string message = "Item identifier is required. Provide --item or --item-id.";
+            validationResult.AddError(message, message);
         }
 
         if (string.IsNullOrWhiteSpace(options.Content) && string.IsNullOrWhiteSpace(options.LocalFilePath))
         {
-            validationResult.Errors.Add("Content source is required. Provide --content or --local-file-path.");
+            const string message = "Content source is required. Provide --content or --local-file-path.";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrWhiteSpace(options.LocalFilePath) && !System.IO.File.Exists(options.LocalFilePath))

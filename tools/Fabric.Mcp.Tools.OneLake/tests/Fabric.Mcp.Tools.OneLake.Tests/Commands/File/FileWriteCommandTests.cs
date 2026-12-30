@@ -19,7 +19,7 @@ public class FileWriteCommandTests : CommandUnitTestsBase<FileWriteCommand, IOne
 {
     public FileWriteCommandTests()
     {
-        Services.AddOptions<ServerRuntimeConfiguration>();
+        Services.Configure<ServerRuntimeConfiguration>(configuration => configuration.Transport = TransportTypes.StdIo);
         Services.AddSingleton<OneLakeLocalFileInputPolicy>();
     }
 

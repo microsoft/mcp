@@ -6,8 +6,8 @@ using Azure.Mcp.Tools.Redis.Models.ManagedRedis;
 
 namespace Azure.Mcp.Tools.Redis.Commands;
 
-[JsonSerializable(typeof(ResourceListCommand.ResourceListCommandResult))]
-[JsonSerializable(typeof(ResourceCreateCommand.ResourceCreateCommandResult))]
 [JsonSerializable(typeof(RedisCreateParameters))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault)]
+[JsonSerializable(typeof(ResourceCreateCommand.ResourceCreateCommandResult))]
+[JsonSerializable(typeof(ResourceListCommand.ResourceListCommandResult))]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal sealed partial class RedisJsonContext : JsonSerializerContext;

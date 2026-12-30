@@ -1134,6 +1134,10 @@
             "$ref": "../platform/definitions/managedPrivateEndpoint.json#/definitions/ManagedPrivateEndpoint"
           },
           "readOnly": true
+        },
+        "ipFirewall": {
+          "description": "The IP firewall rules configured for the workspace's outbound access protection.",
+          "$ref": "#/definitions/OutboundIpFirewallRules"
         }
       }
     },
@@ -1171,7 +1175,64 @@
         }
       }
     },
-    "WorkloadAssignmentInfos": {
+    "OutboundIpFirewallRules": {
+      "type": "object",
+      "description": "Represents the outbound IP firewall rules configured for a workspace.",
+      "properties": {
+        "rules": {
+          "type": "array",
+          "description": "A list of outbound IP firewall rules configured for the workspace.",
+          "items": {
+            "$ref": "#/definitions/OutboundIpFirewallRule"
+          },
+          "readOnly": true
+        }
+      }
+    },
+    "OutboundIpFirewallRule": {
+      "type": "object",
+      "description": "Represents a single outbound IP firewall rule that allows traffic to a specific external destination.",
+      "required": [
+        "id",
+        "type",
+        "host",
+        "ports",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Server-assigned opaque unique identifier for the rule.",
+          "readOnly": true
+        },
+        "type": {
+          "type": "string",
+          "description": "Rule type discriminator. Known values: Fqdn (fully-qualified domain name) or Ipv4 (single IPv4 address). Additional types may be added over time.",
+          "readOnly": true
+        },
+        "host": {
+          "type": "string",
+          "description": "Destination endpoint. For Fqdn type, a valid domain name; for Ipv4 type, a single dotted-decimal address.",
+          "readOnly": true
+        },
+        "ports": {
+          "type": "string",
+          "description": "Permitted destination ports in NSG-style syntax: single port (443), range (8000-8080), all ports (*), or comma-separated combination (443,8000-8080).",
+          "readOnly": true
+        },
+        "status": {
+          "type": "string",
+          "description": "Per-rule enforcement state. Known values: Pending, Active, Failed, Deleting. Additional statuses may be added over time.",
+          "readOnly": true
+        },
+        "enforcementErrorCode": {
+          "type": "string",
+          "description": "Stable failure-reason code, present only when status is Failed. Known values: DnsResolutionFailed, DnsForwardingNotReady, HostInsideReservedDomain, HostCapturesReservedDomain, HostInsideManagedPrivateEndpointDomain, HostCapturesManagedPrivateEndpointDomain, EnforcementUnavailable, EnforcementFailed. Additional codes may be added over time.",
+          "readOnly": true
+        }
+      }
+    },
+        "WorkloadAssignmentInfos": {
       "description": "A paginated list of workloads in the tenant. Contains workload information with assignment status details.",
       "type": "object",
       "properties": {

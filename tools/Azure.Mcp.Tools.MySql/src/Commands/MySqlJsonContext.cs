@@ -10,12 +10,14 @@ using Azure.Mcp.Tools.MySql.Services;
 namespace Azure.Mcp.Tools.MySql.Commands;
 
 [JsonSerializable(typeof(DatabaseQueryCommand.DatabaseQueryCommandResult))]
+[JsonSerializable(typeof(MySqlListCommand.MySqlListCommandResult))]
+[JsonSerializable(typeof(MySqlService.ServerConfigGetResult))]
 [JsonSerializable(typeof(ServerConfigGetCommand.ServerConfigGetCommandResult))]
 [JsonSerializable(typeof(ServerParamGetCommand.ServerParamGetCommandResult))]
 [JsonSerializable(typeof(ServerParamSetCommand.ServerParamSetCommandResult))]
 [JsonSerializable(typeof(TableSchemaGetCommand.TableSchemaGetCommandResult))]
-[JsonSerializable(typeof(MySqlListCommand.MySqlListCommandResult))]
-[JsonSerializable(typeof(MySqlService.ServerConfigGetResult))]
-[JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 
 internal sealed partial class MySqlJsonContext : JsonSerializerContext;

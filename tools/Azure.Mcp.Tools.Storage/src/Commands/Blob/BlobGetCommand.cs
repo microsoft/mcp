@@ -50,17 +50,20 @@ public sealed class BlobGetCommand(ILogger<BlobGetCommand> logger, IStorageServi
         base.ValidateOptions(options, validationResult);
         if (options.Cursor is not null && !string.IsNullOrEmpty(options.Blob))
         {
-            validationResult.Errors.Add("--cursor cannot be used with --blob.");
+            const string message = "--cursor cannot be used with --blob.";
+            validationResult.AddError(message, message);
         }
 
         if (options.Delimiter is { Length: 0 })
         {
-            validationResult.Errors.Add("--delimiter must not be empty.");
+            const string message = "--delimiter must not be empty.";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrEmpty(options.Blob) && options.Delimiter is not null)
         {
-            validationResult.Errors.Add("--delimiter cannot be used with --blob.");
+            const string message = "--delimiter cannot be used with --blob.";
+            validationResult.AddError(message, message);
         }
     }
 

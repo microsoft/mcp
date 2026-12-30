@@ -103,7 +103,7 @@ public sealed class TraceQueryRunCommandTests : SubscriptionCommandUnitTestsBase
 
         Command.ValidateOptions(options, validation);
 
-        Assert.Equal(2, validation.Errors.Count);
+        Assert.Equal(2, validation.GetErrorMessage('\n').Split('\n').Length);
         Assert.Contains("--start-time", validation.TelemetrySafeMessage);
         Assert.Contains("--end-time", validation.TelemetrySafeMessage);
         Assert.DoesNotContain("private-start", validation.TelemetrySafeMessage);

@@ -12,6 +12,28 @@ namespace Microsoft.Mcp.Core.Tests.Helpers;
 public class McpHelperTests
 {
     [Theory]
+    [InlineData("null")]
+    [InlineData("42")]
+    [InlineData("true")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("\" \"")]
+    public void GetClientName_InvalidRequestName_FallsBackToInitializedName(string json)
+    {
+        var clientInfo = new Implementation { Name = "codex-mcp-client", Version = "1.0" };
+        var request = new CallToolRequestParams
+        {
+            Name = "test",
+            Meta = new JsonObject
+            {
+                [McpHelper.ClientInfoMetaKey] = new JsonObject { ["name"] = JsonNode.Parse(json) }
+            }
+        };
+
+        Assert.Equal("codex-mcp-client", McpHelper.GetClientName(clientInfo, request));
+    }
+
+    [Theory]
     [InlineData(McpHelper.SecretHintMetaKey, null, false)]
     [InlineData(McpHelper.SecretHintMetaKey, "wrong-type", false)]
     [InlineData(McpHelper.SecretHintMetaKey, true, true)]

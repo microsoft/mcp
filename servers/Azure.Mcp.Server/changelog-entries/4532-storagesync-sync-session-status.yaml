@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Fixed `storagesync serverendpoint get` omitting the last upload and download sync session results. The sync status now includes `uploadStatus` and `downloadStatus` with the last sync result (as an integer and as a hex error code such as `0x80C83096`), timestamps, files-not-syncing counts, and per-item error codes."

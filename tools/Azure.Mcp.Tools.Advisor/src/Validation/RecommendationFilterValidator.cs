@@ -38,13 +38,13 @@ internal static class RecommendationFilterValidator
     {
         if (options.ShowPrioritizationSignals == true && options.Prioritized != true)
         {
-            validationResult.Errors.Add(PrioritizationSignalsRequiresPrioritized);
+            validationResult.AddError(PrioritizationSignalsRequiresPrioritized, PrioritizationSignalsRequiresPrioritized);
         }
 
         var recommendationTypeIds = options.RecommendationTypeIds;
         if (options.Prioritized == true && NormalizeRecommendationTypeIds(recommendationTypeIds).Count != 1)
         {
-            validationResult.Errors.Add(PrioritizedRequiresRecommendationType);
+            validationResult.AddError(PrioritizedRequiresRecommendationType, PrioritizedRequiresRecommendationType);
         }
 
         ValidateAllowedValue("--category", options.Category, AllowedCategories, validationResult);
@@ -59,7 +59,8 @@ internal static class RecommendationFilterValidator
 
         if (options.TrackingIds?.Any(string.IsNullOrWhiteSpace) == true)
         {
-            validationResult.Errors.Add("--tracking-ids cannot contain empty values.");
+            const string message = "--tracking-ids cannot contain empty values.";
+            validationResult.AddError(message, message);
         }
 
         ServiceRetirementFilterValidator.Validate(
@@ -103,7 +104,8 @@ internal static class RecommendationFilterValidator
     {
         if (minimumSavings is < 0)
         {
-            validationResult.Errors.Add("--minimum-savings must be non-negative.");
+            const string message = "--minimum-savings must be non-negative.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -121,8 +123,8 @@ internal static class RecommendationFilterValidator
         if ((minimumSavings is not null || asOf is not null || from is not null || to is not null) &&
             !RecommendationQueryBuilder.IsIdleResourceCost(category, subCategory))
         {
-            validationResult.Errors.Add(
-                "--minimum-savings, --as-of, --from, and --to require --category Cost and --sub-category IdleResources.");
+            const string message = "--minimum-savings, --as-of, --from, and --to require --category Cost and --sub-category IdleResources.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -189,7 +191,8 @@ internal static class RecommendationFilterValidator
         {
             if (recommendationTypeId is null)
             {
-                validationResult.Errors.Add("--recommendation-type-ids cannot contain null values.");
+                const string message = "--recommendation-type-ids cannot contain null values.";
+                validationResult.AddError(message, message);
                 continue;
             }
             ValidateRecommendationTypeId(recommendationTypeId, validationResult);
@@ -224,7 +227,8 @@ internal static class RecommendationFilterValidator
     {
         if (value is not null && string.IsNullOrWhiteSpace(value))
         {
-            validationResult.Errors.Add($"{optionName} cannot be empty.");
+            var message = $"{optionName} cannot be empty.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -242,7 +246,8 @@ internal static class RecommendationFilterValidator
         {
             if (string.IsNullOrWhiteSpace(value))
             {
-                validationResult.Errors.Add($"{optionName} cannot contain empty values.");
+                var message = $"{optionName} cannot contain empty values.";
+                validationResult.AddError(message, message);
             }
         }
     }

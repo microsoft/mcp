@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Postgres.Options.Database;
 using Azure.Mcp.Tools.Postgres.Services;
 using Azure.Mcp.Tools.Postgres.Validation;
@@ -65,5 +66,5 @@ public sealed class DatabaseQueryCommand(IPostgresService postgresService, ILogg
         return context.Response;
     }
 
-    public sealed record DatabaseQueryCommandResult(List<string> QueryResult);
+    public sealed record DatabaseQueryCommandResult([property: JsonPropertyName("QueryResult")] List<string> QueryResult);
 }

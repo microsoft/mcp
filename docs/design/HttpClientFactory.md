@@ -187,4 +187,4 @@ export NO_PROXY=localhost,127.0.0.1,*.internal
 ./azmcp server start
 ```
 
-All HTTP requests made by Azure MCP services will automatically use the configured proxy settings.
+Azure MCP and Fabric MCP clients created by the shared HTTP client factory use the configured proxy settings. Requests routed through a proxy rely on it for network filtering; direct requests retain transport-level AntiSSRF protection. Automatic redirects are disabled on both routes.

@@ -77,6 +77,22 @@ public sealed class SearchServiceTests
     }
 
     [Fact]
+    public async Task QueryAsync_PreservesFalseAndZeroRequestValues()
+    {
+        var handler = JsonHandler(HttpStatusCode.OK, """{"results":[],"totalCount":0}""");
+        var service = CreateService(handler);
+
+        await service.QueryAsync(
+            TestConstants.Endpoint, TestConstants.DataPartition,
+            new SearchQueryRequest { Kind = ["*:*:*:*"], Offset = 0, TrackTotalCount = false, QueryAsOwner = false },
+            null, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            """{"kind":["*:*:*:*"],"offset":0,"trackTotalCount":false,"queryAsOwner":false}""",
+            handler.LastRequestBody);
+    }
+
+    [Fact]
     public async Task QueryWithCursorAsync_PostsCursorPayloadAndDeserializesCursor()
     {
         var handler = JsonHandler(HttpStatusCode.OK,

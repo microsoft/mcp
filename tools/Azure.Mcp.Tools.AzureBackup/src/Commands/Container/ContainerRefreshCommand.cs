@@ -63,7 +63,8 @@ public sealed class ContainerRefreshCommand(ILogger<ContainerRefreshCommand> log
         if (!string.IsNullOrWhiteSpace(options.BackupManagementType) &&
             !IsSupportedBackupManagementType(options.BackupManagementType))
         {
-            validationResult.Errors.Add("--backup-management-type must be 'AzureStorage', 'AzureIaasVM', or 'AzureWorkload'.");
+            const string message = "--backup-management-type must be 'AzureStorage', 'AzureIaasVM', or 'AzureWorkload'.";
+            validationResult.AddError(message, message);
         }
     }
 

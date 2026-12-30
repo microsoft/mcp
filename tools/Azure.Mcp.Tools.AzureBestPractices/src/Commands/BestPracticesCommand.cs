@@ -45,7 +45,8 @@ public sealed class BestPracticesCommand(ILogger<BestPracticesCommand> logger)
 
         if (string.IsNullOrWhiteSpace(options.Resource) || string.IsNullOrWhiteSpace(options.Action))
         {
-            validationResult.Errors.Add("Both resource and action parameters are required.");
+            const string message = "Both resource and action parameters are required.";
+            validationResult.AddError(message, message);
         }
         else
         {
@@ -54,19 +55,23 @@ public sealed class BestPracticesCommand(ILogger<BestPracticesCommand> logger)
 
             if (!validResource)
             {
-                validationResult.Errors.Add("Invalid resource. Must be 'general', 'azurefunctions', 'static-web-app', or 'coding-agent'.");
+                const string message = "Invalid resource. Must be 'general', 'azurefunctions', 'static-web-app', or 'coding-agent'.";
+                validationResult.AddError(message, message);
             }
             if (!validAction)
             {
-                validationResult.Errors.Add("Invalid action. Must be 'all', 'code-generation' or 'deployment'.");
+                const string message = "Invalid action. Must be 'all', 'code-generation' or 'deployment'.";
+                validationResult.AddError(message, message);
             }
             if (options.Resource == "static-web-app" && options.Action != "all")
             {
-                validationResult.Errors.Add("The 'static-web-app' resource only supports 'all' action.");
+                const string message = "The 'static-web-app' resource only supports 'all' action.";
+                validationResult.AddError(message, message);
             }
             if (options.Resource == "coding-agent" && options.Action != "all")
             {
-                validationResult.Errors.Add("The 'coding-agent' resource only supports 'all' action.");
+                const string message = "The 'coding-agent' resource only supports 'all' action.";
+                validationResult.AddError(message, message);
             }
         }
     }

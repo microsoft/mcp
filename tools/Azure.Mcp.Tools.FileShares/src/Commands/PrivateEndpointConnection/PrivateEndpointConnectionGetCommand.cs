@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.FileShares.Models;
 using Azure.Mcp.Tools.FileShares.Options.PrivateEndpointConnection;
@@ -80,5 +79,5 @@ public sealed class PrivateEndpointConnectionGetCommand(ILogger<PrivateEndpointC
         return context.Response;
     }
 
-    public sealed record PrivateEndpointConnectionGetCommandResult([property: JsonPropertyName("connections")] List<PrivateEndpointConnectionInfo> Connections);
+    public sealed record PrivateEndpointConnectionGetCommandResult(List<PrivateEndpointConnectionInfo> Connections);
 }

@@ -6,18 +6,18 @@ using System.Text.Json.Serialization;
 namespace Azure.Mcp.Tools.Compute.Models;
 
 public sealed record VmssInfo(
-    [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("id")] string? Id,
-    [property: JsonPropertyName("location")] string? Location,
-    [property: JsonPropertyName("sku")] VmssSkuInfo? Sku,
-    [property: JsonPropertyName("capacity")] long? Capacity,
-    [property: JsonPropertyName("provisioningState")] string? ProvisioningState,
-    [property: JsonPropertyName("upgradePolicy")] string? UpgradePolicy,
-    [property: JsonPropertyName("overprovision")] bool? Overprovision,
-    [property: JsonPropertyName("zones")] IReadOnlyList<string>? Zones,
-    [property: JsonPropertyName("tags")] IReadOnlyDictionary<string, string>? Tags);
+    string Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Location,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] VmssSkuInfo? Sku,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? Capacity,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? UpgradePolicy,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool? Overprovision,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyList<string>? Zones,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] IReadOnlyDictionary<string, string>? Tags);
 
 public sealed record VmssSkuInfo(
-    [property: JsonPropertyName("name")] string? Name,
-    [property: JsonPropertyName("tier")] string? Tier,
-    [property: JsonPropertyName("capacity")] long? Capacity);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Tier,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? Capacity);

@@ -35,7 +35,8 @@ public sealed class ContainerSchemaInferCommand(ILogger<ContainerSchemaInferComm
 
         if (options.SampleSize != null && (options.SampleSize < 1 || options.SampleSize > 20))
         {
-            validationResult.Errors.Add("--sample-size must be between 1 and 20.");
+            const string message = "--sample-size must be between 1 and 20.";
+            validationResult.AddError(message, message);
         }
     }
 

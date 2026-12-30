@@ -18,7 +18,8 @@ internal static class ItemScheduleInput
         ItemJobRunInput.ValidateContext(workspaceId, itemId, jobType, validation);
         if (!Guid.TryParse(scheduleId, out var schedule) || schedule == Guid.Empty)
         {
-            validation.Errors.Add("--schedule-id must be a nonempty UUID.");
+            const string message = "--schedule-id must be a nonempty UUID.";
+            validation.AddError(message, message);
         }
     }
 

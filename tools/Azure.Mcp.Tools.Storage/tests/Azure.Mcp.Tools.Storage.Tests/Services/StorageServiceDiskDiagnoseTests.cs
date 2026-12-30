@@ -90,6 +90,24 @@ public class StorageServiceDiskDiagnoseTests
     }
 
     [Fact]
+    public async Task DiagnoseDiskAsync_UnspecifiedOptions_AreOmittedFromRequest()
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"status":"Healthy"}""")
+        };
+        var handler = new RecordingHttpMessageHandler(response);
+        var (service, _, _, _) = CreateService(handler);
+
+        await service.DiagnoseDiskAsync(ResourceId, cancellationToken: TestContext.Current.CancellationToken);
+
+        using var requestDocument = JsonDocument.Parse(handler.RequestBody!);
+        var property = Assert.Single(requestDocument.RootElement.EnumerateObject());
+        Assert.Equal("resourceId", property.Name);
+        Assert.Equal(ResourceId, property.Value.GetString());
+    }
+
+    [Fact]
     public async Task DiagnoseDiskAsync_NonSuccessResponseThrowsSanitizedException()
     {
         var response = new HttpResponseMessage(HttpStatusCode.Forbidden)

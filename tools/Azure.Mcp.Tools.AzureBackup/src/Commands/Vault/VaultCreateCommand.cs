@@ -43,14 +43,16 @@ public sealed class VaultCreateCommand(ILogger<VaultCreateCommand> logger, IAzur
 
         if (options.EnablePublicNetworkAccess && !string.Equals(options.VaultType, "rsv", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--enable-public-network-access is only supported with --vault-type rsv.");
+            const string message = "--enable-public-network-access is only supported with --vault-type rsv.";
+            validationResult.AddError(message, message);
         }
 
         if (string.IsNullOrEmpty(options.VaultType) ||
             (!options.VaultType.Equals("rsv", StringComparison.OrdinalIgnoreCase) &&
             !options.VaultType.Equals("dpp", StringComparison.OrdinalIgnoreCase)))
         {
-            validationResult.Errors.Add("--vault-type must be 'rsv' (Recovery Services vault) or 'dpp' (Backup vault).");
+            const string message = "--vault-type must be 'rsv' (Recovery Services vault) or 'dpp' (Backup vault).";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrEmpty(options.StorageType) &&
@@ -58,7 +60,8 @@ public sealed class VaultCreateCommand(ILogger<VaultCreateCommand> logger, IAzur
             !options.StorageType.Equals("LocallyRedundant", StringComparison.OrdinalIgnoreCase) &&
             !options.StorageType.Equals("ZoneRedundant", StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--storage-type must be 'GeoRedundant', 'LocallyRedundant', or 'ZoneRedundant'.");
+            const string message = "--storage-type must be 'GeoRedundant', 'LocallyRedundant', or 'ZoneRedundant'.";
+            validationResult.AddError(message, message);
         }
     }
 

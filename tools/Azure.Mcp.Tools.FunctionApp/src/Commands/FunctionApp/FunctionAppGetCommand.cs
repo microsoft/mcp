@@ -20,7 +20,9 @@ namespace Azure.Mcp.Tools.FunctionApp.Commands.FunctionApp;
     Description = """
         Gets Azure Function App details. Lists all Function Apps in the subscription or resource group.  If function app name and resource group
         is specified, retrieves the details of that specific function app.  Returns the details of Azure Function Apps, including its name,
-        location, status, and app service plan name.
+        location, status, app service plan name, kind, and VNet integration subnet resource ID. For Flex Consumption apps it also returns
+        flexConsumption (deployment package storage, runtime, maximum instance count, instance memory); Flex Consumption routes all VNet-integrated
+        outbound traffic through the VNet, so vnetRouteAllEnabled is only returned for other plans.
         """,
     OperationPlane = ToolOperationPlane.Control,
     Destructive = false,
@@ -41,7 +43,8 @@ public sealed class FunctionAppGetCommand(ILogger<FunctionAppGetCommand> logger,
 
         if (!string.IsNullOrWhiteSpace(options.FunctionApp) && string.IsNullOrWhiteSpace(options.ResourceGroup))
         {
-            validationResult.Errors.Add($"--function-app option requires --resource-group option to be specified.");
+            var message = $"--function-app option requires --resource-group option to be specified.";
+            validationResult.AddError(message, message);
         }
     }
 

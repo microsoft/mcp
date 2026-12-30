@@ -66,10 +66,10 @@ public sealed class ContainerGetCommand(ILogger<ContainerGetCommand> logger, IAz
 
         if (hasContainer == hasStorageAccount)
         {
-            validationResult.Errors.Add(
-                hasContainer
+            var message = hasContainer
                     ? "Specify exactly one of --container or --storage-account (they are mutually exclusive)."
-                    : "Specify exactly one of --container or --storage-account.");
+                    : "Specify exactly one of --container or --storage-account.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -149,6 +149,6 @@ public sealed class ContainerGetCommand(ILogger<ContainerGetCommand> logger, IAz
     };
 
     public sealed record ContainerGetCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Registered,
+        bool Registered,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] BackupContainerInfo? Container);
 }

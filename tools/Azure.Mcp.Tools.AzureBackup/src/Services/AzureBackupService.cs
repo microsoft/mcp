@@ -387,7 +387,7 @@ public sealed partial class AzureBackupService(IRsvBackupOperations rsvOps, IDpp
     {
         if (!validationResult.IsValid)
         {
-            throw new CommandValidationException(string.Join('\n', validationResult.Errors))
+            throw new CommandValidationException(validationResult.GetErrorMessage('\n'))
             {
                 TelemetrySafeMessage = validationResult.TelemetrySafeMessage
             };

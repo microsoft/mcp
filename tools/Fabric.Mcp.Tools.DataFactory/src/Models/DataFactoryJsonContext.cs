@@ -9,13 +9,13 @@ namespace Fabric.Mcp.Tools.DataFactory.Models;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
-[JsonSerializable(typeof(ListPipelinesCommandResult))]
-[JsonSerializable(typeof(CreatePipelineCommandResult))]
-[JsonSerializable(typeof(GetPipelineCommandResult))]
-[JsonSerializable(typeof(RunPipelineCommandResult))]
-[JsonSerializable(typeof(ListDataflowsCommandResult))]
 [JsonSerializable(typeof(CreateDataflowCommandResult))]
+[JsonSerializable(typeof(CreatePipelineCommandResult))]
 [JsonSerializable(typeof(ExecuteQueryCommandResult))]
+[JsonSerializable(typeof(GetPipelineCommandResult))]
+[JsonSerializable(typeof(ListDataflowsCommandResult))]
+[JsonSerializable(typeof(ListPipelinesCommandResult))]
+[JsonSerializable(typeof(RunPipelineCommandResult))]
 public partial class DataFactoryJsonContext : JsonSerializerContext
 {
 }

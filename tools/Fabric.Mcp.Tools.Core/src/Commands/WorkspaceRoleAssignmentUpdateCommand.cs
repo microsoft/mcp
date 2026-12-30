@@ -57,7 +57,7 @@ public sealed class WorkspaceRoleAssignmentUpdateCommand(
         }
         catch (FabricItemInputException ex)
         {
-            validationResult.Errors.Add(ex.Message);
+            validationResult.AddError(ex.Message, "Invalid workspace role assignment input.");
         }
     }
 

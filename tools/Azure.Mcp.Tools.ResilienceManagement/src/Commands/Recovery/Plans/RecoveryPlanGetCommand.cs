@@ -83,5 +83,5 @@ public sealed class RecoveryPlanGetCommand(ILogger<RecoveryPlanGetCommand> logge
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record RecoveryPlanGetCommandResult(List<ResourceSummary>? RecoveryPlans = null, JsonElement RecoveryPlan = default);
+    public sealed record RecoveryPlanGetCommandResult(List<ResourceSummary>? RecoveryPlans = null, JsonElement? RecoveryPlan = null);
 }

@@ -49,7 +49,8 @@ public sealed class ContainerGetCommand(ILogger<ContainerGetCommand> logger, ISt
         base.ValidateOptions(options, validationResult);
         if (options.Cursor is not null && !string.IsNullOrEmpty(options.Container))
         {
-            validationResult.Errors.Add("--cursor cannot be used with --container.");
+            const string message = "--cursor cannot be used with --container.";
+            validationResult.AddError(message, message);
         }
     }
 

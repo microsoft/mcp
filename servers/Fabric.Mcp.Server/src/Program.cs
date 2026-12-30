@@ -18,7 +18,7 @@ using Microsoft.Mcp.Core.Extensions;
 using Microsoft.Mcp.Core.Models;
 using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Core.Services.Caching;
-using Microsoft.Mcp.Core.Services.ProcessExecution;
+using Microsoft.Mcp.Core.Services.Host;
 using Microsoft.Mcp.Core.Services.Telemetry;
 using Microsoft.Mcp.Core.Services.Time;
 
@@ -191,7 +191,7 @@ internal class Program
         // stdio-transport-specific implementations of ICacheService.
         // The http-transport-specific implementations and configurations must be registered
         // within ServerStartCommand.ExecuteAsync().
-        services.AddHttpClientServices();
+        services.AddHttpClientServices(configureDefaults: true);
         services.AddSingleUserCliCacheService(disabled: true);
 
         foreach (var area in Areas)

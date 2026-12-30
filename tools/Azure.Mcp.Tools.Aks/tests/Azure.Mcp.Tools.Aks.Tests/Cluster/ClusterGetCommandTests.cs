@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.Aks.Commands;
 using Azure.Mcp.Tools.Aks.Commands.Cluster;
@@ -94,6 +95,78 @@ public class ClusterGetCommandTests : SubscriptionCommandUnitTestsBase<ClusterGe
             Arg.Any<string>(),
             Arg.Any<string?>(),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WritesNullPropertiesAndPreservesDefaults()
+    {
+        Service.GetClusters(
+            Arg.Any<string>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>())
+            .Returns([new Models.Cluster
+            {
+                Name = "cluster1",
+                EnableRbac = false,
+                NodeCount = 0,
+                AgentPoolProfiles = [new() { Name = "pool1", Count = 0, EnableAutoScaling = false }],
+                Tags = new Dictionary<string, string> { ["OwnerTeam"] = "" }
+            }]);
+
+        var response = await ExecuteCommandAsync("--subscription sub123");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        Assert.NotNull(response.Results);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            response.Results.Write(writer);
+        }
+        using var document = JsonDocument.Parse(stream.ToArray());
+        var cluster = document.RootElement.GetProperty("clusters")[0];
+        Assert.Equal("cluster1", cluster.GetProperty("name").GetString());
+        Assert.Equal(JsonValueKind.Null, cluster.GetProperty("location").ValueKind);
+        Assert.Equal(JsonValueKind.Null, cluster.GetProperty("networkProfile").ValueKind);
+        Assert.False(cluster.TryGetProperty("Name", out _));
+        Assert.False(cluster.GetProperty("enableRbac").GetBoolean());
+        Assert.Equal(0, cluster.GetProperty("nodeCount").GetInt32());
+        Assert.Equal("", cluster.GetProperty("tags").GetProperty("OwnerTeam").GetString());
+        var pool = cluster.GetProperty("agentPoolProfiles")[0];
+        Assert.Equal(0, pool.GetProperty("count").GetInt32());
+        Assert.False(pool.GetProperty("enableAutoScaling").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, pool.GetProperty("vmSize").ValueKind);
+    }
+
+    [Fact]
+    public static void ResourceGraphDeserialization_PreservesNullAndExplicitValues()
+    {
+        const string json = """
+            {
+                "name": "cluster1",
+                "resourceGroup": "rg1",
+                "properties": {
+                    "enableRBAC": false,
+                    "maxAgentPools": 0,
+                    "networkProfile": null,
+                    "agentPoolProfiles": [{"name": "pool1", "count": 0, "osSKU": "Ubuntu"}]
+                }
+            }
+            """;
+
+        var cluster = JsonSerializer.Deserialize(json, AksJsonContext.Default.AksClusterResourceGraphResponse);
+
+        Assert.NotNull(cluster);
+        Assert.Equal("rg1", cluster.ResourceGroup);
+        Assert.Null(cluster.Location);
+        Assert.NotNull(cluster.Properties);
+        Assert.False(cluster.Properties.EnableRbac);
+        Assert.Equal(0, cluster.Properties.MaxAgentPools);
+        Assert.Null(cluster.Properties.NetworkProfile);
+        var pool = Assert.Single(cluster.Properties.AgentPoolProfiles!);
+        Assert.Equal(0, pool.Count);
+        Assert.Equal("Ubuntu", pool.OsSKU);
     }
 
     [Fact]

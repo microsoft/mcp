@@ -1,0 +1,51 @@
+{
+  "parameters": {
+    "workspaceId": "cfafbeb1-8037-4d0c-896e-a46fb27ff229",
+    "lakehouseId": "5b218778-e7a5-4d73-8187-f10824047715",
+    "continuationToken": "LDEsMTAwMDAwLDA%3D"
+  },
+  "responses": {
+    "200": {
+      "body": {
+        "value": [
+          {
+            "id": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+            "itemId": "5b218778-e7a5-4d73-8187-f10824047715",
+            "jobType": "RefreshMaterializedLakeViews",
+            "invokeType": "Scheduled",
+            "status": "Completed",
+            "rootActivityId": "3b4c5d6e-7f80-4a91-b2c3-d4e5f6a7b8c9",
+            "startTimeUtc": "2025-11-02T08:00:02.4410000",
+            "endTimeUtc": "2025-11-02T08:11:36.9020000",
+            "properties": {
+              "mlvExecutionDefinitionId": "e1f7a3c2-5b9d-4f60-8a2e-7c4d1b3f9a05",
+              "displayName": "Nightly sales refresh",
+              "settings": {
+                "refreshMode": "Optimal"
+              },
+              "mlvSummary": {
+                "totalCount": 12,
+                "completedCount": 12,
+                "failedCount": 0,
+                "skippedCount": 0,
+                "cancelledCount": 0
+              }
+            }
+          },
+          {
+            "id": "0f1e2d3c-4b5a-4968-8776-655443322110",
+            "itemId": "5b218778-e7a5-4d73-8187-f10824047715",
+            "jobType": "RefreshMaterializedLakeViews",
+            "invokeType": "Manual",
+            "status": "Cancelled",
+            "rootActivityId": "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9",
+            "startTimeUtc": "2025-11-01T13:20:45.1180000",
+            "endTimeUtc": "2025-11-01T13:22:09.7350000"
+          }
+        ],
+        "continuationToken": "LDIsMTAwMDAwLDA%3D",
+        "continuationUri": "https://api.fabric.microsoft.com/v1/workspaces/cfafbeb1-8037-4d0c-896e-a46fb27ff229/lakehouses/5b218778-e7a5-4d73-8187-f10824047715/jobs/refreshMaterializedLakeViews/instances?continuationToken=LDIsMTAwMDAwLDA%3D"
+      }
+    }
+  }
+}

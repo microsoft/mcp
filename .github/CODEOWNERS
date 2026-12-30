@@ -402,7 +402,7 @@
 # ServiceOwners:                       @qianwens @xfz11 @wchigit
 
 # PRLabel: %tools-Redis
-/tools/Azure.Mcp.Tools.Redis/           @philon-msft @sharedferret @microsoft/azure-mcp
+/tools/Azure.Mcp.Tools.Redis/           @philon-msft @microsoft/azure-mcp
 
 # ServiceLabel: %tools-Redis
 # ServiceOwners:                        @carldc @philon-msft

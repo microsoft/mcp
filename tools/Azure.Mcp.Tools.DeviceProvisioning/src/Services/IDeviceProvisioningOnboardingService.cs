@@ -10,4 +10,8 @@ public interface IDeviceProvisioningOnboardingService
     Task<OnboardingValidationResult> ValidateOnboarding(
         DeviceProvisioningOnboardingValidationRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<OnboardingStatusResult> GetOnboardingStatus(
+        DeviceProvisioningOnboardingStatusRequest request,
+        CancellationToken cancellationToken = default);
 }

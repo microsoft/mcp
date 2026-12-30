@@ -1,10 +1,6 @@
 jobs:
 - job: PackVSIXForPR
   displayName: "Pack VSIX"
-  variables:
-    # Matches the registryUrl default in
-    # eng/common/pipelines/templates/steps/create-authenticated-npmrc.yml.
-    VsixNpmRegistry: "https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-js/npm/registry/"
   steps:
   - checkout: self
     fetchDepth: 0
@@ -21,13 +17,9 @@ jobs:
     inputs:
       version: "24.x"
 
-  # Resolve npm packages from the azure-sdk feed rather than the public registry.
-  # The feed serves anonymous reads, which is all VSIX packaging requires.
-  - pwsh: |
-      $npmrcPath = Join-Path $HOME '.npmrc'
-      Write-Host "Configuring npm registry at $npmrcPath"
-      'registry=$(VsixNpmRegistry)' | Out-File -FilePath $npmrcPath -Encoding ascii
-    displayName: "Configure npm registry"
+  # Authenticated so the azure-sdk feed can pull versions it has not yet
+  # cached from its npmjs upstream (e.g. in dependency bump PRs).
+  - template: /eng/common/pipelines/templates/steps/create-authenticated-npmrc.yml
 
   - task: Powershell@2
     displayName: "Prepare binaries for VSIX"

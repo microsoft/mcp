@@ -17,6 +17,7 @@ using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Core.Models.Command;
 using Microsoft.Mcp.Core.Options;
 using Microsoft.Mcp.Core.Services.Azure.Authentication;
+using Microsoft.Mcp.Core.Services.Host;
 
 namespace Microsoft.Mcp.Core.Commands;
 
@@ -118,7 +119,7 @@ public abstract class BaseCommand<[DynamicallyAccessedMembers(TrimAnnotations.Co
 
         if (!validationResult.IsValid)
         {
-            var errorMessage = string.Join('\n', validationResult.Errors);
+            var errorMessage = validationResult.GetErrorMessage('\n');
             SetValidationError(context.Response, errorMessage, HttpStatusCode.BadRequest);
             context.Response.TelemetryFailureMessage = validationResult.TelemetrySafeMessage;
             CaptureTelemetryFailureMessage(context, context.Response);
@@ -246,6 +247,7 @@ public abstract class BaseCommand<[DynamicallyAccessedMembers(TrimAnnotations.Co
     {
         ArgumentException => HttpStatusCode.BadRequest,  // Bad Request for invalid arguments
         OnBehalfOfUserTokenRequiredException => HttpStatusCode.Forbidden,
+        HostAccessDeniedException => HttpStatusCode.Forbidden,
         InvalidOperationException => HttpStatusCode.UnprocessableEntity,  // Unprocessable Entity for configuration errors
         HttpRequestException httpEx => httpEx.StatusCode ?? HttpStatusCode.ServiceUnavailable,
         RequestFailedException reqFailedEx => (HttpStatusCode)reqFailedEx.Status,
@@ -267,19 +269,20 @@ public abstract class BaseCommand<[DynamicallyAccessedMembers(TrimAnnotations.Co
 
         if (!string.IsNullOrEmpty(missingOptionsJoined))
         {
-            result.Errors.Add($"{MissingRequiredOptionsPrefix}{missingOptionsJoined}");
+            var message = $"{MissingRequiredOptionsPrefix}{missingOptionsJoined}";
+            result.AddError(message, message);
         }
 
         // Check for parser/validator errors
         if (commandResult.Errors != null && commandResult.Errors.Any())
         {
-            result.Errors.Add(string.Join(", ", commandResult.Errors.Select(e => e.Message)));
+            result.AddError(string.Join(", ", commandResult.Errors.Select(e => e.Message)), "Invalid options.");
         }
 
         if (!result.IsValid && commandResponse != null)
         {
             commandResponse.Status = HttpStatusCode.BadRequest;
-            commandResponse.Message = string.Join('\n', result.Errors);
+            commandResponse.Message = result.GetErrorMessage('\n');
             commandResponse.TelemetryFailureMessage = result.TelemetrySafeMessage;
         }
 

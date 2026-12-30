@@ -27,7 +27,7 @@ public sealed class OneLakeLocalFileInputPolicyTests()
     }
 
     [Fact]
-    public void Validate_UsesStdioDefaultWhenOptionsAreRegisteredWithoutConfiguration()
+    public void Validate_RejectsLocalInputWhenTransportDefaultsToStdioDuringBootstrap()
     {
         var services = new ServiceCollection();
         services.AddOptions();
@@ -38,7 +38,7 @@ public sealed class OneLakeLocalFileInputPolicyTests()
         var configuration = provider.GetRequiredService<IOptions<ServerRuntimeConfiguration>>().Value;
 
         Assert.Equal(TransportTypes.StdIo, configuration.Transport);
-        policy.Validate("local-file.txt");
+        Assert.Throws<ArgumentException>(() => policy.Validate("local-file.txt"));
     }
 
     [Theory]

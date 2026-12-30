@@ -35,7 +35,8 @@ public abstract class BaseClusterCommand<
         // clusterUri not provided, require both subscription and clusterName
         if (string.IsNullOrEmpty(options.Cluster) || string.IsNullOrEmpty(options.Subscription))
         {
-            validationResult.Errors.Add("Either --cluster-uri must be provided, or both --subscription and --cluster must be provided.");
+            const string message = "Either --cluster-uri must be provided, or both --subscription and --cluster must be provided.";
+            validationResult.AddError(message, message);
         }
     }
 }

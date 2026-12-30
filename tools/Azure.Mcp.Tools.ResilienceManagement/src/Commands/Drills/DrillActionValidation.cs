@@ -19,7 +19,8 @@ internal static class DrillActionValidation
             var expectedResource = drill is null
                 ? "recovery-resource ID under the requested service group"
                 : "drill-resource ID under the requested service group and drill";
-            validationResult.Errors.Add($"Selected resource IDs must contain at least one full {expectedResource} with a GUID resource name.");
+            var message = $"Selected resource IDs must contain at least one full {expectedResource} with a GUID resource name.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -62,12 +63,14 @@ internal static class DrillActionValidation
     {
         if (serviceGroup.Length is < 1 or > 90 || !serviceGroup.All(IsValidServiceGroupNameCharacter))
         {
-            validationResult.Errors.Add("The service group name must be 1 to 90 characters and contain only ASCII letters, numbers, hyphens, underscores, periods, or parentheses.");
+            const string message = "The service group name must be 1 to 90 characters and contain only ASCII letters, numbers, hyphens, underscores, periods, or parentheses.";
+            validationResult.AddError(message, message);
         }
 
         if (drill.Length is < 1 or > 260 || !drill.All(IsValidDrillNameCharacter))
         {
-            validationResult.Errors.Add("The drill name must be 1 to 260 characters and contain only ASCII letters, numbers, hyphens, underscores, or periods.");
+            const string message = "The drill name must be 1 to 260 characters and contain only ASCII letters, numbers, hyphens, underscores, or periods.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -75,7 +78,8 @@ internal static class DrillActionValidation
     {
         if (!s_modes.Contains(mode))
         {
-            validationResult.Errors.Add("The drill mode must be either Failover or TestFailover.");
+            const string message = "The drill mode must be either Failover or TestFailover.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -83,7 +87,8 @@ internal static class DrillActionValidation
     {
         if (!s_attestations.Contains(attestation))
         {
-            validationResult.Errors.Add("The drill attestation must be either Success or Failed.");
+            const string message = "The drill attestation must be either Success or Failed.";
+            validationResult.AddError(message, message);
         }
     }
 

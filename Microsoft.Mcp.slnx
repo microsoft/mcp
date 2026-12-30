@@ -33,6 +33,17 @@
     <Project Path="core/Template.Mcp.Core/src/Template.Mcp.Core.csproj" />
   </Folder>
   <Folder Name="/eng/" />
+  <Folder Name="/eng/analyzers/" />
+  <Folder Name="/eng/analyzers/Microsoft.Mcp.Analyzers/" />
+  <Folder Name="/eng/analyzers/Microsoft.Mcp.Analyzers/inventory/">
+    <Project Path="eng/analyzers/Microsoft.Mcp.Analyzers/inventory/Microsoft.Mcp.Analyzers.Inventory.csproj" />
+  </Folder>
+  <Folder Name="/eng/analyzers/Microsoft.Mcp.Analyzers/src/">
+    <Project Path="eng/analyzers/Microsoft.Mcp.Analyzers/src/Microsoft.Mcp.Analyzers.csproj" />
+  </Folder>
+  <Folder Name="/eng/analyzers/Microsoft.Mcp.Analyzers/tests/">
+    <Project Path="eng/analyzers/Microsoft.Mcp.Analyzers/tests/Microsoft.Mcp.Analyzers.Tests.csproj" />
+  </Folder>
   <Folder Name="/eng/tools/" />
   <Folder Name="/eng/tools/CopilotCliTester/" />
   <Folder Name="/eng/tools/CopilotCliTester/src/">
