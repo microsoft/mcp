@@ -2,7 +2,7 @@
 # The agent reaches the right command but sends stale option names (for example --table-name, which
 # 0.5.3 renamed to --table) and gets "Request rejected due to unknown arguments: ...".
 # Pass means the agent sends the command with its current option names and no unknown options, in at
-# most 2 Azure MCP calls, without the az CLI.
+# most 2 calls to the target namespace, without the az CLI.
 #
 # Graders see only call arguments: vally drops the error text of failed calls, and every call here fails.
 # So they can't catch a server that silently binds a stale name (what the PR #4437 alias would have done).

@@ -4,7 +4,7 @@ description: |
   Option-name probes on namespaces whose options were renamed in 0.5.3 (the "-name" suffixes were removed).
   Prompts use 0.x wording such as "table name" and "account name". Resources don't exist, so a correct call
   ends with an Azure error. Graders require a call with the current command and option names and no unknown
-  options, at most 2 Azure MCP calls, and no az CLI. Score rejections and stale names with analyze.mjs.
+  options, at most 2 calls to the target namespace, and no az CLI. Score rejections and stale names with analyze.mjs.
 defaults:
   runs: 1
   timeout: '5m'
