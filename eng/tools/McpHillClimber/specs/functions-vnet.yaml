@@ -78,3 +78,12 @@ limits:
   maxAnswerGenerations: 105
   maxJudgeCalls: 105
   maxDurationMinutes: 480
+
+diagnosis:
+  evidence:
+    - stimulus: '(?i)create flex outbound diagnostic support bundle|diagnose flex function outbound connection pressure'
+      evidence: 'EADDRNOTAVAIL'
+    - stimulus: '(?i)diagnose flex function after overlapping maintenance|private storage timeout|route change'
+      evidence: '(?i)\{(?=[^{}]*"addressPrefix"\W{1,6}"[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/32")(?=[^{}]*"nextHopType"\W{1,6}"None")'
+    - stimulus: '(?i)verify suspected flex private storage regression \(healthy control\)'
+      evidence: '\{(?=[^{}]*(?:\x22|u0022)event(?:\s|\\|\x22|u0022|:)+FlexVnetBlobRead(?:\x22|\\+u0022|\\+\x22))(?=[^{}]*(?:\x22|u0022)outcome(?:\s|\\|\x22|u0022|:)+success(?:\x22|\\+u0022|\\+\x22))'
