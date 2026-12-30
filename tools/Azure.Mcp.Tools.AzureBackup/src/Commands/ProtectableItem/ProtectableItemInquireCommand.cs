@@ -19,15 +19,18 @@ namespace Azure.Mcp.Tools.AzureBackup.Commands.ProtectableItem;
     Title = "Inquire Backup Container",
     Description = """
         Triggers discovery (inquiry) of backup-able items inside a registered RSV protection
-        container, such as the Azure File shares in a registered storage account. Run this after
-        'azurebackup container register' and before 'azurebackup protectableitem list' so the
-        vault enumerates the file shares available for protection. Identify the container with
-        --container (the RSV container name) or --storage-account (bare name in the vault
-        resource group, or a full ARM resource ID) - exactly one is required. The Azure API is
-        an asynchronous fire-and-forget request that returns HTTP 202 Accepted with no body;
-        this tool reports that acceptance status rather than a discovered item list. Follow up
-        with 'azurebackup protectableitem list' to enumerate discovered shares. Only supported
-        for Recovery Services vaults (RSV); Backup vaults (DPP) are not supported.
+        container: the Azure File shares in a registered storage account, or the SQL Server
+        databases in a registered Azure VM workload container. Run this after
+        'azurebackup container register' and before 'azurebackup protectableitem list'.
+        Identify the container with --container (the RSV container name, for example
+        'VMAppContainer;Compute;{resource-group};{vm-name}') or --storage-account (bare name in
+        the vault resource group, or a full ARM resource ID) - exactly one is required. For SQL
+        Server in an Azure VM, pass --container with --workload-type SQL to discover only SQL
+        databases. The Azure API is an asynchronous fire-and-forget request that returns HTTP
+        202 Accepted with no body; this tool reports that acceptance status rather than a
+        discovered item list. Follow up with 'azurebackup protectableitem list' to enumerate
+        discovered items. Only supported for Recovery Services vaults (RSV); Backup vaults (DPP)
+        are not supported.
         """,
     OperationPlane = ToolOperationPlane.Control,
     Destructive = false,
@@ -70,12 +73,31 @@ public sealed class ProtectableItemInquireCommand(ILogger<ProtectableItemInquire
             const string message = "Specify either --container or --storage-account to identify the container to inquire.";
             validationResult.AddError(message, message);
         }
+
+        if (string.IsNullOrWhiteSpace(options.WorkloadType))
+        {
+            return;
+        }
+
+        if (hasStorageAccount)
+        {
+            const string message = "The --workload-type option is not valid with --storage-account. Use --container with a VM workload container.";
+            validationResult.AddError(message, message);
+        }
+        else if (RsvDatasourceRegistry.ResolveForWorkloadInquiry(options.WorkloadType) is null)
+        {
+            // Supported type names come from the static registry, so they are telemetry-safe.
+            var supportedTypes = string.Join(", ", RsvDatasourceRegistry.WorkloadInquiryTypeNames);
+            validationResult.AddError(
+                $"Workload type '{options.WorkloadType}' is not supported for inquiry. Supported values: {supportedTypes}.",
+                $"The --workload-type value is not supported for inquiry. Supported values: {supportedTypes}.");
+        }
     }
 
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, ProtectableItemInquireOptions options, CancellationToken cancellationToken)
     {
         AzureBackupTelemetryTags.AddSubscriptionTag(context.Activity, options.Subscription);
-        AzureBackupTelemetryTags.AddVaultAndWorkloadTags(context.Activity, VaultTypeResolver.Rsv, "AzureFileShare");
+        AzureBackupTelemetryTags.AddVaultAndWorkloadTags(context.Activity, VaultTypeResolver.Rsv, GetTelemetryWorkloadType(options));
 
         try
         {
@@ -85,6 +107,7 @@ public sealed class ProtectableItemInquireCommand(ILogger<ProtectableItemInquire
                 options.Subscription!,
                 options.Container,
                 options.StorageAccount,
+                options.WorkloadType,
                 options.Tenant,
                 cancellationToken);
 
@@ -101,6 +124,19 @@ public sealed class ProtectableItemInquireCommand(ILogger<ProtectableItemInquire
         }
 
         return context.Response;
+    }
+
+    internal static string? GetTelemetryWorkloadType(ProtectableItemInquireOptions options)
+    {
+        if (RsvDatasourceRegistry.ResolveForWorkloadInquiry(options.WorkloadType) is { } profile)
+        {
+            return profile.FriendlyName;
+        }
+
+        var fileShare = RsvDatasourceRegistry.AzureFileShare;
+        var isStorageContainer = !string.IsNullOrWhiteSpace(options.StorageAccount)
+            || (options.Container?.StartsWith($"{fileShare.ContainerNamePrefix};", StringComparison.OrdinalIgnoreCase) ?? false);
+        return isStorageContainer ? fileShare.FriendlyName : null;
     }
 
     protected override string GetErrorMessage(Exception ex) => ex switch

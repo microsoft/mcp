@@ -17,6 +17,9 @@ public sealed class ProtectableItemInquireOptions : ISubscriptionOption
     [Option(Description = AzureBackupOptionDefinitions.InquireStorageAccount)]
     public string? StorageAccount { get; set; }
 
+    [Option(Description = AzureBackupOptionDefinitions.InquireWorkloadType)]
+    public string? WorkloadType { get; set; }
+
     [Option(Description = OptionDescriptions.ResourceGroup)]
     public required string ResourceGroup { get; set; }
 
