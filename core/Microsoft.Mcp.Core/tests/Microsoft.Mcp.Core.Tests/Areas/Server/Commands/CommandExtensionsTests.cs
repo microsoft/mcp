@@ -575,7 +575,7 @@ public sealed class CommandExtensionsTests
     }
 
     [Fact]
-    public void TryParseFromDictionary_ArrayWithMixedNonStringElements_DoesNotThrow()
+    public void TryParseFromDictionary_ArrayWithMixedNonStringElements_PreservesJsonStructure()
     {
         var command = new Command("test-command");
         var option = new Option<string>("--value");
@@ -590,7 +590,26 @@ public sealed class CommandExtensionsTests
         Assert.Null(parseError);
         Assert.NotNull(parseResult);
         Assert.Empty(parseResult.Errors);
-        Assert.Equal("1 true false ok  {\"k\":\"v\"}", parseResult.GetValue(option));
+        Assert.Equal("""[1,true,false,"ok",null,{"k":"v"}]""", parseResult.GetValue(option));
+    }
+
+    [Fact]
+    public void TryParseFromDictionary_SingleBooleanArray_PreservesJsonArray()
+    {
+        var command = new Command("test-command");
+        var option = new Option<string>("--value");
+        command.Options.Add(option);
+        using var document = JsonDocument.Parse("""{"value":[true]}""");
+        var args = new Dictionary<string, JsonElement>
+        {
+            ["value"] = document.RootElement.GetProperty("value"),
+        };
+
+        Assert.True(command.TryParseFromDictionary(args, out var parseResult, out var parseError));
+        Assert.Null(parseError);
+        Assert.NotNull(parseResult);
+        Assert.Empty(parseResult.Errors);
+        Assert.Equal("[true]", parseResult.GetValue(option));
     }
 
     [Fact]
@@ -609,6 +628,8 @@ public sealed class CommandExtensionsTests
         Assert.Null(parseError);
         Assert.NotNull(parseResult);
         Assert.Empty(parseResult.Errors);
-        Assert.Equal(["1", "2"], parseResult.GetValue(option));
+        var items = parseResult.GetValue(option);
+        Assert.NotNull(items);
+        Assert.Equal(["1", "2"], items);
     }
 }
