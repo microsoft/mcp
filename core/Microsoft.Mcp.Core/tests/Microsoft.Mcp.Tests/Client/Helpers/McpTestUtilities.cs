@@ -140,7 +140,6 @@ public static class McpTestUtilities
         {
             using var startupTrace = OperatingSystem.IsWindows()
                 && output is not null && string.IsNullOrEmpty(testPackage)
-                && System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "Azure.Mcp.Tools.AzureBackup.Tests"
                 && string.Equals(Environment.GetEnvironmentVariable("MCP_TEST_TRACE_STDIO_STARTUP"), "1", StringComparison.Ordinal)
                 ? new StdioStartupTrace(output)
                 : null;
@@ -154,7 +153,8 @@ public static class McpTestUtilities
                 output,
                 testPackage,
                 settingsDirectory,
-                startupLogger);
+                startupLogger,
+                startupTrace);
             output?.WriteLine("Attempting to start MCP Client");
 
             var client = await McpClient.CreateAsync(clientTransport, clientOptions ?? new McpClientOptions
@@ -223,7 +223,8 @@ public static class McpTestUtilities
         ITestOutputHelper? output = null,
         string? testPackage = null,
         string? settingsDirectory = null,
-        ILoggerFactory? loggerFactory = null)
+        ILoggerFactory? loggerFactory = null,
+        StdioStartupTrace? startupTrace = null)
     {
         StdioClientTransportOptions transportOptions = new()
         {
@@ -232,6 +233,11 @@ public static class McpTestUtilities
             Arguments = arguments.ToArray(),
             StandardErrorLines = line =>
             {
+                if (startupTrace?.TryWriteHostMarker(line) == true)
+                {
+                    return;
+                }
+
                 try
                 {
                     output?.WriteLine($"[MCP Server] {line}");
@@ -243,6 +249,14 @@ public static class McpTestUtilities
             },
             EnvironmentVariables = environmentVariables
         };
+
+        if (startupTrace is not null)
+        {
+            transportOptions.EnvironmentVariables = new Dictionary<string, string?>(environmentVariables)
+            {
+                ["MCP_TEST_TRACE_STDIO_HOST"] = "1"
+            };
+        }
 
         if (!string.IsNullOrEmpty(testPackage))
         {

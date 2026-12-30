@@ -138,15 +138,21 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
     /// <returns>A command response indicating the result of the operation.</returns>
     public override async Task<CommandResponse> ExecuteAsync(CommandContext context, ServerStartOptions options, CancellationToken cancellationToken)
     {
+        bool traceStdioStartup = OperatingSystem.IsWindows() && options.Transport == TransportTypes.StdIo
+            && string.Equals(Environment.GetEnvironmentVariable("MCP_TEST_TRACE_STDIO_HOST"), "1", StringComparison.Ordinal);
         try
         {
+            TraceStdioStartup(traceStdioStartup, "enter");
             using var tracerProvider = AddIncomingAndOutgoingHttpSpans(options);
 
             using var host = CreateHost(options);
+            TraceStdioStartup(traceStdioStartup, "built");
 
             await InitializeServicesAsync(host.Services);
+            TraceStdioStartup(traceStdioStartup, "services-ready");
 
             await host.StartAsync(cancellationToken);
+            TraceStdioStartup(traceStdioStartup, "started");
 
             ITelemetryService telemetryService = host.Services.GetRequiredService<ITelemetryService>();
             SsrfProtectionPolicy ssrfProtectionPolicy = host.Services.GetRequiredService<SsrfProtectionPolicy>();
@@ -160,6 +166,14 @@ public sealed class ServerStartCommand : BaseCommand<ServerStartOptions, string>
         {
             HandleException(context, ex);
             return context.Response;
+        }
+    }
+
+    private static void TraceStdioStartup(bool enabled, string phase)
+    {
+        if (enabled)
+        {
+            Console.Error.WriteLine($"[MCP startup host] {phase}");
         }
     }
 

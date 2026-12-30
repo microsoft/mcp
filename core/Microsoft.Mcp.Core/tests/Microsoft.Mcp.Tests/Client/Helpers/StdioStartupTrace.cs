@@ -21,6 +21,25 @@ internal sealed class StdioStartupTrace(ITestOutputHelper output) : ILoggerProvi
 
     public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
+    public bool TryWriteHostMarker(string line)
+    {
+        if (line is not ("[MCP startup host] enter" or "[MCP startup host] built"
+            or "[MCP startup host] services-ready" or "[MCP startup host] started"))
+        {
+            return false;
+        }
+
+        lock (_gate)
+        {
+            if (!_disposed)
+            {
+                Write(line);
+            }
+        }
+
+        return true;
+    }
+
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
         Func<TState, Exception?, string> formatter)
     {
