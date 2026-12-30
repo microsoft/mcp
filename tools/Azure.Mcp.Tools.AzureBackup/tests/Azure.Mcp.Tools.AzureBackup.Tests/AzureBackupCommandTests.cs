@@ -3141,7 +3141,8 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
 
         var protectOp = protectResult.AssertProperty("result");
         var protectStatus = protectOp.AssertProperty("status").GetString();
-        Assert.True(protectStatus is "Succeeded" or "InProgress",
+        // RSV reports a finished job as "Completed".
+        Assert.True(protectStatus is "Succeeded" or "Completed" or "InProgress",
             $"Unexpected protect status: {protectStatus}");
         protectOp.AssertProperty("jobId");
         Output.WriteLine($"[{DateTime.UtcNow:HH:mm:ss}] Protect (exclude-all-data-disks) submitted: {protectStatus}");
@@ -3161,7 +3162,7 @@ public class AzureBackupCommandTests(ITestOutputHelper output, TestProxyFixture 
 
         var updateOp = updateResult.AssertProperty("result");
         var updateStatus = updateOp.AssertProperty("status").GetString();
-        Assert.True(updateStatus is "Succeeded" or "InProgress",
+        Assert.True(updateStatus is "Succeeded" or "Completed" or "InProgress",
             $"Unexpected update-protection status: {updateStatus}");
         updateOp.AssertProperty("jobId");
         Output.WriteLine($"[{DateTime.UtcNow:HH:mm:ss}] UpdateProtection (reset) submitted: {updateStatus}");

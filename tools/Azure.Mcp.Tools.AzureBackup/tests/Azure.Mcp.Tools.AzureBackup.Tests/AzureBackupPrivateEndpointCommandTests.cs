@@ -147,6 +147,7 @@ public class AzureBackupPrivateEndpointCommandTests(
                 { "vault", vaultName },
                 { "vault-type", "rsv" },
                 { "private-endpoint-name", pecName! },
+                { "action", "approve" },
                 { "description", "Approved by MCP lifecycle test" }
             });
 

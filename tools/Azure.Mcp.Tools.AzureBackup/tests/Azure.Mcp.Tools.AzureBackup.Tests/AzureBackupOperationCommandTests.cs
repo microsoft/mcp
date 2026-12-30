@@ -22,7 +22,7 @@ using Xunit;
 
 namespace Azure.Mcp.Tools.AzureBackup.Tests;
 
-// Requires the EXISTING protected ${ResourceBaseName}-sqlvm in ${ResourceBaseName}-sqlrsv.
+// Requires ${ResourceBaseName}-backup-vm protected in ${ResourceBaseName}-vmrsv (done by test-resources-post.ps1).
 // Does not create policies/resources, enable/disable protection, or change disk coverage.
 public class AzureBackupOperationCommandTests(
     ITestOutputHelper output, TestProxyFixture fixture, LiveServerFixture liveServerFixture)
@@ -65,9 +65,9 @@ public class AzureBackupOperationCommandTests(
     public async Task OperationGet_RsvCurrentPolicyUpdate_QueriesBothScopesAndValidatesReturnedJobs()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var vault = $"{Settings.ResourceBaseName}-sqlrsv";
-        var container = $"IaasVMContainer;iaasvmcontainerv2;{Settings.ResourceGroupName};{Settings.ResourceBaseName}-sqlvm";
-        var item = $"VM;iaasvmcontainerv2;{Settings.ResourceGroupName};{Settings.ResourceBaseName}-sqlvm";
+        var vault = $"{Settings.ResourceBaseName}-vmrsv";
+        var container = $"IaasVMContainer;iaasvmcontainerv2;{Settings.ResourceGroupName};{Settings.ResourceBaseName}-backup-vm";
+        var item = $"VM;iaasvmcontainerv2;{Settings.ResourceGroupName};{Settings.ResourceBaseName}-backup-vm";
         var services = new ServiceCollection();
         var builder = services.AddHttpClient("operation-recording");
         if (TestMode != TestMode.Live)
@@ -99,8 +99,11 @@ public class AzureBackupOperationCommandTests(
         var existing = (await resource.GetAsync(cancellationToken: cancellationToken)).Value.Data;
         var vm = Assert.IsType<IaasComputeVmProtectedItem>(existing.Properties);
         Assert.NotNull(vm.PolicyId);
-        Assert.Equal(BackupProtectionState.Protected, vm.ProtectionState);
+        // A freshly protected VM stays IRPending until its first backup runs.
+        Assert.True(vm.ProtectionState == BackupProtectionState.Protected || vm.ProtectionState == BackupProtectionState.IRPending,
+            $"Unexpected protection state: {vm.ProtectionState}");
         var policyBefore = vm.PolicyId;
+        var stateBefore = vm.ProtectionState;
         var sourceBefore = vm.SourceResourceId;
         var inclusionBefore = vm.ExtendedProperties?.DiskExclusionProperties?.IsInclusionList;
         var disksBefore = vm.ExtendedProperties?.DiskExclusionProperties?.DiskLunList.ToArray() ?? [];
@@ -179,7 +182,7 @@ public class AzureBackupOperationCommandTests(
         var after = Assert.IsType<IaasComputeVmProtectedItem>((await resource.GetAsync(cancellationToken: cancellationToken)).Value.Data.Properties);
         Assert.Equal(policyBefore, after.PolicyId);
         Assert.Equal(sourceBefore, after.SourceResourceId);
-        Assert.Equal(BackupProtectionState.Protected, after.ProtectionState);
+        Assert.Equal(stateBefore, after.ProtectionState);
         Assert.Equal(inclusionBefore, after.ExtendedProperties?.DiskExclusionProperties?.IsInclusionList);
         Assert.Equal(disksBefore, after.ExtendedProperties?.DiskExclusionProperties?.DiskLunList.ToArray() ?? []);
     }
