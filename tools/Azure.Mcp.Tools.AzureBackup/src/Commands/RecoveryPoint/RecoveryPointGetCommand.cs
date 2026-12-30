@@ -35,6 +35,8 @@ namespace Azure.Mcp.Tools.AzureBackup.Commands.RecoveryPoint;
 public sealed class RecoveryPointGetCommand(ILogger<RecoveryPointGetCommand> logger, IAzureBackupService azureBackupService, ISubscriptionResolver subscriptionResolver)
     : BaseAzureBackupCommand<RecoveryPointGetOptions, RecoveryPointGetCommand.RecoveryPointGetCommandResult>(subscriptionResolver)
 {
+    private const string IncompleteReadCode = "RecoveryPointEnumerationIncomplete";
+
     private readonly ILogger<RecoveryPointGetCommand> _logger = logger;
     private readonly IAzureBackupService _azureBackupService = azureBackupService;
 
@@ -75,8 +77,31 @@ public sealed class RecoveryPointGetCommand(ILogger<RecoveryPointGetCommand> log
                     options.Tenant,
                     cancellationToken);
 
+                var result = new RecoveryPointGetCommandResult(points);
+                if (points is RecoveryPointList<RecoveryPointInfo> { FormatFailureCount: > 0 } read)
+                {
+                    if (points.Count == 0)
+                    {
+                        context.Response.Status = HttpStatusCode.BadGateway;
+                        context.Response.Message = $"{IncompleteReadCode}: No recovery points could be read. "
+                            + $"Observed format failures: {read.FormatFailureCount}."
+                            + (read.StoppedEarly ? " Enumeration stopped early." : string.Empty);
+                        context.Response.TelemetryFailureMessage = IncompleteReadCode;
+                        return context.Response;
+                    }
+
+                    result = result with
+                    {
+                        IsComplete = false,
+                        FormatFailureCount = read.FormatFailureCount,
+                        StoppedEarly = read.StoppedEarly,
+                        WarningCode = IncompleteReadCode,
+                        Warning = "Some recovery points could not be read. The newest and oldest recovery points are unknown."
+                    };
+                }
+
                 context.Response.Results = ResponseResult.Create(
-                    new(points),
+                    result,
                     AzureBackupJsonContext.Default.RecoveryPointGetCommandResult);
             }
         }
@@ -102,5 +127,12 @@ public sealed class RecoveryPointGetCommand(ILogger<RecoveryPointGetCommand> log
         _ => base.GetErrorMessage(ex)
     };
 
-    public sealed record RecoveryPointGetCommandResult(List<RecoveryPointInfo> RecoveryPoints);
+    public sealed record RecoveryPointGetCommandResult(List<RecoveryPointInfo> RecoveryPoints)
+    {
+        public bool? IsComplete { get; init; }
+        public int? FormatFailureCount { get; init; }
+        public bool? StoppedEarly { get; init; }
+        public string? WarningCode { get; init; }
+        public string? Warning { get; init; }
+    }
 }

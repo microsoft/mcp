@@ -51,6 +51,31 @@ public class AzureBackupServiceTests
         Assert.Empty(_rsvOps.ReceivedCalls());
     }
 
+    [Theory]
+    [InlineData("rsv")]
+    [InlineData("dpp")]
+    public async Task ListRecoveryPointsAsync_PreservesProviderResult(string vaultType)
+    {
+        const string subscription = "22222222-2222-2222-2222-222222222222";
+        var points = new List<RecoveryPointInfo> { new(null, "rp1", vaultType, null, "Full") };
+        if (vaultType == "rsv")
+        {
+            _rsvOps.ListRecoveryPointsAsync("vault", "rg", subscription, "item", null, null, CancellationToken.None)
+                .Returns(points);
+        }
+        else
+        {
+            _dppOps.ListRecoveryPointsAsync("vault", "rg", subscription, "item", null, CancellationToken.None)
+                .Returns(points);
+        }
+
+        var result = await _service.ListRecoveryPointsAsync(
+            "vault", "rg", subscription, "item", vaultType, null, null, CancellationToken.None);
+
+        // Copying the list would discard any information about an incomplete RSV read.
+        Assert.Same(points, result);
+    }
+
     #region ResolveVaultType - Auto-detection fallback
 
     [Fact]

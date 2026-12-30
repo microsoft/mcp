@@ -2,11 +2,13 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.AzureBackup.Commands;
 using Azure.Mcp.Tools.AzureBackup.Commands.RecoveryPoint;
 using Azure.Mcp.Tools.AzureBackup.Models;
 using Azure.Mcp.Tools.AzureBackup.Services;
+using Microsoft.Mcp.Core.Models.Command;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
@@ -23,8 +25,10 @@ public class RecoveryPointGetCommandTests : SubscriptionCommandUnitTestsBase<Rec
         Assert.NotEmpty(CommandDefinition.Description);
     }
 
-    [Fact]
-    public async Task ExecuteAsync_ListsRecoveryPoints_WhenNoRpSpecified()
+    [Theory]
+    [InlineData("rsv")]
+    [InlineData("dpp")]
+    public async Task ExecuteAsync_ListsRecoveryPoints_WhenNoRpSpecified(string vaultType)
     {
         // Arrange
         var subscription = "sub123";
@@ -33,8 +37,8 @@ public class RecoveryPointGetCommandTests : SubscriptionCommandUnitTestsBase<Rec
         var protectedItem = "vm1";
         var expectedPoints = new List<RecoveryPointInfo>
         {
-            new("rp1", "rp1", "rsv", DateTimeOffset.UtcNow.AddDays(-1), "Full"),
-            new("rp2", "rp2", "rsv", DateTimeOffset.UtcNow.AddDays(-2), "Incremental")
+            new("rp1", "rp1", vaultType, DateTimeOffset.UtcNow.AddDays(-1), "Full"),
+            new("rp2", "rp2", vaultType, DateTimeOffset.UtcNow.AddDays(-2), "Incremental")
         };
 
         Service.ListRecoveryPointsAsync(
@@ -42,7 +46,7 @@ public class RecoveryPointGetCommandTests : SubscriptionCommandUnitTestsBase<Rec
             Arg.Is(resourceGroup),
             Arg.Is(subscription),
             Arg.Is(protectedItem),
-            Arg.Any<string?>(),
+            Arg.Is(vaultType),
             Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<CancellationToken>())
@@ -52,14 +56,17 @@ public class RecoveryPointGetCommandTests : SubscriptionCommandUnitTestsBase<Rec
         var response = await ExecuteCommandAsync(
             "--subscription", subscription,
             "--vault", vault,
+            "--vault-type", vaultType,
             "--resource-group", resourceGroup,
             "--protected-item", protectedItem);
 
         // Assert
         var result = ValidateAndDeserializeResponse(response, AzureBackupJsonContext.Default.RecoveryPointGetCommandResult);
 
+        Assert.Single(JsonSerializer.SerializeToElement(response.Results).EnumerateObject());
         Assert.Equal(2, result.RecoveryPoints.Count);
         Assert.Equal("rp1", result.RecoveryPoints[0].Name);
+        Assert.Equal(vaultType, result.RecoveryPoints[0].VaultType);
     }
 
     [Fact]
@@ -95,6 +102,7 @@ public class RecoveryPointGetCommandTests : SubscriptionCommandUnitTestsBase<Rec
         // Assert
         var result = ValidateAndDeserializeResponse(response, AzureBackupJsonContext.Default.RecoveryPointGetCommandResult);
 
+        Assert.Single(JsonSerializer.SerializeToElement(response.Results).EnumerateObject());
         Assert.Single(result.RecoveryPoints);
         Assert.Equal(rpId, result.RecoveryPoints[0].Name);
     }
@@ -118,6 +126,59 @@ public class RecoveryPointGetCommandTests : SubscriptionCommandUnitTestsBase<Rec
         var result = ValidateAndDeserializeResponse(response, AzureBackupJsonContext.Default.RecoveryPointGetCommandResult);
 
         Assert.Empty(result.RecoveryPoints);
+        Assert.Equal("""{"recoveryPoints":[]}""", JsonSerializer.Serialize(response.Results));
+    }
+
+    [Theory]
+    [InlineData(new[] { 1, 0, 3 }, new[] { "rp1", "rp3" }, 1, false)]
+    [InlineData(new[] { 1, 0, 0, 0, 99 }, new[] { "rp1" }, 3, true)]
+    [InlineData(new[] { 0, 0, 3, 0, 0, 6 }, new[] { "rp3", "rp6" }, 4, false)]
+    public async Task ExecuteAsync_IncompleteRsvList_ReportsObservedFailures(
+        int[] items, string[] expectedNames, int failureCount, bool stoppedEarly)
+    {
+        var response = await ListRsvPointsAsync(items);
+
+        var result = ValidateAndDeserializeResponse(response, AzureBackupJsonContext.Default.RecoveryPointGetCommandResult);
+        Assert.Equal(expectedNames, result.RecoveryPoints.Select(point => point.Name));
+
+        var json = JsonSerializer.SerializeToElement(response.Results);
+        Assert.False(json.GetProperty("isComplete").GetBoolean());
+        Assert.Equal(failureCount, json.GetProperty("formatFailureCount").GetInt32());
+        Assert.Equal(stoppedEarly, json.GetProperty("stoppedEarly").GetBoolean());
+        Assert.Equal("RecoveryPointEnumerationIncomplete", json.GetProperty("warningCode").GetString());
+        Assert.Contains("newest and oldest", json.GetProperty("warning").GetString());
+        Assert.DoesNotContain("private payload", json.GetRawText());
+    }
+
+    [Theory]
+    [InlineData(new[] { 0 }, false)]
+    [InlineData(new[] { 0, 0, 0, 99 }, true)]
+    public async Task ExecuteAsync_NoReadableRsvPoints_ReturnsError(int[] items, bool stoppedEarly)
+    {
+        var response = await ListRsvPointsAsync(items);
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.Status);
+        Assert.StartsWith("RecoveryPointEnumerationIncomplete", response.Message);
+        Assert.Equal(stoppedEarly, response.Message.Contains("stopped early", StringComparison.Ordinal));
+        Assert.Equal("RecoveryPointEnumerationIncomplete", response.TelemetryFailureMessage);
+        Assert.DoesNotContain("private payload", response.Message);
+        Assert.Null(response.Results);
+    }
+
+    private async Task<CommandResponse> ListRsvPointsAsync(int[] items)
+    {
+        var points = await RsvBackupOperations.EnumerateTolerantAsync(
+            items.ToAsyncEnumerable(),
+            static item => item == 0
+                ? throw new FormatException("private payload")
+                : new RecoveryPointInfo(null, $"rp{item}", "rsv", null, "Full"),
+            CancellationToken.None);
+
+        Service.ListRecoveryPointsAsync(
+            "v", "rg", "sub", "item", "rsv", Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(points);
+
+        return await ExecuteCommandAsync("--subscription sub --vault v --vault-type rsv --resource-group rg --protected-item item");
     }
 
     [Fact]

@@ -656,7 +656,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
     /// <summary>
     /// Enumerates an async sequence while tolerating a bounded number of consecutive SDK format failures.
     /// </summary>
-    internal static async Task<List<TResult>> EnumerateTolerantAsync<TSource, TResult>(
+    internal static async Task<RecoveryPointList<TResult>> EnumerateTolerantAsync<TSource, TResult>(
         IAsyncEnumerable<TSource> source,
         Func<TSource, TResult> selector,
         CancellationToken cancellationToken,
@@ -665,7 +665,7 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(selector);
 
-        var results = new List<TResult>();
+        var results = new RecoveryPointList<TResult>();
         var enumerator = source.GetAsyncEnumerator(cancellationToken);
         var consecutiveFailures = 0;
         try
@@ -684,8 +684,11 @@ public sealed partial class RsvBackupOperations(IAzureService azureService) : Ba
                 }
                 catch (FormatException)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    results.FormatFailureCount++;
                     if (++consecutiveFailures >= maxConsecutiveFailures)
                     {
+                        results.StoppedEarly = true;
                         break;
                     }
                 }

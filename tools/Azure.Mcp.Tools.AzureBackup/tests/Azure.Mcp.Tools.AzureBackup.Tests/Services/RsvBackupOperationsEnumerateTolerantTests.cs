@@ -89,6 +89,8 @@ public class RsvBackupOperationsEnumerateTolerantTests
         var result = await RsvBackupOperations.EnumerateTolerantAsync(source, static x => x, CancellationToken.None);
 
         Assert.Equal([10, 20], result);
+        Assert.Equal(1, result.FormatFailureCount);
+        Assert.False(result.StoppedEarly);
     }
 
     [Fact]
@@ -116,6 +118,9 @@ public class RsvBackupOperationsEnumerateTolerantTests
             source, static x => x, CancellationToken.None, maxConsecutiveFailures: 3);
 
         Assert.Equal([1], result);
+        Assert.Equal(3, result.FormatFailureCount);
+        Assert.True(result.StoppedEarly);
+        Assert.True(source.Disposed);
     }
 
     [Fact]
@@ -139,6 +144,31 @@ public class RsvBackupOperationsEnumerateTolerantTests
         var result = await RsvBackupOperations.EnumerateTolerantAsync(source, static x => x, CancellationToken.None);
 
         Assert.Empty(result);
+        Assert.True(source.Disposed);
+    }
+
+    [Fact]
+    public async Task EnumerateTolerantAsync_CancellationAfterFormatFailure_DisposesEnumerator()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var source = new FaultyAsyncEnumerable([() =>
+        {
+            cancellation.Cancel();
+            throw new FormatException();
+        }, Good(2)]);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            RsvBackupOperations.EnumerateTolerantAsync(source, static x => x, cancellation.Token));
+        Assert.True(source.Disposed);
+    }
+
+    [Fact]
+    public async Task EnumerateTolerantAsync_UnrelatedException_PropagatesAndDisposesEnumerator()
+    {
+        var source = new FaultyAsyncEnumerable([ThrowsFormat(), () => throw new InvalidOperationException()]);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            RsvBackupOperations.EnumerateTolerantAsync(source, static x => x, CancellationToken.None));
         Assert.True(source.Disposed);
     }
 
