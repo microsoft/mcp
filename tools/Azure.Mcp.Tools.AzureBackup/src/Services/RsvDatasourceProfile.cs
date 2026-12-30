@@ -150,6 +150,9 @@ public sealed record RsvDatasourceProfile
     /// <summary>Whether container registration is required before protection (workload types).</summary>
     public bool RequiresContainerRegistration { get; init; }
 
+    /// <summary>Whether 'container register --vm' is enabled for this workload (only flows validated end to end).</summary>
+    public bool SupportsVmContainerRegistration { get; init; }
+
     /// <summary>Whether container inquiry (workload discovery) is required before protection.</summary>
     public bool RequiresContainerInquiry { get; init; }
 

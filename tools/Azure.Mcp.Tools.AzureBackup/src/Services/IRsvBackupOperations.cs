@@ -148,7 +148,9 @@ public interface IRsvBackupOperations
         string vaultName,
         string resourceGroup,
         string subscription,
-        string storageAccountId,
+        string? storageAccountId,
+        string? vmId,
+        string? workloadType,
         bool acquireLock,
         string? tenant,
         CancellationToken cancellationToken);

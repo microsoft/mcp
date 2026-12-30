@@ -12,7 +12,13 @@ public sealed class ContainerRegisterOptions : ISubscriptionOption
     public required string Vault { get; set; }
 
     [Option(Description = AzureBackupOptionDefinitions.ContainerRegisterStorageAccount)]
-    public required string StorageAccount { get; set; }
+    public string? StorageAccount { get; set; }
+
+    [Option(Description = AzureBackupOptionDefinitions.ContainerRegisterVm)]
+    public string? Vm { get; set; }
+
+    [Option(Description = AzureBackupOptionDefinitions.ContainerRegisterWorkloadType)]
+    public string? WorkloadType { get; set; }
 
     [Option(Description = AzureBackupOptionDefinitions.ContainerAcquireLock)]
     public bool? AcquireLock { get; set; }
