@@ -10,6 +10,7 @@ using Fabric.Mcp.Tools.Core.Options;
 using Fabric.Mcp.Tools.Core.Services;
 using Fabric.Mcp.Tools.Core.Tests.TestSupport;
 using Microsoft.Mcp.Core.Commands;
+using Microsoft.Mcp.Core.Helpers;
 using Microsoft.Mcp.Tests.Client;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -20,7 +21,7 @@ namespace Fabric.Mcp.Tools.Core.Tests.Commands;
 public class CapacityListCommandTests() : CommandUnitTestsBase<CapacityListCommand, IFabricCoreService>
 {
     [Fact]
-    public void Constructor_InitializesMetadataAndOnlyOptionalContinuationToken()
+    public void Constructor_InitializesMetadataAndOptionalContinuationOptions()
     {
         Assert.Equal("list-capacities", Command.Name);
         Assert.Equal("List Fabric Capacities", Command.Title);
@@ -35,9 +36,9 @@ public class CapacityListCommandTests() : CommandUnitTestsBase<CapacityListComma
         Assert.False(Command.Metadata.Secret);
         Assert.Same(CoreJsonContext.Default.CapacityListCommandResult, Command.ResultTypeInfo);
 
-        var option = Assert.Single(CommandDefinition.Options);
-        Assert.Equal("--continuation-token", option.Name);
-        Assert.False(option.Required);
+        Assert.Equal(2, CommandDefinition.Options.Count());
+        Assert.Contains(CommandDefinition.Options, option => option.Name == "--continuation-token" && !option.Required);
+        Assert.Contains(CommandDefinition.Options, option => option.Name == "--cursor" && !option.Required);
     }
 
     [Fact]
@@ -68,6 +69,7 @@ public class CapacityListCommandTests() : CommandUnitTestsBase<CapacityListComma
         Assert.Equal("FutureState", capacity.State);
         Assert.Equal(CapacityListTestData.ContinuationToken, result.ContinuationToken);
         Assert.Equal(CapacityListTestData.ContinuationUri, result.ContinuationUri);
+        Assert.NotNull(result.NextCursor);
         await Service.Received(1).ListCapacitiesAsync(token, Arg.Any<CancellationToken>());
     }
 
@@ -82,6 +84,39 @@ public class CapacityListCommandTests() : CommandUnitTestsBase<CapacityListComma
         Assert.Empty(result.Capacities);
         Assert.Null(result.ContinuationToken);
         Assert.Null(result.ContinuationUri);
+        Assert.Null(result.NextCursor);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_FollowsCursorFromEmptyPagePreservingServiceToken()
+    {
+        const string token = "opaque+/=&next=value";
+        Service.ListCapacitiesAsync(null, Arg.Any<CancellationToken>())
+            .Returns(new CapacityListResponse { Value = [], ContinuationToken = token });
+        Service.ListCapacitiesAsync(token, Arg.Any<CancellationToken>())
+            .Returns(new CapacityListResponse { Value = [] });
+
+        var first = ValidateAndDeserializeResponse(await ExecuteCommandAsync([]), CoreJsonContext.Default.CapacityListCommandResult);
+        Assert.Empty(first.Capacities);
+        Assert.NotNull(first.NextCursor);
+
+        var last = ValidateAndDeserializeResponse(await ExecuteCommandAsync("--cursor", first.NextCursor), CoreJsonContext.Default.CapacityListCommandResult);
+        Assert.Null(last.NextCursor);
+        await Service.Received(1).ListCapacitiesAsync(token, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_RejectsInvalidOrConflictingCursorsBeforeServiceCall()
+    {
+        string wrongScope = new PaginationCursor(Command.Id, "other-scope").Encode("marker")!;
+        foreach (var args in new string[][] { ["--cursor", "invalid"], ["--cursor", wrongScope], ["--cursor", wrongScope, "--continuation-token", "legacy"] })
+        {
+            var response = await ExecuteCommandAsync(args);
+            Assert.Equal(HttpStatusCode.BadRequest, response.Status);
+            Assert.Contains("--cursor", response.Message);
+        }
+
+        Assert.Empty(Service.ReceivedCalls());
     }
 
     [Theory]

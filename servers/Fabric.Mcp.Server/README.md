@@ -263,7 +263,7 @@ The Fabric MCP Server supercharges your agents with Microsoft Fabric context. He
 * "Show the IDs, SKUs, regions, and states of my accessible Fabric capacities"
 * "Get the next page of Fabric capacities using the continuation token from the previous response"
 
-`core_list-capacities` returns exactly one page of capacity metadata in `capacities`, with `continuationToken` and `continuationUri` when supplied by Fabric. Pass the token unchanged through `--continuation-token` to request another page. Returned URIs are metadata only and are never followed; the tool does not retrieve all pages automatically.
+`core_list-capacities` returns one page of capacity metadata in `capacities`. If `nextCursor` is present, pass it unchanged as `--cursor` to fetch the next page, even if the current page is empty. The legacy `continuationToken` and `continuationUri` fields remain available. Use either `--cursor` or `--continuation-token`, not both. Returned URIs are metadata only and are never followed.
 
 The [Fabric List Capacities API](https://learn.microsoft.com/rest/api/fabric/core/capacities/list-capacities) lists capacities where the calling principal is an administrator or contributor. It supports users, service principals, and managed identities. Delegated calls require `Capacity.Read.All` or `Capacity.ReadWrite.All`; this is not an Azure subscription inventory and takes no subscription parameter.
 
