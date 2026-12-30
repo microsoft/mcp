@@ -1,3 +1,0 @@
-changes:
-  - section: "Bugs Fixed"
-    description: "The AppLens resource diagnose tool logs the length of the question instead of its text."

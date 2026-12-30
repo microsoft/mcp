@@ -1,3 +1,0 @@
-changes:
-  - section: "Features Added"
-    description: "`storage account get` now returns `publicNetworkAccess` and the storage firewall configuration (`networkAcls`)."

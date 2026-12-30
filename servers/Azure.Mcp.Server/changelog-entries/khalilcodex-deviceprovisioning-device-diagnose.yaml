@@ -1,3 +1,0 @@
-changes:
-  - section: Features Added
-    description: Added read-only Device Provisioning Service single-device registration diagnosis with journey-aware guidance, expected-enrollment configuration assessment, bounded retry observations, evidence confidence and unknowns, correlation identifiers, and a redacted escalation package.

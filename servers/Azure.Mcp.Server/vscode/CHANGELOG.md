@@ -1,5 +1,36 @@
 # Release History
 
+## 4.0.15 (2026-12-22) (pre-release)
+
+### Added
+
+- Added session ID telemetry for Copilot CLI and Claude Code stdio launch context and Codex request metadata. [[#4472](https://github.com/microsoft/mcp/pull/4472)]
+- `functionapp get` now returns each Function App's `kind`, VNet integration subnet resource ID (`virtualNetworkSubnetId`), and, for Flex Consumption apps, a `flexConsumption` block with deployment package storage (type, URL, authentication type), runtime, maximum instance count, and instance memory. `vnetRouteAllEnabled` is returned only for non-Flex plans, because Flex Consumption always routes VNet-integrated outbound traffic through the VNet. [[#4510](https://github.com/microsoft/mcp/pull/4510)]
+- `storage account get` now returns `publicNetworkAccess` and the storage firewall configuration (`networkAcls`). [[#4506](https://github.com/microsoft/mcp/pull/4506)]
+- Added read-only Device Provisioning Service single-device registration diagnosis with journey-aware guidance, expected-enrollment configuration assessment, bounded retry observations, evidence confidence and unknowns, correlation identifiers, and a redacted escalation package. [[#4465](https://github.com/microsoft/mcp/pull/4465)]
+
+### Changed
+
+- **Breaking:** Host-access policy denials now raise HostAccessDeniedException and map to 403 Forbidden in command base classes. Host services use ThrowIfAccessNotAllowed and GetSpecialEnvironmentPath; filesystem asynchronous methods require explicit cancellation tokens. IExternalProcessService and ExternalProcessService now live in Microsoft.Mcp.Core.Services.Host. [[#4386](https://github.com/microsoft/mcp/pull/4386)]
+- Updated Search tool titles and descriptions to use Foundry IQ, the new name for Azure AI Search, and added knowledge bases to the Search toolset description. [[#4500](https://github.com/microsoft/mcp/pull/4500)]
+- Fixed CI initialization failing for pull requests without testable changes and skipped their test matrices while still running analysis. [[#4495](https://github.com/microsoft/mcp/pull/4495)]
+- In namespace mode, "learn=true" now returns a compact catalog with each command's short description and argument names when the full listing would exceed about 16K characters. Passing "command" together with "learn=true" returns that command's full description and input schema. If the command name is unknown, the response reports it and lists the available commands. [[#4505](https://github.com/microsoft/mcp/pull/4505)]
+- Namespace tool descriptions now list the exact command names they accept (for example `storage_account_get`), so agents no longer guess CLI-style names such as `account get` on their first call. [[#4520](https://github.com/microsoft/mcp/pull/4520)]
+- Improved the error returned for unknown tool arguments to list the command's valid arguments (required ones first) and suggest the closest matching argument, without binding the suggestion automatically. [[#4505](https://github.com/microsoft/mcp/pull/4505)]
+#### Dependency Updates
+- Updated Microsoft.Identity.Web and Microsoft.Identity.Web.Azure from 4.6.0 to 4.16.1 and Microsoft.Identity.Abstractions from 11.2.0 to 12.7.0 to address [GHSA-699m-v2jh-245p](https://github.com/advisories/GHSA-699m-v2jh-245p). [[#4501](https://github.com/microsoft/mcp/pull/4501)]
+
+### Fixed
+
+- The AppLens resource diagnose tool logs the length of the question instead of its text. [[#4526](https://github.com/microsoft/mcp/pull/4526)]
+- The SMS send tool no longer logs phone numbers when sending fails, or recipients' numbers on success. [[#4512](https://github.com/microsoft/mcp/pull/4512)]
+- Fixed `extension azqr` to reject `--resource-group` values that aren't valid Azure resource group names and to quote the value passed to `azqr`, so values containing spaces can no longer add extra `azqr` arguments. The scan and report file names now use the resolved subscription ID instead of the full ARM resource ID or the raw `--subscription` value, and each report file name includes a unique suffix so scans started in the same second don't overwrite each other's reports. [[#4477](https://github.com/microsoft/mcp/pull/4477)]
+- Fixed `appservice webapp diagnostic diagnose` sending `--start-time`/`--end-time` with a 12-hour clock, without converting to UTC, and in the current culture, which could shift the analyzed window (for example, 00:30 became 12:30). Times are now sent as UTC in a 24-hour invariant format, and `--interval` is URL-encoded. [[#4511](https://github.com/microsoft/mcp/pull/4511)]
+- `monitor workspace log query` accepts an optional `--resource-group` to narrow the workspace lookup. If the name matches multiple workspaces, specify `--resource-group` or pass the workspace ID (GUID) in `--workspace`. [[#4496](https://github.com/microsoft/mcp/pull/4496)]
+- `monitor workspace log query` and `monitor resource log query` required `--table` even for custom KQL queries that already name their table; `--table` is now optional and is required only for the predefined `recent` and `errors` queries, with an actionable validation error when it is missing. [[#4496](https://github.com/microsoft/mcp/pull/4496)]
+- `monitor workspace log query` failed with `SEM0100: Failed to resolve table or column expression named 'traces'` when a query used classic Application Insights table names (`traces`, `exceptions`, `requests`, ...), because workspace-based Application Insights stores that telemetry in `App*` tables. The error now names the equivalent `App*` table and column names and lists the Application Insights resources linked to the workspace, which can be queried with `monitor resource log query`. [[#4496](https://github.com/microsoft/mcp/pull/4496)]
+- Fixed the IoT Hub tools accepting resource group names that Azure rejects, such as names containing letters outside the Basic Multilingual Plane. Resource group name validation is now shared from `Azure.Mcp.Core` by the IoT Hub and Storage toolsets and follows the documented Azure Resource Manager rules. [[#4502](https://github.com/microsoft/mcp/pull/4502)]
+
 ## 4.0.14 (2026-12-16) (pre-release)
 
 ### Added
