@@ -9,4 +9,7 @@ public record IoTHubQueryRunResult(
     List<JsonElement> Items,
     int Count,
     bool HasMore,
-    string? Message);
+    string? Message)
+{
+    public string? NextCursor { get; init; }
+}
