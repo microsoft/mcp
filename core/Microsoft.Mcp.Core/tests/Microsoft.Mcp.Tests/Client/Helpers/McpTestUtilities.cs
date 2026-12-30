@@ -6,7 +6,6 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Areas.Server.Commands.ToolLoading;
 using Microsoft.Mcp.Core.Areas.Server.Options;
 using ModelContextProtocol.Client;
@@ -138,23 +137,13 @@ public static class McpTestUtilities
         }
         else
         {
-            using var startupTrace = OperatingSystem.IsWindows()
-                && output is not null && string.IsNullOrEmpty(testPackage)
-                && string.Equals(Environment.GetEnvironmentVariable("MCP_TEST_TRACE_STDIO_STARTUP"), "1", StringComparison.Ordinal)
-                ? new StdioStartupTrace(output)
-                : null;
-            using var startupLogger = startupTrace is not null
-                ? LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Debug).AddProvider(startupTrace))
-                : null;
             var clientTransport = CreateStdioTransport(
                 executablePath,
                 arguments,
                 environmentVariables,
                 output,
                 testPackage,
-                settingsDirectory,
-                startupLogger,
-                startupTrace);
+                settingsDirectory);
             output?.WriteLine("Attempting to start MCP Client");
 
             var client = await McpClient.CreateAsync(clientTransport, clientOptions ?? new McpClientOptions
@@ -164,7 +153,7 @@ public static class McpTestUtilities
                 DiscoverProbeTimeout = string.IsNullOrEmpty(testPackage)
                     ? Timeout.InfiniteTimeSpan
                     : TimeSpan.FromSeconds(30)
-            }, startupLogger);
+            });
             output?.WriteLine("MCP client initialized successfully");
 
             return (client, null);
@@ -222,9 +211,7 @@ public static class McpTestUtilities
         Dictionary<string, string?> environmentVariables,
         ITestOutputHelper? output = null,
         string? testPackage = null,
-        string? settingsDirectory = null,
-        ILoggerFactory? loggerFactory = null,
-        StdioStartupTrace? startupTrace = null)
+        string? settingsDirectory = null)
     {
         StdioClientTransportOptions transportOptions = new()
         {
@@ -233,11 +220,6 @@ public static class McpTestUtilities
             Arguments = arguments.ToArray(),
             StandardErrorLines = line =>
             {
-                if (startupTrace?.TryWriteHostMarker(line) == true)
-                {
-                    return;
-                }
-
                 try
                 {
                     output?.WriteLine($"[MCP Server] {line}");
@@ -250,14 +232,6 @@ public static class McpTestUtilities
             EnvironmentVariables = environmentVariables
         };
 
-        if (startupTrace is not null)
-        {
-            transportOptions.EnvironmentVariables = new Dictionary<string, string?>(environmentVariables)
-            {
-                ["MCP_TEST_TRACE_STDIO_HOST"] = "1"
-            };
-        }
-
         if (!string.IsNullOrEmpty(testPackage))
         {
             if (!string.IsNullOrEmpty(settingsDirectory))
@@ -268,7 +242,7 @@ public static class McpTestUtilities
             transportOptions.Arguments = ["-y", testPackage, .. arguments];
         }
 
-        return new StdioClientTransport(transportOptions, loggerFactory);
+        return new StdioClientTransport(transportOptions);
     }
 
     /// <summary>
