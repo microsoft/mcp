@@ -1417,6 +1417,7 @@ _These tools come from the [Azure Monitor dashboards with Grafana remote MCP ser
 * "List active incidents on SRE Agent 'sre-prod'"
 * "Declare an incident on SRE Agent 'sre-prod' for elevated error rates"
 * "Generate a remediation workflow on SRE Agent 'sre-prod' from the latest investigation"
+* "Apply and activate this workflow YAML on SRE Agent 'sre-prod' after confirming the configuration change"
 * "Search SRE Agent 'sre-prod' memories for prior occurrences of this alert"
 * "Produce a remediation plan on SRE Agent 'sre-prod' for incident 'inc-42'"
 
