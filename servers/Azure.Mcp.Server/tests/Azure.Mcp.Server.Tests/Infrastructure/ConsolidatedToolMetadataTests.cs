@@ -327,7 +327,7 @@ public sealed class ConsolidatedToolMetadataTests()
     }
 
     [Fact]
-    public async Task WorkflowApply_UsesDestructiveConsolidatedTool()
+    public async Task WorkflowApply_UsesDestructiveConsolidatedToolAndExplainsOverwriteRisk()
     {
         ServiceCollection serviceCollection = new();
         Program.ConfigureServices(serviceCollection);
