@@ -62,6 +62,11 @@ public sealed class ServerRuntimeConfiguration
     public bool IsHttpMode => Transport == TransportTypes.Http;
 
     /// <summary>
+    /// Indicates whether stdio was selected, excluding the bootstrap default.
+    /// </summary>
+    public bool IsStdioTransportConfigured => ConfiguredTransport == TransportTypes.StdIo;
+
+    /// <summary>
     /// How eligible tools advertise and return structured output, or <see langword="null"/> to disable structured output.
     /// </summary>
     public StructuredOutputMode? StructuredOutputMode { get; set; }

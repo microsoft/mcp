@@ -18,7 +18,7 @@ namespace Fabric.Mcp.Tools.OneLake.Commands.File;
     Id = "f6b3249d-6481-4e80-9d34-0d6867718dd7",
     Name = "upload-file",
     Title = "Upload OneLake File",
-    Description = "Uploads a file to OneLake storage from inline content or local file path. Use this when the user needs to store data in OneLake. Supports overwrite control and content type specification.",
+    Description = "Uploads a file to OneLake storage from inline content or local file path. Local file paths are only supported with the stdio transport; use inline content over HTTP. Use this when the user needs to store data in OneLake. Supports overwrite control and content type specification.",
     OperationPlane = ToolOperationPlane.Data,
     Destructive = true,
     Idempotent = false,
@@ -26,15 +26,29 @@ namespace Fabric.Mcp.Tools.OneLake.Commands.File;
     OpenWorld = false,
     ReadOnly = false,
     Secret = false)]
-public sealed class BlobPutCommand(ILogger<BlobPutCommand> logger, IOneLakeService oneLakeService)
+public sealed class BlobPutCommand(
+    ILogger<BlobPutCommand> logger,
+    IOneLakeService oneLakeService,
+    OneLakeLocalFileInputPolicy localFileInputPolicy)
     : AuthenticatedCommand<BlobPutOptions, BlobPutCommand.BlobPutCommandResult>
 {
     private readonly ILogger<BlobPutCommand> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly IOneLakeService _oneLakeService = oneLakeService ?? throw new ArgumentNullException(nameof(oneLakeService));
+    private readonly OneLakeLocalFileInputPolicy _localFileInputPolicy = localFileInputPolicy ?? throw new ArgumentNullException(nameof(localFileInputPolicy));
 
     public override void ValidateOptions(BlobPutOptions options, ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
+        try
+        {
+            _localFileInputPolicy.Validate(options.LocalFilePath, options.Content);
+        }
+        catch (ArgumentException ex)
+        {
+            validationResult.AddError(ex.Message, ex.Message);
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(options.WorkspaceId) && string.IsNullOrWhiteSpace(options.Workspace))
         {
             const string message = "Workspace identifier is required. Provide --workspace or --workspace-id.";
@@ -52,6 +66,8 @@ public sealed class BlobPutCommand(ILogger<BlobPutCommand> logger, IOneLakeServi
     {
         try
         {
+            _localFileInputPolicy.Validate(options.LocalFilePath, options.Content);
+
             var workspaceIdentifier = !string.IsNullOrWhiteSpace(options.WorkspaceId)
                 ? options.WorkspaceId
                 : options.Workspace!;

@@ -17,7 +17,7 @@ namespace Fabric.Mcp.Tools.OneLake.Commands.File;
     Id = "ca454f68-3c44-47e3-bd88-6596a1d2c368",
     Name = "write",
     Title = "Write OneLake File",
-    Description = "Write content to a file in OneLake storage. Can write text content directly or upload from a local file.",
+    Description = "Write content to a file in OneLake storage. Can write text content directly or upload from a local file. Local file uploads are only supported with the stdio transport.",
     OperationPlane = ToolOperationPlane.Data,
     Destructive = true,
     Idempotent = false,
@@ -25,15 +25,30 @@ namespace Fabric.Mcp.Tools.OneLake.Commands.File;
     OpenWorld = false,
     ReadOnly = false,
     Secret = false)]
-public sealed class FileWriteCommand(ILogger<FileWriteCommand> logger, IOneLakeService oneLakeService)
+public sealed class FileWriteCommand(
+    ILogger<FileWriteCommand> logger,
+    IOneLakeService oneLakeService,
+    OneLakeLocalFileInputPolicy localFileInputPolicy)
     : AuthenticatedCommand<FileWriteOptions, FileWriteCommand.FileWriteCommandResult>
 {
     private readonly ILogger<FileWriteCommand> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly IOneLakeService _oneLakeService = oneLakeService ?? throw new ArgumentNullException(nameof(oneLakeService));
+    private readonly OneLakeLocalFileInputPolicy _localFileInputPolicy = localFileInputPolicy ?? throw new ArgumentNullException(nameof(localFileInputPolicy));
 
     public override void ValidateOptions(FileWriteOptions options, ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
+
+        try
+        {
+            _localFileInputPolicy.Validate(options.LocalFilePath, options.Content);
+        }
+        catch (ArgumentException ex)
+        {
+            validationResult.AddError(ex.Message, ex.Message);
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(options.WorkspaceId) && string.IsNullOrWhiteSpace(options.Workspace))
         {
             const string message = "Workspace identifier is required. Provide --workspace or --workspace-id.";
@@ -52,12 +67,6 @@ public sealed class FileWriteCommand(ILogger<FileWriteCommand> logger, IOneLakeS
             validationResult.AddError(message, message);
         }
 
-        if (!string.IsNullOrWhiteSpace(options.Content) && !string.IsNullOrWhiteSpace(options.LocalFilePath))
-        {
-            const string message = "Provide only one content source. Specify either --content or --local-file-path, not both.";
-            validationResult.AddError(message, message);
-        }
-
         if (!string.IsNullOrWhiteSpace(options.LocalFilePath) && !System.IO.File.Exists(options.LocalFilePath))
         {
             validationResult.AddError($"Local file not found: {options.LocalFilePath}", "Local file not found.");
@@ -68,6 +77,8 @@ public sealed class FileWriteCommand(ILogger<FileWriteCommand> logger, IOneLakeS
     {
         try
         {
+            _localFileInputPolicy.Validate(options.LocalFilePath, options.Content);
+
             var workspaceIdentifier = !string.IsNullOrWhiteSpace(options.WorkspaceId)
                 ? options.WorkspaceId
                 : options.Workspace!;

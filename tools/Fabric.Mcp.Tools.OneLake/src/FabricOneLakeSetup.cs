@@ -23,6 +23,7 @@ public class FabricOneLakeSetup : IAreaSetup
     public void ConfigureServices(IServiceCollection services)
     {
         services.AddSingleton<IOneLakeService, OneLakeService>();
+        services.AddSingleton<OneLakeLocalFileInputPolicy>();
         services.AddHttpClient<OneLakeService>();
 
         // Register workspace commands
