@@ -1411,7 +1411,7 @@ _These tools come from the [Azure Monitor dashboards with Grafana remote MCP ser
 * "Activate the 'pre-prod-approval' hook for thread 'thread-123' on SRE Agent 'sre-prod'"
 * "Create a new investigation thread on SRE Agent 'sre-prod' and ask it to look into elevated 5xx in payments-api"
 * "Send a follow-up message to thread 'thread-123' on SRE Agent 'sre-prod'"
-* "Run an autonomous investigation on SRE Agent 'sre-prod' with up to 20 iterations"
+* "Run an autonomous investigation on SRE Agent 'sre-prod' with up to 20 iterations, after confirming automatic approval of pending requests"
 * "List scheduled tasks on SRE Agent 'sre-prod'"
 * "Create a scheduled task on SRE Agent 'sre-prod' that runs every 15 minutes"
 * "List active incidents on SRE Agent 'sre-prod'"
