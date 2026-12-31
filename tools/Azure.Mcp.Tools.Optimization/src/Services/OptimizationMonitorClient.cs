@@ -12,6 +12,7 @@ using System.Xml;
 using Azure.Core;
 using Azure.Mcp.Tools.Optimization.Models;
 using Microsoft.Extensions.Logging;
+using Microsoft.Mcp.Core.Helpers;
 
 namespace Azure.Mcp.Tools.Optimization.Services;
 
@@ -313,7 +314,7 @@ internal sealed class OptimizationMonitorClient(
         }
     }
 
-    private static string EscapeKqlString(string value) => value.Replace("'", "''", StringComparison.Ordinal);
+    private static string EscapeKqlString(string value) => KqlSanitizer.EscapeStringValue(value);
 
     private static string BuildLogsQueryBody(string query, string timespan)
     {
