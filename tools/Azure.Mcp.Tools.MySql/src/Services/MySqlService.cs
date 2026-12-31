@@ -28,6 +28,17 @@ public sealed class MySqlService(IAzureService azureService)
     private static readonly Regex s_multipleStatementsPattern =
         RegexHelper.CreateRegex(@";\s*\S", RegexOptions.Compiled);
 
+    // Strips single-quoted, double-quoted, and backtick-quoted spans using standard MySQL
+    // backslash escapes (Singleline so escaped newlines are consumed as part of the escape).
+    private const string QuotedSpansStandardPattern =
+        "'([^'\\\\]|\\\\.|'')*'|\"([^\"\\\\]|\\\\.|\"\")*\"|`([^`]|``)*`";
+
+    // Conservative variant for double-quoted spans under NO_BACKSLASH_ESCAPES (SqlQueryParameterizer
+    // leaves double-quoted spans verbatim, so a trailing backslash before '"' may close the span).
+    // Single-quoted spans remain backslash-aware to match SqlQueryParameterizer parameterization.
+    private const string QuotedSpansNoBackslashDoubleQuotePattern =
+        "'([^'\\\\]|\\\\.|'')*'|\"([^\"]|\"\")*\"|`([^`]|``)*`";
+
     private async Task<string> GetEntraIdAccessTokenAsync(CancellationToken cancellationToken)
     {
         var tokenCredential = await GetCredential(null, cancellationToken);
@@ -191,23 +202,6 @@ public sealed class MySqlService(IAzureService azureService)
             throw new InvalidOperationException($"Query length exceeds the maximum allowed limit of {MaxQueryLengthChars:N0} characters to prevent potential DoS attacks.");
         }
 
-        // Strip single-quoted, double-quoted, and backtick-quoted spans before checking for
-        // comment markers or stacked statements, matching MySQL lexical rules used by
-        // SqlQueryParameterizer (so quotes inside "..." or `...` cannot hide /*!50000 ... */).
-        var queryWithoutStrings = Regex.Replace(
-            query,
-            "'([^'\\\\]|\\\\.|'')*'|\"([^\"\\\\]|\\\\.|\"\")*\"|`([^`]|``)*`",
-            "'str'",
-            RegexOptions.None,
-            RegexHelper.DefaultRegexTimeout);
-
-        // Reject queries containing SQL comments to prevent bypass attacks
-        // (e.g., MySQL version-specific comments /*!50000 ... */ that are executed as code)
-        if (queryWithoutStrings.Contains("--", StringComparison.Ordinal) || queryWithoutStrings.Contains("/*", StringComparison.Ordinal) || queryWithoutStrings.Contains("#", StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException("SQL comments are not allowed for security reasons.");
-        }
-
         // Normalize whitespace and trim for validation
         var cleanedQuery = Regex.Replace(query, @"\s+", " ", RegexOptions.Multiline).Trim();
 
@@ -215,6 +209,39 @@ public sealed class MySqlService(IAzureService azureService)
         if (string.IsNullOrWhiteSpace(cleanedQuery))
         {
             throw new ArgumentException("Query cannot be empty after removing comments and whitespace.", nameof(query));
+        }
+
+        // Strip single-quoted, double-quoted, and backtick-quoted spans before checking for
+        // comment markers or stacked statements, using Singleline so escaped newlines cannot
+        // desynchronize quote stripping. Also validate with NO_BACKSLASH_ESCAPES rules on
+        // double-quoted spans because SqlQueryParameterizer leaves them verbatim.
+        var queryWithoutStrings = Regex.Replace(
+            query,
+            QuotedSpansStandardPattern,
+            "'str'",
+            RegexOptions.Singleline,
+            RegexHelper.DefaultRegexTimeout);
+        ValidateStrippedQuery(queryWithoutStrings);
+
+        var queryWithoutStringsNoBackslashDoubleQuotes = Regex.Replace(
+            query,
+            QuotedSpansNoBackslashDoubleQuotePattern,
+            "'str'",
+            RegexOptions.Singleline,
+            RegexHelper.DefaultRegexTimeout);
+        if (!string.Equals(queryWithoutStringsNoBackslashDoubleQuotes, queryWithoutStrings, StringComparison.Ordinal))
+        {
+            ValidateStrippedQuery(queryWithoutStringsNoBackslashDoubleQuotes);
+        }
+    }
+
+    private static void ValidateStrippedQuery(string queryWithoutStrings)
+    {
+        // Reject queries containing SQL comments to prevent bypass attacks
+        // (e.g., MySQL version-specific comments /*!50000 ... */ that are executed as code)
+        if (queryWithoutStrings.Contains("--", StringComparison.Ordinal) || queryWithoutStrings.Contains("/*", StringComparison.Ordinal) || queryWithoutStrings.Contains("#", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("SQL comments are not allowed for security reasons.");
         }
 
         if (s_multipleStatementsPattern.IsMatch(queryWithoutStrings))
