@@ -75,6 +75,30 @@ public sealed class OneLakeLocalFileInputPolicyTests()
     }
 
     [Fact]
+    public void Validate_RejectsBothSourcesOverStdio()
+    {
+        var error = Assert.Throws<ArgumentException>(() => CreatePolicy(TransportTypes.StdIo).Validate("local-file.txt", "inline"));
+
+        Assert.Equal("Provide only one content source. Specify either --content or --local-file-path, not both.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("", "inline")]
+    [InlineData(" ", "inline")]
+    [InlineData("local-file.txt", "")]
+    [InlineData("local-file.txt", " ")]
+    public void Validate_AllowsEmptyPlaceholderForOtherSourceOverStdio(string localFilePath, string content)
+    {
+        CreatePolicy(TransportTypes.StdIo).Validate(localFilePath, content);
+    }
+
+    [Fact]
+    public void Validate_RejectsEmptyLocalPathPlaceholderOverHttp()
+    {
+        Assert.Throws<ArgumentException>(() => CreatePolicy(TransportTypes.Http).Validate("", "inline"));
+    }
+
+    [Fact]
     public void Validate_RechecksLocalCapabilityAtInvocation()
     {
         var configuration = new ServerRuntimeConfiguration { Transport = TransportTypes.StdIo };

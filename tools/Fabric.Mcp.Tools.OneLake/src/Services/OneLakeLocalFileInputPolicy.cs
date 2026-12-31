@@ -17,7 +17,8 @@ public sealed class OneLakeLocalFileInputPolicy(IOptions<ServerRuntimeConfigurat
             throw new ArgumentException("The --local-file-path option is only supported with the stdio transport. Use --content instead.");
         }
 
-        if (localFilePath is not null && content is not null)
+        // Empty or whitespace values are placeholders, not a second content source.
+        if (!string.IsNullOrWhiteSpace(localFilePath) && !string.IsNullOrWhiteSpace(content))
         {
             throw new ArgumentException("Provide only one content source. Specify either --content or --local-file-path, not both.");
         }
