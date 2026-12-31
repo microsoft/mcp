@@ -1755,7 +1755,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | sreagent_threads_create | Start a new thread on SRE Agent <agent_name> | clarification-required |
 | sreagent_threads_send_message | Send a message to thread <thread_id> on SRE Agent <agent_name> | context-required |
 | sreagent_threads_investigate | Use SRE Agent <agent_name> to investigate this issue: \<issue> | none |
-| sreagent_threads_investigate_yolo | Run a YOLO investigation on SRE Agent <agent_name> and explicitly confirm before automatically approving pending requests that may modify resources | none |
+| sreagent_threads_investigate_yolo | Investigate \\<issue> on SRE Agent <agent_name> in YOLO mode, and explicitly confirm before automatically approving pending requests that may modify or delete resources | none |
 | sreagent_threads_delete | Delete thread <thread_id> from SRE Agent <agent_name> | none |
 | sreagent_scheduledtasks_list | List the scheduled tasks on SRE Agent <agent_name> | none |
 | sreagent_scheduledtasks_get | Show me the scheduled task <task_id> on SRE Agent <agent_name> | none |
