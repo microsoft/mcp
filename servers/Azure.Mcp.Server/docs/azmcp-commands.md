@@ -6040,7 +6040,7 @@ azmcp sreagent workflows generate --kind <agent|tool> \
 azmcp sreagent workflows validate --kind <agent|tool> --yaml-content <yaml>
 
 # Apply a YAML workflow to an SRE Agent resource
-# ❌ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
+# ✅ Destructive | ✅ Idempotent | ❌ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
 azmcp sreagent workflows apply --subscription <s> --resource-group <rg> --agent <a> --yaml-content <yaml>
 ```
 
