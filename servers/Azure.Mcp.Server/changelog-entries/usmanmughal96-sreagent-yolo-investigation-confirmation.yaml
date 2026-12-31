@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Require explicit client confirmation before YOLO SRE Agent investigations automatically approve pending requests that can modify or delete Azure resources."
