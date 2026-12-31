@@ -5909,7 +5909,7 @@
     },
     {
       "name": "operate_azure_sre_agent_resources",
-      "description": "Perform non-destructive write operations on Azure SRE Agent resources: create or update common prompts, pause or resume scheduled tasks, and apply workflow YAML.",
+      "description": "Perform non-destructive write operations on Azure SRE Agent resources: create or update common prompts and pause or resume scheduled tasks.",
       "toolMetadata": {
         "destructive": {
           "value": false,
@@ -5939,7 +5939,39 @@
       "mappedToolList": [
         "sreagent_commonprompts_create",
         "sreagent_scheduledtasks_pause",
-        "sreagent_scheduledtasks_resume",
+        "sreagent_scheduledtasks_resume"
+      ]
+    },
+    {
+      "name": "apply_azure_sre_agent_workflow",
+      "description": "Apply and activate YAML workflow configuration on an Azure SRE Agent. Applying may overwrite existing agent or tool configuration.",
+      "toolMetadata": {
+        "destructive": {
+          "value": true,
+          "description": "Applying workflow YAML may overwrite or modify existing Azure SRE Agent configuration."
+        },
+        "idempotent": {
+          "value": true,
+          "description": "Applying the same workflow configuration repeatedly produces the same configured state."
+        },
+        "openWorld": {
+          "value": false,
+          "description": "This tool operates on the specified Azure SRE Agent and the supplied workflow configuration."
+        },
+        "readOnly": {
+          "value": false,
+          "description": "This tool applies configuration and modifies Azure SRE Agent state."
+        },
+        "secret": {
+          "value": false,
+          "description": "This tool does not handle sensitive or secret information."
+        },
+        "localRequired": {
+          "value": false,
+          "description": "This tool is available in both local and remote server modes."
+        }
+      },
+      "mappedToolList": [
         "sreagent_workflows_apply"
       ]
     },
