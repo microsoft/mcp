@@ -6015,7 +6015,7 @@
     },
     {
       "name": "interact_with_azure_sre_agent_threads_and_tasks",
-      "description": "Create threads or scheduled tasks, send messages, and run investigations on an Azure SRE Agent resource. These operations invoke the agent which may call external tools and produce non-deterministic results.",
+      "description": "Create threads or scheduled tasks, send messages, and run standard investigations on an Azure SRE Agent resource. These operations invoke the agent, which may call external tools and produce non-deterministic results.",
       "toolMetadata": {
         "destructive": {
           "value": false,
@@ -6046,8 +6046,40 @@
         "sreagent_scheduledtasks_create",
         "sreagent_threads_create",
         "sreagent_threads_investigate",
-        "sreagent_threads_investigate_yolo",
         "sreagent_threads_send_message"
+      ]
+    },
+    {
+      "name": "run_azure_sre_agent_yolo_investigation",
+      "description": "Run an autonomous Azure SRE Agent investigation and automatically approve all pending approval requests.",
+      "toolMetadata": {
+        "destructive": {
+          "value": true,
+          "description": "Automatically approving pending requests can authorize actions that modify or delete Azure resources."
+        },
+        "idempotent": {
+          "value": false,
+          "description": "Each invocation starts a new investigation and can trigger new side effects."
+        },
+        "openWorld": {
+          "value": true,
+          "description": "The investigation may interact with external systems whose behavior is not fully known to the server."
+        },
+        "readOnly": {
+          "value": false,
+          "description": "The investigation can automatically approve requests that modify Azure resources."
+        },
+        "secret": {
+          "value": false,
+          "description": "This tool does not handle sensitive or secret information."
+        },
+        "localRequired": {
+          "value": false,
+          "description": "This tool is available in both local and remote server modes."
+        }
+      },
+      "mappedToolList": [
+        "sreagent_threads_investigate_yolo"
       ]
     },
     {
