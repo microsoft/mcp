@@ -35,4 +35,40 @@ public class OptimizationKqlQueriesTests
             read.Groups["next"].Value.Trim() == ServiceGroupFilter,
             $"{name}: advisorresources read is missing '{ServiceGroupFilter}' right after its type filter: '{read.Value}'"));
     }
+
+    [Theory]
+    [InlineData("sub'name", @"sub\'name")]
+    [InlineData(@"sub\", @"sub\\")]
+    [InlineData(@"sub\'", @"sub\\\'")]
+    [InlineData(@"sub'name\end\'", @"sub\'name\\end\\\'")]
+    public void BuildSubscriptionIdByNameQuery_EscapesBackslashesAndApostrophes(string input, string expectedLiteral)
+    {
+        var query = OptimizationKqlQueries.BuildSubscriptionIdByNameQuery(input);
+
+        Assert.Contains($"| where name contains '{expectedLiteral}' ", query, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("vm' | union other", @"vm\' | union other")]
+    [InlineData(@"vm\", @"vm\\")]
+    [InlineData(@"vm\'", @"vm\\\'")]
+    [InlineData(@"vm'name\end\'", @"vm\'name\\end\\\'")]
+    public void BuildAlternativesQuery_EscapesBackslashesAndApostrophes(string input, string expectedLiteral)
+    {
+        var query = OptimizationKqlQueries.BuildAlternativesQuery(input);
+
+        Assert.Contains($"| where properties.resourceMetadata.resourceId =~ '{expectedLiteral}' ", query, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("vm' | union other", @"vm\' | union other")]
+    [InlineData(@"vm\", @"vm\\")]
+    [InlineData(@"vm\'", @"vm\\\'")]
+    [InlineData(@"vm'name\end\'", @"vm\'name\\end\\\'")]
+    public void BuildAdvisorRecommendationQuery_EscapesBackslashesAndApostrophes(string input, string expectedLiteral)
+    {
+        var query = OptimizationKqlQueries.BuildAdvisorRecommendationQuery(input);
+
+        Assert.Contains($"| where properties.resourceMetadata.resourceId == '{expectedLiteral}' ", query, StringComparison.Ordinal);
+    }
 }
