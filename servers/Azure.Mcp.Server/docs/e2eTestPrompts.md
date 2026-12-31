@@ -1771,7 +1771,7 @@ Unused-resource examples cover Advisor Cost/IdleResources. Follow-ups require a 
 | sreagent_incidents_setup_servicenow | Configure the ServiceNow incident-management integration for SRE Agent <agent_name> | clarification-required |
 | sreagent_workflows_generate | Generate a YAML workflow for a tool named <tool_name> | clarification-required |
 | sreagent_workflows_validate | Validate the following SRE Agent workflow YAML | context-required |
-| sreagent_workflows_apply | Apply the workflow YAML to SRE Agent <agent_name> | none |
+| sreagent_workflows_apply | Apply and activate the workflow YAML on SRE Agent <agent_name>, confirming before it can overwrite existing configuration | none |
 | sreagent_docs_get | Show me the SRE Agent documentation for the topic \<topic> | none |
 | sreagent_docs_memories_list | Get a complete list of all indexed knowledge base documents stored in SRE Agent <agent_name> memory without filtering | none |
 | sreagent_docs_memories_search | Search the SRE Agent knowledge base for \<text> | none |
