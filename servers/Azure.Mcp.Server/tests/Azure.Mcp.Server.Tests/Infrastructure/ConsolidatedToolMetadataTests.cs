@@ -326,6 +326,28 @@ public sealed class ConsolidatedToolMetadataTests()
         Assert.Contains("presented verbatim", recoveryManagementTool.Description, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task YoloInvestigation_UsesDestructiveConsolidatedTool()
+    {
+        ServiceCollection serviceCollection = new();
+        Program.ConfigureServices(serviceCollection);
+        await using var services = serviceCollection.BuildServiceProvider();
+
+        var command = services.GetRequiredService<ICommandFactory>().FindCommandByName("sreagent_threads_investigate_yolo");
+        Assert.NotNull(command);
+        var definition = Assert.Single(
+            services.GetRequiredService<IConsolidatedToolDefinitionProvider>().GetToolDefinitions(),
+            tool => tool.MappedToolList.Contains("sreagent_threads_investigate_yolo"));
+
+        Assert.Equal("run_azure_sre_agent_yolo_investigation", definition.Name);
+        Assert.Equal(["sreagent_threads_investigate_yolo"], definition.MappedToolList);
+        Assert.True(command.Metadata.Destructive);
+        Assert.False(command.Metadata.Idempotent);
+        Assert.True(command.Metadata.OpenWorld);
+        Assert.False(command.Metadata.ReadOnly);
+        Assert.True(MetadataMatches(command.Metadata, definition.ToolMetadata));
+    }
+
     private static bool MetadataMatches(ToolMetadata actual, ToolMetadata expected) =>
         actual.Destructive == expected.Destructive &&
         actual.Idempotent == expected.Idempotent &&
