@@ -284,6 +284,10 @@ public static class CommandExtensions
         JsonValueKind.False => "false",
         JsonValueKind.Number => element.GetRawText(),
         JsonValueKind.String => element.GetString(),
+        JsonValueKind.Array => string.Join(
+            " ",
+            element.EnumerateArray().Select(e =>
+                e.ValueKind == JsonValueKind.Null ? string.Empty : ConvertJsonElementToString(e) ?? string.Empty)),
         _ => element.GetRawText()
     };
 }
