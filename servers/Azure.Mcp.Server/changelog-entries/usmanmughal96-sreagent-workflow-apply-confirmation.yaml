@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Require explicit client confirmation before applying SRE Agent workflow YAML that can overwrite existing agent or tool configuration."
