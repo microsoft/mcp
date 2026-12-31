@@ -326,6 +326,27 @@ public sealed class ConsolidatedToolMetadataTests()
         Assert.Contains("presented verbatim", recoveryManagementTool.Description, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task WorkflowApply_UsesDestructiveConsolidatedTool()
+    {
+        ServiceCollection serviceCollection = new();
+        Program.ConfigureServices(serviceCollection);
+        await using var services = serviceCollection.BuildServiceProvider();
+
+        var command = services.GetRequiredService<ICommandFactory>().FindCommandByName("sreagent_workflows_apply");
+        Assert.NotNull(command);
+        var definition = Assert.Single(
+            services.GetRequiredService<IConsolidatedToolDefinitionProvider>().GetToolDefinitions(),
+            tool => tool.MappedToolList.Contains("sreagent_workflows_apply"));
+
+        Assert.Equal("apply_azure_sre_agent_workflow", definition.Name);
+        Assert.Equal(["sreagent_workflows_apply"], definition.MappedToolList);
+        Assert.True(command.Metadata.Destructive);
+        Assert.True(command.Metadata.Idempotent);
+        Assert.False(command.Metadata.ReadOnly);
+        Assert.True(MetadataMatches(command.Metadata, definition.ToolMetadata));
+    }
+
     private static bool MetadataMatches(ToolMetadata actual, ToolMetadata expected) =>
         actual.Destructive == expected.Destructive &&
         actual.Idempotent == expected.Idempotent &&
