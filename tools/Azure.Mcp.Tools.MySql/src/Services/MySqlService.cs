@@ -24,9 +24,9 @@ public sealed class MySqlService(IAzureService azureService)
     // Maximum allowed query length in characters to prevent oversized inputs
     private const int MaxQueryLengthChars = 10_000;
 
-    // Pre-compiled regex used to detect multiple / stacked statements
+    // Pre-compiled regex used to detect multiple / stacked statements (including ones starting with '(')
     private static readonly Regex s_multipleStatementsPattern =
-        RegexHelper.CreateRegex(@";\s*\w", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexHelper.CreateRegex(@";\s*\S", RegexOptions.Compiled);
 
     private async Task<string> GetEntraIdAccessTokenAsync(CancellationToken cancellationToken)
     {
@@ -191,11 +191,15 @@ public sealed class MySqlService(IAzureService azureService)
             throw new InvalidOperationException($"Query length exceeds the maximum allowed limit of {MaxQueryLengthChars:N0} characters to prevent potential DoS attacks.");
         }
 
-        // Strip string literals before checking for comment markers to avoid
-        // false positives (e.g., 'C#Developer' or 'foo--bar' are not comments).
-        // The pattern handles both SQL-standard doubled quotes ('') and
-        // MySQL's default backslash escaping (\') inside string literals.
-        var queryWithoutStrings = Regex.Replace(query, "'([^'\\\\]|\\\\.|'')*'", "'str'", RegexOptions.None, RegexHelper.DefaultRegexTimeout);
+        // Strip single-quoted, double-quoted, and backtick-quoted spans before checking for
+        // comment markers or stacked statements, matching MySQL lexical rules used by
+        // SqlQueryParameterizer (so quotes inside "..." or `...` cannot hide /*!50000 ... */).
+        var queryWithoutStrings = Regex.Replace(
+            query,
+            "'([^'\\\\]|\\\\.|'')*'|\"([^\"\\\\]|\\\\.|\"\")*\"|`([^`]|``)*`",
+            "'str'",
+            RegexOptions.None,
+            RegexHelper.DefaultRegexTimeout);
 
         // Reject queries containing SQL comments to prevent bypass attacks
         // (e.g., MySQL version-specific comments /*!50000 ... */ that are executed as code)
@@ -213,7 +217,7 @@ public sealed class MySqlService(IAzureService azureService)
             throw new ArgumentException("Query cannot be empty after removing comments and whitespace.", nameof(query));
         }
 
-        if (s_multipleStatementsPattern.IsMatch(cleanedQuery))
+        if (s_multipleStatementsPattern.IsMatch(queryWithoutStrings))
         {
             throw new InvalidOperationException("Multiple SQL statements are not allowed. Use only a single statement.");
         }
