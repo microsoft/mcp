@@ -49,6 +49,29 @@ public sealed class HttpOnBehalfOfTokenCredentialProviderTests
         Assert.Contains("UseHostingEnvironmentIdentity", ex.Message);
     }
 
+    [Theory]
+    [InlineData("tid")]
+    [InlineData("http://schemas.microsoft.com/identity/claims/tenantid")]
+    public async Task GetTokenCredentialAsync_MismatchedTenantClaim_ThrowsInvalidOperationException(string tenantClaimType)
+    {
+        var httpContext = new DefaultHttpContext
+        {
+            User = CreatePrincipal(
+            [
+                new("scp", "Mcp.Tools.ReadWrite"),
+                new(tenantClaimType, "11111111-1111-1111-1111-111111111111"),
+            ])
+        };
+        var accessor = Substitute.For<IHttpContextAccessor>();
+        accessor.HttpContext.Returns(httpContext);
+        var provider = new HttpOnBehalfOfTokenCredentialProvider(accessor, NullLogger<HttpOnBehalfOfTokenCredentialProvider>.Instance);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => provider.GetTokenCredentialAsync("22222222-2222-2222-2222-222222222222", TestContext.Current.CancellationToken));
+
+        Assert.Contains("does not match the tenant of the authenticated user", ex.Message);
+    }
+
     private static ClaimsPrincipal CreatePrincipal(Claim[] claims) =>
         new(new ClaimsIdentity(claims, authenticationType: "Bearer"));
 }

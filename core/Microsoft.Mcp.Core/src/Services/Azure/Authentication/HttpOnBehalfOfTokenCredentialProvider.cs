@@ -53,7 +53,8 @@ public class HttpOnBehalfOfTokenCredentialProvider(
 
         if (tenantId is not null)
         {
-            if (httpContext.User.FindFirst("tid")?.Value is string tidClaim
+            if ((httpContext.User.FindFirst("tid")?.Value
+                    ?? httpContext.User.FindFirst(ClaimConstants.TenantId)?.Value) is string tidClaim
                 && !string.Equals(tidClaim, tenantId, StringComparisons.TenantId))
             {
                 _logger.LogWarning(
