@@ -340,6 +340,7 @@ public sealed class ConsolidatedToolMetadataTests()
             tool => tool.MappedToolList.Contains("sreagent_workflows_apply"));
 
         Assert.Equal("apply_azure_sre_agent_workflow", definition.Name);
+        Assert.Contains("overwrite", definition.Description, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(["sreagent_workflows_apply"], definition.MappedToolList);
         Assert.True(command.Metadata.Destructive);
         Assert.True(command.Metadata.Idempotent);
