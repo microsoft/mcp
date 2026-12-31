@@ -1,0 +1,3 @@
+changes:
+  - section: Bugs Fixed
+    description: Fixed tool argument parsing throwing `InvalidOperationException` when a JSON array contains non-string elements, while keeping the existing space-joined array formatting.

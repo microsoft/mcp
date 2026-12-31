@@ -573,4 +573,63 @@ public sealed class CommandExtensionsTests
         Assert.StartsWith($"Request rejected due to unknown arguments: {key}. Valid arguments", parseError);
         Assert.DoesNotContain("did you mean", parseError);
     }
+
+    [Fact]
+    public void TryParseFromDictionary_ArrayWithMixedNonStringElements_DoesNotThrow()
+    {
+        var command = new Command("test-command");
+        var option = new Option<string>("--value");
+        command.Options.Add(option);
+        using var document = JsonDocument.Parse("""{"value":[1,true,false,"ok",null,{"k":"v"}]}""");
+        var args = new Dictionary<string, JsonElement>
+        {
+            ["value"] = document.RootElement.GetProperty("value"),
+        };
+
+        Assert.True(command.TryParseFromDictionary(args, out var parseResult, out var parseError));
+        Assert.Null(parseError);
+        Assert.NotNull(parseResult);
+        Assert.Empty(parseResult.Errors);
+        Assert.Equal("1 true false ok  {\"k\":\"v\"}", parseResult.GetValue(option));
+    }
+
+    [Fact]
+    public void TryParseFromDictionary_SingleBooleanArray_ConvertsElementToString()
+    {
+        var command = new Command("test-command");
+        var option = new Option<string>("--value");
+        command.Options.Add(option);
+        using var document = JsonDocument.Parse("""{"value":[true]}""");
+        var args = new Dictionary<string, JsonElement>
+        {
+            ["value"] = document.RootElement.GetProperty("value"),
+        };
+
+        Assert.True(command.TryParseFromDictionary(args, out var parseResult, out var parseError));
+        Assert.Null(parseError);
+        Assert.NotNull(parseResult);
+        Assert.Empty(parseResult.Errors);
+        Assert.Equal("true", parseResult.GetValue(option));
+    }
+
+    [Fact]
+    public void TryParseFromDictionary_ArrayOptionWithNumericElements_ParsesAsStrings()
+    {
+        var command = new Command("test-command");
+        var option = new Option<string[]>("--items");
+        command.Options.Add(option);
+        using var document = JsonDocument.Parse("""{"items":[1,2]}""");
+        var args = new Dictionary<string, JsonElement>
+        {
+            ["items"] = document.RootElement.GetProperty("items"),
+        };
+
+        Assert.True(command.TryParseFromDictionary(args, out var parseResult, out var parseError));
+        Assert.Null(parseError);
+        Assert.NotNull(parseResult);
+        Assert.Empty(parseResult.Errors);
+        var items = parseResult.GetValue(option);
+        Assert.NotNull(items);
+        Assert.Equal(["1", "2"], items);
+    }
 }
