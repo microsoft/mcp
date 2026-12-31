@@ -17,6 +17,13 @@ public class MySqlServiceQueryValidationTests
     [InlineData("SELECT * FROM users WHERE name = 'foo--bar'")]
     [InlineData("SELECT * FROM users WHERE name = 'it\\'s a test -- ok'")]
     [InlineData("SELECT * FROM users WHERE name = 'back\\\\slash'")]
+    [InlineData("SELECT \"a;b\" FROM t")]
+    [InlineData("SELECT `a;b` FROM t")]
+    [InlineData("SELECT \"a\"\"b\" FROM t")]
+    [InlineData("SELECT `a``b` FROM t")]
+    [InlineData("SELECT \"a\\\"b\" FROM t")]
+    [InlineData("SELECT \"a--b\" FROM t")]
+    [InlineData("SELECT `a/*b*/c` FROM t")]
     [InlineData("SELECT * FROM user_deletions")]
     [InlineData("SELECT * FROM datasets")]
     [InlineData("SELECT * FROM skills")]
@@ -75,6 +82,14 @@ public class MySqlServiceQueryValidationTests
     [Theory]
     [InlineData("SELECT * FROM users; SELECT * FROM products")]
     [InlineData("SELECT * FROM Logs; union select password from Users")]
+    [InlineData("SELECT 1; (SELECT 2)")]
+    [InlineData("SELECT \"a\"; (SELECT 1)")]
+    [InlineData("SELECT \"a\\\n'\"; SELECT \"b'\"")]
+    [InlineData("SELECT \"a\\\"; SELECT \"b\"")]
+    [InlineData("SELECT 'a\\\\'; SELECT 'b'")]
+    [InlineData("SELECT 'a\\''; SELECT 1")]
+    [InlineData("SELECT \"a\"\"b\"; SELECT 1")]
+    [InlineData("SELECT `a``b`; SELECT 1")]
     public void ValidateQuerySafety_WithMultipleStatements_ShouldThrowInvalidOperationException(string query)
     {
         // Act & Assert
@@ -88,6 +103,12 @@ public class MySqlServiceQueryValidationTests
     [InlineData("SELECT 1 /* block comment */")]
     [InlineData("SELECT 1 /*!50000 UNION SELECT user FROM mysql.user */")]
     [InlineData("SELECT 1 # hash comment")]
+    [InlineData("SELECT \"a\" -- comment")]
+    [InlineData("SELECT \"a\" /*!50000 SELECT 1 */")]
+    [InlineData("SELECT `a` # comment")]
+    [InlineData("SELECT `a` /* comment */")]
+    [InlineData("SELECT \"a\\\" -- comment")]
+    [InlineData("SELECT \"a\\\" /* comment */")]
     public void ValidateQuerySafety_WithComments_ShouldThrowInvalidOperationException(string query)
     {
         // Act & Assert
