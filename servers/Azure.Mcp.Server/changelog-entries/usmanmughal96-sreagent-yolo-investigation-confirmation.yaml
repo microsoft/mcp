@@ -1,3 +1,3 @@
 changes:
-  - section: "Bugs Fixed"
-    description: "Require explicit client confirmation before YOLO SRE Agent investigations automatically approve pending requests that can modify or delete Azure resources."
+  - section: "Breaking Changes"
+    description: "Move sreagent_threads_investigate_yolo from interact_with_azure_sre_agent_threads_and_tasks to run_azure_sre_agent_yolo_investigation so clients can require confirmation before automatic approval of pending requests."
