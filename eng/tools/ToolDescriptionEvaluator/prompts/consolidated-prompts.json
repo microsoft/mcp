@@ -1800,11 +1800,13 @@
     "Reindex the knowledge base documents for SRE Agent <agent_name>"
   ],
   "interact_with_azure_sre_agent_threads_and_tasks": [
-    "Investigate <issue> on SRE Agent <agent_name> in yolo mode, automatically granting all pending approvals without waiting",
     "Schedule a recurring task on SRE Agent <agent_name> that runs every Monday",
     "Send a message to thread <thread_id> on SRE Agent <agent_name>",
     "Start a new thread on SRE Agent <agent_name>",
     "Use SRE Agent <agent_name> to investigate this issue: <issue>"
+  ],
+  "run_azure_sre_agent_yolo_investigation": [
+    "Run a YOLO investigation for <issue> on SRE Agent <agent_name> and confirm before automatically approving pending requests"
   ],
   "delete_azure_sre_agent_threads_and_tasks": [
     "Delete the scheduled task <task_id> from SRE Agent <agent_name>",
