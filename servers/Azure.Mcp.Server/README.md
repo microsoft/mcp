@@ -1421,6 +1421,9 @@ _These tools come from the [Azure Monitor dashboards with Grafana remote MCP ser
 * "Search SRE Agent 'sre-prod' memories for prior occurrences of this alert"
 * "Produce a remediation plan on SRE Agent 'sre-prod' for incident 'inc-42'"
 
+**Confirmation behavior:** Destructive SRE Agent operations request client confirmation through MCP elicitation by default. Starting the server with `--dangerously-disable-elicitation` disables elicitation prompts globally; operators should use this opt-out only when they intentionally accept that destructive calls may proceed without a confirmation prompt.
+
+
 ### 💾 Azure Storage
 
 * "List my Azure storage accounts"
