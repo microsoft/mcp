@@ -5832,7 +5832,7 @@
     },
     {
       "name": "manage_azure_sre_agent_resources",
-      "description": "Create, update, or delete Azure SRE Agent sub-agents, custom tools, skills, connectors (Kusto), hooks, thread hook activation, common prompts, and memory entries.",
+      "description": "Create, update, or delete Azure SRE Agent sub-agents, custom tools, skills, connectors (Kusto), hooks, thread hook activation, common prompts, and memory entries; also apply workflow YAML, which may overwrite existing agent or tool configuration.",
       "toolMetadata": {
         "destructive": {
           "value": true,
@@ -5871,7 +5871,8 @@
         "sreagent_hooks_thread_activate",
         "sreagent_hooks_thread_deactivate",
         "sreagent_skills_create",
-        "sreagent_skills_delete"
+        "sreagent_skills_delete",
+        "sreagent_workflows_apply"
       ]
     },
     {
@@ -5940,39 +5941,6 @@
         "sreagent_commonprompts_create",
         "sreagent_scheduledtasks_pause",
         "sreagent_scheduledtasks_resume"
-      ]
-    },
-    {
-      "name": "apply_azure_sre_agent_workflow",
-      "description": "Apply and activate YAML workflow configuration on an Azure SRE Agent. Applying may overwrite existing agent or tool configuration.",
-      "toolMetadata": {
-        "destructive": {
-          "value": true,
-          "description": "Applying workflow YAML may overwrite or modify existing Azure SRE Agent configuration."
-        },
-        "idempotent": {
-          "value": true,
-          "description": "Applying the same workflow configuration repeatedly produces the same configured state."
-        },
-        "openWorld": {
-          "value": false,
-          "description": "This tool operates on the specified Azure SRE Agent and the supplied workflow configuration."
-        },
-        "readOnly": {
-          "value": false,
-          "description": "This tool applies configuration and modifies Azure SRE Agent state."
-        },
-        "secret": {
-          "value": false,
-          "description": "This tool does not handle sensitive or secret information."
-        },
-        "localRequired": {
-          "value": false,
-          "description": "This tool is available in both local and remote server modes."
-        }
-      },
-      "mappedToolList": [
-        "sreagent_workflows_apply"
       ]
     },
     {
