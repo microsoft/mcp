@@ -1,0 +1,3 @@
+changes:
+  - section: "Bugs Fixed"
+    description: "Enforced `--tenant` validation for remote HTTP OBO requests when ASP.NET Core maps the `tid` claim to `http://schemas.microsoft.com/identity/claims/tenantid`, rejected missing tenant claims, and compared equivalent GUID formats."

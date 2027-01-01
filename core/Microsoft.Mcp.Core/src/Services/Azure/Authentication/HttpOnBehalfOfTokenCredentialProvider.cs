@@ -53,9 +53,20 @@ public class HttpOnBehalfOfTokenCredentialProvider(
 
         if (tenantId is not null)
         {
-            if ((httpContext.User.FindFirst("tid")?.Value
-                    ?? httpContext.User.FindFirst(ClaimConstants.TenantId)?.Value) is string tidClaim
-                && !string.Equals(tidClaim, tenantId, StringComparisons.TenantId))
+            var tidClaim = httpContext.User.FindFirst("tid")?.Value
+                ?? httpContext.User.FindFirst(ClaimConstants.TenantId)?.Value;
+
+            if (string.IsNullOrWhiteSpace(tidClaim))
+            {
+                _logger.LogWarning(
+                    "The authenticated user does not have a tenant ID claim, so the requested token tenant '{GetTokenTenant}' cannot be verified. Going to throw.",
+                    tenantId);
+
+                throw new InvalidOperationException(
+                    $"The authenticated user does not have a tenant ID claim, so the requested token tenant '{tenantId}' cannot be verified.");
+            }
+
+            if (!AreTenantsEqual(tidClaim, tenantId))
             {
                 _logger.LogWarning(
                     "The requested token tenant '{GetTokenTenant}' does not match the tenant of the authenticated user '{TidClaim}'. Going to throw.",
@@ -91,6 +102,16 @@ public class HttpOnBehalfOfTokenCredentialProvider(
         var hasDelegatedScopes = user.HasClaim(c => c.Type is ClaimConstants.Scp or ClaimConstants.Scope);
         var hasAppRoles = user.HasClaim(c => c.Type is ClaimConstants.Roles or ClaimTypes.Role);
         return hasAppRoles && !hasDelegatedScopes;
+    }
+
+    private static bool AreTenantsEqual(string tidClaim, string requestedTenantId)
+    {
+        if (Guid.TryParse(tidClaim, out var claimGuid) && Guid.TryParse(requestedTenantId, out var requestedGuid))
+        {
+            return claimGuid == requestedGuid;
+        }
+
+        return string.Equals(tidClaim, requestedTenantId, StringComparisons.TenantId);
     }
 
     private const string IdentityTypeClaim = "idtyp";
