@@ -5944,7 +5944,7 @@ azmcp sreagent threads investigate --subscription <subscription> \
 
 # Run an investigation prompt with auto-approval (yolo mode)
 # ✅ Destructive | ❌ Idempotent | ✅ OpenWorld | ❌ ReadOnly | ❌ Secret | ❌ LocalRequired
-azmcp sreagent threads investigate yolo --subscription <subscription> \
+azmcp sreagent threads investigate_yolo --subscription <subscription> \
                                         --resource-group <resource-group> \
                                         --agent <agent-name> \
                                         --message <investigation-prompt>
