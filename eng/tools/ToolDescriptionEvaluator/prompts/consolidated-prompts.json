@@ -1767,6 +1767,7 @@
     "Test the connector <connector_name> on SRE Agent <agent_name> and list its tools"
   ],
   "manage_azure_sre_agent_resources": [
+    "Apply and activate workflow YAML on SRE Agent <agent_name> after confirming the configuration change",
     "Activate hook <hook_name> on thread <thread_id> of SRE Agent <agent_name>",
     "Add a new skill called <skill_name> to SRE Agent <agent_name>",
     "Create a custom tool called <tool_name> on SRE Agent <agent_name>",
@@ -1784,7 +1785,6 @@
     "Create an MCP connector on SRE Agent <agent_name>"
   ],
   "operate_azure_sre_agent_resources": [
-    "Apply the workflow YAML to SRE Agent <agent_name>",
     "Create a common prompt called <prompt_name> on SRE Agent <agent_name>",
     "Pause the scheduled task <task_id> on SRE Agent <agent_name>",
     "Resume the scheduled task <task_id> on SRE Agent <agent_name>"

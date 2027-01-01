@@ -5832,7 +5832,7 @@
     },
     {
       "name": "manage_azure_sre_agent_resources",
-      "description": "Create, update, or delete Azure SRE Agent sub-agents, custom tools, skills, connectors (Kusto), hooks, thread hook activation, common prompts, and memory entries.",
+      "description": "Create, update, or delete Azure SRE Agent sub-agents, custom tools, skills, connectors (Kusto), hooks, thread hook activation, common prompts, and memory entries; also apply workflow YAML, which may overwrite existing agent or tool configuration.",
       "toolMetadata": {
         "destructive": {
           "value": true,
@@ -5871,7 +5871,8 @@
         "sreagent_hooks_thread_activate",
         "sreagent_hooks_thread_deactivate",
         "sreagent_skills_create",
-        "sreagent_skills_delete"
+        "sreagent_skills_delete",
+        "sreagent_workflows_apply"
       ]
     },
     {
@@ -5909,7 +5910,7 @@
     },
     {
       "name": "operate_azure_sre_agent_resources",
-      "description": "Perform non-destructive write operations on Azure SRE Agent resources: create or update common prompts, pause or resume scheduled tasks, and apply workflow YAML.",
+      "description": "Perform non-destructive write operations on Azure SRE Agent resources: create or update common prompts and pause or resume scheduled tasks.",
       "toolMetadata": {
         "destructive": {
           "value": false,
@@ -5939,8 +5940,7 @@
       "mappedToolList": [
         "sreagent_commonprompts_create",
         "sreagent_scheduledtasks_pause",
-        "sreagent_scheduledtasks_resume",
-        "sreagent_workflows_apply"
+        "sreagent_scheduledtasks_resume"
       ]
     },
     {

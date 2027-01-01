@@ -1417,8 +1417,12 @@ _These tools come from the [Azure Monitor dashboards with Grafana remote MCP ser
 * "List active incidents on SRE Agent 'sre-prod'"
 * "Declare an incident on SRE Agent 'sre-prod' for elevated error rates"
 * "Generate a remediation workflow on SRE Agent 'sre-prod' from the latest investigation"
+* "Apply and activate this workflow YAML on SRE Agent 'sre-prod' after confirming the configuration change"
 * "Search SRE Agent 'sre-prod' memories for prior occurrences of this alert"
 * "Produce a remediation plan on SRE Agent 'sre-prod' for incident 'inc-42'"
+
+**Confirmation behavior:** Destructive SRE Agent operations request client confirmation through MCP elicitation by default. Starting the server with `--dangerously-disable-elicitation` disables elicitation prompts globally; operators should use this opt-out only when they intentionally accept that destructive calls may proceed without a confirmation prompt.
+
 
 ### 💾 Azure Storage
 

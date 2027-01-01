@@ -326,6 +326,30 @@ public sealed class ConsolidatedToolMetadataTests()
         Assert.Contains("presented verbatim", recoveryManagementTool.Description, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task WorkflowApply_UsesExistingDestructiveManagementToolAndExplainsOverwriteRisk()
+    {
+        ServiceCollection serviceCollection = new();
+        Program.ConfigureServices(serviceCollection);
+        await using var services = serviceCollection.BuildServiceProvider();
+
+        var command = services.GetRequiredService<ICommandFactory>().FindCommandByName("sreagent_workflows_apply");
+        Assert.NotNull(command);
+        var definitions = services.GetRequiredService<IConsolidatedToolDefinitionProvider>().GetToolDefinitions();
+        var definition = Assert.Single(
+            definitions,
+            tool => tool.MappedToolList.Contains("sreagent_workflows_apply"));
+
+        Assert.Equal("manage_azure_sre_agent_resources", definition.Name);
+        Assert.Contains("workflow YAML", definition.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("overwrite", definition.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1, definitions.Count(tool => tool.MappedToolList.Contains("sreagent_workflows_apply")));
+        Assert.True(command.Metadata.Destructive);
+        Assert.True(command.Metadata.Idempotent);
+        Assert.False(command.Metadata.ReadOnly);
+        Assert.True(MetadataMatches(command.Metadata, definition.ToolMetadata));
+    }
+
     private static bool MetadataMatches(ToolMetadata actual, ToolMetadata expected) =>
         actual.Destructive == expected.Destructive &&
         actual.Idempotent == expected.Idempotent &&
