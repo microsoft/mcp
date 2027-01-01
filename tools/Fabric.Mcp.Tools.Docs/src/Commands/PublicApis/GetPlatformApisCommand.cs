@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.Docs.Models;
 using Fabric.Mcp.Tools.Docs.Services;
 using Microsoft.Extensions.Logging;
@@ -48,5 +47,5 @@ public sealed class GetPlatformApisCommand(IFabricPublicApiService service, ILog
     }
 
     public sealed record GetPlatformApisCommandResult(
-        [property: JsonPropertyName("publicApi")] FabricPublicApi PublicApi);
+        FabricPublicApi PublicApi);
 }

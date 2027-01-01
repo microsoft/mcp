@@ -11,7 +11,8 @@ internal static class UsagePlanResourceNameValidator
     {
         if (name.Length is < 3 or > 24 || !name.All(IsAsciiLetterNumberOrHyphen))
         {
-            validationResult.Errors.Add($"The {resourceType} name must be 3 to 24 characters and contain only ASCII letters, numbers, or hyphens.");
+            var message = $"The {resourceType} name must be 3 to 24 characters and contain only ASCII letters, numbers, or hyphens.";
+            validationResult.AddError(message, message);
         }
     }
 

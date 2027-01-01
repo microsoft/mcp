@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.FileShares.Options.FileShare;
 using Azure.Mcp.Tools.FileShares.Services;
@@ -62,5 +63,8 @@ public sealed class FileShareCheckNameAvailabilityCommand(ILogger<FileShareCheck
         return context.Response;
     }
 
-    public sealed record FileShareCheckNameAvailabilityCommandResult(bool IsAvailable, string? Reason, string? Message);
+    public sealed record FileShareCheckNameAvailabilityCommandResult(
+        bool IsAvailable,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Reason,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Message);
 }

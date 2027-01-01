@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Fabric.Mcp.Tools.OneLake.Models;
 using Fabric.Mcp.Tools.OneLake.Options;
 using Fabric.Mcp.Tools.OneLake.Services;
@@ -42,12 +43,14 @@ public sealed class PathListCommand(IOneLakeService service, ILogger<PathListCom
         base.ValidateOptions(options, validationResult);
         if (string.IsNullOrWhiteSpace(options.WorkspaceId) && string.IsNullOrWhiteSpace(options.Workspace))
         {
-            validationResult.Errors.Add("Workspace identifier is required. Provide --workspace or --workspace-id.");
+            const string message = "Workspace identifier is required. Provide --workspace or --workspace-id.";
+            validationResult.AddError(message, message);
         }
 
         if (string.IsNullOrWhiteSpace(options.ItemId) && string.IsNullOrWhiteSpace(options.Item))
         {
-            validationResult.Errors.Add("Item identifier is required. Provide --item or --item-id.");
+            const string message = "Item identifier is required. Provide --item or --item-id.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -75,7 +78,7 @@ public sealed class PathListCommand(IOneLakeService service, ILogger<PathListCom
 
                 context.Response.Results = ResponseResult.Create(
                     new(null, rawResponse),
-                    MinimalJsonContext.Default.PathListResult);
+                    OneLakeJsonContext.Default.PathListResult);
                 return context.Response;
             }
 
@@ -102,7 +105,7 @@ public sealed class PathListCommand(IOneLakeService service, ILogger<PathListCom
 
             context.Response.Results = ResponseResult.Create(
                 new(fileSystemItems, null),
-                MinimalJsonContext.Default.PathListResult);
+                OneLakeJsonContext.Default.PathListResult);
         }
         catch (Exception ex)
         {
@@ -114,5 +117,5 @@ public sealed class PathListCommand(IOneLakeService service, ILogger<PathListCom
         return context.Response;
     }
 
-    public sealed record PathListResult(List<FileSystemItem>? Items, string? RawResponse);
+    public sealed record PathListResult([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<FileSystemItem>? Items, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RawResponse);
 }

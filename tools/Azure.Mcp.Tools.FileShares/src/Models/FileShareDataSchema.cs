@@ -10,13 +10,13 @@ namespace Azure.Mcp.Tools.FileShares.Models;
 /// Data transfer object for File Share information.
 /// </summary>
 public sealed record FileShareDataSchema(
-    [property: JsonPropertyName("id")] string? Id = null,
-    [property: JsonPropertyName("name")] string? Name = null,
-    [property: JsonPropertyName("type")] string? Type = null,
-    [property: JsonPropertyName("location")] string? Location = null,
-    [property: JsonPropertyName("tags")] Dictionary<string, string>? Tags = null,
-    [property: JsonPropertyName("systemData")] SystemDataSchema? SystemData = null,
-    [property: JsonPropertyName("properties")] FileSharePropertiesSchema? Properties = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Id = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Name = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Type = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Location = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] Dictionary<string, string>? Tags = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] SystemDataSchema? SystemData = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] FileSharePropertiesSchema? Properties = null)
 {
     /// <summary>
     /// Default constructor for deserialization.
@@ -66,24 +66,24 @@ public sealed record FileShareDataSchema(
 /// Represents File Share properties schema.
 /// </summary>
 public sealed record FileSharePropertiesSchema(
-    [property: JsonPropertyName("mountName")] string? MountName = null,
-    [property: JsonPropertyName("hostName")] string? HostName = null,
-    [property: JsonPropertyName("mediaTier")] string? MediaTier = null,
-    [property: JsonPropertyName("redundancy")] string? Redundancy = null,
-    [property: JsonPropertyName("protocol")] string? Protocol = null,
-    [property: JsonPropertyName("provisionedStorageGiB")] int? ProvisionedStorageGiB = null,
-    [property: JsonPropertyName("provisionedStorageNextAllowedDowngrade")] DateTime? ProvisionedStorageNextAllowedDowngrade = null,
-    [property: JsonPropertyName("provisionedIOPerSec")] int? ProvisionedIOPerSec = null,
-    [property: JsonPropertyName("provisionedIOPerSecNextAllowedDowngrade")] DateTime? ProvisionedIOPerSecNextAllowedDowngrade = null,
-    [property: JsonPropertyName("provisionedThroughputMiBPerSec")] int? ProvisionedThroughputMiBPerSec = null,
-    [property: JsonPropertyName("provisionedThroughputNextAllowedDowngrade")] DateTime? ProvisionedThroughputNextAllowedDowngrade = null,
-    [property: JsonPropertyName("includedBurstIOPerSec")] int? IncludedBurstIOPerSec = null,
-    [property: JsonPropertyName("maxBurstIOPerSecCredits")] long? MaxBurstIOPerSecCredits = null,
-    [property: JsonPropertyName("nfsProtocolProperties")] NfsProtocolPropertiesSchema? NfsProtocolProperties = null,
-    [property: JsonPropertyName("publicAccessProperties")] PublicAccessPropertiesSchema? PublicAccessProperties = null,
-    [property: JsonPropertyName("provisioningState")] string? ProvisioningState = null,
-    [property: JsonPropertyName("publicNetworkAccess")] string? PublicNetworkAccess = null,
-    [property: JsonPropertyName("privateEndpointConnections")] List<PrivateEndpointConnectionDataSchema>? PrivateEndpointConnections = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? MountName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? HostName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? MediaTier = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Redundancy = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Protocol = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? ProvisionedStorageGiB = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTime? ProvisionedStorageNextAllowedDowngrade = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? ProvisionedIOPerSec = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTime? ProvisionedIOPerSecNextAllowedDowngrade = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? ProvisionedThroughputMiBPerSec = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DateTime? ProvisionedThroughputNextAllowedDowngrade = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? IncludedBurstIOPerSec = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? MaxBurstIOPerSecCredits = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] NfsProtocolPropertiesSchema? NfsProtocolProperties = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] PublicAccessPropertiesSchema? PublicAccessProperties = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ProvisioningState = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? PublicNetworkAccess = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<PrivateEndpointConnectionDataSchema>? PrivateEndpointConnections = null)
 {
     /// <summary>
     /// Default constructor for deserialization.
@@ -95,11 +95,11 @@ public sealed record FileSharePropertiesSchema(
 /// Represents NFS protocol-specific properties schema.
 /// </summary>
 public sealed record NfsProtocolPropertiesSchema(
-    [property: JsonPropertyName("rootSquash")] string? RootSquash = null,
-    [property: JsonPropertyName("encryptionInTransitRequired")] string? EncryptionInTransitRequired = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? RootSquash = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? EncryptionInTransitRequired = null);
 
 /// <summary>
 /// Represents public access properties schema for a file share.
 /// </summary>
 public sealed record PublicAccessPropertiesSchema(
-    [property: JsonPropertyName("allowedSubnets")] List<string>? AllowedSubnets = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] List<string>? AllowedSubnets = null);

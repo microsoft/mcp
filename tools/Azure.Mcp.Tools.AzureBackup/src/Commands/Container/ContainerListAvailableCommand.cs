@@ -31,25 +31,39 @@ public sealed class ContainerListAvailableCommand(ILogger<ContainerListAvailable
     private readonly ILogger<ContainerListAvailableCommand> _logger = logger;
     private readonly IAzureBackupService _azureBackupService = azureBackupService;
 
+    public override void PostBindOptions(ContainerListAvailableOptions options)
+    {
+        options.Subscription = BackupVaultReferenceParser.ResolveSubscription(options.Subscription, options.Vault, options.ResourceGroup);
+        base.PostBindOptions(options);
+    }
+
     public override void ValidateOptions(ContainerListAvailableOptions options, ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
 
+        var reference = BackupVaultReferenceParser.Normalize(
+            options.Subscription, options.ResourceGroup, options.Vault, vaultType: null, rsvOnly: true, validationResult);
+        options.ResourceGroup = reference.ResourceGroup ?? options.ResourceGroup;
+        options.Vault = reference.Vault ?? options.Vault;
+
         if (options.Filter is { Length: > 4096 })
         {
-            validationResult.Errors.Add("The --filter value must not exceed 4096 characters.");
+            const string message = "The --filter value must not exceed 4096 characters.";
+            validationResult.AddError(message, message);
         }
 
         if (options.StorageAccount is { Length: > 2048 })
         {
-            validationResult.Errors.Add("The --storage-account value must not exceed 2048 characters.");
+            const string message = "The --storage-account value must not exceed 2048 characters.";
+            validationResult.AddError(message, message);
         }
 
         if (!string.IsNullOrWhiteSpace(options.StorageAccount) &&
             !string.IsNullOrWhiteSpace(options.Filter) &&
             !options.Filter.Equals(DefaultFilter, StringComparison.OrdinalIgnoreCase))
         {
-            validationResult.Errors.Add("--storage-account can only be used with the AzureStorage backup management type.");
+            const string message = "--storage-account can only be used with the AzureStorage backup management type.";
+            validationResult.AddError(message, message);
         }
     }
 

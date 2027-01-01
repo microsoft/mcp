@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
+
 namespace Azure.Mcp.Tools.CloudArchitect.Options;
 
 /// <summary>
@@ -12,9 +14,11 @@ public class ArchitectureDesignToolState
 
     public ArchitectureDesignTiers ArchitectureTiers { get; set; } = new();
 
-    public string Thought { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? Thought { get; set; } = string.Empty;
 
-    public string SuggestedHint { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? SuggestedHint { get; set; } = string.Empty;
 
     public ArchitectureDesignRequirements Requirements { get; set; } = new();
 

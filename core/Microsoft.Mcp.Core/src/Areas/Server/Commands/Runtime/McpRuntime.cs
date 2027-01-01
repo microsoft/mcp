@@ -26,6 +26,8 @@ namespace Microsoft.Mcp.Core.Areas.Server.Commands.Runtime;
 /// <exception cref="ArgumentNullException">Thrown if any required dependencies are null.</exception>
 public sealed class McpRuntime(IToolLoader toolLoader, ITelemetryService telemetry) : IMcpRuntime
 {
+    internal static readonly TimeSpan s_defaultToolListTimeToLive = TimeSpan.FromHours(1);
+
     private readonly IToolLoader _toolLoader = toolLoader ?? throw new ArgumentNullException(nameof(toolLoader));
     private readonly ITelemetryService _telemetry = telemetry ?? throw new ArgumentNullException(nameof(telemetry));
 
@@ -130,12 +132,19 @@ public sealed class McpRuntime(IToolLoader toolLoader, ITelemetryService telemet
         TestHook_CaptureToolCallMeta(activity, meta);
     }
 
-    // Internal for testing: exposes the W3C trace context extraction logic to unit tests
+    // Internal for testing: exposes metadata extraction logic to unit tests
     // without requiring a full McpRuntime instance.
     internal static void TestHook_CaptureToolCallMeta(Activity? activity, JsonObject? meta)
     {
         if (activity != null && meta != null)
         {
+            if (meta["sessionId"] is JsonValue sessionIdValue &&
+                sessionIdValue.TryGetValue<string>(out var sessionId) &&
+                ClientSessionIdTelemetry.Validate(sessionId) is { } validSessionId)
+            {
+                activity.SetTag(TagName.SessionId, validSessionId);
+            }
+
             // Capture W3C trace context fields (Workstream H: observability and trace context).
             // Validate both fields against W3C formats before recording to prevent untrusted
             // client input from injecting arbitrary data into distributed traces.
@@ -189,7 +198,7 @@ public sealed class McpRuntime(IToolLoader toolLoader, ITelemetryService telemet
         {
             var result = await _toolLoader.ListToolsHandler(request, cancellationToken);
             result.CacheScope = CacheScope.Public; // ListTools results are safe to cache publicly, as they contain no sensitive information.
-            result.TimeToLive = TimeSpan.FromHours(1); // Cache ListTools results for 1 hour to reduce load on the tool loader.
+            result.TimeToLive ??= s_defaultToolListTimeToLive;
             activity?.SetStatus(ActivityStatusCode.Ok);
 
             return result;

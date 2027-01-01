@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Core.Commands.Subscription;
 using Azure.Mcp.Core.Services.Azure.Subscription;
 using Azure.Mcp.Tools.AppService.Options.Webapp;
@@ -61,11 +62,13 @@ public sealed class WebappChangeStateCommand(ILogger<WebappChangeStateCommand> l
             {
                 if (options.SoftRestart)
                 {
-                    validationResult.Errors.Add("soft-restart only applies for change-state 'restart'.");
+                    const string message = "soft-restart only applies for change-state 'restart'.";
+                    validationResult.AddError(message, message);
                 }
                 if (options.WaitForCompletion)
                 {
-                    validationResult.Errors.Add("wait-for-completion only applies for change-state 'restart'.");
+                    const string message = "wait-for-completion only applies for change-state 'restart'.";
+                    validationResult.AddError(message, message);
                 }
             }
         }
@@ -119,5 +122,6 @@ public sealed class WebappChangeStateCommand(ILogger<WebappChangeStateCommand> l
         return context.Response;
     }
 
-    public sealed record WebappChangeStateResult(string StateChangeStatus);
+    public sealed record WebappChangeStateResult(
+        [property: JsonPropertyName("StateChangeStatus")] string StateChangeStatus);
 }

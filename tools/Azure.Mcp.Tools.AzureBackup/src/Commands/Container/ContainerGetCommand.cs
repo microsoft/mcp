@@ -46,19 +46,30 @@ public sealed class ContainerGetCommand(ILogger<ContainerGetCommand> logger, IAz
     private readonly ILogger<ContainerGetCommand> _logger = logger;
     private readonly IAzureBackupService _azureBackupService = azureBackupService;
 
+    public override void PostBindOptions(ContainerGetOptions options)
+    {
+        options.Subscription = BackupVaultReferenceParser.ResolveSubscription(options.Subscription, options.Vault, options.ResourceGroup);
+        base.PostBindOptions(options);
+    }
+
     public override void ValidateOptions(ContainerGetOptions options, ValidationResult validationResult)
     {
         base.ValidateOptions(options, validationResult);
+
+        var reference = BackupVaultReferenceParser.Normalize(
+            options.Subscription, options.ResourceGroup, options.Vault, vaultType: null, rsvOnly: true, validationResult);
+        options.ResourceGroup = reference.ResourceGroup ?? options.ResourceGroup;
+        options.Vault = reference.Vault ?? options.Vault;
 
         var hasContainer = !string.IsNullOrWhiteSpace(options.Container);
         var hasStorageAccount = !string.IsNullOrWhiteSpace(options.StorageAccount);
 
         if (hasContainer == hasStorageAccount)
         {
-            validationResult.Errors.Add(
-                hasContainer
+            var message = hasContainer
                     ? "Specify exactly one of --container or --storage-account (they are mutually exclusive)."
-                    : "Specify exactly one of --container or --storage-account.");
+                    : "Specify exactly one of --container or --storage-account.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -138,6 +149,6 @@ public sealed class ContainerGetCommand(ILogger<ContainerGetCommand> logger, IAz
     };
 
     public sealed record ContainerGetCommandResult(
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Registered,
+        bool Registered,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] BackupContainerInfo? Container);
 }

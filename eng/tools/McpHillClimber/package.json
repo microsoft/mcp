@@ -1,0 +1,20 @@
+{
+  "name": "@azure-tools/mcp-hill-climber",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Measures Azure MCP Server changes against vally evaluations and proposes improvements in a loop. Not published.",
+  "type": "module",
+  "engines": {
+    "node": ">=24.14.1"
+  },
+  "scripts": {
+    "hillclimb": "node hillclimb.mjs",
+    "summarize": "node summarize.mjs",
+    "lint": "vally lint --strict",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@microsoft/vally-cli": "0.19.0",
+    "yaml": "^2.9.1"
+  }
+}

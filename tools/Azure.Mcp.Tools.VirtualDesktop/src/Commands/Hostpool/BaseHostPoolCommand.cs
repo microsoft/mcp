@@ -22,12 +22,14 @@ public abstract class BaseHostPoolCommand<[DynamicallyAccessedMembers(TrimAnnota
         // Validate that either hostpool or hostpool-resource-id is provided, but not both
         if (!hasHostPool && !hasHostPoolResourceId)
         {
-            validationResult.Errors.Add("Either --hostpool or --hostpool-resource-id must be provided.");
+            const string message = "Either --hostpool or --hostpool-resource-id must be provided.";
+            validationResult.AddError(message, message);
         }
 
         if (hasHostPool && hasHostPoolResourceId)
         {
-            validationResult.Errors.Add("Cannot specify both --hostpool and --hostpool-resource-id. Use only one.");
+            const string message = "Cannot specify both --hostpool and --hostpool-resource-id. Use only one.";
+            validationResult.AddError(message, message);
         }
     }
 }

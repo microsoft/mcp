@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Collections.Frozen;
 using System.CommandLine;
 using System.Diagnostics;
 using System.Net;
@@ -45,7 +46,9 @@ public sealed class NamespaceToolLoader(
     private readonly ICommandFactory _commandFactory = commandFactory ?? throw new ArgumentNullException(nameof(commandFactory));
     private readonly IOptions<ServerRuntimeConfiguration> _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
 
-    private readonly Lazy<IReadOnlyList<string>> _availableNamespaces = new(() =>
+    private readonly Lazy<(
+        IReadOnlyList<string> Names,
+        FrozenDictionary<string, Func<IReadOnlyList<Tool>>> ToolLists)> _namespaceCatalog = new(() =>
     {
         IEnumerable<CommandGroup> allSubGroups = commandFactory.RootGroup.SubGroup;
 
@@ -58,10 +61,13 @@ public sealed class NamespaceToolLoader(
                                configuration.Value.Namespace.Contains(group.Name, StringComparer.OrdinalIgnoreCase));
         }
 
-        return [.. allSubGroups.Select(group => group.Name)];
+        IReadOnlyList<string> names = [.. allSubGroups.Select(group => group.Name)];
+        return (names, names.ToFrozenDictionary(
+            name => name,
+            name => CreateChildToolListAccessor(commandFactory, configuration, logger, name),
+            StringComparer.OrdinalIgnoreCase));
     });
 
-    private readonly Dictionary<string, List<Tool>> _cachedToolLists = new(StringComparer.OrdinalIgnoreCase);
     private ListToolsResult? _cachedListToolsResult;
     private bool StructuredOutputEnabled => _configuration.Value.StructuredOutputMode != null;
 
@@ -102,7 +108,7 @@ public sealed class NamespaceToolLoader(
             },
             "learn": {
                 "type": "boolean",
-                "description": "To learn about the tool and its supported child tools and parameters.",
+                "description": "To learn about the tool's commands and their parameters. Also set \"command\" to get the full parameter schema of one command.",
                 "default": false
             }
             },
@@ -118,7 +124,7 @@ public sealed class NamespaceToolLoader(
             return ValueTask.FromResult(_cachedListToolsResult);
         }
 
-        var namespaces = _availableNamespaces.Value;
+        var namespaces = _namespaceCatalog.Value.Names;
         var allToolsResponse = new ListToolsResult
         {
             Tools = []
@@ -144,11 +150,7 @@ public sealed class NamespaceToolLoader(
             var tool = new Tool
             {
                 Name = namespaceName,
-                Description = group.Description + Environment.NewLine + Environment.NewLine + """
-                    This tool is a hierarchical MCP command router.
-                    To invoke a command, set "command" and wrap its args in "parameters".
-                    Set "learn=true" to discover available sub commands.
-                    """,
+                Description = CreateNamespaceToolDescription(group, _configuration.Value),
                 InputSchema = s_toolSchema,
                 OutputSchema = StructuredOutputEnabled ? AggregateStructuredOutput.NamespaceOutputSchema : null,
                 Annotations = new ToolAnnotations()
@@ -169,6 +171,34 @@ public sealed class NamespaceToolLoader(
         return ValueTask.FromResult(allToolsResponse);
     }
 
+    /// <summary>
+    /// Creates a namespace tool description that lists the exact command names the router accepts.
+    /// </summary>
+    /// <remarks>
+    /// Without these names, agents guess CLI-style names such as "account get" on their first call
+    /// instead of "storage_account_get". Names come from the command tree, not from per-namespace
+    /// schema generation, so listing tools stays lazy.
+    /// </remarks>
+    internal static string CreateNamespaceToolDescription(CommandGroup group, ServerRuntimeConfiguration configuration)
+    {
+        var commandNames = CommandFactory.GetVisibleCommands(CommandFactory.CreateCommandDictionaryInner(group, string.Empty))
+            .Where(kvp => !configuration.ReadOnly || kvp.Value.Command.Metadata.ReadOnly)
+            .Where(kvp => !configuration.IsHttpMode || !kvp.Value.Command.Metadata.LocalRequired)
+            .Select(kvp => kvp.Key)
+            .ToList();
+
+        var commandList = commandNames.Count == 0
+            ? string.Empty
+            : $"Command names (use exactly as written): {string.Join(", ", commandNames)}.{Environment.NewLine}";
+
+        return group.Description + Environment.NewLine + Environment.NewLine +
+            "This tool is a hierarchical MCP command router." + Environment.NewLine +
+            commandList + """
+            To invoke a command, set "command" and wrap its args in "parameters".
+            Set "learn=true" to discover available sub commands, or "learn=true" with "command" to get one command's full parameter schema.
+            """;
+    }
+
     public override async ValueTask<CallToolResult> CallToolHandler(RequestContext<CallToolRequestParams> request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Params?.Name))
@@ -176,7 +206,7 @@ public sealed class NamespaceToolLoader(
             throw new ArgumentNullException(nameof(request.Params.Name), "Tool name cannot be null or empty.");
         }
 
-        string tool = _availableNamespaces.Value.FirstOrDefault(namespaceName =>
+        string tool = _namespaceCatalog.Value.Names.FirstOrDefault(namespaceName =>
             string.Equals(namespaceName, request.Params.Name, StringComparison.OrdinalIgnoreCase)) ?? request.Params.Name;
         var args = request.Params.Arguments;
         string? intent = null;
@@ -213,7 +243,7 @@ public sealed class NamespaceToolLoader(
         {
             if (learn)
             {
-                return await InvokeToolLearn(request, intent ?? "", tool, cancellationToken);
+                return await InvokeToolLearn(request, intent ?? "", tool, command, cancellationToken);
             }
             else if (!string.IsNullOrEmpty(tool) && !string.IsNullOrEmpty(command))
             {
@@ -319,7 +349,7 @@ public sealed class NamespaceToolLoader(
                 activity?.SetTag(TagName.ToolArea, TagConstants.Unknown)
                     .SetTag(TagName.ToolName, TagConstants.Unknown);
                 _logger.LogError("Failed to get commands for namespace: {Namespace}", namespaceName);
-                return await InvokeToolLearn(request, intent, namespaceName, cancellationToken);
+                return await InvokeToolLearn(request, intent, namespaceName, command: null, cancellationToken);
             }
         }
         catch (Exception ex)
@@ -327,7 +357,7 @@ public sealed class NamespaceToolLoader(
             activity?.SetTag(TagName.ToolArea, TagConstants.Unknown)
                 .SetTag(TagName.ToolName, TagConstants.Unknown);
             _logger.LogError(ex, "Exception thrown while getting commands for namespace: {Namespace}", namespaceName);
-            return await InvokeToolLearn(request, intent, namespaceName, cancellationToken);
+            return await InvokeToolLearn(request, intent, namespaceName, command: null, cancellationToken);
         }
 
         try
@@ -454,6 +484,7 @@ public sealed class NamespaceToolLoader(
             {
                 if (!realCommand.TryParseFromDictionary(parameters, out commandOptions, out var parseErrors))
                 {
+                    RecordToolFailure(activity, ToolFailureReason.InvalidArguments);
                     return new CallToolResult
                     {
                         Content =
@@ -481,6 +512,7 @@ public sealed class NamespaceToolLoader(
             {
                 commandResponse = await cmd.ExecuteAsync(commandContext, commandOptions!, cancellationToken);
             }
+            RecordCommandResponseFailure(activity, commandResponse);
             var isError = commandResponse.Status < HttpStatusCode.OK || commandResponse.Status >= HttpStatusCode.Ambiguous;
 
             if (commandResponse.Message.Contains("Missing required options", StringComparison.OrdinalIgnoreCase))
@@ -567,6 +599,7 @@ public sealed class NamespaceToolLoader(
         RequestContext<CallToolRequestParams> request,
         string? intent,
         string namespaceName,
+        string? command,
         CancellationToken cancellationToken)
     {
         var activity = Activity.Current?.SetTag(TagName.IsServerCommandInvoked, false)
@@ -581,21 +614,13 @@ public sealed class NamespaceToolLoader(
             activity?.SetTag(TagName.ToolArea, TagConstants.Unknown);
         }
 
-        var learnTools = availableTools.Select(t => new ToolCommandInfo(t));
-        var learnToolsJson = JsonSerializer.Serialize(learnTools, ServerJsonContext.Default.IEnumerableToolCommandInfo);
-        var contentText = $"""
-            Here are the available commands and their input schema for '{namespaceName}' tool.
-            If you do not find a suitable "command", run again with the "learn=true" to get a list of available commands and their parameters.
-            Next, identify the command you want to execute and run again with the "command" and "parameters" arguments, respecting "required" parameters if present.
-
-            {learnToolsJson}
-            """;
-        var learnResponse = StructuredOutputHelper.CreateCallToolResult(
+        var learn = CreateLearnResponse(namespaceName, availableTools, command, _configuration.Value.MaxFullLearnResponseLength);
+        var response = StructuredOutputHelper.CreateCallToolResult(
             _configuration.Value.StructuredOutputMode,
-            () => contentText,
-            () => AggregateStructuredOutput.CreateToolList(learnToolsJson),
-            isError: false);
-        var response = learnResponse;
+            () => learn.Text,
+            () => AggregateStructuredOutput.CreateToolList(learn.Tools),
+            isError: false,
+            compactContentText: learn.UnknownCommandMessage);
         if (SupportsSampling(request.Server) && !string.IsNullOrWhiteSpace(intent))
         {
             (string? commandName, IDictionary<string, JsonElement> parameters) = await GetCommandAndParametersFromIntentAsync(request, intent, namespaceName, availableTools, cancellationToken);
@@ -614,48 +639,61 @@ public sealed class NamespaceToolLoader(
     }
 
     /// <summary>
-    /// Gets the available tools from the namespace commands and caches the result for subsequent requests.
+    /// Gets the lazily cached, read-only tools for a namespace.
     /// </summary>
-    internal List<Tool> GetChildToolList(RequestContext<CallToolRequestParams> request, string namespaceName)
+    internal IReadOnlyList<Tool> GetChildToolList(RequestContext<CallToolRequestParams> request, string namespaceName)
     {
-        // Check cache first
-        if (_cachedToolLists.TryGetValue(namespaceName, out var cachedList))
-        {
-            return cachedList;
-        }
-
         if (string.IsNullOrWhiteSpace(request.Params?.Name))
         {
             throw new ArgumentNullException(nameof(request.Params.Name), "Tool name cannot be null or empty.");
         }
 
-        var namespaces = _availableNamespaces.Value;
-        if (!namespaces.Any(ns => string.Equals(ns, namespaceName, StringComparison.OrdinalIgnoreCase)))
+        var catalog = _namespaceCatalog.Value;
+        if (!catalog.ToolLists.TryGetValue(namespaceName, out var getTools))
         {
             Activity.Current?.SetTag(TagName.ToolArea, TagConstants.Unknown)
                 .SetTag(TagName.ToolName, TagConstants.Unknown);
-            var availableList = string.Join(", ", namespaces);
+            var availableList = string.Join(", ", catalog.Names);
             throw new KeyNotFoundException($"The namespace '{namespaceName}' was not found. Available namespaces: {availableList}");
         }
 
-        var namespaceCommands = _commandFactory.GroupCommands([namespaceName]);
-        if (namespaceCommands == null)
-        {
-            _logger.LogWarning("No commands found for namespace: {Namespace}", namespaceName);
-            return [];
-        }
-
-        var list = namespaceCommands
-            .Where(kvp => !_configuration.Value.ReadOnly || kvp.Value.Command.Metadata.ReadOnly)
-            .Where(kvp => !_configuration.Value.IsHttpMode || !kvp.Value.Command.Metadata.LocalRequired)
-            .Select(kvp => CreateToolFromCommand(kvp.Key, kvp.Value.Command))
-            .ToList();
-
-        // Cache for subsequent requests
-        _cachedToolLists[namespaceName] = list;
-
-        return list;
+        return getTools();
     }
+
+    private static Func<IReadOnlyList<Tool>> CreateChildToolListAccessor(
+        ICommandFactory commandFactory,
+        IOptions<ServerRuntimeConfiguration> configuration,
+        ILogger<NamespaceToolLoader> logger,
+        string namespaceName)
+    {
+        IReadOnlyList<Tool>? cachedList = null;
+        return () =>
+        {
+            var existingList = Volatile.Read(ref cachedList);
+            if (existingList != null)
+            {
+                return existingList;
+            }
+
+            var namespaceCommands = commandFactory.GroupCommands([namespaceName]);
+            if (namespaceCommands == null)
+            {
+                logger.LogWarning("No commands found for namespace: {Namespace}", namespaceName);
+                return [];
+            }
+
+            IReadOnlyList<Tool> list = namespaceCommands
+                .Where(kvp => !configuration.Value.ReadOnly || kvp.Value.Command.Metadata.ReadOnly)
+                .Where(kvp => !configuration.Value.IsHttpMode || !kvp.Value.Command.Metadata.LocalRequired)
+                .Select(kvp => CreateToolFromCommand(kvp.Key, kvp.Value.Command))
+                .ToList()
+                .AsReadOnly();
+
+            // Publish only successful metadata so failed lookups and schema generation remain retryable.
+            return Interlocked.CompareExchange(ref cachedList, list, null) ?? list;
+        };
+    }
+
     internal static Dictionary<string, JsonElement> GetParametersFromArgs(IDictionary<string, JsonElement>? args)
     {
         if (args == null)
@@ -699,7 +737,7 @@ public sealed class NamespaceToolLoader(
         RequestContext<CallToolRequestParams> request,
         string intent,
         string namespaceName,
-        List<Tool> availableTools,
+        IReadOnlyList<Tool> availableTools,
         CancellationToken cancellationToken)
     {
 #pragma warning disable MCP9005 // Sampling APIs remain for backward compatibility during migration.
@@ -773,20 +811,11 @@ public sealed class NamespaceToolLoader(
         }
         catch
         {
-            _logger.LogError("Failed to get command and parameters from intent: {Intent} for namespace: {Namespace}", intent, namespaceName);
+            _logger.LogError("Failed to get command and parameters from intent for namespace: {Namespace}", namespaceName);
         }
 
         return (null, new Dictionary<string, JsonElement>());
 #pragma warning restore MCP9005
     }
 
-    /// <summary>
-    /// Disposes resources owned by this tool loader.
-    /// Clears the cached tool lists dictionary.
-    /// </summary>
-    protected override ValueTask DisposeAsyncCore()
-    {
-        _cachedToolLists.Clear();
-        return ValueTask.CompletedTask;
-    }
 }

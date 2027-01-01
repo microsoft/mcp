@@ -56,7 +56,7 @@ public sealed class WorkspaceCreateCommand(
         foreach (var error in WorkspaceCreateInputValidator.GetErrors(
             options.DisplayName, options.Description, options.CapacityId, options.DomainId))
         {
-            validationResult.Errors.Add(error);
+            validationResult.AddError(error, error);
         }
     }
 

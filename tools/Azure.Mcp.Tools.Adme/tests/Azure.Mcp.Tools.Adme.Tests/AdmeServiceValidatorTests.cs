@@ -23,7 +23,7 @@ public sealed class AdmeServiceValidatorTests
 
         AdmeServiceValidator.ValidateRecordId(id, "--id", validationResult);
 
-        Assert.Empty(validationResult.Errors);
+        Assert.True(validationResult.IsValid);
     }
 
     [Theory]
@@ -40,8 +40,7 @@ public sealed class AdmeServiceValidatorTests
 
         AdmeServiceValidator.ValidateRecordId(id, "--id", validationResult);
 
-        var error = Assert.Single(validationResult.Errors);
-        Assert.StartsWith("--id", error);
+        Assert.StartsWith("--id", validationResult.GetErrorMessage('\n'));
     }
 
     [Theory]
@@ -64,7 +63,7 @@ public sealed class AdmeServiceValidatorTests
 
         AdmeServiceValidator.ValidateKind(kind, validationResult);
 
-        Assert.Empty(validationResult.Errors);
+        Assert.True(validationResult.IsValid);
     }
 
     [Theory]
@@ -82,7 +81,7 @@ public sealed class AdmeServiceValidatorTests
 
         AdmeServiceValidator.ValidateKind(kind, validationResult);
 
-        Assert.Single(validationResult.Errors);
+        Assert.False(validationResult.IsValid);
     }
 
     [Theory]

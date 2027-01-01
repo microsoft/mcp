@@ -1,0 +1,39 @@
+{
+  "parameters": {
+    "workspaceId": "8f3d2a1b-6c5e-4d7f-9a0b-2345678901bc",
+    "lakehouseId": "5b218778-e7a5-4d73-8187-f10824047715",
+    "jobInstanceId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+    "queryMaterializedLakeViewExecutionDetailsRequest": {
+      "materializedLakeView": {
+        "lakehouse": {
+          "referenceType": "ById",
+          "workspaceId": "8f3d2a1b-6c5e-4d7f-9a0b-2345678901bc",
+          "itemId": "5b218778-e7a5-4d73-8187-f10824047715"
+        },
+        "schemaName": "sales",
+        "name": "dailyRevenue"
+      }
+    }
+  },
+  "responses": {
+    "200": {
+      "body": {
+        "kind": "Sql",
+        "refreshType": "Optimal",
+        "status": "Completed",
+        "startedDateTime": "2026-08-13T09:15:22Z",
+        "endedDateTime": "2026-08-13T09:16:04Z",
+        "durationMs": 42000,
+        "notebookReference": {
+          "referenceType": "ById",
+          "itemId": "2f7b3c6d-1e4a-4c8f-9b5d-1234567890ab",
+          "workspaceId": "8f3d2a1b-6c5e-4d7f-9a0b-2345678901bc"
+        },
+        "livyId": "9611f500-bf44-42e0-a0de-78dacb374398",
+        "addedRowsCount": 1875345,
+        "droppedRowsCount": 87,
+        "totalRowsProcessed": 1875432
+      }
+    }
+  }
+}

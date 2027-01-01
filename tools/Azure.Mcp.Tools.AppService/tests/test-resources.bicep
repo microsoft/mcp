@@ -19,15 +19,13 @@ param sqlAdminLogin string = 'mcptestadmin'
 param sqlAdminPassword string = newGuid()
 
 @description('The SKU for the App Service Plan.')
-param appServicePlanSku string = 'S1'
+param appServicePlanSku string = 'B1'
 
 // Variables
 var webAppName = '${baseName}-webapp'
 var appServicePlanName = '${baseName}-plan'
 var sqlServerName = '${baseName}-sql'
 var sqlDatabaseName = '${baseName}db'
-var cosmosAccountName = '${baseName}-cosmos'
-var cosmosDatabaseName = '${baseName}cosmosdb'
 
 // App Service Plan
 resource appServicePlan 'Microsoft.Web/serverfarms@2025-03-01' = {
@@ -35,9 +33,6 @@ resource appServicePlan 'Microsoft.Web/serverfarms@2025-03-01' = {
   location: 'westus2'
   sku: {
     name: appServicePlanSku
-    tier: 'Standard'
-    size: appServicePlanSku
-    family: 'S'
     capacity: 1
   }
   properties: {
@@ -142,89 +137,6 @@ resource sqlServer 'Microsoft.Sql/servers@2025-01-01' = {
   }
 }
 
-// Cosmos DB Account
-resource cosmosAccount 'Microsoft.DocumentDB/databaseAccounts@2025-10-15' = {
-  name: cosmosAccountName
-  location: 'westus2'
-  tags: {
-    defaultExperience: 'Core (SQL)'
-    CosmosAccountType: 'Non-Production'
-  }
-  kind: 'GlobalDocumentDB'
-  properties: {
-    publicNetworkAccess: 'Enabled'
-    enableAutomaticFailover: false
-    enableMultipleWriteLocations: false
-    isVirtualNetworkFilterEnabled: false
-    virtualNetworkRules: []
-    disableKeyBasedMetadataWriteAccess: false
-    enableFreeTier: false
-    enableAnalyticalStorage: false
-    analyticalStorageConfiguration: {
-      schemaType: 'WellDefined'
-    }
-    databaseAccountOfferType: 'Standard'
-    defaultIdentity: 'FirstPartyIdentity'
-    networkAclBypass: 'None'
-    disableLocalAuth: true
-    enablePartitionMerge: false
-    minimalTlsVersion: 'Tls12'
-    consistencyPolicy: {
-      defaultConsistencyLevel: 'Session'
-      maxIntervalInSeconds: 5
-      maxStalenessPrefix: 100
-    }
-    locations: [
-      {
-        locationName: 'westus2'
-        failoverPriority: 0
-        isZoneRedundant: false
-      }
-    ]
-    cors: []
-    capabilities: []
-    ipRules: []
-    backupPolicy: {
-      type: 'Periodic'
-      periodicModeProperties: {
-        backupIntervalInMinutes: 240
-        backupRetentionIntervalInHours: 8
-        backupStorageRedundancy: 'Geo'
-      }
-    }
-    networkAclBypassResourceIds: []
-  }
-
-  // Test Cosmos Database
-  resource testDatabase 'sqlDatabases@2025-10-15' = {
-    name: cosmosDatabaseName
-    properties: {
-      resource: {
-        id: cosmosDatabaseName
-      }
-      options: {
-        throughput: 400
-      }
-    }
-
-    // Test container
-    resource testContainer 'containers' = {
-      name: 'testcontainer'
-      properties: {
-        resource: {
-          id: 'testcontainer'
-          partitionKey: {
-            paths: [
-              '/id'
-            ]
-            kind: 'Hash'
-          }
-        }
-      }
-    }
-  }
-}
-
 // Role assignment for test application - Web App Contributor
 // See https://learn.microsoft.com/azure/role-based-access-control/built-in-roles#website-contributor
 resource webAppContributorRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
@@ -259,6 +171,3 @@ output webAppResourceGroup string = resourceGroup().name
 output sqlServerName string = sqlServer.name
 output sqlDatabaseName string = sqlDatabaseName
 output sqlConnectionString string = 'Server=${sqlServer.properties.fullyQualifiedDomainName};Database=${sqlDatabaseName};Authentication=Active Directory Default;TrustServerCertificate=True;'
-output cosmosAccountName string = cosmosAccount.name
-output cosmosDatabaseName string = cosmosDatabaseName
-output cosmosConnectionString string = 'AccountEndpoint=${cosmosAccount.properties.documentEndpoint};AccountKey=${cosmosAccount.listKeys().primaryMasterKey};Database=${cosmosDatabaseName};'

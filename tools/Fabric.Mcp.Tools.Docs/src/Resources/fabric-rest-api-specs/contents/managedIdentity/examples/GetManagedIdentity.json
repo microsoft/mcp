@@ -1,0 +1,21 @@
+{
+    "parameters": {
+        "workspaceId": "f089354e-8366-4e18-aea3-4cb4a3a50b48",
+        "managedIdentityId": "41ce06d1-d81b-4ea0-bc6d-2ce3dd2f8e87"
+    },
+    "responses": {
+        "200": {
+            "body": {
+                "id": "41ce06d1-d81b-4ea0-bc6d-2ce3dd2f8e87",
+                "displayName": "Analytics service identity",
+                "description": "Identity used by the analytics ingestion pipeline to access external data stores.",
+                "type": "ManagedIdentity",
+                "workspaceId": "f089354e-8366-4e18-aea3-4cb4a3a50b48",
+                "properties": {
+                    "applicationId": "8e1b0f84-2c3a-4ad6-9c1f-22d6e7a3b1b9",
+                    "servicePrincipalId": "5ad2bb39-0a5c-4c83-9b81-95b7e2d3c4f7"
+                }
+            }
+        }
+    }
+}

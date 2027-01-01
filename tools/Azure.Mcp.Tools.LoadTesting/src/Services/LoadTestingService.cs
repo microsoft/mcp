@@ -6,7 +6,6 @@ using Azure.Core;
 using Azure.Core.Pipeline;
 using Azure.Developer.LoadTesting;
 using Azure.Mcp.Core.Services.Azure;
-using Azure.Mcp.Tools.LoadTesting.Commands;
 using Azure.Mcp.Tools.LoadTesting.Models.LoadTest;
 using Azure.Mcp.Tools.LoadTesting.Models.LoadTestResource;
 using Azure.Mcp.Tools.LoadTesting.Models.LoadTestRun;
@@ -35,7 +34,7 @@ public class LoadTestingService(IAzureService azureService)
         {
             var resourceId = LoadTestingResource.CreateResourceIdentifier(subscriptionId, resourceGroup, testResourceName);
             var response = await client.GetLoadTestingResource(resourceId).GetAsync(cancellationToken)
-                ?? throw new Exception($"Failed to retrieve Azure Load Testing resources.");
+                ?? throw new KeyNotFoundException($"Failed to retrieve Azure Load Testing resources.");
             return
             [
                 new()
@@ -55,7 +54,7 @@ public class LoadTestingService(IAzureService azureService)
 
             if (response == null || response.Count == 0)
             {
-                throw new Exception($"Failed to retrieve Azure Load Testing resources: {response}");
+                throw new KeyNotFoundException($"Failed to retrieve Azure Load Testing resources: {response}");
             }
             var loadTestResources = new List<TestResource>();
             foreach (var resource in response)
@@ -98,7 +97,7 @@ public class LoadTestingService(IAzureService azureService)
         await WaitForLroCompletionAsync(response, cancellationToken);
         if (response == null || response.Value == null)
         {
-            throw new Exception($"Failed to create or update Azure Load Testing resource: {response}");
+            throw new InvalidOperationException($"Failed to create or update Azure Load Testing resource: {response}");
         }
 
         return new()
@@ -123,23 +122,21 @@ public class LoadTestingService(IAzureService azureService)
         var subscriptionId = (await AzureService.GetSubscription(subscription, tenant, cancellationToken: cancellationToken)).Data.SubscriptionId;
 
         var loadTestResource = await GetLoadTestResourcesAsync(subscriptionId, resourceGroup, testResourceName, tenant, cancellationToken)
-            ?? throw new Exception($"Load Test '{testResourceName}' not found in subscription '{subscriptionId}' and resource group '{resourceGroup}'.");
+            ?? throw new KeyNotFoundException($"Load Test '{testResourceName}' not found in subscription '{subscriptionId}' and resource group '{resourceGroup}'.");
         var dataPlaneUri = loadTestResource[0]?.DataPlaneUri;
         if (string.IsNullOrEmpty(dataPlaneUri))
         {
-            throw new Exception($"Data Plane URI for Load Test '{testResourceName}' is not available.");
+            throw new InvalidOperationException($"Data Plane URI for Load Test '{testResourceName}' is not available.");
         }
 
         var loadTestClient = await CreateLoadTestRunClient(dataPlaneUri, cancellationToken, tenant);
 
-        var loadTestRunResponse = await loadTestClient.GetTestRunAsync(testRunId, new() { CancellationToken = cancellationToken });
-        if (loadTestRunResponse == null || loadTestRunResponse.IsError)
-        {
-            throw new Exception($"Failed to retrieve Azure Load Test Run: {loadTestRunResponse}");
-        }
+        var loadTestRunResponse = EnsureSuccessfulResponse(
+            await loadTestClient.GetTestRunAsync(testRunId, new() { CancellationToken = cancellationToken }),
+            "Failed to retrieve Azure Load Test Run.");
 
         var loadTestRun = loadTestRunResponse.Content;
-        return JsonSerializer.Deserialize(loadTestRun, LoadTestJsonContext.Default.TestRun) ?? new();
+        return JsonSerializer.Deserialize(loadTestRun, LoadTestingServiceJsonContext.Default.TestRun) ?? new();
     }
 
     public async Task<List<TestRun>> GetLoadTestRunsFromTestIdAsync(
@@ -153,22 +150,22 @@ public class LoadTestingService(IAzureService azureService)
         ValidateRequiredParameters((nameof(subscription), subscription), (nameof(testResourceName), testResourceName), (nameof(testId), testId));
         var subscriptionId = (await AzureService.GetSubscription(subscription, tenant, cancellationToken: cancellationToken)).Data.SubscriptionId;
         var loadTestResource = await GetLoadTestResourcesAsync(subscriptionId, resourceGroup, testResourceName, tenant, cancellationToken)
-            ?? throw new Exception($"Load Test '{testResourceName}' not found in subscription '{subscriptionId}' and resource group '{resourceGroup}'.");
+            ?? throw new KeyNotFoundException($"Load Test '{testResourceName}' not found in subscription '{subscriptionId}' and resource group '{resourceGroup}'.");
         var dataPlaneUri = loadTestResource[0]?.DataPlaneUri;
         if (string.IsNullOrEmpty(dataPlaneUri))
         {
-            throw new Exception($"Data Plane URI for Load Test '{testResourceName}' is not available.");
+            throw new InvalidOperationException($"Data Plane URI for Load Test '{testResourceName}' is not available.");
         }
 
         var loadTestClient = await CreateLoadTestRunClient(dataPlaneUri, cancellationToken, tenant);
 
         var loadTestRunResponse = loadTestClient.GetTestRunsAsync(testId: testId)
-            ?? throw new Exception($"Failed to retrieve Azure Load Test Run.");
+            ?? throw new KeyNotFoundException($"Failed to retrieve Azure Load Test Run.");
 
         var testRuns = new List<TestRun>();
         await foreach (var binaryData in loadTestRunResponse.WithCancellation(cancellationToken))
         {
-            var testRun = JsonSerializer.Deserialize(binaryData.ToString(), LoadTestJsonContext.Default.TestRun);
+            var testRun = JsonSerializer.Deserialize(binaryData.ToString(), LoadTestingServiceJsonContext.Default.TestRun);
             if (testRun != null)
             {
                 testRuns.Add(testRun);
@@ -177,7 +174,7 @@ public class LoadTestingService(IAzureService azureService)
 
         if (testRuns.Count == 0)
         {
-            throw new Exception($"No test runs found for test ID '{testId}' in Load Test '{testResourceName}'.");
+            throw new KeyNotFoundException($"No test runs found for test ID '{testId}' in Load Test '{testResourceName}'.");
         }
         return testRuns;
     }
@@ -199,11 +196,11 @@ public class LoadTestingService(IAzureService azureService)
         var subscriptionId = (await AzureService.GetSubscription(subscription, tenant, cancellationToken: cancellationToken)).Data.SubscriptionId;
 
         var loadTestResource = await GetLoadTestResourcesAsync(subscriptionId, resourceGroup, testResourceName, tenant, cancellationToken)
-            ?? throw new Exception($"Load Test '{testResourceName}' not found in subscription '{subscriptionId}' and resource group '{resourceGroup}'.");
+            ?? throw new KeyNotFoundException($"Load Test '{testResourceName}' not found in subscription '{subscriptionId}' and resource group '{resourceGroup}'.");
         var dataPlaneUri = loadTestResource[0]?.DataPlaneUri;
         if (string.IsNullOrEmpty(dataPlaneUri))
         {
-            throw new Exception($"Data Plane URI for Load Test '{testResourceName}' is not available.");
+            throw new InvalidOperationException($"Data Plane URI for Load Test '{testResourceName}' is not available.");
         }
 
         var loadTestClient = await CreateLoadTestRunClient(dataPlaneUri, cancellationToken, tenant);
@@ -217,7 +214,7 @@ public class LoadTestingService(IAzureService azureService)
             RequestDataLevel = debugMode == true ? RequestDataLevel.ERRORS : RequestDataLevel.NONE,
         };
 
-        using var requestContent = RequestContent.Create(JsonSerializer.Serialize(requestBody, LoadTestJsonContext.Default.TestRunRequest));
+        using var requestContent = RequestContent.Create(JsonSerializer.Serialize(requestBody, LoadTestingServiceJsonContext.Default.TestRunRequest));
 
         var loadTestRunResponse = await loadTestClient.BeginTestRunAsync(
             0,
@@ -225,11 +222,11 @@ public class LoadTestingService(IAzureService azureService)
             requestContent,
             oldTestRunId: oldTestRunId,
             context: new() { CancellationToken = cancellationToken })
-            ?? throw new Exception($"Failed to retrieve Azure Load Test Run.");
+            ?? throw new KeyNotFoundException($"Failed to retrieve Azure Load Test Run.");
 
         await WaitForLroCompletionAsync(loadTestRunResponse, cancellationToken);
         var loadTestRun = loadTestRunResponse.Value.ToString();
-        return JsonSerializer.Deserialize(loadTestRun, LoadTestJsonContext.Default.TestRun) ?? new();
+        return JsonSerializer.Deserialize(loadTestRun, LoadTestingServiceJsonContext.Default.TestRun) ?? new();
     }
 
     public async Task<Test> GetTestAsync(
@@ -243,23 +240,21 @@ public class LoadTestingService(IAzureService azureService)
         ValidateRequiredParameters((nameof(subscription), subscription), (nameof(testResourceName), testResourceName), (nameof(testId), testId));
         var subscriptionId = (await AzureService.GetSubscription(subscription, tenant, cancellationToken: cancellationToken)).Data.SubscriptionId;
         var loadTestResource = await GetLoadTestResourcesAsync(subscriptionId, resourceGroup, testResourceName, tenant, cancellationToken)
-            ?? throw new Exception($"Load Test '{testResourceName}' not found in subscription '{subscriptionId}' and resource group '{resourceGroup}'.");
+            ?? throw new KeyNotFoundException($"Load Test '{testResourceName}' not found in subscription '{subscriptionId}' and resource group '{resourceGroup}'.");
         var dataPlaneUri = loadTestResource[0]?.DataPlaneUri;
         if (string.IsNullOrEmpty(dataPlaneUri))
         {
-            throw new Exception($"Data Plane URI for Load Test '{testResourceName}' is not available.");
+            throw new InvalidOperationException($"Data Plane URI for Load Test '{testResourceName}' is not available.");
         }
 
         var loadTestClient = await CreateLoadTestAdministrationClient(dataPlaneUri, cancellationToken, tenant);
 
-        var loadTestResponse = await loadTestClient.GetTestAsync(testId, new RequestContext { CancellationToken = cancellationToken });
-        if (loadTestResponse == null || loadTestResponse.IsError)
-        {
-            throw new Exception($"Failed to retrieve Azure Load Test: {loadTestResponse}");
-        }
+        var loadTestResponse = EnsureSuccessfulResponse(
+            await loadTestClient.GetTestAsync(testId, new RequestContext { CancellationToken = cancellationToken }),
+            "Failed to retrieve Azure Load Test.");
 
         var loadTest = loadTestResponse.Content.ToString();
-        return JsonSerializer.Deserialize(loadTest, LoadTestJsonContext.Default.Test) ?? new();
+        return JsonSerializer.Deserialize(loadTest, LoadTestingServiceJsonContext.Default.Test) ?? new();
     }
     public async Task<Test> CreateTestAsync(
         string subscription,
@@ -286,11 +281,11 @@ public class LoadTestingService(IAzureService azureService)
         var subscriptionId = (await AzureService.GetSubscription(subscription, tenant, cancellationToken: cancellationToken)).Data.SubscriptionId;
 
         var loadTestResource = await GetLoadTestResourcesAsync(subscriptionId, resourceGroup, testResourceName, tenant, cancellationToken)
-            ?? throw new Exception($"Load Test '{testResourceName}' not found in subscription '{subscriptionId}' and resource group '{resourceGroup}'.");
+            ?? throw new KeyNotFoundException($"Load Test '{testResourceName}' not found in subscription '{subscriptionId}' and resource group '{resourceGroup}'.");
         var dataPlaneUri = loadTestResource[0]?.DataPlaneUri;
         if (string.IsNullOrEmpty(dataPlaneUri))
         {
-            throw new Exception($"Data Plane URI for Load Test '{testResourceName}' is not available.");
+            throw new InvalidOperationException($"Data Plane URI for Load Test '{testResourceName}' is not available.");
         }
 
         var loadTestClient = await CreateLoadTestAdministrationClient(dataPlaneUri, cancellationToken, tenant);
@@ -314,14 +309,27 @@ public class LoadTestingService(IAzureService azureService)
             }
         };
 
-        var loadTestResponse = await loadTestClient.CreateOrUpdateTestAsync(testId, RequestContent.Create(JsonSerializer.Serialize(testRequestPayload, LoadTestJsonContext.Default.TestRequestPayload)), new RequestContext { CancellationToken = cancellationToken });
-        if (loadTestResponse == null || loadTestResponse.IsError)
-        {
-            throw new Exception($"Failed to create Azure Load Test: {loadTestResponse}");
-        }
+        var loadTestResponse = EnsureSuccessfulResponse(
+            await loadTestClient.CreateOrUpdateTestAsync(testId, RequestContent.Create(JsonSerializer.Serialize(testRequestPayload, LoadTestingServiceJsonContext.Default.TestRequestPayload)), new RequestContext { CancellationToken = cancellationToken }),
+            "Failed to create Azure Load Test.");
 
         var loadTest = loadTestResponse.Content.ToString();
-        return JsonSerializer.Deserialize(loadTest, LoadTestJsonContext.Default.Test) ?? new();
+        return JsonSerializer.Deserialize(loadTest, LoadTestingServiceJsonContext.Default.Test) ?? new();
+    }
+
+    internal static Response EnsureSuccessfulResponse(Response? response, string failureMessage)
+    {
+        if (response is null)
+        {
+            throw new InvalidOperationException(failureMessage);
+        }
+
+        if (response.IsError)
+        {
+            throw new RequestFailedException(response);
+        }
+
+        return response;
     }
 
     private async Task<LoadTestRunClient> CreateLoadTestRunClient(

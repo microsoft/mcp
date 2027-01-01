@@ -84,6 +84,10 @@ internal sealed class LoopbackHttpServer(TcpListener listener, bool redirect = f
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
         }
+        catch (SocketException ex) when (IsShutdownSocketError(ex.SocketErrorCode, cancellationToken))
+        {
+            // A pending accept can report socket operation aborted when the listener is stopped.
+        }
         catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested)
         {
             // Stopping the listener can dispose its socket before the pending accept observes cancellation.
@@ -93,4 +97,7 @@ internal sealed class LoopbackHttpServer(TcpListener listener, bool redirect = f
             // On macOS, stopping the listener can report that it is no longer listening before accept observes cancellation.
         }
     }
+
+    internal static bool IsShutdownSocketError(SocketError error, CancellationToken cancellationToken)
+        => cancellationToken.IsCancellationRequested && error == SocketError.OperationAborted;
 }

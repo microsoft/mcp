@@ -41,10 +41,6 @@ try {
     # $postgresDatabaseName = $DeploymentOutputs['POSTGRESDATABASENAME']
     # $postgresConnectionString = $DeploymentOutputs['POSTGRESCONNECTIONSTRING']
 
-    $cosmosAccountName = $DeploymentOutputs['COSMOSACCOUNTNAME']
-    $cosmosDatabaseName = $DeploymentOutputs['COSMOSDATABASENAME']
-    $cosmosConnectionString = $DeploymentOutputs['COSMOSCONNECTIONSTRING']
-
     Write-Host "Web App: $webAppName (resource group: $webAppResourceGroup)" -ForegroundColor Green
 
     if ($sqlServerName) {
@@ -61,11 +57,6 @@ try {
     #     Write-Host "Postgres Server: $postgresServerName, Database: $postgresDatabaseName" -ForegroundColor Green
     #     Write-Host "Postgres Connection String: $postgresConnectionString" -ForegroundColor Green
     # }
-
-    if ($cosmosAccountName) {
-        Write-Host "Cosmos Account: $cosmosAccountName, Database: $cosmosDatabaseName" -ForegroundColor Green
-        Write-Host "Cosmos Connection String: $cosmosConnectionString" -ForegroundColor Green
-    }
 
     Write-Host "Deploying dummy ZIP file for Web App deployment testing..." -ForegroundColor Green
     $deploymentResult = az webapp deploy --resource-group $webAppResourceGroup --name $webAppName --src-path "$PSScriptRoot/helloworld.zip" --type zip

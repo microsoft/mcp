@@ -31,7 +31,7 @@ public sealed class MonitorCommandTests(ITestOutputHelper output, TestProxyFixtu
         EntityHealthState.Degraded.ToString(),
         EntityHealthState.Unhealthy.ToString(),
         EntityHealthState.Unknown.ToString(),
-        EntityHealthState.Deleted.ToString(),
+        "Deleted",
     ];
 
     private static readonly string[] s_sanitizedHeaders =
@@ -77,6 +77,7 @@ public sealed class MonitorCommandTests(ITestOutputHelper output, TestProxyFixtu
         new BodyKeySanitizer(new BodyKeySanitizerBody("$..resourceGroup")),
         new BodyKeySanitizer(new BodyKeySanitizerBody("$..displayName")),
         new BodyKeySanitizer(new BodyKeySanitizerBody("$..TimeZone")),
+        new BodyKeySanitizer(new BodyKeySanitizerBody("$..Owners")),
         new BodyKeySanitizer(new BodyKeySanitizerBody("$..customerId")
         {
             Value = EmptyGuid
@@ -181,12 +182,16 @@ public sealed class MonitorCommandTests(ITestOutputHelper output, TestProxyFixtu
 
         AssertErrorContains(searchResponse, "Analytics");
 
+        // The existing recording sanitizes all workspace names to the same value.
+        var workspaceId = TestMode == TestMode.Playback
+            ? Guid.Empty.ToString()
+            : GetLogSearchDeploymentOutput("logSearchWorkspaceCustomerId");
         var queryResult = await CallToolAsync(
             "monitor_workspace_log_query",
             new()
             {
                 { "subscription", Settings.SubscriptionId },
-                { "workspace", Settings.ResourceBaseName },
+                { "workspace", workspaceId },
                 { "table", table },
                 { "query", $"{table} | take 1" },
                 { "hours", 24 },

@@ -63,13 +63,14 @@ public sealed class RoleAssignmentListCommand(ILogger<RoleAssignmentListCommand>
         {
             if (!string.IsNullOrEmpty(options.Subscription))
             {
-                validationResult.Errors.Add(
-                    "Omit --subscription when --scope is a management group because management groups are outside subscriptions.");
+                const string message = "Omit --subscription when --scope is a management group because management groups are outside subscriptions.";
+                validationResult.AddError(message, message);
             }
         }
         else if (string.IsNullOrEmpty(options.Subscription))
         {
-            validationResult.Errors.Add("Missing Required options: --subscription");
+            const string message = "Missing Required options: --subscription";
+            validationResult.AddError(message, message);
         }
     }
 

@@ -20,7 +20,8 @@ public abstract class SubscriptionCommand<
 
         if (string.IsNullOrEmpty(options.Subscription))
         {
-            validationResult.Errors.Add("Missing Required options: --subscription");
+            const string message = "Missing Required options: --subscription";
+            validationResult.AddError(message, message);
         }
     }
 

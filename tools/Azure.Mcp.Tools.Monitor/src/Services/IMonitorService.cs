@@ -13,7 +13,7 @@ public interface IMonitorService
         string subscription,
         string resourceId,
         string query,
-        string table,
+        string? table,
         int? hours = 24,
         int? limit = 20,
         string? tenant = null,
@@ -44,9 +44,10 @@ public interface IMonitorService
         string subscription,
         string workspace,
         string query,
-        string table,
+        string? table,
         int? hours = 24, int? limit = 20,
         string? tenant = null,
+        string? resourceGroup = null,
         CancellationToken cancellationToken = default);
 
     Task<List<string>> ListTableTypes(

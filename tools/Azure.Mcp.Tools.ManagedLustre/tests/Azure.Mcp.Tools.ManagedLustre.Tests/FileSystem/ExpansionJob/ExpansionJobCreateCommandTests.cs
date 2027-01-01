@@ -121,8 +121,7 @@ public class ExpansionJobCreateCommandTests : SubscriptionCommandUnitTestsBase<E
 
             Command.ValidateOptions(options, validationResult);
 
-            Assert.Contains(validationResult.Errors, error =>
-                error.Contains("finite value greater than zero", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains("finite value greater than zero", validationResult.GetErrorMessage('\n'), StringComparison.OrdinalIgnoreCase);
         }
     }
 

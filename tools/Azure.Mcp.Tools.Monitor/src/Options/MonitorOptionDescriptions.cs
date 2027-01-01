@@ -6,7 +6,7 @@ namespace Azure.Mcp.Tools.Monitor.Options;
 internal static class MonitorOptionDescriptions
 {
     internal const string Workspace = "The Log Analytics workspace ID or name. This can be either the unique identifier (GUID) or the display name of your workspace.";
-    internal const string Table = "The name of the table to query. This is the specific table within the workspace.";
+    internal const string Table = "The name of the table to query (for example 'AppTraces'). Required only when query is a predefined query name ('recent' or 'errors'); a custom KQL query names its own table.";
     internal const string Query = "The KQL query to execute against the Log Analytics workspace. You can use predefined queries by name:\n" +
                                               "- 'recent': Shows most recent logs ordered by TimeGenerated\n" +
                                               "- 'errors': Shows error-level logs ordered by TimeGenerated\n" +

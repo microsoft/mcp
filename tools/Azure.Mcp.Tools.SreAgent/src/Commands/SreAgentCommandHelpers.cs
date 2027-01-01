@@ -101,6 +101,21 @@ internal static class SreAgentCommandHelpers
         return value;
     }
 
+    /// <summary>
+    /// Determines whether <paramref name="value"/> is an absolute <c>https</c> URI with a host and no
+    /// embedded user info (which would otherwise be persisted and echoed back in plain text).
+    /// </summary>
+    /// <param name="value">The URI string to check.</param>
+    /// <param name="allowQueryAndFragment">Whether a query string or fragment is permitted.</param>
+    internal static bool IsValidHttpsUri(string? value, bool allowQueryAndFragment)
+    {
+        return Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+            uri.Scheme == Uri.UriSchemeHttps &&
+            !string.IsNullOrEmpty(uri.Host) &&
+            string.IsNullOrEmpty(uri.UserInfo) &&
+            (allowQueryAndFragment || (string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment)));
+    }
+
     internal static SreAgentThreadCreateRequest CreateThreadRequest(string message, string agentName)
     {
         var (userId, displayName) = GetUser();

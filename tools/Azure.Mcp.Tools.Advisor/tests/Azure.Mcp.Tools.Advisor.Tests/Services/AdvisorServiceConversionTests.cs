@@ -10,6 +10,18 @@ namespace Azure.Mcp.Tools.Advisor.Tests.Services;
 
 public class AdvisorServiceConversionTests
 {
+    [Fact]
+    public void Recommendation_PreservesWireOrderNestedNamesAndNullOmission()
+    {
+        const string json = """
+            {"id":"rec-id","name":"rec","type":"Microsoft.Advisor/recommendations","properties":{"category":"Cost","shortDescription":{"problem":"Unused resource","solution":"Remove it"},"resourceMetadata":{"resourceId":"resource-id"}},"subscriptionName":"subscription"}
+            """;
+        var recommendation = JsonSerializer.Deserialize(json, Commands.AdvisorJsonContext.Default.Recommendation);
+
+        Assert.NotNull(recommendation);
+        Assert.Equal(json, JsonSerializer.Serialize(recommendation, Commands.AdvisorJsonContext.Default.Recommendation));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -332,7 +344,9 @@ public class AdvisorServiceConversionTests
             result.Properties.ScoreChangedAt);
         Assert.NotNull(result.Properties.Savings);
         Assert.Equal("USD", result.Properties.Savings!.Value.GetProperty("providerCurrency").GetString());
+        Assert.Equal("EUR", result.Properties.Savings.Value.GetProperty("billingCurrency").GetString());
         Assert.Equal(40, result.Properties.Savings.Value.GetProperty("retail").GetProperty("estimatedRollupSavings").GetInt32());
+        Assert.Equal(50, result.Properties.Savings.Value.GetProperty("contracted").GetProperty("realizedRollupSavings").GetInt32());
 
         var serialized = JsonSerializer.Serialize(
             result,

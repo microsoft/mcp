@@ -6,8 +6,8 @@ using Azure.Mcp.Tools.ContainerApps.Commands.ContainerApp;
 
 namespace Azure.Mcp.Tools.ContainerApps.Commands;
 
-[JsonSerializable(typeof(ContainerAppListCommand.ContainerAppListCommandResult))]
 [JsonSerializable(typeof(Models.ContainerAppInfo))]
+[JsonSerializable(typeof(ContainerAppListCommand.ContainerAppListCommandResult))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

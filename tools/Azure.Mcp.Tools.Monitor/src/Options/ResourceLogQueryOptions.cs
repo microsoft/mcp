@@ -18,7 +18,7 @@ public sealed class ResourceLogQueryOptions : ISubscriptionOption
     public int? Limit { get; set; }
 
     [Option(Description = MonitorOptionDescriptions.Table)]
-    public required string Table { get; set; }
+    public string? Table { get; set; }
 
     [Option(Description = "The Azure Resource ID to query logs. Example: /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ws>")]
     public required string ResourceId { get; set; }

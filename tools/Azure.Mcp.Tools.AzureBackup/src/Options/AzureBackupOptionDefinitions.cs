@@ -7,7 +7,7 @@ namespace Azure.Mcp.Tools.AzureBackup.Options;
 
 public static class AzureBackupOptionDefinitions
 {
-    internal const string Vault = "The name of the backup vault (Recovery Services vault or Backup vault).";
+    internal const string Vault = "The name of the backup vault (Recovery Services vault or Backup vault). A full vault resource ID is also accepted; its resource group, subscription, and vault type must match the other options when they are supplied.";
     internal const string ContainerListAvailableFilter = "OData filter passed to the protectableContainers API. Defaults to \"backupManagementType eq 'AzureStorage'\" to list Azure File share storage accounts available for registration.";
     internal const string ContainerStorageAccount = "Optional storage account name or fully qualified ARM resource ID used to filter available Azure File share containers. Cannot be used with a non-AzureStorage --filter.";
     internal const string ContainerRegisterStorageAccount = "The Azure Storage account to register as an Azure File share backup container. Accepts a bare account name (assumed to live in the vault --resource-group) or a fully qualified ARM resource ID (e.g., '/subscriptions/.../providers/Microsoft.Storage/storageAccounts/{name}').";
@@ -17,7 +17,7 @@ public static class AzureBackupOptionDefinitions
     internal const string VaultType = "The type of backup vault: 'rsv' (Recovery Services vault) or 'dpp' (Backup vault / Data Protection). Auto-detected if omitted for existing vaults.";
     internal const string VaultExpand = "Comma-separated list of extra vault posture fields to include in 'vault get' output. Supported values: 'security' (encryption key URI and cross-region restore state; DPP vaults additionally return encryption state — RSV vaults omit it because the vault GET API does not return an explicit encryption state field), 'mua' (MUA / Resource Guard link), 'all'. Omit to preserve the default (unexpanded) response shape and avoid extra Resource Guard API calls.";
     internal const string ProtectedItem = "The name of the protected item or backup instance.";
-    internal const string Container = "The RSV protection container name. Only applicable for Recovery Services vaults.";
+    internal const string Container = "The RSV protection container name (for example, 'IaasVMContainer;iaasvmcontainerv2;{resource-group};{vm-name}'). Only applicable for Recovery Services vaults. For 'protecteditem get' and 'recoverypoint get', a VM or storage account name is also accepted and is resolved to the full container name.";
     internal const string ContainerGetContainer = "The RSV protection container name to look up (e.g., 'StorageContainer;Storage;{resource-group};{storage-account}' for Azure File share containers or 'IaasVMContainer;iaasvmcontainerv2;{resource-group};{vm-name}' for IaaS VM containers). Mutually exclusive with --storage-account.";
     internal const string ContainerGetStorageAccount = "The Azure Storage account name or ARM resource ID to look up. When a bare account name is provided, the storage account is assumed to live in the vault resource group specified by --resource-group. For an ARM resource ID, the storage account resource group is read from the ID and may differ from the vault resource group. The RSV protection container name is derived automatically. Mutually exclusive with --container.";
     internal const string BackupManagementType = "Backup management type to discover. Allowed: 'AzureStorage' (default, for Azure File shares), 'AzureIaasVM' (Azure VMs), or 'AzureWorkload' (in-guest workloads such as SQL and SAP).";
@@ -34,7 +34,8 @@ public static class AzureBackupOptionDefinitions
     // Distinct from the policy-create/protect WorkloadType above, which also covers DPP workloads.
     internal const string ProtectableItemWorkloadType = $"Filter by workload type. Supported values (case-insensitive): {WorkloadTypeNormalizer.SupportedTokensDescription}.";
     public const string WorkloadTypeName = "workload-type";
-    internal const string DailyRetentionDays = "Daily recovery point retention in days. Defaults to datasource-specific value if omitted.";
+    internal const string DailyRetentionDays = "Daily recovery point retention in days (Azure VM: 7-9999). Defaults to datasource-specific value if omitted.";
+    public const string DailyRetentionDaysName = "daily-retention-days";
 
     // Policy create  -  common schedule flags (new in policy create overhaul)
     public const string ScheduleFrequencyName = "schedule-frequency";

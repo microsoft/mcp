@@ -347,6 +347,41 @@
                 }
             }
         },
+        "SQLDatabaseComputeSettings": {
+            "description": "The compute settings for a SQL database.",
+            "type": "object",
+            "required": ["maxVCores", "supportedMaxVCores"],
+            "properties": {
+                "maxVCores": {
+                    "description": "The current maximum vCore ceiling that is fully enforced across the SQL database compute components.",
+                    "type": "integer",
+                    "format": "int32",
+                    "readOnly": true
+                },
+                "supportedMaxVCores": {
+                    "description": "The non-empty list of maximum vCore target values supported by this SQL database.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "readOnly": true
+                }
+            }
+        },
+        "ResizeSQLDatabaseComputeRequest": {
+            "description": "The request payload for resizing SQL database compute.",
+            "type": "object",
+            "required": ["maxVCores"],
+            "properties": {
+                "maxVCores": {
+                    "description": "The target maximum vCore ceiling, which must be one of the values returned in `supportedMaxVCores` for the SQL database.",
+                    "type": "integer",
+                    "format": "int32",
+                    "readOnly": false
+                }
+            }
+        },
         "SqlDatabaseAuditSettings": {
             "type": "object",
             "description": "The current state of audit settings for a database.",

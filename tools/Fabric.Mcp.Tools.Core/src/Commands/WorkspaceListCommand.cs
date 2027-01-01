@@ -57,11 +57,11 @@ public sealed class WorkspaceListCommand(
         base.ValidateOptions(options, validationResult);
         if (!WorkspaceListInputValidator.TryNormalizeRoles(options.Roles, out _))
         {
-            validationResult.Errors.Add(WorkspaceListInputValidator.RolesError);
+            validationResult.AddError(WorkspaceListInputValidator.RolesError, WorkspaceListInputValidator.RolesError);
         }
         if (!WorkspaceListInputValidator.IsValidContinuationToken(options.ContinuationToken))
         {
-            validationResult.Errors.Add(WorkspaceListInputValidator.ContinuationTokenError);
+            validationResult.AddError(WorkspaceListInputValidator.ContinuationTokenError, WorkspaceListInputValidator.ContinuationTokenError);
         }
     }
 

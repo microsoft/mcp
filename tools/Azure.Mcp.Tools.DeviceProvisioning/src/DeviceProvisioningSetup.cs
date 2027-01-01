@@ -1,6 +1,8 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using Azure.Mcp.Tools.DeviceProvisioning.Commands.Device;
+using Azure.Mcp.Tools.DeviceProvisioning.Commands.Onboarding;
 using Azure.Mcp.Tools.DeviceProvisioning.Commands.Service;
 using Azure.Mcp.Tools.DeviceProvisioning.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,8 +19,13 @@ public class DeviceProvisioningSetup : IAreaSetup
 
     public void ConfigureServices(IServiceCollection services)
     {
+        services.AddHttpClient();
         services.AddSingleton<IDeviceProvisioningService, DeviceProvisioningService>();
+        services.AddSingleton<IDeviceProvisioningOnboardingService, DeviceProvisioningOnboardingService>();
+        services.AddSingleton<DeviceProvisioningDeviceDiagnoseCommand>();
         services.AddSingleton<DeviceProvisioningServiceGetCommand>();
+        services.AddSingleton<DeviceProvisioningOnboardingStatusCommand>();
+        services.AddSingleton<DeviceProvisioningOnboardingValidateCommand>();
     }
 
     public CommandGroup RegisterCommands(IServiceProvider serviceProvider)
@@ -34,7 +41,19 @@ public class DeviceProvisioningSetup : IAreaSetup
         deviceProvisioning.AddSubGroup(service);
         service.AddCommand<DeviceProvisioningServiceGetCommand>(serviceProvider);
 
+        var device = new CommandGroup(
+            "device",
+            "Diagnose Azure Device Provisioning Service device registration state.");
+        deviceProvisioning.AddSubGroup(device);
+        device.AddCommand<DeviceProvisioningDeviceDiagnoseCommand>(serviceProvider);
+
+        var onboarding = new CommandGroup(
+            "onboarding",
+            "Validate onboarding configuration and verify provisioning status.");
+        deviceProvisioning.AddSubGroup(onboarding);
+        onboarding.AddCommand<DeviceProvisioningOnboardingStatusCommand>(serviceProvider);
+        onboarding.AddCommand<DeviceProvisioningOnboardingValidateCommand>(serviceProvider);
+
         return deviceProvisioning;
     }
 }
-

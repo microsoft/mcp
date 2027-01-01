@@ -1,0 +1,47 @@
+{
+  "title": "Get a page of job instance lineage",
+  "parameters": {
+    "workspaceId": "8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30",
+    "lakehouseId": "3a1b9c7d-5e2f-4a8b-9d6c-1f0e7b2a4c58",
+    "jobInstanceId": "6d2f8a41-7c93-4b0e-8f15-2a9c6b3d1e07",
+    "orderBy": "durationMs desc"
+  },
+  "responses": {
+    "200": {
+      "body": {
+        "value": [
+          {
+            "nodeType": "MaterializedLakeView",
+            "fullyQualifiedName": "SalesWorkspace.SalesLakehouse.sales.orders",
+            "lakehouseReference": {
+              "referenceType": "ById",
+              "workspaceId": "8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30",
+              "itemId": "3a1b9c7d-5e2f-4a8b-9d6c-1f0e7b2a4c58"
+            },
+            "schemaName": "sales",
+            "name": "orders",
+            "upstream": [
+              {
+                "nodeType": "DeltaTable",
+                "fullyQualifiedName": "SalesWorkspace.SalesLakehouse.raw.ordersDelta",
+                "lakehouseReference": {
+                  "referenceType": "ById",
+                  "workspaceId": "8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30",
+                  "itemId": "3a1b9c7d-5e2f-4a8b-9d6c-1f0e7b2a4c58"
+                }
+              }
+            ],
+            "authoringLanguage": "Sql",
+            "matchesFilter": true,
+            "status": "Completed",
+            "startedDateTime": "2026-08-13T09:15:22Z",
+            "endedDateTime": "2026-08-13T09:15:58Z",
+            "durationMs": 36000
+          }
+        ],
+        "continuationToken": "eyJwYWdlIjoyfQ==",
+        "continuationUri": "https://api.fabric.microsoft.com/v1/workspaces/8f5c0e2a-1b3d-4a5e-9c7f-2d6b8a1e4f30/lakehouses/3a1b9c7d-5e2f-4a8b-9d6c-1f0e7b2a4c58/jobs/refreshMaterializedLakeViews/instances/6d2f8a41-7c93-4b0e-8f15-2a9c6b3d1e07/lineage?continuationToken=eyJwYWdlIjoyfQ%3D%3D"
+      }
+    }
+  }
+}

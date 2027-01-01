@@ -40,7 +40,8 @@ public sealed class RecoveryJobResumeCommand(
         RecoveryJobValidation.ValidateName(options.RecoveryJob, validationResult);
         if (options.Description?.Length > 100)
         {
-            validationResult.Errors.Add("--description must not exceed 100 characters.");
+            const string message = "--description must not exceed 100 characters.";
+            validationResult.AddError(message, message);
         }
     }
 

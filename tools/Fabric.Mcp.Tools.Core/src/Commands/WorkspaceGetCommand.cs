@@ -51,7 +51,8 @@ public sealed class WorkspaceGetCommand(
 
         if (!Guid.TryParse(options.WorkspaceId, out var workspaceId) || workspaceId == Guid.Empty)
         {
-            validationResult.Errors.Add("--workspace-id must be a nonempty UUID.");
+            const string message = "--workspace-id must be a nonempty UUID.";
+            validationResult.AddError(message, message);
         }
     }
 

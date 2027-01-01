@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Net;
+using System.Text.Json;
 using Azure.Mcp.Tests.Commands;
 using Azure.Mcp.Tools.ServiceFabric.Commands;
 using Azure.Mcp.Tools.ServiceFabric.Commands.ManagedCluster;
@@ -110,6 +111,19 @@ public class ManagedClusterNodeTypeRestartCommandTests : SubscriptionCommandUnit
 
         var result = ValidateAndDeserializeResponse(response, ServiceFabricJsonContext.Default.ManagedClusterNodeTypeRestartCommandResult);
 
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            response.Results!.Write(writer);
+        }
+        using var document = JsonDocument.Parse(stream.ToArray());
+        var root = document.RootElement;
+        Assert.False(root.TryGetProperty("response", out _));
+        var serializedResponse = root.GetProperty("Response");
+        Assert.Equal(202, serializedResponse.GetProperty("statusCode").GetInt32());
+        Assert.Equal(expectedResponse.AsyncOperationUrl, serializedResponse.GetProperty("asyncOperationUrl").GetString());
+        Assert.Equal(expectedResponse.Location, serializedResponse.GetProperty("location").GetString());
+
         Assert.Equal(202, result.Response.StatusCode);
         Assert.Equal(expectedResponse.AsyncOperationUrl, result.Response.AsyncOperationUrl);
         Assert.Equal(expectedResponse.Location, result.Response.Location);
@@ -177,6 +191,17 @@ public class ManagedClusterNodeTypeRestartCommandTests : SubscriptionCommandUnit
 
         // Assert
         var result = ValidateAndDeserializeResponse(response, ServiceFabricJsonContext.Default.ManagedClusterNodeTypeRestartCommandResult);
+
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            response.Results!.Write(writer);
+        }
+        using var document = JsonDocument.Parse(stream.ToArray());
+        var serializedResponse = document.RootElement.GetProperty("Response");
+        Assert.Equal(202, serializedResponse.GetProperty("statusCode").GetInt32());
+        Assert.False(serializedResponse.TryGetProperty("asyncOperationUrl", out _));
+        Assert.False(serializedResponse.TryGetProperty("location", out _));
 
         Assert.Equal(202, result.Response.StatusCode);
     }

@@ -59,8 +59,8 @@ public sealed class ProtectedItemUpdateProtectionCommand(ILogger<ProtectedItemUp
 
         if (!hasPolicy && !hasDiskChange)
         {
-            validationResult.Errors.Add(
-                "At least one of --policy, --disk-list-setting, --disks-list, or --exclude-all-data-disks must be provided.");
+            const string message = "At least one of --policy, --disk-list-setting, --disks-list, or --exclude-all-data-disks must be provided.";
+            validationResult.AddError(message, message);
         }
     }
 

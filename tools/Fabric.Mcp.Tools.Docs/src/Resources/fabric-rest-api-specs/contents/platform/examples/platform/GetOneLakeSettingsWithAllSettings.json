@@ -25,7 +25,11 @@
         "lifecycle": {
           "defaultTier": "Cool",
           "policy": "Active",
-          "accessTimeTracking": "Enabled"
+          "accessTimeTracking": true
+        },
+        "fileSoftDelete": {
+          "status": "Enabled",
+          "retentionPeriodInDays": 7
         }
       }
     }

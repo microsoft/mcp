@@ -1,10 +1,10 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Globalization;
 using System.Text.Json;
 using Azure.Core;
 using Azure.Mcp.Core.Services.Azure;
-using Azure.Mcp.Tools.AppService.Commands;
 using Azure.Mcp.Tools.AppService.Commands.Webapp;
 using Azure.Mcp.Tools.AppService.Commands.Webapp.Settings;
 using Azure.Mcp.Tools.AppService.Models;
@@ -456,10 +456,22 @@ public class AppServiceService(IAzureService azureService, ILogger<AppServiceSer
             throw new InvalidOperationException($"Unexpected response format: 'properties' property is missing.");
         }
 
-        var dataset = JsonSerializer.Deserialize(properties.GetProperty("dataset"), AppServiceJsonContext.Default.IListDiagnosticDataset)!;
+        JsonElement dataset = properties.GetProperty("dataset");
+        List<DetectorDataset> datasets = [];
+        if (dataset.ValueKind != JsonValueKind.Null)
+        {
+            // Keep the ARM payloads intact, including numeric rendering types and detector-specific settings.
+            foreach (JsonElement entry in dataset.EnumerateArray())
+            {
+                datasets.Add(new(CloneOptionalProperty(entry, "table"), CloneOptionalProperty(entry, "renderingProperties")));
+            }
+        }
         var detector = MapToDetectorDetails(properties.GetProperty("metadata"));
 
-        return new(dataset, detector);
+        return new(datasets, detector);
+
+        static JsonElement? CloneOptionalProperty(JsonElement entry, string name)
+            => entry.TryGetProperty(name, out JsonElement value) && value.ValueKind != JsonValueKind.Null ? value.Clone() : null;
     }
 
     private string GetDetectorsEndpoint(string subscriptionId, string resourceGroupName, string siteName, string? detectorName = null)
@@ -474,6 +486,27 @@ public class AppServiceService(IAzureService azureService, ILogger<AppServiceSer
             AzureCloudConfiguration.AzureCloud.AzureUSGovernmentCloud => $"https://management.usgovcloudapi.net/{subscriptionPath}",
             _ => $"https://management.azure.com/{subscriptionPath}"
         };
+    }
+
+    internal static string BuildDetectorTimeRangeQuery(DateTimeOffset? startTime, DateTimeOffset? endTime, string? interval)
+    {
+        // Detector time parameters are interpreted as UTC and must use a 24-hour clock.
+        const string TimeFormat = "yyyy-MM-ddTHH:mm";
+        var query = string.Empty;
+        if (endTime != null)
+        {
+            query += $"&endTime={endTime.Value.ToUniversalTime().ToString(TimeFormat, CultureInfo.InvariantCulture)}";
+        }
+        if (startTime != null)
+        {
+            query += $"&startTime={startTime.Value.ToUniversalTime().ToString(TimeFormat, CultureInfo.InvariantCulture)}";
+        }
+        if (interval != null)
+        {
+            query += $"&interval={Uri.EscapeDataString(interval)}";
+        }
+
+        return query;
     }
 
     private async Task<T> CallDetectorsAsync<T>(
@@ -493,18 +526,7 @@ public class AppServiceService(IAzureService azureService, ILogger<AppServiceSer
         {
             // Only append endTime, startTime, and interval when detectorName isn't null.
             // This method is used by both the detector listing and detector diagnose functionality, and those parameters are only relevant for the latter.
-            if (endTime != null)
-            {
-                uriString += $"&endTime={endTime?.ToString("yyyy-MM-ddThh:mm")}";
-            }
-            if (startTime != null)
-            {
-                uriString += $"&startTime={startTime?.ToString("yyyy-MM-ddThh:mm")}";
-            }
-            if (interval != null)
-            {
-                uriString += $"&interval={interval}";
-            }
+            uriString += BuildDetectorTimeRangeQuery(startTime, endTime, interval);
         }
         var httpRequest = new HttpRequestMessage(HttpMethod.Get, uriString);
         var scopes = new string[]
@@ -514,7 +536,7 @@ public class AppServiceService(IAzureService azureService, ILogger<AppServiceSer
         var clientRequestId = "AzMcp" + Guid.NewGuid().ToString();
         var tokenRequestContext = new TokenRequestContext(scopes, clientRequestId);
 
-        var tokenCredential = await AzureService.GetTokenCredentialAsync(tenant, cancellationToken: cancellationToken);
+        var tokenCredential = await GetCredential(tenant, cancellationToken);
         var accessToken = await tokenCredential.GetTokenAsync(tokenRequestContext, cancellationToken);
         httpRequest.Headers.Authorization = new("bearer", accessToken.Token);
         httpRequest.Headers.Add("User-Agent", UserAgent);

@@ -1,20 +1,15 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using System.Text.Json.Serialization;
-
 namespace Azure.Mcp.Tools.BicepSchema.Services.ResourceProperties.Entities;
 
 public class DiscriminatedObjectTypeEntity : ComplexType
 {
-    [JsonPropertyName("baseProperties")]
     public List<PropertyInfo> BaseProperties { get; init; } = [];
 
 
-    [JsonPropertyName("elements")]
     public List<ComplexType> Elements { get; init; } = [];
 
-    [JsonPropertyName("discriminator")]
     public required string Discriminator { get; init; }
 
     public override bool Equals(object? obj) =>

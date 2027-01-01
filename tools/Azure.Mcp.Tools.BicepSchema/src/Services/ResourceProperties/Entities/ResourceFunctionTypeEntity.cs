@@ -7,16 +7,13 @@ namespace Azure.Mcp.Tools.BicepSchema.Services.ResourceProperties.Entities;
 
 public class ResourceFunctionTypeEntity : ComplexType
 {
-    [JsonPropertyName("resourceType")]
     public required string ResourceType { get; init; }
 
-    [JsonPropertyName("apiVersion")]
     public required string ApiVersion { get; init; }
 
-    [JsonPropertyName("inputType")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? InputType { get; init; }
 
-    [JsonPropertyName("outputType")]
     public required string OutputType { get; init; }
 
     public override bool Equals(object? obj) =>

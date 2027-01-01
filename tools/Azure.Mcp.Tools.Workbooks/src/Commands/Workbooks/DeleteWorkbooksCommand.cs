@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
+using System.Text.Json.Serialization;
 using Azure.Mcp.Tools.Workbooks.Models;
 using Azure.Mcp.Tools.Workbooks.Options.Workbook;
 using Azure.Mcp.Tools.Workbooks.Services;
@@ -42,7 +43,8 @@ public sealed class DeleteWorkbooksCommand(ILogger<DeleteWorkbooksCommand> logge
         base.ValidateOptions(options, validationResult);
         if (options.WorkbookIds == null || options.WorkbookIds.Length == 0)
         {
-            validationResult.Errors.Add("At least one workbook ID is required");
+            const string message = "At least one workbook ID is required";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -68,5 +70,7 @@ public sealed class DeleteWorkbooksCommand(ILogger<DeleteWorkbooksCommand> logge
         return context.Response;
     }
 
-    public sealed record DeleteWorkbooksCommandResult(List<string> Succeeded, List<WorkbookError> Errors);
+    public sealed record DeleteWorkbooksCommandResult(
+        [property: JsonPropertyName("Succeeded")] List<string> Succeeded,
+        [property: JsonPropertyName("Errors")] List<WorkbookError> Errors);
 }

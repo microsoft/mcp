@@ -4,19 +4,32 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Mcp.Core.Areas.Server;
 using Microsoft.Mcp.Core.Areas.Server.Commands.Discovery;
-using Microsoft.Mcp.Core.Helpers;
+using Microsoft.Mcp.Core.Areas.Server.Models;
 using NSubstitute;
 
 namespace Azure.Mcp.Core.Tests;
 
-public class RegistryDiscoveryStrategyHelper
+public static class RegistryDiscoveryStrategyHelper
 {
     public static RegistryDiscoveryStrategy CreateStrategy(ServerRuntimeConfiguration? configuration = null)
     {
         var serverConfiguration = Microsoft.Extensions.Options.Options.Create(configuration ?? new ServerRuntimeConfiguration());
         var logger = Substitute.For<ILogger<RegistryDiscoveryStrategy>>();
         var httpClientFactory = Substitute.For<IHttpClientFactory>();
-        var registryRoot = RegistryServerHelper.GetRegistryRoot(typeof(Server.Program).Assembly, "Azure.Mcp.Server.Resources.registry.json");
-        return new(serverConfiguration, logger, httpClientFactory, registryRoot!);
+        return new(serverConfiguration, logger, httpClientFactory, CreateRegistry());
     }
+
+    public static RegistryRoot CreateRegistry() => new()
+    {
+        Servers = new()
+        {
+            ["documentation"] = new()
+            {
+                Name = "documentation",
+                Url = "https://example.com/mcp",
+                Description = "Microsoft documentation test server",
+                Title = "Test documentation"
+            }
+        }
+    };
 }

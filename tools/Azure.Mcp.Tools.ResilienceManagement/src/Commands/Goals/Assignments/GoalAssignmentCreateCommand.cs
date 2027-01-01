@@ -33,7 +33,8 @@ public sealed class GoalAssignmentCreateCommand(
         base.ValidateOptions(options, validationResult);
         if (options.RequireZonalResiliency is not true)
         {
-            validationResult.Errors.Add("The Goals service requires --require-zonal-resiliency true when creating an assignment.");
+            const string message = "The Goals service requires --require-zonal-resiliency true when creating an assignment.";
+            validationResult.AddError(message, message);
         }
 
         GoalAssignmentValidation.ValidateServiceLevelResourceIds(options.ServiceLevelResourceIds, options.ServiceGroup, validationResult);

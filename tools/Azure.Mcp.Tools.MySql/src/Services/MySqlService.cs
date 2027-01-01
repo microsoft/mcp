@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 using System.Security;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Azure.Mcp.Core.Services.Azure;
 using Azure.Mcp.Tools.MySql.Commands;
@@ -167,7 +168,7 @@ public sealed class MySqlService(IAzureService azureService)
             Database = database,
             UserID = user,
             Password = password,
-            SslMode = MySqlSslMode.Required
+            SslMode = MySqlSslMode.VerifyFull // See: https://mysqlconnector.net/connection-options/#SslMode
         };
         return builder.ConnectionString;
     }
@@ -439,12 +440,19 @@ public sealed class MySqlService(IAzureService azureService)
 
     public class ServerConfigGetResult
     {
+        [JsonPropertyName("ServerName")]
         public string? ServerName { get; set; }
+        [JsonPropertyName("Location")]
         public string? Location { get; set; }
+        [JsonPropertyName("Version")]
         public string? Version { get; set; }
+        [JsonPropertyName("SKU")]
         public string? SKU { get; set; }
+        [JsonPropertyName("StorageSizeGB")]
         public int? StorageSizeGB { get; set; }
+        [JsonPropertyName("BackupRetentionDays")]
         public int? BackupRetentionDays { get; set; }
+        [JsonPropertyName("GeoRedundantBackup")]
         public string? GeoRedundantBackup { get; set; }
     }
 }

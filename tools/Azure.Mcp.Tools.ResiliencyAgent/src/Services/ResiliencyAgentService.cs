@@ -175,7 +175,7 @@ public sealed class ResiliencyAgentService : IResiliencyAgentService
         if (result.TryGetProperty("status", out JsonElement statusElement)
             && statusElement.TryGetProperty("message", out JsonElement statusMessage))
         {
-            reply = ReadTextParts(statusMessage);
+            reply = AzurePortalMarkdownLinkNormalizer.Normalize(ReadTextParts(statusMessage));
         }
 
         List<AgentArtifact> artifacts = [];
@@ -298,7 +298,8 @@ public sealed class ResiliencyAgentService : IResiliencyAgentService
     /// </summary>
     internal static IEnumerable<AgentArtifact> ReadArtifact(JsonElement artifact)
     {
-        string name = ReadString(artifact, "name") ?? "artifact";
+        string? artifactName = ReadString(artifact, "name");
+        string name = artifactName ?? "artifact";
         string? description = ReadString(artifact, "description");
 
         // The agent tags each artifact with the family it belongs to - arm, bicep, terraform - which is
@@ -306,10 +307,12 @@ public sealed class ResiliencyAgentService : IResiliencyAgentService
         string? format = artifact.TryGetProperty("metadata", out JsonElement artifactMetadata)
             ? ReadString(artifactMetadata, "type")
             : null;
-
+        string? templateFileName = artifactMetadata.ValueKind == JsonValueKind.Object
+            ? ReadString(artifactMetadata, "templateFileName")
+            : null;
         if (!artifact.TryGetProperty("parts", out JsonElement parts) || parts.ValueKind != JsonValueKind.Array)
         {
-            return [new AgentArtifact(name, description, null, null, format)];
+            return [new AgentArtifact(name, description, null, null, format, KnownArtifactFamily(name))];
         }
 
         List<AgentArtifact> decoded = [];
@@ -318,43 +321,103 @@ public sealed class ResiliencyAgentService : IResiliencyAgentService
             switch (ReadString(part, "kind"))
             {
                 case "file" when part.TryGetProperty("file", out JsonElement file):
+                    string fileName = ReadString(file, "name") ?? name;
+                    string mimeType = ReadString(file, "mimeType") ?? "text/plain";
+                    string? content = DecodeFile(file);
+                    if (string.Equals(mimeType, "text/markdown", StringComparison.OrdinalIgnoreCase))
+                    {
+                        content = AzurePortalMarkdownLinkNormalizer.Normalize(content);
+                    }
+
                     decoded.Add(new AgentArtifact(
-                        ReadString(file, "name") ?? name,
+                        fileName,
                         description,
-                        ReadString(file, "mimeType") ?? "text/plain",
-                        DecodeFile(file),
-                        format));
+                        mimeType,
+                        content,
+                        format,
+                        KnownArtifactFamily(fileName)));
                     break;
 
                 case "text":
                     {
                         string text = ReadString(part, "text") ?? string.Empty;
-                        List<AgentArtifact>? envelope = UnpackFileEnvelope(text, description, format);
+                        List<AgentArtifact>? envelope = UnpackFileEnvelope(
+                            text,
+                            description,
+                            format);
                         if (envelope is not null)
                         {
-                            decoded.AddRange(envelope);
+                            decoded.AddRange(envelope.Select(item =>
+                                item with { Family = item.Family ?? KnownArtifactFamily(item.Name) }));
                         }
                         else
                         {
-                            decoded.Add(new AgentArtifact(name, description, "text/markdown", text, format));
+                            decoded.Add(new AgentArtifact(
+                                templateFileName ?? name,
+                                description,
+                                TextArtifactMimeType(format),
+                                text,
+                                format,
+                                KnownArtifactFamily(templateFileName ?? name)));
                         }
 
                         break;
                     }
 
                 case "data" when part.TryGetProperty("data", out JsonElement data):
-                    decoded.Add(new AgentArtifact(
-                        name,
-                        description,
-                        "text/markdown",
-                        TranscodeDataToMarkdown(data),
-                        format));
+                    AgentArtifact rendered =
+                        StructuredArtifactMarkdownRenderer.Render(artifactName, description, format, data)
+                        ?? new AgentArtifact(
+                            name,
+                            description,
+                            "text/markdown",
+                            TranscodeDataToMarkdown(data),
+                            format,
+                            StructuredArtifactFamily(name, data));
+                    decoded.Add(rendered);
                     break;
             }
         }
 
         return decoded.Count > 0 ? decoded : [new AgentArtifact(name, description, null, null, format)];
     }
+
+    private static string StructuredArtifactFamily(string name, JsonElement data)
+    {
+        string? artifactType = ReadString(data, "resiliencyAgentArtifactType");
+        return string.Equals(artifactType, "GetZonalPosture", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(artifactType, "CheckPrerequisites", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(artifactType, "SetZonalPosture", StringComparison.OrdinalIgnoreCase)
+            || KnownArtifactFamily(name) is not null
+            ? "zonal-resiliency"
+            : "structured-data";
+    }
+
+    private static string? KnownArtifactFamily(string name)
+    {
+        if (name.StartsWith("Zone-Resilient ", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("EnableZonalResiliency-", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("CreateZonallyResilientResource-", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("SG-assessment-report-", StringComparison.OrdinalIgnoreCase))
+        {
+            return "zonal-resiliency";
+        }
+
+        return name.StartsWith("AzureBackup", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("RetriggerSelectedFailedBackups", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("DeleteVault-", StringComparison.OrdinalIgnoreCase)
+                ? "data-resiliency"
+                : string.Equals(name, "FullList.md", StringComparison.OrdinalIgnoreCase)
+                    ? "stay-resilient"
+                : null;
+    }
+
+    private static string TextArtifactMimeType(string? format) =>
+        string.Equals(format, "bicep", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(format, "terraform", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(format, "tf", StringComparison.OrdinalIgnoreCase)
+            ? "text/plain"
+            : "text/markdown";
 
     /// <summary>
     /// Renders a structured data part as readable Markdown without discarding unfamiliar JSON.
@@ -363,11 +426,6 @@ public sealed class ResiliencyAgentService : IResiliencyAgentService
     /// </summary>
     private static string TranscodeDataToMarkdown(JsonElement data)
     {
-        if (TryRenderZonalPosture(data, out string zonalPosture))
-        {
-            return zonalPosture;
-        }
-
         if (data.ValueKind != JsonValueKind.Object)
         {
             var single = new StringBuilder();
@@ -387,145 +445,6 @@ public sealed class ResiliencyAgentService : IResiliencyAgentService
         string markdown = builder.ToString().TrimEnd();
         return markdown.Length == 0 ? "_No data._" : markdown;
     }
-
-    private static bool TryRenderZonalPosture(JsonElement data, out string markdown)
-    {
-        markdown = string.Empty;
-
-        if (data.ValueKind != JsonValueKind.Object
-            || !string.Equals(
-                ReadString(data, "resiliencyAgentArtifactType"),
-                "GetZonalPosture",
-                StringComparison.OrdinalIgnoreCase)
-            || !data.TryGetProperty("summary", out JsonElement summary)
-            || summary.ValueKind != JsonValueKind.Object
-            || !TryReadNumber(summary, "totalResources", out string totalResources)
-            || !TryReadNumber(summary, "resilientResources", out string resilientResources)
-            || !TryReadNumber(summary, "nonResilientResources", out string nonResilientResources)
-            || !data.TryGetProperty("resources", out JsonElement resources)
-            || resources.ValueKind != JsonValueKind.Object)
-        {
-            return false;
-        }
-
-        List<ZonalPostureResource> rows = [];
-        foreach (JsonProperty resourceType in resources.EnumerateObject())
-        {
-            if (string.IsNullOrWhiteSpace(resourceType.Name)
-                || resourceType.Value.ValueKind != JsonValueKind.Array)
-            {
-                return false;
-            }
-
-            foreach (JsonElement resource in resourceType.Value.EnumerateArray())
-            {
-                if (resource.ValueKind != JsonValueKind.Object
-                    || ReadString(resource, "resourceId") is not string resourceId
-                    || string.IsNullOrWhiteSpace(resourceId)
-                    || ReadString(resource, "status") is not string status
-                    || string.IsNullOrWhiteSpace(status)
-                    || !TryNormalizeArmResourceId(resourceId, out string normalizedId, out string label))
-                {
-                    return false;
-                }
-
-                rows.Add(new ZonalPostureResource(label, resourceType.Name, status, normalizedId));
-            }
-        }
-
-        StringBuilder builder = new();
-        builder.AppendLine("# Zonal Posture Report");
-        builder.AppendLine();
-        builder.AppendLine("## Summary");
-        builder.AppendLine();
-        builder.AppendLine("| Total Resources | Resilient Resources | Non-Resilient Resources |");
-        builder.AppendLine("|---|---|---|");
-        builder.AppendLine($"| {totalResources} | {resilientResources} | {nonResilientResources} |");
-        builder.AppendLine();
-        builder.AppendLine("## Resources");
-        builder.AppendLine();
-        builder.AppendLine("| Resource | Resource Type | Status |");
-        builder.AppendLine("|---|---|---|");
-
-        foreach (ZonalPostureResource row in rows)
-        {
-            string portalUrl = BuildPortalResourceUrl(row.ResourceId);
-            string resourceLink = $"[{EscapeMarkdownLinkLabel(row.Label)}]({portalUrl})";
-            builder.AppendLine(
-                $"| {resourceLink} | {EscapeMarkdownTableCell(row.ResourceType)} | " +
-                $"{EscapeMarkdownTableCell(row.Status)} |");
-        }
-
-        markdown = builder.ToString().TrimEnd();
-        return true;
-    }
-
-    private static bool TryReadNumber(JsonElement element, string propertyName, out string value)
-    {
-        value = string.Empty;
-        if (!element.TryGetProperty(propertyName, out JsonElement property)
-            || property.ValueKind != JsonValueKind.Number)
-        {
-            return false;
-        }
-
-        value = property.GetRawText();
-        return true;
-    }
-
-    private static bool TryNormalizeArmResourceId(
-        string resourceId,
-        out string normalizedId,
-        out string label)
-    {
-        normalizedId = string.Empty;
-        label = string.Empty;
-
-        string[] segments = resourceId
-            .Replace('\\', '/')
-            .Split('/', StringSplitOptions.RemoveEmptyEntries);
-
-        if (segments.Length < 2)
-        {
-            return false;
-        }
-
-        normalizedId = "/" + string.Join("/", segments);
-        label = segments[^1];
-        return !string.IsNullOrWhiteSpace(label);
-    }
-
-    private static string BuildPortalResourceUrl(string normalizedResourceId)
-    {
-        IEnumerable<string> escapedSegments = normalizedResourceId
-            .Split('/', StringSplitOptions.RemoveEmptyEntries)
-            .Select(Uri.EscapeDataString);
-
-        return "https://portal.azure.com/#@/resource/" + string.Join("/", escapedSegments);
-    }
-
-    private static string EscapeMarkdownTableCell(string value) =>
-        value
-            .Replace("\\", "\\\\")
-            .Replace("|", "\\|")
-            .Replace("`", "\\`")
-            .Replace("*", "\\*")
-            .Replace("_", "\\_")
-            .Replace("[", "\\[")
-            .Replace("]", "\\]")
-            .Replace("\r", string.Empty)
-            .Replace("\n", " ");
-
-    private static string EscapeMarkdownLinkLabel(string value) =>
-        EscapeMarkdownTableCell(value)
-            .Replace("(", "\\(")
-            .Replace(")", "\\)");
-
-    private sealed record ZonalPostureResource(
-        string Label,
-        string ResourceType,
-        string Status,
-        string ResourceId);
 
     private static void WriteElement(StringBuilder builder, JsonElement element, string prefix)
     {
@@ -633,7 +552,10 @@ public sealed class ResiliencyAgentService : IResiliencyAgentService
     /// Some generators emit <c>{"files":[{"file_name":...,"content":...}]}</c> as a single text part.
     /// Unpack it so each file arrives under its real name instead of one opaque blob.
     /// </summary>
-    private static List<AgentArtifact>? UnpackFileEnvelope(string text, string? description, string? format)
+    private static List<AgentArtifact>? UnpackFileEnvelope(
+        string text,
+        string? description,
+        string? format)
     {
         if (!text.TrimStart().StartsWith('{'))
         {

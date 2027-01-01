@@ -1,0 +1,240 @@
+{
+    "swagger": "2.0",
+    "info": {
+        "title": "ManagedIdentity data types",
+        "version": "v1"
+    },
+    "paths": {},
+    "definitions": {
+        "ManagedIdentity": {
+            "description": "A Fabric managed identity object.",
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "allOf": [
+                {
+                    "$ref": "../common/definitions.json#/definitions/Item"
+                }
+            ],
+            "properties": {
+                "properties": {
+                    "description": "The Fabric managed identity properties.",
+                    "$ref": "#/definitions/ManagedIdentityProperties"
+                }
+            }
+        },
+        "ManagedIdentityProperties": {
+            "description": "The Fabric managed identity properties.",
+            "type": "object",
+            "properties": {
+                "applicationId": {
+                    "description": "The Microsoft Entra application (client) ID assigned to the Fabric managed identity. Use this value when granting the identity access to external resources (for example, role assignments or Key Vault access policies). Set by the Microsoft Entra provisioning system.",
+                    "type": "string",
+                    "format": "uuid",
+                    "readOnly": true
+                },
+                "servicePrincipalId": {
+                    "description": "The Microsoft Entra service principal object ID backing the Fabric managed identity. Used in role assignments, audit logs, and identity lookups. Set by the Microsoft Entra provisioning system.",
+                    "type": "string",
+                    "format": "uuid",
+                    "readOnly": true
+                }
+            }
+        },
+        "ManagedIdentities": {
+            "description": "A list of Fabric managed identities.",
+            "required": [
+                "value"
+            ],
+            "type": "object",
+            "properties": {
+                "value": {
+                    "description": "A list of Fabric managed identities.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ManagedIdentity"
+                    }
+                }
+            },
+            "allOf": [
+                {
+                    "$ref": "../common/definitions.json#/definitions/PaginatedResponse"
+                }
+            ]
+        },
+        "CreateManagedIdentityRequest": {
+            "description": "The request payload to create a Fabric managed identity.",
+            "required": [
+                "displayName"
+            ],
+            "properties": {
+                "displayName": {
+                    "description": "The Fabric managed identity display name. The display name must follow naming rules according to item type.",
+                    "type": "string",
+                    "readOnly": false
+                },
+                "description": {
+                    "description": "The Fabric managed identity description. Maximum length is 256 characters.",
+                    "type": "string",
+                    "readOnly": false
+                },
+                "folderId": {
+                    "description": "The folder ID. If not specified or null, the Fabric managed identity is created with the workspace as its folder.",
+                    "type": "string",
+                    "format": "uuid",
+                    "readOnly": false
+                },
+                "definition": {
+                    "description": "The Fabric managed identity public definition.",
+                    "$ref": "#/definitions/ManagedIdentityPublicDefinition",
+                    "readOnly": false
+                },
+                "sensitivityLabelSettings": {
+                    "description": "The sensitivity label settings for the Fabric managed identity.",
+                    "$ref": "../common/definitions.json#/definitions/SensitivityLabelSettings",
+                    "readOnly": false
+                }
+            }
+        },
+        "UpdateManagedIdentityDefinitionRequest": {
+            "description": "Update Fabric managed identity public definition request payload.",
+            "required": [
+                "definition"
+            ],
+            "properties": {
+                "definition": {
+                    "$ref": "#/definitions/ManagedIdentityPublicDefinition"
+                }
+            }
+        },
+        "ManagedIdentityDefinitionResponse": {
+            "description": "Fabric managed identity public definition response.",
+            "required": [
+                "definition"
+            ],
+            "properties": {
+                "definition": {
+                    "$ref": "#/definitions/ManagedIdentityPublicDefinition",
+                    "readOnly": true
+                }
+            }
+        },
+        "ManagedIdentityPublicDefinition": {
+            "description": "Fabric managed identity public definition object. Refer to this [article](/rest/api/fabric/articles/item-management/definitions/fabric-managed-identity-definition) for more details on the structure of the Fabric managed identity definition.",
+            "type": "object",
+            "required": [
+                "parts"
+            ],
+            "properties": {
+                "format": {
+                    "description": "The format of the Fabric managed identity definition. Additional formats may be added over time.",
+                    "type": "string",
+                    "enum": [
+                        "FabricManagedIdentity"
+                    ],
+                    "x-ms-enum": {
+                        "name": "ManagedIdentityDefinitionFormat",
+                        "modelAsString": true,
+                        "values": [
+                            {
+                                "value": "FabricManagedIdentity",
+                                "description": "The format for Fabric managed identity definitions. The exportedDefinition.json content part contains an empty JSON object."
+                            }
+                        ]
+                    },
+                    "readOnly": false
+                },
+                "parts": {
+                    "description": "A list of definition parts.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ManagedIdentityPublicDefinitionPart"
+                    },
+                    "readOnly": false
+                }
+            }
+        },
+        "ManagedIdentityPublicDefinitionPart": {
+            "description": "Fabric managed identity definition part object.",
+            "type": "object",
+            "required": [
+                "path",
+                "payload",
+                "payloadType"
+            ],
+            "properties": {
+                "path": {
+                    "description": "The Fabric managed identity public definition part path.",
+                    "type": "string",
+                    "readOnly": false
+                },
+                "payload": {
+                    "description": "The Fabric managed identity public definition part payload.",
+                    "type": "string",
+                    "readOnly": false
+                },
+                "payloadType": {
+                    "description": "The payload type.",
+                    "$ref": "../common/definitions.json#/definitions/PayloadType",
+                    "readOnly": false
+                }
+            }
+        },
+        "UpdateManagedIdentityRequest": {
+            "description": "Update Fabric managed identity request.",
+            "properties": {
+                "displayName": {
+                    "description": "The Fabric managed identity display name. The display name must follow naming rules according to item type.",
+                    "type": "string",
+                    "readOnly": false
+                },
+                "description": {
+                    "description": "The Fabric managed identity description. Maximum length is 256 characters.",
+                    "type": "string",
+                    "readOnly": false
+                }
+            }
+        },
+        "ManagedIdentityBindings": {
+            "description": "A list of Fabric managed identity bindings. The current implementation returns all bindings in one response and omits the continuation fields.",
+            "type": "object",
+            "required": [
+                "value"
+            ],
+            "properties": {
+                "value": {
+                    "description": "The Fabric items bound to the Fabric managed identity.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ManagedIdentityBinding"
+                    }
+                }
+            },
+            "allOf": [
+                {
+                    "$ref": "../common/definitions.json#/definitions/PaginatedResponse"
+                }
+            ]
+        },
+        "ManagedIdentityBinding": {
+            "description": "A binding between a Fabric managed identity and a Fabric item that uses it for outbound authentication.",
+            "type": "object",
+            "required": [
+                "item",
+                "itemDisplayName"
+            ],
+            "properties": {
+                "item": {
+                    "description": "A reference to the bound Fabric item.",
+                    "$ref": "../common/definitions.json#/definitions/ItemReference"
+                },
+                "itemDisplayName": {
+                    "description": "The current display name of the bound Fabric item, as known to the bindings index at response time. May lag a recent rename of the item by a short interval.",
+                    "type": "string",
+                    "readOnly": true
+                }
+            }
+        }
+    }
+}

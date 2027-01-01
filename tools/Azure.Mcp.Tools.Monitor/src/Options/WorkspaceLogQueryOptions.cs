@@ -21,7 +21,10 @@ public sealed class WorkspaceLogQueryOptions : ISubscriptionOption
     public int? Limit { get; set; }
 
     [Option(Description = MonitorOptionDescriptions.Table)]
-    public required string Table { get; set; }
+    public string? Table { get; set; }
+
+    [Option(Description = OptionDescriptions.ResourceGroup)]
+    public string? ResourceGroup { get; set; }
 
     [Option(Description = OptionDescriptions.Tenant)]
     public string? Tenant { get; set; }

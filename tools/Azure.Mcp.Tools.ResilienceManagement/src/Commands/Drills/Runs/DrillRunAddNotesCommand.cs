@@ -37,7 +37,8 @@ public sealed class DrillRunAddNotesCommand(ILogger<DrillRunAddNotesCommand> log
 
         if (string.IsNullOrWhiteSpace(options.Notes))
         {
-            validationResult.Errors.Add("Notes must contain at least one non-whitespace character.");
+            const string message = "Notes must contain at least one non-whitespace character.";
+            validationResult.AddError(message, message);
         }
     }
 
@@ -86,7 +87,8 @@ public sealed class DrillRunAddNotesCommand(ILogger<DrillRunAddNotesCommand> log
     {
         if (string.IsNullOrWhiteSpace(value) || value.Contains('/') || value.Contains('\\'))
         {
-            validationResult.Errors.Add($"The {optionName} name must be a single non-empty path segment.");
+            var message = $"The {optionName} name must be a single non-empty path segment.";
+            validationResult.AddError(message, message);
         }
     }
 

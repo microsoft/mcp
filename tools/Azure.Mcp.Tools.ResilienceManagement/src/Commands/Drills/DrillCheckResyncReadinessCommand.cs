@@ -73,7 +73,8 @@ public sealed class DrillCheckResyncReadinessCommand(
     {
         if (string.IsNullOrWhiteSpace(value) || value.Contains('/'))
         {
-            validationResult.Errors.Add($"{optionName} must be a single non-empty path segment.");
+            var message = $"{optionName} must be a single non-empty path segment.";
+            validationResult.AddError(message, message);
         }
     }
 

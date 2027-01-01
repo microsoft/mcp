@@ -68,7 +68,9 @@ jobs:
       } else {
         gh release create $tag --target $targetCommit --title "$serverName $version"
       }
+      if ($serverName -eq 'Azure.Mcp.Server' -and $LASTEXITCODE -ne 0) { throw "GitHub Release creation failed." }
       gh release upload $tag $(Pipeline.Workspace)/binaries_signed_zipped/*.zip
+      if ($serverName -eq 'Azure.Mcp.Server' -and $LASTEXITCODE -ne 0) { throw "GitHub Release asset upload failed; dependent packages must not be published." }
     displayName: Create GitHub Release and upload artifacts
     env:
       GH_TOKEN: $(GH_TOKEN)
@@ -93,6 +95,11 @@ jobs:
     ServerName: ${{ parameters.ServerName }}
     DependsOn: TagRepository
 
+- template: /eng/pipelines/templates/jobs/export-tool-metadata.yml
+  parameters:
+    ServerName: ${{ parameters.ServerName }}
+    DependsOn: PublishNugetPackage
+
 - ${{ if parameters.PackageVSIX }}:
   - template: /eng/pipelines/templates/jobs/vsix/release-vsix.yml
     parameters:
@@ -113,19 +120,20 @@ jobs:
       ServerName: ${{ parameters.ServerName }}
       DependsOn: TagRepository
       
-- template: /eng/pipelines/templates/jobs/mcp-registry/release-server-json.yml
-  parameters:
-    ServerName: ${{ parameters.ServerName }}
-    PackageMCPB: ${{ parameters.PackageMCPB }}
-    DependsOn:
-    - PublishNugetPackage
-    - PublishNpm
-    - ${{ if parameters.PackageDocker }}:
-      - PublishACR
-    - ${{ if parameters.PackagePyPI }}:
-      - PublishPyPI
-    - ${{ if parameters.PackageMCPB }}:
-      - PublishMCPB
+- ${{ if not(parameters.IsTestPipeline) }}:
+  - template: /eng/pipelines/templates/jobs/mcp-registry/release-server-json.yml
+    parameters:
+      ServerName: ${{ parameters.ServerName }}
+      PackageMCPB: ${{ parameters.PackageMCPB }}
+      DependsOn:
+      - PublishNugetPackage
+      - PublishNpm
+      - ${{ if parameters.PackageDocker }}:
+        - PublishACR
+      - ${{ if parameters.PackagePyPI }}:
+        - PublishPyPI
+      - ${{ if parameters.PackageMCPB }}:
+        - PublishMCPB
 
 - job: UpdatePackageVersion
   displayName: "Update Package Versions"

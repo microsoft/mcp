@@ -1,5 +1,88 @@
 # Release History
 
+## 1.10.0 (2026-12-29)
+
+### Changed
+
+- Updated bundled Fabric REST API specifications and examples, including new specifications for managed identities, workspace outbound IP firewall rules, materialized lake view refresh jobs, SQL database compute settings, and the warehouse connection mode. Updated the PostgreSQL database item definition documentation. [[#4573](https://github.com/microsoft/mcp/pull/4573)]
+- Errors for unknown tool arguments now list the command's valid arguments, required ones first, and suggest the closest match when there is one. In namespace mode, passing `command` with `learn=true` now returns only that command's full description and input schema. [[#4505](https://github.com/microsoft/mcp/pull/4505)]
+- In namespace mode, each namespace tool's description now lists the exact names of its available commands, such as `core_create-item`. [[#4520](https://github.com/microsoft/mcp/pull/4520)]
+
+#### Dependency Updates
+
+- Updated ModelContextProtocol and ModelContextProtocol.AspNetCore from 2.2.0 to 2.4.1. [[#4362](https://github.com/microsoft/mcp/pull/4362)]
+- Updated shared non-Azure production dependencies within their existing major versions. [[#4318](https://github.com/microsoft/mcp/pull/4318)]
+- Updated Microsoft.Identity.Web and Microsoft.Identity.Web.Azure from 4.6.0 to 4.16.1 and Microsoft.Identity.Abstractions from 11.2.0 to 12.7.0 to address [GHSA-699m-v2jh-245p](https://github.com/advisories/GHSA-699m-v2jh-245p). [[#4501](https://github.com/microsoft/mcp/pull/4501)]
+
+### Fixed
+
+- Updated the Dataflow query tool (`datafactory_execute-query`) to be unavailable in read-only mode and use the server's confirmation flow by default. [[#4575](https://github.com/microsoft/mcp/pull/4575)]
+- Apply shared HTTP client protections in Fabric MCP and harden OneLake REST paths, Graph filters, and long-running operation locations. [[#4572](https://github.com/microsoft/mcp/pull/4572)]
+
+## 1.9.0 (2026-11-30)
+
+### Changed
+
+- Updated bundled Fabric REST API specifications and examples, including new Custom Stream Connector, Playbook, PostgreSQL database, Share, and Share Subscription specifications. Added PostgreSQL database item-definition documentation and updated the Map item definition. [[#4251](https://github.com/microsoft/mcp/pull/4251)]
+
+### Fixed
+
+- In remote HTTP mode with on-behalf-of (OBO) authentication, requests authenticated with application-only tokens now fail fast with an authorization error instead of attempting a token exchange that Microsoft Entra ID rejects. [[#4179](https://github.com/microsoft/mcp/pull/4179)]
+
+## 1.8.0 (2026-11-11)
+
+### Added
+
+- Added `core_add-workspace-role-assignment` to grant an explicit principal and workspace role with one request, safe creation-outcome guidance, and no identity lookups or automatic retries. [[#4133](https://github.com/microsoft/mcp/pull/4133)]
+- Added `core_create-folder` to create one logical workspace folder at the root or under an explicit parent UUID, with validated names, typed created metadata, safe creation-outcome guidance, and no lookups, retries, or polling. [[#4121](https://github.com/microsoft/mcp/pull/4121)]
+- Added `core_delete-folder` to delete one explicitly identified empty logical workspace folder with a confirmed deletion receipt, normal mutation consent, and no content changes, preflight, automatic retries, or polling. [[#4126](https://github.com/microsoft/mcp/pull/4126)]
+- Added `core_delete-workspace-role-assignment` to remove one explicitly identified workspace role assignment with a single request, standard mutation confirmation, and a deletion receipt without identity lookups or automatic retries. [[#4135](https://github.com/microsoft/mcp/pull/4135)]
+- Added `core_get-folder` to read one logical workspace folder by explicit workspace and folder IDs, returning safe metadata and available parent information without lookups, retries, or polling. [[#4122](https://github.com/microsoft/mcp/pull/4122)]
+- Added `core_get-workspace-role-assignment` to read one workspace role assignment and available principal metadata by explicit workspace and assignment IDs, without listing assignments, directory lookups, group expansion, or role changes. [[#4132](https://github.com/microsoft/mcp/pull/4132)]
+- Added `core_list-folders` to read one complete page of logical workspace folders with optional root and recursive filters, parent relationships, and explicit continuation. [[#4113](https://github.com/microsoft/mcp/pull/4113)]
+- Added `core_list-workspace-role-assignments` to read one complete page of workspace role assignments and available principal metadata, with explicit continuation and no directory lookups, group expansion, or role changes. [[#4128](https://github.com/microsoft/mcp/pull/4128)]
+- Added `core_move-folder` to move one logical Fabric folder within its workspace using explicit IDs, with optional root placement and safe mutation outcomes. [[#4124](https://github.com/microsoft/mcp/pull/4124)]
+- Added `core_move-item` to move an existing Fabric item and its child items within one workspace, returning the complete moved-item metadata collection without lookups, polling, or automatic retries. [[#4127](https://github.com/microsoft/mcp/pull/4127)]
+- Added `core_update-folder` to rename one logical workspace folder by explicit workspace and folder IDs with a required display name, typed updated metadata, and safe mutation-outcome guidance. [[#4123](https://github.com/microsoft/mcp/pull/4123)]
+- Added `core_update-workspace-role-assignment` to update one explicitly identified workspace role assignment with one PATCH, preserving requested access and truthful mutation outcomes without lookups, creation fallback, retries, or polling. [[#4134](https://github.com/microsoft/mcp/pull/4134)]
+- Added the `jobs` namespace with `jobs_get-item-job-instance` to read one existing Fabric item job instance with status, timing, safe failure metadata, and available retry guidance, without polling or starting jobs. [[#4076](https://github.com/microsoft/mcp/pull/4076)]
+- Added `jobs_cancel-item-job-instance` to request cancellation of one known Fabric item job, returning cancellation-request acceptance and retry guidance without polling or automatic retries. [[#4101](https://github.com/microsoft/mcp/pull/4101)]
+- Added `jobs_create-item-schedule` to create one Fabric schedule with explicit enabled state, UTC timing, time zone, configuration, and optional static execution data, with consent and no automatic retries or polling. [[#4106](https://github.com/microsoft/mcp/pull/4106)]
+- Added `jobs_delete-item-schedule` to delete one explicitly identified Fabric item schedule with consent, a request without a body, and a confirmed deletion receipt without retries or job cancellation. [[#4112](https://github.com/microsoft/mcp/pull/4112)]
+- Added `jobs_get-item-schedule` to read one explicitly identified Fabric schedule with sensitive-data consent, extensible settings, identity validation, and safe retry guidance without discovery, polling, or mutations. [[#4111](https://github.com/microsoft/mcp/pull/4111)]
+- Added `jobs_list-item-job-instances` to read one complete page of Fabric item job snapshots with safe failure metadata, explicit token continuation, and read-only mode support. [[#4102](https://github.com/microsoft/mcp/pull/4102)]
+- Added `jobs_list-item-schedules` to read one complete schedule page for an explicit workspace, item, and job type, with extensible settings and explicit continuation. [[#4103](https://github.com/microsoft/mcp/pull/4103)]
+- Added `jobs_run-on-demand-item-job` to submit one Fabric item job with explicit context and optional execution data and parameters, returning an accepted receipt and validated status-read guidance without polling or automatic retries. [[#4092](https://github.com/microsoft/mcp/pull/4092)]
+- Added `jobs_update-item-schedule` to update one Fabric item schedule with explicit enabled state, full configuration, and optional static execution data in a single PATCH, with safe update confirmation and no automatic retry or job execution. [[#4110](https://github.com/microsoft/mcp/pull/4110)]
+
+### Changed
+
+- Updated bundled Fabric REST API specifications. [[#4136](https://github.com/microsoft/mcp/pull/4136)]
+
+#### Dependency Updates
+
+- Updated the .NET SDK to 10.0.403 and .NET base library packages to 10.0.14. [[#4096](https://github.com/microsoft/mcp/pull/4096)]
+
+### Fixed
+
+- Failed Data Factory pipeline and dataflow operation results now report command status `422` (Unprocessable Entity) instead of generic `500` (Internal Server Error). [[#3795](https://github.com/microsoft/mcp/pull/3795)]
+
+## 1.7.0 (2026-11-01)
+
+### Added
+
+- Extended `core_create-item` with inline definitions or explicitly selected local definition files, existing folder IDs, item-specific creation payloads and definition options, and sensitivity label settings. Generic safety and request-contract checks run locally; Fabric validates item-specific layouts and content. Supplied label settings require a nonempty label ID. HTTP inline creation and bounded operation waiting remain supported. [[#4051](https://github.com/microsoft/mcp/pull/4051)]
+- Added `core_get-item-definition` with typed inline results, bounded LRO waiting and one-GET resumption, and explicit local-only, no-overwrite definition export. [[#4064](https://github.com/microsoft/mcp/pull/4064)]
+- Added `core_update-item-definition` to replace complete item definitions from inline content or explicitly selected saved files, with generic safety validation, unchanged definition formats and bytes, optional metadata application, and bounded no-result operation polling. [[#4065](https://github.com/microsoft/mcp/pull/4065)]
+
+### Changed
+
+- Updated bundled Fabric REST API specifications and examples, and added item-definition documentation for deployment plans, monitoring, and warehouses. [[#4078](https://github.com/microsoft/mcp/pull/4078)]
+
+### Fixed
+
+- Fixed concurrent first calls to namespace tools corrupting the tool-list cache and causing subsequent calls to fail until the server restarts. [[#4057](https://github.com/microsoft/mcp/pull/4057)]
+
 ## 1.6.0 (2026-10-18)
 
 ### Changed
