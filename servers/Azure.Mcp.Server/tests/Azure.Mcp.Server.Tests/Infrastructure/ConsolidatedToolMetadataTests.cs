@@ -97,7 +97,7 @@ public sealed class ConsolidatedToolMetadataTests()
             tool => tool.MappedToolList.Contains("sreagent_threads_investigate_yolo"));
 
         Assert.Equal("run_azure_sre_agent_yolo_investigation", definition.Name);
-        Assert.Contains("automatically approve", definition.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("automatically approving", definition.Description, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(["sreagent_threads_investigate_yolo"], definition.MappedToolList);
         Assert.True(command.Metadata.Destructive);
         Assert.False(command.Metadata.Idempotent);
