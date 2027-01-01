@@ -165,7 +165,8 @@ while ($i -lt $docLines.Count) {
         $matchedCommand = $null
         $matchedMetadata = $null
         
-        foreach ($cmd in $commandMetadata.Keys) {
+        # Match the longest command first because nested command names share prefixes.
+        foreach ($cmd in ($commandMetadata.Keys | Sort-Object { $_.Length } -Descending)) {
             # Prepend "azmcp " to the command from metadata to match the format in the file
             $fullCommand = "azmcp $cmd"
             # Check if the line starts with this command
