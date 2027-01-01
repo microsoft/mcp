@@ -1,3 +1,3 @@
 changes:
   - section: "Breaking Changes"
-    description: "Move sreagent_threads_investigate_yolo from interact_with_azure_sre_agent_threads_and_tasks to run_azure_sre_agent_yolo_investigation so clients can require confirmation before automatic approval of pending requests."
+    description: "Move sreagent_threads_investigate_yolo from interact_with_azure_sre_agent_threads_and_tasks to run_azure_sre_agent_yolo_investigation and require client confirmation before automatic approval of requests that may modify or delete Azure resources; clients unable to provide MCP elicitation confirmation cannot invoke this operation."
