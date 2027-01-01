@@ -1,3 +1,3 @@
 changes:
-  - section: "Bugs Fixed"
-    description: "Require explicit client confirmation before applying SRE Agent workflow YAML that can overwrite existing agent or tool configuration."
+  - section: "Breaking Changes"
+    description: "Move sreagent_workflows_apply from operate_azure_sre_agent_resources to apply_azure_sre_agent_workflow so clients can require confirmation before workflow configuration is applied."
