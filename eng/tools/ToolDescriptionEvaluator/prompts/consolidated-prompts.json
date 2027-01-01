@@ -1785,7 +1785,6 @@
     "Create an MCP connector on SRE Agent <agent_name>"
   ],
   "operate_azure_sre_agent_resources": [
-    
     "Create a common prompt called <prompt_name> on SRE Agent <agent_name>",
     "Pause the scheduled task <task_id> on SRE Agent <agent_name>",
     "Resume the scheduled task <task_id> on SRE Agent <agent_name>"
