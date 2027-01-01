@@ -6051,7 +6051,7 @@
     },
     {
       "name": "run_azure_sre_agent_yolo_investigation",
-      "description": "Run an autonomous Azure SRE Agent investigation and automatically approve all pending approval requests.",
+      "description": "Run an autonomous Azure SRE Agent investigation for a specified issue and, by default, request client confirmation through MCP elicitation before automatically approving pending approval requests.",
       "toolMetadata": {
         "destructive": {
           "value": true,
