@@ -327,7 +327,7 @@ public sealed class ConsolidatedToolMetadataTests()
     }
 
     [Fact]
-    public async Task WorkflowApply_UsesDestructiveConsolidatedToolAndExplainsOverwriteRisk()
+    public async Task WorkflowApply_UsesExistingDestructiveManagementToolAndExplainsOverwriteRisk()
     {
         ServiceCollection serviceCollection = new();
         Program.ConfigureServices(serviceCollection);
@@ -335,13 +335,15 @@ public sealed class ConsolidatedToolMetadataTests()
 
         var command = services.GetRequiredService<ICommandFactory>().FindCommandByName("sreagent_workflows_apply");
         Assert.NotNull(command);
+        var definitions = services.GetRequiredService<IConsolidatedToolDefinitionProvider>().GetToolDefinitions();
         var definition = Assert.Single(
-            services.GetRequiredService<IConsolidatedToolDefinitionProvider>().GetToolDefinitions(),
+            definitions,
             tool => tool.MappedToolList.Contains("sreagent_workflows_apply"));
 
-        Assert.Equal("apply_azure_sre_agent_workflow", definition.Name);
+        Assert.Equal("manage_azure_sre_agent_resources", definition.Name);
+        Assert.Contains("workflow YAML", definition.Description, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("overwrite", definition.Description, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(["sreagent_workflows_apply"], definition.MappedToolList);
+        Assert.Equal(1, definitions.Count(tool => tool.MappedToolList.Contains("sreagent_workflows_apply")));
         Assert.True(command.Metadata.Destructive);
         Assert.True(command.Metadata.Idempotent);
         Assert.False(command.Metadata.ReadOnly);
