@@ -1411,7 +1411,7 @@ _These tools come from the [Azure Monitor dashboards with Grafana remote MCP ser
 * "Activate the 'pre-prod-approval' hook for thread 'thread-123' on SRE Agent 'sre-prod'"
 * "Create a new investigation thread on SRE Agent 'sre-prod' and ask it to look into elevated 5xx in payments-api"
 * "Send a follow-up message to thread 'thread-123' on SRE Agent 'sre-prod'"
-* "Run an autonomous investigation on SRE Agent 'sre-prod' with up to 20 iterations"
+* "Run an autonomous investigation on SRE Agent 'sre-prod' with up to 20 iterations, after confirming automatic approval of pending requests"
 * "List scheduled tasks on SRE Agent 'sre-prod'"
 * "Create a scheduled task on SRE Agent 'sre-prod' that runs every 15 minutes"
 * "List active incidents on SRE Agent 'sre-prod'"
@@ -1419,6 +1419,9 @@ _These tools come from the [Azure Monitor dashboards with Grafana remote MCP ser
 * "Generate a remediation workflow on SRE Agent 'sre-prod' from the latest investigation"
 * "Search SRE Agent 'sre-prod' memories for prior occurrences of this alert"
 * "Produce a remediation plan on SRE Agent 'sre-prod' for incident 'inc-42'"
+
+**Confirmation behavior:** Destructive SRE Agent operations request client confirmation through MCP elicitation by default. Starting the server with `--dangerously-disable-elicitation` disables elicitation prompts globally; operators should use this opt-out only when they intentionally accept that destructive calls may proceed without a confirmation prompt.
+
 
 ### 💾 Azure Storage
 

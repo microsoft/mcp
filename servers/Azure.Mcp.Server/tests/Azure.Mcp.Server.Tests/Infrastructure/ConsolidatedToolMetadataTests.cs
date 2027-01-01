@@ -84,6 +84,31 @@ public sealed class ConsolidatedToolMetadataTests()
     }
 
     [Fact]
+    public async Task YoloInvestigation_UsesDestructiveConsolidatedToolAndExplainsAutoApproval()
+    {
+        ServiceCollection serviceCollection = new();
+        Program.ConfigureServices(serviceCollection);
+        await using var services = serviceCollection.BuildServiceProvider();
+
+        var command = services.GetRequiredService<ICommandFactory>().FindCommandByName("sreagent_threads_investigate_yolo");
+        Assert.NotNull(command);
+        var definition = Assert.Single(
+            services.GetRequiredService<IConsolidatedToolDefinitionProvider>().GetToolDefinitions(),
+            tool => tool.MappedToolList.Contains("sreagent_threads_investigate_yolo"));
+
+        Assert.Equal("run_azure_sre_agent_yolo_investigation", definition.Name);
+        Assert.Contains("automatically approving", definition.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("every pending approval request", command.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("modify or delete Azure resources", command.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(["sreagent_threads_investigate_yolo"], definition.MappedToolList);
+        Assert.True(command.Metadata.Destructive);
+        Assert.False(command.Metadata.Idempotent);
+        Assert.True(command.Metadata.OpenWorld);
+        Assert.False(command.Metadata.ReadOnly);
+        Assert.True(MetadataMatches(command.Metadata, definition.ToolMetadata));
+    }
+
+    [Fact]
     public async Task ConsolidatedTools_MappedCommands_HaveMatchingMetadata()
     {
         ServiceCollection serviceCollection = new();

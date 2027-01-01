@@ -125,7 +125,20 @@ Write-Host "Building command metadata dictionary..." -ForegroundColor Yellow
 $commandMetadata = @{}
 foreach ($tool in $toolsData.results) {
     if ($tool.command -and $tool.metadata) {
-        $commandMetadata[$tool.command] = $tool.metadata
+        # ToolsListCommand renders the full tokenized path with spaces, but the CLI's
+        # registered leaf name may itself contain underscores (for example investigate_yolo).
+        # Restore that exact leaf name so the metadata updater matches valid CLI syntax.
+        $displayCommand = [string]$tool.command
+        $registeredLeafName = [string]$tool.name
+        $displayLeafName = $registeredLeafName.Replace('_', ' ')
+        if (-not [string]::IsNullOrWhiteSpace($registeredLeafName) -and
+            $displayCommand.EndsWith($displayLeafName, [StringComparison]::OrdinalIgnoreCase)) {
+            $cliCommand = $displayCommand.Substring(0, $displayCommand.Length - $displayLeafName.Length) + $registeredLeafName
+            $commandMetadata[$cliCommand] = $tool.metadata
+        }
+        else {
+            $commandMetadata[$displayCommand] = $tool.metadata
+        }
     }
 }
 
@@ -165,7 +178,8 @@ while ($i -lt $docLines.Count) {
         $matchedCommand = $null
         $matchedMetadata = $null
         
-        foreach ($cmd in $commandMetadata.Keys) {
+        # Match the longest command first because nested command names share prefixes.
+        foreach ($cmd in ($commandMetadata.Keys | Sort-Object { $_.Length } -Descending)) {
             # Prepend "azmcp " to the command from metadata to match the format in the file
             $fullCommand = "azmcp $cmd"
             # Check if the line starts with this command

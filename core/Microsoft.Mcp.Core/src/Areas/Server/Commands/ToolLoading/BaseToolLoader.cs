@@ -469,6 +469,7 @@ public abstract class BaseToolLoader(ILogger logger) : IToolLoader
                 _ =>
                     $"⚠️ DESTRUCTIVE OPERATION WARNING: The tool '{toolName}' may delete or modify existing resources.\n\n" +
                     "This operation could permanently alter or remove Azure resources, configurations, or data.\n\n" +
+                    $"Operation details: {command.Description}\n\n" +
                     "Do you want to continue with this potentially destructive operation?"
             };
 

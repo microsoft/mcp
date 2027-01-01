@@ -751,6 +751,42 @@ public class BaseToolLoaderTests
             Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task HandleDestructiveElicitation_IncludesCommandDescriptionInConfirmation()
+    {
+        var mockServer = Substitute.For<McpServer>();
+        mockServer.ClientCapabilities.Returns(new ClientCapabilities { Elicitation = new ElicitationCapability { Form = new() } });
+        mockServer.SendRequestAsync(Arg.Any<JsonRpcRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new JsonRpcResponse
+            {
+                Id = new RequestId(1),
+                Result = JsonSerializer.SerializeToNode(new ElicitResult
+                {
+                    Action = "accept",
+                    Content = new Dictionary<string, JsonElement>
+                    {
+                        ["decision"] = JsonSerializer.SerializeToElement("accept")
+                    }
+                })
+            });
+
+        var request = McpTestUtilities.CreateToolCallRequest("run_azure_sre_agent_yolo_investigation", mockServer);
+        var logger = Substitute.For<ILogger>();
+        var command = Substitute.For<IBaseCommand>();
+        command.Metadata.Returns(new ToolMetadata { Destructive = true });
+        command.Description.Returns("Automatically grants every pending approval request for the investigation, including requests that may modify or delete Azure resources.");
+
+        var result = await BaseToolLoader.HandleElicitationAsync(
+            request, "run_azure_sre_agent_yolo_investigation", command, false, logger, TestContext.Current.CancellationToken);
+
+        Assert.Null(result);
+        await mockServer.Received(1).SendRequestAsync(
+            Arg.Is<JsonRpcRequest>(req => req.Method == "elicitation/create"
+                && req.Params!["message"]!.GetValue<string>().Contains("Automatically grants every pending approval request", StringComparison.Ordinal)
+                && req.Params["message"]!.GetValue<string>().Contains("modify or delete Azure resources", StringComparison.Ordinal)),
+            Arg.Any<CancellationToken>());
+    }
+
     [Theory]
     [InlineData("decline")]
     [InlineData("cancel")]
