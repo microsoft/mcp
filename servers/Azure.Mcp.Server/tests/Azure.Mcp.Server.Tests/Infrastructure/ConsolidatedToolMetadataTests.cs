@@ -98,6 +98,8 @@ public sealed class ConsolidatedToolMetadataTests()
 
         Assert.Equal("run_azure_sre_agent_yolo_investigation", definition.Name);
         Assert.Contains("automatically approving", definition.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("every pending approval request", command.Description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("modify or delete Azure resources", command.Description, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(["sreagent_threads_investigate_yolo"], definition.MappedToolList);
         Assert.True(command.Metadata.Destructive);
         Assert.False(command.Metadata.Idempotent);
